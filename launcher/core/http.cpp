@@ -10,6 +10,11 @@
 #define NOMINMAX
 #include <windows.h>
 #include <winhttp.h>
+
+#include <atomic>
+#include <chrono>
+#include <string>
+#include <thread>
 #else
 #include <dlfcn.h>
 #endif
@@ -42,17 +47,48 @@ namespace {
             : m_handle(handle)
         {
         }
-        ~Handle()
-        {
-            if (m_handle != nullptr)
-                WinHttpCloseHandle(m_handle);
-        }
+        ~Handle() { Close(); }
         Handle(const Handle&) = delete;
         Handle& operator=(const Handle&) = delete;
         HINTERNET get() const { return m_handle; }
+        // Also ends what another thread is waiting for on this handle.
+        void Close()
+        {
+            if (const HINTERNET handle = m_handle.exchange(nullptr))
+                WinHttpCloseHandle(handle);
+        }
 
     private:
-        HINTERNET m_handle;
+        std::atomic<HINTERNET> m_handle;
+    };
+
+    // Closes the request as soon as the player stops: its calls only come
+    // back with an answer or after the long silence.
+    class StopWatch {
+    public:
+        StopWatch(Handle& request, const Job& job)
+            : m_thread([this, &request, &job] {
+                while (!m_done) {
+                    if (job.Stopping()) {
+                        request.Close();
+                        return;
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                }
+            })
+        {
+        }
+        ~StopWatch()
+        {
+            m_done = true;
+            m_thread.join();
+        }
+        StopWatch(const StopWatch&) = delete;
+        StopWatch& operator=(const StopWatch&) = delete;
+
+    private:
+        std::atomic<bool> m_done { false };
+        std::thread m_thread; // the last member: it uses the others
     };
 
     std::string ErrorText(DWORD error)
@@ -108,9 +144,10 @@ namespace {
             if (connection.get() == nullptr)
                 return failed();
             // Redirections are followed, but never from https to http.
-            const Handle request(WinHttpOpenRequest(connection.get(), L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0));
+            Handle request(WinHttpOpenRequest(connection.get(), L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0));
             if (request.get() == nullptr)
                 return failed();
+            const StopWatch watch(request, job);
             if (from > 0) {
                 const std::wstring range = L"Range: bytes=" + std::to_wstring(from) + L"-";
                 WinHttpAddRequestHeaders(request.get(), range.c_str(), static_cast<DWORD>(-1), WINHTTP_ADDREQ_FLAG_ADD);

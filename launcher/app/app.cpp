@@ -636,7 +636,7 @@ void App::DrawGame()
     if (!m_message.empty())
         Say(m_message, kBad);
     ImGui::EndDisabled();
-    StartFooter(U(m_adding ? 350 : 170));
+    StartFooter(U(m_adding ? 350.0f : 170.0f));
     if (m_adding) {
         if (Button("Back", WideButton()))
             GoHome();
@@ -1022,7 +1022,7 @@ void App::DrawHome()
     const bool crowded = m_crashed || !m_report.empty() || !m_message.empty();
     Gap(crowded ? 10.0f : 56.0f);
     const bool both = m_ready[0] && m_ready[1];
-    const ImVec2 play(U(both ? 330 : 360), U(92));
+    const ImVec2 play(U(both ? 330.0f : 360.0f), U(92));
     const float space = U(24);
     ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - (both ? play.x * 2 + space : play.x)) / 2);
     const Game last = m_pictures ? Game::Vanilla : m_launcher->Played();
@@ -1234,7 +1234,7 @@ void App::DrawRepaired()
         Small(name, kText);
     for (const std::string& name : m_repair.lost)
         Small(name + ": still damaged", kBad);
-    StartFooter(U(m_brokenIwd2ee ? 420 : 170));
+    StartFooter(U(m_brokenIwd2ee ? 420.0f : 170.0f));
     if (m_brokenIwd2ee) {
         if (Button("Install IWD2EE again", ImVec2(U(240), U(44))))
             AddGameCopy(Game::Iwd2ee, true);

@@ -79,11 +79,15 @@ namespace {
         return it == kIwd2eeParts.end() ? nullptr : &*it;
     }
 
+    // A function, because MSVC warns of a condition that never changes.
+    bool OnWindows()
+    {
 #ifdef _WIN32
-    constexpr bool kWindows = true;
+        return true;
 #else
-    constexpr bool kWindows = false;
+        return false;
 #endif
+    }
 
     constexpr char kInstaller[] = "iwd2ee/iwd2ee.tp2";
 
@@ -100,7 +104,7 @@ namespace {
 
     void PlainLines(const std::string& name, std::string& data)
     {
-        if (kWindows || !IsWeiduText(name))
+        if (OnWindows() || !IsWeiduText(name))
             return;
         // Only the \r of a line's end.
         size_t to = 0;
@@ -365,7 +369,7 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
     std::error_code ec;
     if (!FindChild(install.game, "iwd2.exe"))
         return { Code::Incomplete, "Your game has no iwd2.exe, which IWD2EE's installer needs. Install the game again." };
-    if (!kWindows) {
+    if (!OnWindows()) {
         // The installer lists this folder by the name in small letters.
         const std::optional<stdfs::path> folder = FindChild(install.game, "override");
         if (folder && folder->filename() != "override")
@@ -431,7 +435,7 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
     if (!HasIwd2ee(install.game))
         return { Code::InstallFailed, "IWD2EE's installer left out its script files." + where };
 
-    if (!kWindows && !ownShaders) {
+    if (!OnWindows() && !ownShaders) {
         // The installer copies this folder with a Windows command.
         const stdfs::path shaders = install.game / "iwd2ee" / "ddrawfix" / "Shaders";
         if (IsFolder(shaders))

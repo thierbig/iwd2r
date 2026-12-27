@@ -502,18 +502,24 @@ TEST_CASE("repair of an installed IWD2EE")
     REQUIRE(launcher->Repair(job, report, Game::Iwd2ee).Good());
     CHECK(report.repaired.empty());
     CHECK(report.checked > 40);
+    // Windows keeps the name of this folder as the game has it.
+#ifdef _WIN32
+    const std::string folder = "Override/";
+#else
+    const std::string folder = "override/";
+#endif
     // What the installer left alone comes from the original.
     Write(world.Copy() / "Data" / "2DA.bif", "damaged");
     Write(world.Copy() / "override" / "20Emma.STO", "damaged");
     REQUIRE(launcher->Repair(job, report, Game::Iwd2ee).Good());
-    CHECK(report.repaired == std::vector<std::string> { "Data/2DA.bif", "override/20Emma.STO" });
+    CHECK(report.repaired == std::vector<std::string> { "Data/2DA.bif", folder + "20Emma.STO" });
     CHECK(Read(world.Copy() / "override" / "20Emma.STO") == "store");
     // The rest only from the installer.
     Write(world.Copy() / "override" / "part1000.2da", "damaged");
     const Result result = launcher->Repair(job, report, Game::Iwd2ee);
     CHECK(result.code == Code::Damaged);
     CHECK(result.message.find("Install IWD2EE again") != std::string::npos);
-    CHECK(report.lost == std::vector<std::string> { "override/part1000.2da" });
+    CHECK(report.lost == std::vector<std::string> { folder + "part1000.2da" });
 }
 
 TEST_CASE("an install that has IWD2EE is copied as it is")
