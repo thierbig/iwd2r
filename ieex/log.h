@@ -35,6 +35,13 @@ public:
     // Safe from both engine threads, like note() and count().
     void info(const std::string& line);
 
+    // While one lives, this thread's notes are dropped: for iwd2r's own reading
+    // of an object, which no Lua asked for.
+    struct Mute {
+        Mute();
+        ~Mute();
+    };
+
     // Called for each entry's first occurrence.
     std::function<void(const LogEntry&)> on_first;
 

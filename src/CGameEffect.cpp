@@ -1194,6 +1194,11 @@ CGameEffect::CGameEffect(ITEM_EFFECT* effect, const CPoint& source, LONG sourceI
 // 0x499B10
 CGameEffect::~CGameEffect()
 {
+#ifdef IWD2R_IWD2EE
+    if (::iwd2ee::g_iwd2eeActive) {
+        ::iwd2ee::OnDeleteEffect(this);
+    }
+#endif
 }
 
 // 0x452E20

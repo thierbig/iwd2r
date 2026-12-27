@@ -29,7 +29,7 @@ Fixture / waivers:
     The two children and the effect copies live in STACK scratch
     (writes dropped) and are probed into this+PROBE_OFF at the
     function's own ret: child0 m_callBackProjectile, child1
-    m_nSpellLevel / m_sourceRes, and every copy's m_slotNum.
+    m_nSpellLevel / m_sourceRes, and every copy's m_projectileType.
  3. The sound internals follow c533ae0: exe runs SetResRef 0x4EBF40
     natively, ours its inlined body; both reach the same stubbed
     CRes::CancelRequest / CDimm::GetResObject / CRes::Request and the
@@ -155,7 +155,7 @@ def _geo(side, pe):
                                           ('m_sound', f))
     return {'arr': ig['m_cObjectArray'][0], 'pog': ch['m_pObjectGame'][0],
             'bl': nest('bLoading'), 'pr': nest('pRes'),
-            'cr': nest('cResRef'), 'slot': ge['m_slotNum'][0],
+            'cr': nest('cResRef'), 'slot': ge['m_projectileType'][0],
             'child': {k: pr[k][0] for k in EXE_CHILD}}
 
 

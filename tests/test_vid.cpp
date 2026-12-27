@@ -4323,3 +4323,30 @@ TEST_CASE("vidmode_darken_rect_halves_only_the_clipped_rect", "[vid]")
     CHECK(pixel(0, 0) == 0x00FFFFFF);
     REQUIRE(surface->Unlock(nullptr) == DD_OK);
 }
+
+// The pulse of a colour effect starts at an address (0x7BEF00). In a 64-bit
+// build the low half of an address may have its top bit set; the counter must
+// not become negative, or the pulse leaves its range and the creature is drawn
+// in arbitrary colours.
+TEST_CASE("palette_pulse_counter_is_never_negative", "[vid]")
+{
+    ChitinScope scope;
+    g_pChitin->nAUCounter = 1000;
+
+    CVidPalette palette(CVidPalette::TYPE_RESOURCE);
+    palette.m_nAUCounterBase = 1337;
+    palette.SetAUCounter();
+    CHECK(palette.m_nAUCounter == 2337);
+
+    palette.m_nAUCounterBase = static_cast<int>(0x952AB258u);
+    palette.SetAUCounter();
+    CHECK(palette.m_nAUCounter == 0x152AB258 + 1000);
+
+#if UINTPTR_MAX > 0xFFFFFFFF
+    palette.m_nAUCounterBase = 0;
+    palette.m_pPalette = reinterpret_cast<RGBQUAD*>(static_cast<std::uintptr_t>(0x79C5952AB258));
+    palette.SetAUCounter();
+    CHECK(palette.m_nAUCounter == 0x152AB258 + 1000);
+    palette.m_pPalette = NULL;
+#endif
+}

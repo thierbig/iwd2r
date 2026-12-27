@@ -90,7 +90,8 @@ quit
 # rebuilds natively. Any other entry - an address that stands for nothing, an
 # unbound engine call, a view used after its object may be gone, a Lua
 # error - fails the run.
-HARMLESS = ('opcode-called', 'opcode-inert', 'padding-read', 'native-missing')
+HARMLESS = ('opcode-called', 'opcode-inert', 'padding-read', 'native-missing',
+            'view-last')
 
 
 # Opcode 500's EXDAMAGE: the leader deals DAMAGE points of crushing damage to

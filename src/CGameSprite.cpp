@@ -14234,6 +14234,9 @@ void CGameSprite::sub_71E240(CCreatureFileHeader& oldBaseStats, CDerivedStats& o
         AddSpecialAbility(SPIN246, FALSE);
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x71E4D2, "IEex_Core_Patch.lua:533", iwd2ee::OnFeatsTaken(this, &oldBaseStats, &oldDStats));
+#endif
     if (sub_763150(CGAMESPRITE_FEAT_STUNNING_FIST) == TRUE) {
         INT nLevel = m_derivedStats.GetClassMaskLevel(0xFFF);
 
@@ -19253,6 +19256,9 @@ void CGameSprite::SetCurrAction(const CAIAction& action)
         m_curAction.Decode(this);
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x733FE0, "IEex_Action_Patch.lua:5", iwd2ee::OnSetCurrAction(this));
+#endif
     // The path search counter (the WORD at 0x85BBA4 is 8).
     field_5616 = static_cast<SHORT>(CUtil::UtilRandInt(8, -m_derivedStats.m_nLuck));
     m_noActionCount = 0;
@@ -21388,6 +21394,9 @@ SHORT CGameSprite::Swing(CGameSprite* target)
                 m_curProjectile = NULL;
             }
 
+#ifdef IWD2R_IWD2EE
+            IWD2EE_SEAM(0x73A073, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x73A078));
+#endif
             CProjectile* pProjectile = CProjectile::DecodeProjectile(curAttack->missileType, this, 0);
 
             CWeaponIdentification weaponId;
@@ -21535,6 +21544,9 @@ SHORT CGameSprite::Swing(CGameSprite* target)
 
             BOOL bShoot;
             if (m_curProjectile == NULL) {
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x73A968, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x73A96D));
+#endif
                 CProjectile* pProjectile = CProjectile::DecodeProjectile(curAttack->missileType, this, 0);
                 CWeaponIdentification weaponId;
                 curWeapon->LoadWeaponIdentification(weaponId);
@@ -21618,6 +21630,9 @@ SHORT CGameSprite::Swing(CGameSprite* target)
 
                 // The fired projectile belongs to the area now; the next
                 // shot gets a new one.
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x73A934, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x73A939));
+#endif
                 CProjectile* pNext = CProjectile::DecodeProjectile(curAttack->missileType, this, 0);
                 CWeaponIdentification nextWeaponId;
                 curWeapon->LoadWeaponIdentification(nextWeaponId);
@@ -24650,6 +24665,9 @@ SHORT CGameSprite::Spell(CGameAIBase* target)
         // (0x7424D0). A leftover projectile (Swing keeps the next shot's
         // there, 0x73ABEB; Spell deletes it only while m_actionCount is 0)
         // leaks, as in the original.
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x7424B3, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x7424B8));
+#endif
         m_curProjectile = CProjectile::DecodeProjectile(pAbility->missileType, this, 0);
         m_curProjectile->m_sourceRes = m_curSpell->GetResRef();
         DWORD nLevel = static_cast<BYTE>(nSpellLevel);
@@ -25265,6 +25283,9 @@ SHORT CGameSprite::SpellPoint()
 
         // NOTE: The original overwrites m_curProjectile without deleting it
         // (0x7443A4); see Spell's note for the leak.
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x74439F, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x7443A4));
+#endif
         m_curProjectile = CProjectile::DecodeProjectile(pAbility->missileType, this, 0);
         m_curProjectile->m_sourceRes = m_curSpell->GetResRef();
         // NOTE: 0x7443CA loads the byte at [esp+0x58], the local that
@@ -29858,6 +29879,9 @@ SHORT CGameSprite::UseItem(CGameAIBase* pTarget)
         }
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x746F61, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x746F66));
+#endif
     m_curProjectile = CProjectile::DecodeProjectile(pAbility->missileType, this, 0);
     m_curProjectile->m_sourceRes = m_curItem->cResRef;
     m_curProjectile->m_nSpellLevel = 0;
@@ -30144,6 +30168,9 @@ SHORT CGameSprite::UseItemPoint()
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
     }
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x747B0D, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x747B12));
+#endif
     m_curProjectile = CProjectile::DecodeProjectile(ability->missileType, this, 0);
     m_curProjectile->m_sourceRes = m_curItem->cResRef;
     m_curProjectile->m_nSpellLevel = 0;
@@ -34306,6 +34333,11 @@ BOOL CGameSprite::HasClassLevel(INT iClassType)
 // 0x762890
 void CGameSprite::SetFeatValue(UINT nFeatNumber, INT iFeatValue)
 {
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x762890, "IEex_Core_State.lua:839", iwd2ee::SetFeatCount(this, nFeatNumber, iFeatValue))) {
+        return;
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 28756
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -34505,6 +34537,12 @@ void CGameSprite::SetFeatValue(UINT nFeatNumber, INT iFeatValue)
 // 0x762E20
 INT CGameSprite::GetFeatValue(UINT nFeatNumber)
 {
+#ifdef IWD2R_IWD2EE
+    INT nIwd2eeCount;
+    if (IWD2EE_SEAM_TEST(0x762E20, "IEex_Core_State.lua:878", iwd2ee::GetFeatCount(this, nFeatNumber, &nIwd2eeCount))) {
+        return nIwd2eeCount;
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 28968
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -34573,6 +34611,12 @@ INT CGameSprite::GetFeatValue(UINT nFeatNumber)
 // 0x7630A0
 INT CGameSprite::GetMaxFeatValue(UINT nFeatNumber)
 {
+#ifdef IWD2R_IWD2EE
+    INT nIwd2eeMax;
+    if (IWD2EE_SEAM_TEST(0x7630A0, "IEex_Core_State.lua:909", iwd2ee::GetFeatMaxPips(nFeatNumber, &nIwd2eeMax))) {
+        return nIwd2eeMax;
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 29126
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -34638,6 +34682,13 @@ INT CGameSprite::GetMaxFeatValue(UINT nFeatNumber)
 // 0x763150
 BOOL CGameSprite::sub_763150(UINT nFeatNumber)
 {
+#ifdef IWD2R_IWD2EE
+    // The exe reads IWD2EE's feats from 96 on behind m_feats' three dwords.
+    if (nFeatNumber >= 8 * sizeof(m_baseStats.m_feats)
+        && IWD2EE_SEAM_TEST(0x763156, "IEex_Core_State.lua:1030", nFeatNumber < iwd2ee::g_nFeats)) {
+        return GetFeatValue(nFeatNumber) != 0 && sub_763200(nFeatNumber, 0);
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 29278
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -34665,6 +34716,12 @@ BOOL CGameSprite::sub_763150(UINT nFeatNumber)
 // 0x763200
 BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
 {
+#ifdef IWD2R_IWD2EE
+    BOOL bIwd2eeMeets;
+    if (IWD2EE_SEAM_TEST(0x763200, "IEex_Core_State.lua:938", iwd2ee::MeetsFeatRequirements(this, nFeatNumber, a2, &bIwd2eeMeets))) {
+        return bIwd2eeMeets;
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 29333
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -34920,6 +34977,12 @@ BOOL CGameSprite::sub_763200(UINT nFeatNumber, INT a2)
 // 0x763A40
 BOOL CGameSprite::sub_763A40(UINT nFeatNumber, INT a2)
 {
+#ifdef IWD2R_IWD2EE
+    BOOL bIwd2eeIncrementable;
+    if (IWD2EE_SEAM_TEST(0x763A40, "IEex_Core_State.lua:970", iwd2ee::FeatIncrementable(this, nFeatNumber, a2, &bIwd2eeIncrementable))) {
+        return bIwd2eeIncrementable;
+    }
+#endif
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 29873
     UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
@@ -35904,6 +35967,23 @@ void CGameSprite::DisplayFeats(CUIControlTextDisplay* pText)
             // __LINE__: 29233
             UTIL_ASSERT(nFeatNumber < CGAMESPRITE_FEAT_NUMFEATS);
 
+#ifdef IWD2R_IWD2EE
+            // The jump lies behind the test of the feat's bit, which a feat
+            // with a rank has.
+            if (IWD2EE_SEAM_TEST(0x765D24, "IEex_Core_State.lua:1002", iwd2ee::FeatStringHasCount(nFeatNumber))) {
+                CBaldurEngine::UpdateText(pText,
+                    "%s: %d",
+                    (LPCSTR)CBaldurEngine::FetchString(ruleTables.GetFeatName(nFeatNumber)),
+                    nFeatRank);
+                continue;
+            }
+            if (IWD2EE_SEAM_TEST(0x765D24, "IEex_Core_State.lua:1002", iwd2ee::RulesOn())) {
+                CBaldurEngine::UpdateText(pText,
+                    "%s",
+                    (LPCSTR)CBaldurEngine::FetchString(ruleTables.GetFeatName(nFeatNumber)));
+                continue;
+            }
+#endif
             if ((m_baseStats.m_feats[nFeatNumber >> 5] & (1 << (nFeatNumber & 0x1F))) != 0) {
                 switch (nFeatNumber) {
                 case CGAMESPRITE_FEAT_ARMOR_PROF:
