@@ -6,6 +6,9 @@
 #include "C2DArray.h"
 #include "CAIObjectType.h"
 #include "CBaldurEngine.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 #include "CGameSpriteSpells.h"
 #include "CKeyInfo.h"
 #include "CUIControlButton.h"
@@ -203,6 +206,10 @@ public:
     /* 0646 */ INT m_nExtraFeats;
     /* 064A */ SHORT m_nTopFeat;
     /* 064C */ INT m_nLevelUpFeats;
+#ifdef IWD2R_IWD2EE
+    // IEex's longer copy of m_storedFeats, which the .cpp uses instead.
+    static INT s_iwd2eeStoredFeats[::iwd2ee::MAX_FEATS];
+#endif
     /* 0650 */ INT m_storedFeats[75];
     /* 077C */ DWORD field_77C;
     /* 0780 */ int field_780;

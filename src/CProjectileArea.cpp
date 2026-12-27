@@ -15,6 +15,9 @@
 #include "IcewindMisc.h"
 
 #include <math.h>
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 
 // 0x56EDD0
 CProjectileArea::CProjectileArea(WORD nRadius)
@@ -401,6 +404,9 @@ void CProjectileArea::CreateSecondary(LONG nTargetId)
             static_cast<CGameSprite*>(pTarget)->m_posOld = pTarget->GetPos();
         }
 
+#ifdef IWD2R_IWD2EE
+        IWD2EE_SEAM(0x5702E6, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x5702EB, nullptr, this));
+#endif
         CProjectile* pProjectile = CProjectile::DecodeProjectile(m_nSecondaryType + 1, NULL, 0);
         pProjectile->m_sourceRes = m_sourceRes;
         pProjectile->m_nSpellLevel = m_nSpellLevel;
@@ -607,6 +613,9 @@ void CProjectileArea84F3AC::CreateSecondary(LONG nTargetId)
 
     static_cast<CGameSprite*>(pTarget)->m_posOld = pTarget->GetPos();
 
+#ifdef IWD2R_IWD2EE
+    IWD2EE_SEAM(0x571808, "IEex_Projectile_State.lua:67", iwd2ee::ProjectileCaller(0x57180D, pSource, this));
+#endif
     CProjectile* pProjectile = CProjectile::DecodeProjectile(m_nSecondaryType + 1, NULL, 0);
     pProjectile->m_sourceRes = m_sourceRes;
     pProjectile->m_nSpellLevel = m_nSpellLevel;

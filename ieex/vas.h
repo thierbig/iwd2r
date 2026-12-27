@@ -72,7 +72,7 @@ struct Region {
     std::uint32_t size = 0;
     RegionKind kind = RegionKind::Heap;
     std::string name;
-    std::vector<std::uint8_t> bytes; // Heap / Code / Native / Data backing
+    std::vector<std::uint8_t> bytes; // Heap / Code / Native / Data backing; Object that is gone: what it was
     void* host = nullptr; // Object: the live object
     const ClassInfo* cls = nullptr; // Object: its layout (nullptr = flat)
     std::uint32_t count = 1; // Object: elements (a heap array)
@@ -86,6 +86,8 @@ struct Region {
     const void* vptr = nullptr; // Object, dynamic: what `cls` was read from
     bool pinned = false; // never stale (this space owns the host object)
     bool keep = false; // its address is not given to another view (Vas::keep)
+    bool gone = false; // Object: freed since (Vas::object_gone)
+    Addr links[2] = { 0, 0 }; // a node that is gone: its next and previous
     std::function<void()> dispose; // frees an adopted host object
     std::uint64_t stamp[2] = { 0, 0 };
 };
@@ -124,6 +126,11 @@ public:
     // The view at `base` keeps its address when the space runs out, for an
     // address the Lua holds on to between entries. It still goes stale.
     void keep(Addr base);
+
+    // The engine is about to free an object, or to take a node out of a list,
+    // that the Lua may have in hand: the object reads zero from now on, the
+    // node's links stay, so that a loop goes on from it.
+    void object_gone(const void* host);
 
     Addr alloc(std::uint32_t size, RegionKind kind, const std::string& name);
     bool free(Addr a);

@@ -97,6 +97,20 @@ IEex writes a jump into the exe at an address; iwd2r calls the same handler (`ie
 | `0x733137` | `:329` | `CGameSprite::AddEffect`, both ways | opcode 502 and the rules every new effect goes through |
 | `0x55F787`, `0x55FE99` | `:406`, `:475` | the summon effects | the summoning limit |
 
+The action hook, the projectile hooks and the feats (P4):
+
+| Exe address | Lua site | In iwd2r | What it is for |
+|---|---|---|---|
+| `0x733FE0` | `IEex_Action_Patch.lua:5` | `CGameSprite::SetCurrAction`, start | the rules every new action goes through; they may change it |
+| `0x51EAF0`, `0x528E5E` | `IEex_Projectile_Patch.lua:5`, `:39` | `CProjectile::DecodeProjectile`, start and end | another projectile type; the finished projectile's speed, size, delay |
+| `0x46146D`, `0x46210C`, `0x73A073`, `0x73A934`, `0x73A968`, `0x7424B3`, `0x74439F`, `0x746F61`, `0x747B0D`, `0x52D6CD`, `0x530AC3`, `0x56A7AC`, `0x5702E6`, `0x571808` | `IEex_Projectile_State.lua:67` | the calls of `DecodeProjectile`: `ForceSpell`, `ForceSpellPoint`, `Swing` (three), `Spell`, `SpellPoint`, `UseItem`, `UseItemPoint`, `CProjectileExploding::AreaEffect`, the constructor of `CProjectile84E030`, `IcewindCGameEffectProjectile`, `CreateSecondary` (two) | who asked: IEex tells them apart by the return address |
+| `0x51EAA4`, `0x51EAE0`, `0x52D745`, `0x530086`, `0x530EEE`, `0x533F9E`, `0x581025` | `IEex_Projectile_Patch.lua:85` | `CProjectile::AddEffect`, `AddEffect2`, and the copies in `AreaEffect`, `CProjectile84DE94::Fire`, `CProjectile84E030::Fire`, `CProjectileFollowUp::Fire`, `CProjectile851554::OnArrival` | every effect a projectile is given |
+| `0x762890`, `0x762E20`, `0x7630A0`, `0x763200`, `0x763A40`, `0x765D24` | `IEex_Core_State.lua:839` to `:1002` | `CGameSprite::SetFeatValue`, `GetFeatValue`, `GetMaxFeatValue`, `sub_763200` (requirements), `sub_763A40` (one more allowed), `DisplayFeats` | IWD2EE's own feats, numbered from 75 |
+| `0x763156` | `IEex_Core_State.lua:1030` | `CGameSprite::sub_763150` | the engine keeps 96 bits of feats; a higher number has only its count |
+| `0x71E4D2` | `IEex_Core_Patch.lua:533` | `CGameSprite::sub_71E240` | the feats' own spells after a level is taken |
+
+`CGameSprite.h`'s number of feats is a variable in this build (`g_nFeats`, 75 until the Lua has read `FEATS.2DA`), so the engine's own loops and the two feat screens go over IWD2EE's as well. The copy at `0x5343C3` (`0x534140`) has no hook in IEex, so it has none here.
+
 Not needed: `0x59A0F0` (only keeps an argument for `0x59A4FE`), `0x724637`, `0x724686`, `0x70C8E6` (inside or behind `ResetQuickSlots`), `0x444C31` (our function has the check), `0x72E1F9` and `0x733179` (the handler is empty).
 
 One more block has no address: `CGameEffect::CheckSave`. IWD2EE keeps flags of its own in `m_savingThrow`, so most of its effects reach the saving throw without a save type. There the exe compares a dword of which it wrote one byte. Our default build takes the other three as zero, which turns the effect away on a roll of 20; with an IWD2EE install they are taken as set, and the roll no longer matters.
@@ -120,7 +134,15 @@ IWD2EE's installer writes one small Lua file per choice into the install. iwd2r 
 python3 -I tools/iwd2ee_rules.py [--opcodes all] [FUNCTION...]
 ```
 
-Still off, and why: the functions that need IEex's projectile hooks (`IEex_Projectile_Patch.lua`: `0x51EAF0`, `0x528E5E`, the eight calls of `CPtrList::AddTail`), its action hook (`IEex_Action_State.lua`), or a scene the tool cannot set up yet (a cast in progress, a real summon, a bard).
+Still off, and why:
+
+- MESNEAKA and MEGRAPP2: IWD2EE's own Lua stops with an error.
+- MEERUPT3, MEBARRAM, MEBARRAA, MERESCOD, MEPICKPO and B3STSPAM: nothing in IWD2EE uses them.
+- IEex_DuelHide: only acts during a duel, which IWD2EE's MEGLOBEF never starts.
+- The rules every projectile of a creature goes through that have no case yet: MEATKSAV, MEBOULSH, MEMODDTP, METIMESL and those named USWI252, USWI706, USWI858, USES025, USDLVMOD.
+- MEFORCND, MEGENTOE, MEGENTOK, MEQUABIL, METELGWK: no case yet.
+
+IWD2EE's Lua sometimes goes on reading an effect or a creature that the engine has freed during the same call. In the original that memory is still as it was, so the view keeps what the object held until the call ends (`view-last` in the log).
 
 ## Testing with real IWD2EE saves
 
