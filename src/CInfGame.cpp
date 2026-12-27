@@ -12544,7 +12544,7 @@ void CSpellResRefList::Load(const C2DArray& Table, const INT& nResRefColumn)
     // FIXME: Uses unsigned compare.
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
     // __LINE__: 23356
-    UTIL_ASSERT(nResRefColumn < Table.GetWidth());
+    UTIL_ASSERT(static_cast<UINT>(nResRefColumn) < static_cast<UINT>(Table.GetWidth()));
 
     if (m_pList != NULL) {
         delete[] m_pList;
