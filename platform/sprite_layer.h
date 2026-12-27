@@ -20,6 +20,7 @@
 
 #include "compat/win_types.h"
 #include "platform/creature_pack.h"
+#include "platform/glow.h"
 #include "platform/map_layer.h"
 #include "platform/text_overlay.h"
 
@@ -55,6 +56,14 @@ public:
     // before and after are as for Add.
     void AddLine(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
         const std::vector<uint8_t>& cover, uint32_t colour);
+    // Cells that are blended by their brightness: the pictures (Factor() times
+    // the game's size, placed in rect) over what is there. The rest is as for
+    // AddPainted.
+    void AddGlow(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
+        const std::vector<uint8_t>& visible, const std::vector<glow::Picture>& pictures);
+    // Any other soft drawing (sparks, blood, a glow half in the fog): what it
+    // added to each pixel, as a smooth curve from pixel to pixel.
+    void AddChange(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
     // The see-through fill of a polygon (a door under the pointer): what was
     // there keeps its finer pixels, each filled as CVidPoly fills one.
     void AddTint(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, uint32_t colour);
@@ -88,6 +97,8 @@ private:
     // Whether finer pixels are behind frame pixel p, which holds was: an
     // earlier creature's, left where they are, or the map's, put there.
     bool Behind(size_t p, uint32_t was);
+    // Pixel p's finer pixels are of this frame and stand for colour.
+    void Stamp(size_t p, uint32_t colour);
 
     const map_layer::Layer* m_map = nullptr;
     int m_factor;

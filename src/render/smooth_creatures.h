@@ -36,6 +36,7 @@ private:
     int m_width = 0;
     int m_height = 0;
     bool Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* after);
+    bool PaintGlow(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
     void Write(const std::vector<uint32_t>& pixels);
 
     std::vector<DWORD> m_before;
@@ -43,6 +44,10 @@ private:
     // else it is smoothed from its own pixels.
     std::vector<platform::creature_pack::Cell> m_cells;
     bool m_noted = false;
+    // An effect: blended with the ground by brightness, or not in the pack and
+    // see-through; or no cell at all but dots.
+    bool m_glow = false;
+    bool m_soft = false;
     // The FX rectangle's corner on the back buffer, and its size.
     int m_left = 0;
     int m_top = 0;

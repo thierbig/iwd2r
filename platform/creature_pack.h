@@ -104,6 +104,10 @@ enum class Blend {
     Plain, // the palette's colours
     ClearShadow, // the same, and index 1 darkens the ground to half
     Translucent, // colour * (256 - trans) + ground * trans, over 256
+    // By the colour's brightness, which only platform/glow draws: Fine and
+    // Coarse take neither.
+    Glow, // CVidCell::sub_7D1190: the brighter, the less of the ground is left
+    Brightest, // the brighter of colour and ground, channel by channel
 };
 
 // One cell the engine drew: its frame both ways, its centre in the FX
@@ -122,6 +126,8 @@ struct Cell {
     uint32_t key = 0; // the FX surface's transparent colour
     Blend blend = Blend::Plain;
     int trans = 0;
+    uint64_t image = 0; // different for every image of the pack
+    bool skipDark = false; // Brightest leaves out colours below 16
 };
 
 // What a creature does to a finer pixel: ground * keep / 256 + add. Channels

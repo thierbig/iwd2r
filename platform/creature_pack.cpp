@@ -515,7 +515,11 @@ RECT Reach(const std::vector<Cell>& cells)
         const auto down = [scale](int v) { return v >= 0 ? v / scale : -((-v + scale - 1) / scale); };
         const int l = c.x * scale - c.frame.centerX;
         const int t = c.y * scale - c.frame.centerY;
-        const RECT one = { down(l), down(t), down(l + c.frame.width + scale - 1), down(t + c.frame.height + scale - 1) };
+        RECT one = { down(l), down(t), down(l + c.frame.width + scale - 1), down(t + c.frame.height + scale - 1) };
+        if (c.pixels == nullptr) {
+            // The game's own frame, with a soft edge around it.
+            one = { c.x - c.frame.centerX1 - 1, c.y - c.frame.centerY1 - 1, c.x - c.frame.centerX1 + c.frame.width1 + 1, c.y - c.frame.centerY1 + c.frame.height1 + 1 };
+        }
         r = !any ? one : RECT { std::min(r.left, one.left), std::min(r.top, one.top), std::max(r.right, one.right), std::max(r.bottom, one.bottom) };
         any = true;
     }
