@@ -1540,6 +1540,8 @@ class World:
                 self.fill(f'{tag}.out1.{o:#x}', t, raw[1] + at[o], '&')
         for key, t, at, how in outs:
             self.fill(key, t, at, how)
+        if name == 'CUtil::SplitString' and sh.set.get(tag + '.rest'):     # the text that did not fit: the second string out
+            self.fill(tag + '.rest', 'CString', raw[4] + 4, '&')
         if cell is not None:
             self.fill(tag + '.ret', ret, cell, '&')
             return cell
