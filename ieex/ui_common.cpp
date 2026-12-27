@@ -32,6 +32,7 @@ void ReadUiOptions(STRREF strQuickloot)
     g_chooseLevels = on("Choose Levels");
     g_quickDialog = on("Quick Dialog");
     SetChooseLevels(g_chooseLevels);
+    SetTintScrolls(on("Learnable Scrolls"));
     SetQuickloot(on("Quickloot"), strQuickloot);
 }
 

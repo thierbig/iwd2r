@@ -16,6 +16,7 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "CVidPalette.h"
+#include "Iwd2eeUi.h"
 
 #define GROUND_SLOTS 5
 
@@ -6358,6 +6359,9 @@ BOOL CUIControlButtonInventorySlot::Render(BOOL bForce)
                                 CVidCell vcTint(CResRef("STORTINT"), m_pPanel->m_pManager->m_bDoubleSize);
                                 vcTint.Render(0, x, y, rClip, NULL, 0, 2, 0xC0);
                             }
+#ifdef IWD2R_IWD2EE
+                            IWD2EE_SEAM(0x62E560, "IEex_Gui_Patch.lua:1164", if (nUsable == 1) iwd2ee::TintLearnableScroll(pSprite, pItem, x, y, rClip, m_pPanel->m_pManager->m_bDoubleSize));
+#endif
 
                             pGame->GetObjectArray()->ReleaseShare(nCharacterId,
                                 CGameObjectArray::THREAD_1,

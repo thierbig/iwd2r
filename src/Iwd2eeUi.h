@@ -10,6 +10,7 @@
 
 class CDerivedStats;
 class CGameSprite;
+class CItem;
 class CScreenWorld;
 class CUIPanel;
 
@@ -56,6 +57,12 @@ INT LevelsTaken(INT nAvailable);
 // `stats` holds oldStats with every available level in nClass: gives back
 // the levels that were not chosen.
 void TakeChosenLevels(BYTE nClass, const CDerivedStats& oldStats, CDerivedStats& stats);
+
+// Scrolls the character can still write into the spellbook are tinted green.
+
+void SetTintScrolls(bool enabled);
+// After the item is drawn at x, y, for an item the character can use.
+void TintLearnableScroll(CGameSprite* pSprite, CItem* pItem, INT x, INT y, const CRect& rClip, BOOL bDoubleSize);
 
 } // namespace iwd2ee
 

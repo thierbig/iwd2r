@@ -172,6 +172,10 @@ IWD2EE's other level-up features (spells learned by wizards, spells replaced by 
 
 `Quick Dialog` (default on). The original ignores a choice made less than 0.6 seconds after the last one, by mouse and by number key. With this it counts at once, and the space bar presses Continue and End Dialogue like Enter does. As in IWD2EE; beyond it, the second of two quick clicks on a reply is a click as well.
 
+### Scrolls the wizard can learn
+
+`Learnable Scrolls` (default on). A scroll whose spell the shown character can still write into the spellbook is tinted green, in the inventory, the stores, the container panel and the quickloot strip, with IWD2EE's own overlay (`B3TINTG`). The rules are IWD2EE's: the character has a wizard level and can use the scroll, the spell is not known yet, the character's Intelligence is enough for the spell's level, the school is not forbidden, and fewer than 24 spells of that level are known. Whether the wizard's level already allows casting the spell does not count.
+
 ## Testing with real IWD2EE saves
 
 `tools/iwd2ee_saves.py` loads every save of an IWD2EE install in the ON build, headless, saves it again and compares the effect lists; its docstring explains the run and the table. A save passes the IWD2EE-record check only when every original 500/501/502 record comes back unchanged (or expired); an original creature that carries one and is missing from the re-save fails it. It never writes the install: each save runs on a private data view under `~/.cache/iwd2r-iwd2ee-scratch`.

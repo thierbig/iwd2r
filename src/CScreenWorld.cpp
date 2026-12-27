@@ -6411,6 +6411,9 @@ BOOL CUIControlButtonWorldContainerSlot::Render(BOOL bForce)
                             CVidCell cTint(cStateOverlay, bDoubleSize);
                             cTint.Render(0, pos.x, pos.y, rClip, NULL, 0, 2, 0xC0);
                         }
+#ifdef IWD2R_IWD2EE
+                        IWD2EE_SEAM(0x696623, "IEex_Gui_Patch.lua:1199", if (nUsable == 1) iwd2ee::TintLearnableScroll(pLooter, pItem, pos.x, pos.y, rClip, bDoubleSize));
+#endif
 
                         pGame->GetObjectArray()->ReleaseShare(nLooterId,
                             CGameObjectArray::THREAD_ASYNCH,

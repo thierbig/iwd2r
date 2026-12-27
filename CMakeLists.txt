@@ -152,7 +152,8 @@ if(IWD2R_IWD2EE)
         "${PROJECT_SOURCE_DIR}/ieex/engine_rules.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_common.cpp"
         "${PROJECT_SOURCE_DIR}/ieex/ui_levelup.cpp"
-        "${PROJECT_SOURCE_DIR}/ieex/ui_quickloot.cpp")
+        "${PROJECT_SOURCE_DIR}/ieex/ui_quickloot.cpp"
+        "${PROJECT_SOURCE_DIR}/ieex/ui_scrolls.cpp")
     target_link_libraries(iwd2r_engine PRIVATE iwd2r_luajit)
     target_link_libraries(iwd2r PRIVATE iwd2r_ieex)
     target_link_libraries(iwd2r_tests PRIVATE iwd2r_ieex)

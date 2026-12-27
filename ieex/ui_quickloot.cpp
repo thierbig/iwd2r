@@ -468,6 +468,9 @@ namespace {
                     const INT nUsable = pGame->CheckItemUsable(pLooter, pItem);
                     state = nUsable == 2 ? "STORTIN4" : nUsable == 0 ? "STORTINT"
                                                                      : NULL;
+                    if (nUsable == 1) {
+                        TintLearnableScroll(pLooter, pItem, pos.x, pos.y, rClip, bDoubleSize);
+                    }
                     Unshare(looter);
                 }
             }
