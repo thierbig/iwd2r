@@ -1121,6 +1121,10 @@ def flag(bit):
     return lambda v: v & bit == bit
 
 
+# Time stands still for everyone, or is slow.
+SLOWED = 'IEex_SetGlobalEffectFlags(2, IEex_GetGameTick() + 400)'
+
+
 def do(n, action):
     return "IEex_Eval('%s', %d)" % (action, n)
 
@@ -1287,9 +1291,14 @@ ACTIONS = [
                            a == c['m_pos.x']}),
     dict(fn='METSTOPA', what='nobody else acts while time stands still',
          on=1, source=5,
-         before=['IEex_SetGlobalEffectFlags(2, 4)'],
-         settle=4, call=do(1, 'MoveToPoint([300.400])'), wait=8, rest=160,
-         expect={'m_pos.x': 0, 'm_pos.y': 0}),
+         before=[SLOWED], settle=4, call=do(1, 'MoveToPoint([300.400])'),
+         wait=8, expect={'m_pos.x': 0, 'm_pos.y': 0,
+                         'm_curAction.m_actionID': '=0'},
+         # (Who talks may act: the world screen's window 7. Its buttons are 1.)
+         lua=[('tostring(IEex_IsDialogWindowOpen())', 'false'),
+              ('tostring(IEex_IsPanelActive(IEex_GetPanelFromEngine('
+               'IEex_GetEngineWorld(), 1)))', 'true')],
+         after=['IEex_SetGlobalEffectFlags(2, 0)'], rest=160),
     dict(fn='MESPLOPP', what='casting leaves an opening', on=5, source=5,
          call=cast(5, 'SPWI112', 1), wait=30, rest=190,
          lua=[('ex_attopp_casting[%s] ~= nil' % who(5), 'true')],

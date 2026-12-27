@@ -375,6 +375,11 @@ namespace {
             auto* pItem = Object<CItem>(r, ecx, "CItem::Release");
             return pItem == nullptr ? 0 : static_cast<Addr>(pItem->Release());
         });
+        rt.bind_call(0x4D4000, "CUIManager::GetPanel", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
+            auto* pManager = Object<CUIManager>(r, ecx, "CUIManager::GetPanel");
+            CUIPanel* pPanel = pManager == nullptr ? nullptr : pManager->GetPanel(Arg(a, 0));
+            return pPanel == nullptr ? 0 : r.vas().view_of(pPanel);
+        });
         rt.bind_call(0x4E9610, "CItem::GetAbility", [](Runtime& r, const Args& a, Addr ecx) -> Addr {
             auto* pItem = Object<CItem>(r, ecx, "CItem::GetAbility");
             ITEM_ABILITY* pAbility = pItem == nullptr ? nullptr : pItem->GetAbility(static_cast<INT>(Arg(a, 0)));
