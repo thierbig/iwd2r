@@ -40,8 +40,8 @@ Stubbed (identical names both sides):
     arg_masks [None,None,0xFF,None,None] (flags low byte; the &ppObj
     slot is the literal 0 on both sides).
   CUtil::UtilAssert 0x780c00 / ours map ?UtilAssert@CUtil@@SAXHPBD00@Z
-    -- noreturn, all four stack args masked (exe line 0x1ed + exe
-    strings vs ours line 0x1c8 + ours strings; the name+count is the
+    -- noreturn, all four stack args masked (exe line 0x1b3 + exe
+    strings vs ours line 0x15b + ours strings; the name+count is the
     compared surface, per c487d10 finding 3).
   CGameObject84F14C::scalar deleting dtor -- planted vtable slot 0
     (STUB_PAGE+0x1A0), thiscall pop 4, flag arg 1 unmasked; same

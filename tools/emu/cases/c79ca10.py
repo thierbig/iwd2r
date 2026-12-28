@@ -92,7 +92,9 @@ CASE = {
 #   flipy-top-clamp    Blt, fx=4, rSrc.top=20, pt stays (0,0)
 #   flipy-mixed-xshift Blt, fx=4, pt=(7,18)
 #   flipx-right-mirror Blt, fx=2, pt.x=44, rSrc.right=200
-#   flipx-left-shift   Blt, fx=2, pt.x=7
+#   flipx-left-shift   Blt, fx=2, left clamp->10, pt stays (0,0)
+#                      (FLIPX arm clamps left WITHOUT a pt.x shift; only
+#                      the plain arm shifts, cf. flipx-right-mirror)
 #   flipxy-both        Blt, fx=6, pt=(44,28)
 #   plain-both-shifts  BltFast(x=20, y=25)
 #   plain-bottom-clamp BltFast(0,0), rSrc.bottom=120 store only
