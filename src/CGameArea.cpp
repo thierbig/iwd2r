@@ -6054,6 +6054,10 @@ void CGameArea::RemoveObject(POSITION posVertList, BYTE listType, LONG id)
 // that entry (its assertion 8263) once the object is deleted.
 void CGameArea::WithdrawObject(LONG id)
 {
+    if (m_lVertSortAdd.IsEmpty() && m_lVertSortBackAdd.IsEmpty() && m_lVertSortFlightAdd.IsEmpty()) {
+        return;
+    }
+
     EnterCriticalSection(&(g_pBaldurChitin->m_pEngineWorld->field_106));
     CTypedPtrList<CPtrList, int*>* pLists[] = { &m_lVertSortAdd, &m_lVertSortBackAdd, &m_lVertSortFlightAdd };
     for (CTypedPtrList<CPtrList, int*>* pList : pLists) {
