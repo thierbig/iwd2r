@@ -2898,6 +2898,45 @@ TEST_CASE("animation: a two-handed weapon takes the two-handed stance and READY 
     CHECK(pAnimation->m_currentBamSequence == 3);
 }
 
+// A script's SelectWeaponAbility takes a two-handed weapon or a bow of another
+// set and leaves the shield on: the original stops there (0x6C8390, 0x6C7D50).
+TEST_CASE("animation: a two-handed weapon or a bow with a shield on takes the shield out of sight", "[ai][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    CGameAnimation animation;
+    BYTE colors[7] = {};
+    animation.SetAnimationType(0x6100, colors, 0);
+    auto* pAnimation = dynamic_cast<CGameAnimationTypeCharacter*>(animation.m_animation);
+    REQUIRE(pAnimation != NULL);
+    const WORD melee[6] = { 100, 0, 0, 0, 0, 0 };
+    const WORD bow[6] = { 0, 0, 0, 100, 0, 0 };
+    const WORD crossbow[6] = { 0, 0, 0, 0, 100, 0 };
+    const struct {
+        const char* resRef;
+        const WORD* probability;
+        BYTE code;
+    } weapons[] = { { "S2", melee, 5 }, { "BW", bow, 1 }, { "CB", crossbow, 2 } };
+
+    for (const auto& weapon : weapons) {
+        CAPTURE(weapon.resRef);
+        pAnimation->EquipWeapon(CString(""), colors, 0, melee);
+        pAnimation->EquipShield(CString("D3"), colors);
+        REQUIRE(pAnimation->m_currentVidCellShield != NULL);
+        pAnimation->EquipWeapon(CString(weapon.resRef), colors, 0x2, weapon.probability);
+        CHECK(pAnimation->m_weaponCode == weapon.code);
+        CHECK(pAnimation->m_currentVidCellShield == NULL);
+
+        // The shield of the hand set in use, put on again (a saved game).
+        pAnimation->EquipShield(CString("D3"), colors);
+        CHECK(pAnimation->m_currentVidCellShield == NULL);
+    }
+}
+
 TEST_CASE("animation: HEAD_TURN picks BAM group 2 or 7 or 8 with one draw (0x6CDA00)", "[ai][data]")
 {
     if (DataDir() == nullptr) {
