@@ -6473,7 +6473,6 @@ void CInfGame::StepAnimation(BYTE direction)
                     for (SHORT nSequence = 0; nSequence <= 15; nSequence++) {
                         if (nSequence != 8) {
                             pSprite->GetAnimation()->SetSequence(nSequence);
-                            pSprite->SetSequence(nSequence);
 
                             for (SHORT nDirection = 0; nDirection <= 15; nDirection++) {
                                 pSprite->GetAnimation()->ChangeDirection(nDirection);
@@ -6498,7 +6497,6 @@ void CInfGame::StepAnimation(BYTE direction)
                     for (SHORT nSequence = 0; nSequence <= 15; nSequence++) {
                         if (nSequence == 8) {
                             pSprite->GetAnimation()->SetSequence(nSequence);
-                            pSprite->SetSequence(nSequence);
 
                             for (SHORT nDirection = 0; nDirection <= 15; nDirection++) {
                                 pSprite->GetAnimation()->ChangeDirection(nDirection);
