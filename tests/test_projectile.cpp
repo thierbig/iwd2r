@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "CBaldurChitin.h"
+#include "CGameAnimationType.h"
 #include "CGameArea.h"
 #include "CGameEffect.h"
 #include "CGameSprite.h"
@@ -674,6 +675,26 @@ TEST_CASE("projectile: the cone builds its animation and its defaults", "[projec
     CHECK(pCone->field_1DE == TRUE);
     CHECK(pCone->m_sPuff == "SPMAGMIS");
     delete pCone;
+}
+
+TEST_CASE("projectile: a creature without an ellipse launches from where it stands", "[projectile][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    CRect& rEllipse = pSprite->GetAnimation()->m_animation->m_rEllipse;
+    const CRect rWas = rEllipse;
+    const SHORT nWas = pSprite->m_nDirection;
+    rEllipse = CRect(0, 0, 0, 0);
+    const CPoint at = pSprite->GetPos();
+    for (SHORT n = 0; n < 16; n++) {
+        pSprite->m_nDirection = n;
+        CPoint pt;
+        CProjectile::GetSourcePosition(pSprite->GetId(), pt, TRUE);
+        CHECK(pt.x == at.x);
+        // Facing west or east the source lies one row lower.
+        CHECK(pt.y == at.y + (n == 4 || n == 5 || n == 12 || n == 13 ? 1 : 0));
+    }
+    rEllipse = rWas;
+    pSprite->m_nDirection = nWas;
 }
 
 TEST_CASE("projectile: the cone's Fire lays out its corners and puff points", "[projectile][data]")

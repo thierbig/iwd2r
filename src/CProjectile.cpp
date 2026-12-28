@@ -3208,6 +3208,12 @@ SHORT CProjectile::GetLaunchOffset(CGameSprite* pSprite)
     const CRect& rEllipse = pSprite->GetAnimation()->GetEllipseRect();
     SHORT a = static_cast<SHORT>(static_cast<SHORT>(rEllipse.right) * static_cast<SHORT>(rEllipse.right));
     SHORT b = static_cast<SHORT>(static_cast<SHORT>(rEllipse.bottom) * static_cast<SHORT>(rEllipse.bottom));
+
+    // DEVIATION: Without an ellipse the original divides by zero (0x52A864).
+    if (a + b == 0) {
+        return 0;
+    }
+
     LONG nProduct = (a * b) / (b + a);
     return static_cast<SHORT>(static_cast<LONG>(sqrt(static_cast<double>(nProduct))));
 }
