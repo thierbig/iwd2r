@@ -411,10 +411,26 @@ class Machine:
         # faults loudly rather than degrading to the pointer token.
         masks = spec.get('arg_masks')
         derefs = spec.get('arg_cstr')
-        if not masks and not derefs:
+        dwords = spec.get('arg_dwords')
+        if not masks and not derefs and not dwords:
             return [self._norm(a) for a in raw]
         out = []
         for i, a in enumerate(raw):
+            if dwords and i in dwords:
+                # A pointer argument whose POINTEE matters (c4ec390: the
+                # CVariable& of CNamedCreatureVariableHash::AddKey): record
+                # the dwords at [arg+off] for each off of dwords[i], after
+                # the pointer's own token (or its 'arg_cstr' text).  A
+                # stack temp's address is 'STACK*' on both sides; its
+                # fields are the claim.
+                tok = self._cstr_at(a) if (
+                    derefs and i < len(derefs) and derefs[i]) else self._norm(
+                    a & (masks[i] if masks and i < len(masks)
+                         and masks[i] is not None else 0xFFFFFFFF))
+                out.append(tok + '->' + ','.join(
+                    '%08x' % struct.unpack('<I', self.uc.mem_read(a + off, 4))[0]
+                    for off in dwords[i]))
+                continue
             if derefs and i < len(derefs) and derefs[i]:
                 out.append(self._cstr_at(a))
                 continue
@@ -520,6 +536,22 @@ class Machine:
             dst, val, n = stack_args[0], stack_args[1], stack_args[2]
             if n:
                 data = bytes([val & 0xFF]) * n
+                uc.mem_write(dst, data)
+                self._rec_write_bytes(dst, data)
+            retval = dst
+        elif action == 'strncpy':
+            # strncpy(dst, src, n): copy src up to its NUL (capped at n) and
+            # NUL-pad the rest of n -- what the real CRT does.  'copy' would
+            # drag n bytes of the image past a short literal (c4ec390: ours'
+            # CVariable ctor strncpy(m_name, "", 0x20) sits right beside a
+            # pointer table in .rdata).  Ours' ucrt strncpy is an import
+            # (IAT stub); the exe's statically linked _strncpy 0x7E83A0 is
+            # real code and needs no stub.
+            dst, src, n = stack_args[0], stack_args[1], stack_args[2]
+            if n:
+                chunk = bytes(uc.mem_read(src, n))
+                data = chunk.split(b'\0', 1)[0]
+                data = data.ljust(n, b'\0')
                 uc.mem_write(dst, data)
                 self._rec_write_bytes(dst, data)
             retval = dst

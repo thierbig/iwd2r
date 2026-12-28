@@ -764,6 +764,58 @@ class UnicornGatedTests(unittest.TestCase):
         m._apply_stub(m.stubs[machine.STUB_PAGE + 0x10])
         self.assertEqual(m.terminated, ('Assert', ['0x00000000']))
 
+    def test_stub_arg_dwords(self):
+        """arg_dwords records what a pointer argument POINTS AT -- the dwords
+        at [arg+off] -- after the pointer's own token or its arg_cstr text:
+        the CVariable& of CNamedCreatureVariableHash::AddKey is a stack
+        temp whose address says nothing, its name and value do (c4ec390).
+        The pointee is recorded, so a differing one is a call DIFF."""
+        import struct
+        import machine
+        from unicorn.x86_const import UC_X86_REG_ESP
+        if not self.ORIG.exists():
+            self.skipTest('original exe not present')
+        m = machine.Machine('orig', machine.PeImage(self.ORIG), machine.STUB_PAGE,
+                            'thiscall', machine.BLK_LO, 0x40, [])
+        node = machine.ESP0 - 0x100            # scratch below the entry frame
+        m.uc.mem_write(node, struct.pack('<40sI', b'JEFFK', 0x11223344))
+        esp = machine.ESP0 - 0x10
+        m.uc.mem_write(esp, struct.pack('<II', machine.RET_MAGIC, node))
+        m.uc.reg_write(UC_X86_REG_ESP, esp)
+        m.add_stub({'name': 'AddKey', 'kind': 'code', 'addr': machine.STUB_PAGE,
+                    'conv': 'thiscall', 'nargs': 1, 'pop': 4,
+                    'arg_cstr': [None, True], 'arg_dwords': {1: [0x28]},
+                    'default': {'ret': 1}})
+        m._apply_stub(m.stubs[machine.STUB_PAGE])
+        self.assertEqual(m.calls[-1][1],
+                         ['0x00000000', 'cstr:JEFFK->11223344'])
+
+    def test_stub_strncpy_action(self):
+        """action 'strncpy' copies the source up to its NUL and NUL-pads the
+        rest of n, like the CRT, and returns dst: 'copy' would drag all n
+        bytes of image past a short literal (c4ec390: ours' CVariable ctor
+        strncpy(m_name, "", 0x20) beside a pointer table)."""
+        import struct
+        import machine
+        from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
+        if not self.ORIG.exists():
+            self.skipTest('original exe not present')
+        m = machine.Machine('orig', machine.PeImage(self.ORIG), machine.STUB_PAGE,
+                            'cdecl', machine.BLK_LO, 0x40, [])
+        m.entry_esp = machine.ESP0            # start() sets it; needed for
+        buf = machine.ESP0 - 0x100            # scratch below the entry frame
+        src = machine.ESP0 - 0x80
+        m.uc.mem_write(src, b'ab\0\xff\xff')
+        m.add_stub({'name': 'strncpy', 'kind': 'code', 'addr': machine.STUB_PAGE,
+                    'conv': 'cdecl', 'nargs': 3, 'pop': 0, 'action': 'strncpy'})
+        esp = machine.ESP0 - 0x10
+        m.uc.mem_write(esp, struct.pack('<IIII', machine.RET_MAGIC, buf, src, 8))
+        m.uc.reg_write(UC_X86_REG_ESP, esp)
+        m.uc.mem_write(buf, b'\x11' * 8)
+        m._apply_stub(m.stubs[machine.STUB_PAGE])
+        self.assertEqual(bytes(m.uc.mem_read(buf, 8)), b'ab\0\0\0\0\0\0')
+        self.assertEqual(m.uc.reg_read(UC_X86_REG_EAX), buf)
+
     def test_stub_list_init_by_value_sentinel(self):
         """'list_init' builds the std::list a by-value callee returns: a
         sentinel node self-linked through its _Next/_Prev plus one linked
