@@ -2691,11 +2691,20 @@ def search(argv):
             shared = settle(table, inp, pe_o, addrs, ctx)
             for side, pe in (('orig', pe_o), ('ours', pe_u)):
                 m, w = assemble(table, side, inp, pe, addrs, ctx, shared)
+                cover = set()
+                if side == 'orig':      # which basic blocks of the original this one input reaches
+                    import unicorn
+                    m.uc.hook_add(unicorn.UC_HOOK_BLOCK,
+                                  lambda _u, a, _s, _d: cover.add(a), begin=va, end=va + table['size'])
                 m.start()
                 print(side, m.error, 'bad', hex(getattr(w, 'bad', 0)), 'fix', shared.fix if side == 'orig' else '')
                 for c in m.calls + [m.terminated]:
                     print('   ', c[:2] if c else '')
                 print('    globals', [(hex(a), n, hex(v)) for a, n, v in w.globals][:10])
+                if side == 'orig':
+                    blocks = leaders(str(run.DEFAULT_ORIG), va, table['size'])
+                    print('    blocks', len(blocks & cover), '/', len(blocks),
+                          'missed', ' '.join('%x' % x for x in sorted(blocks - cover)))
             continue
         seen, keep, tally, shown, plain, nameless = set(), [], {}, 0, [], set()
         fixed, dom = dict(set_of_args), eval(args.dom)
