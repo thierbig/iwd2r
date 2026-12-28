@@ -44,6 +44,14 @@ CGameObject84F0DC::CGameObject84F0DC(const CProjectileAreaExplosion& explosion1,
     m_explosion2 = explosion2;
     m_explosion3 = explosion3;
 
+    // DEVIATION: the explosion counts as a user of the points, like its pieces.
+    // The exe counts the pieces only (0x56E541), so when the first ones are over
+    // before the explosion is, the last of them deletes the points it goes on
+    // adding to.
+    if (m_explosion3.m_pPoints != NULL) {
+        m_explosion3.m_pPoints->m_nRefCount++;
+    }
+
     m_animation.SequenceSet(0);
     m_animation.FrameSet(0);
 
@@ -207,6 +215,11 @@ CGameObject84F0DC::~CGameObject84F0DC()
 
     if (m_pStates != NULL) {
         delete[] m_pStates;
+    }
+
+    // DEVIATION: see the constructor.
+    if (m_explosion3.m_pPoints != NULL && --m_explosion3.m_pPoints->m_nRefCount == 0) {
+        delete m_explosion3.m_pPoints;
     }
 }
 

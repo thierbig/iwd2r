@@ -1469,6 +1469,18 @@ TEST_CASE("visual projectiles: Fireball flies, bursts in a ring of flames and le
     CHECK(pExplosion->m_nArc1 > 1);
     CHECK(pExplosion->m_nArc2 > 1);
     CHECK(pExplosion->m_explosion3.m_pPoints == pPoints);
+    // A piece that is over before the explosion leaves it the points.
+    {
+        CHECK(pPoints->m_nRefCount == 1);
+        auto* pPiece = new CGameObject84F14C(pExplosion->m_explosion3, pArea,
+            CPoint(target.x << CGameSprite::EXACT_SCALE, target.y << CGameSprite::EXACT_SCALE), 0, CPoint(0, 0), 1, 0, CGameObject84F0DC::WALL_STOP);
+        const LONG pieceId = pPiece->GetId();
+        CHECK(pPoints->m_nRefCount == 2);
+        pPiece->AIUpdate();
+        REQUIRE(!Alive(pieceId));
+        CHECK(pPoints->m_nRefCount == 1);
+        ClearMessages();
+    }
     CHECK(memcmp(pExplosion->m_terrainTable, CGameObject::DEFAULT_VISIBLE_TERRAIN_TABLE, sizeof(pExplosion->m_terrainTable)) == 0);
     // The particles start at the centre.
     CHECK(pExplosion->m_pParticles[0].x == 0);
