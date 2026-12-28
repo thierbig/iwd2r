@@ -2,7 +2,7 @@
 address: 0x5EEBD0
 name: CUIControlButtonCharacterCustomizeMenu::CUIControlButtonCharacterCustomizeMenu
 kind: trace
-trace_source: emu c5eebd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:0f45a7bfde534176d8dbfba9cd37bf50246cea9d13d08ab3f2019c2c4c335ad7 at:9431fa1041bf sets=7 equal=7
+trace_source: emu c5eebd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:53412fb87cf36a948fddd08340725b116b6a86b8cf02ef03a38cc6efae2c436f at:2aa714412adf sets=8 equal=8
 ghidra_version: 12.1.4
 ---
 
@@ -82,10 +82,7 @@ void CUIControlButtonCharacterCustomizeMenu::CUIControlButtonCharacterCustomizeM
 - `draw-4`: EQUAL
 - `draw-5`: EQUAL
 - `draw-6`: EQUAL
+- `engine-null`: EQUAL
 
 Case module: tools/emu/cases/c5eebd0.py
 
-8 sets; they reach 14 of the 15 basic blocks of the original.
-The last miss is the dead `add esp,0x10` tail 0x5EEC3B behind the
-noreturn UtilAssert 0x780C00. The callees are stand-ins that record their
-receiver and arguments; what the function writes is compared byte by byte.
