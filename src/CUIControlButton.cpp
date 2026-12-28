@@ -378,8 +378,17 @@ BOOL CUIControlButton::Render(BOOL bForce)
                 if ((m_nTextFlags & 0x1) != 0) {
                     x = pt.x + dword_8AB9B4 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1);
                 } else if ((m_nTextFlags & 0x2) != 0) {
-                    // FIXME: Calculating string width twice.
-                    x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(cText[nLine], TRUE), 0);
+                    // exe 0x4D54AF-0x4D5585: ask the width once for the
+                    // condition (0x4D54DA); the width arm reuses it (0x4D5516),
+                    // the inset arm re-asks at 0x4D5558.
+                    int nMult = m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1;
+                    int nWidth = m_cVidFont.GetStringLength(cText[nLine], TRUE);
+                    if (nWidth * nMult > m_size.cx - dword_8AB9B4 * nMult - nWidth) {
+                        x = pt.x + nWidth * nMult;
+                    } else {
+                        x = pt.x + m_size.cx - dword_8AB9B4 * nMult
+                            - m_cVidFont.GetStringLength(cText[nLine], TRUE);
+                    }
                 } else {
                     // FIXME: Calculating string width twice.
                     x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(cText[nLine], TRUE), 0) / 2;
