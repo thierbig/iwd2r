@@ -1,8 +1,13 @@
 """0x61F220 CUIControlButtonCharGenAbilitiesHotArea::OnHotAreaClick, in a made-up world (tools/emu/world.py).
 
-9 sets, found by the search in that module; they reach 19 of the 22
-basic blocks of the original.
-No set reaches the assertion at 0x61F24C.
+10 sets; they reach 20 of the 22 basic blocks of the original.
+'null-engine' plants chitin.m_pEngineCreateChar = 0 so the
+pCreateChar != NULL assert at 0x61f24c fires on both sides (orig
+UtilAssert id 0x3a14 = __LINE__ 14868; ours its own id; both lanes
+end ('assert',) and compare EQUAL(assert)).  No set reaches
+0x61f261 / 0x61f34a, the dead `add esp,0x10` tails behind the two
+noreturn UtilAssert 0x780c00 calls (pCreateChar assert and the
+m_nID-30 switch default, which pushes 0x3a3c = __LINE__ 14908).
 """
 import world
 
@@ -18,6 +23,7 @@ SETS = {
     'draw-6': {'seed': 21, 'set': {'this.m_nID': 30, 'this.m_pPanel.m_nID': 33}},
     'draw-7': {'seed': 4, 'set': {'this.m_nID': 32, 'this.m_pPanel.m_nID': 34}},
     'draw-8': {'seed': 5, 'set': {'this.m_nID': 33, 'this.m_pPanel.m_nID': 31}},
+    'null-engine': {'seed': 0, 'set': {'chitin.m_pEngineCreateChar': 0}},
 }
 
 

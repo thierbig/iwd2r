@@ -9797,7 +9797,7 @@ void CUIControlButtonCharGenAbilitiesHotArea::OnHotAreaClick(CPoint pt)
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
-        // __LINE__: 18908
+        // __LINE__: 14908
         UTIL_ASSERT(FALSE);
     }
 

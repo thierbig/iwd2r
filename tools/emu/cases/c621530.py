@@ -1,8 +1,11 @@
 """0x621530 CUIControlTextDisplayCharGenImportCharacters::OnItemSelected, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 3 of the 5
-basic blocks of the original.
-No set reaches the assertion at 0x621540.
+4 sets; they reach 4 of the 5 basic blocks of the original.
+null-engine pins chitin.m_pEngineCreateChar to 0 so the
+pCreateChar != NULL assertion at 0x621540 fires both sides (exe
+__LINE__ 16272, ours its own id, EQUAL(assert)).
+0x621555 stays unreached: dead add esp,0x10 behind the noreturn
+UtilAssert 0x780C00.
 """
 import world
 
@@ -12,6 +15,7 @@ SETS = {
     'draw-0': {'seed': 0},
     'draw-1': {'seed': 1},
     'draw-2': {'seed': 2},
+    'null-engine': {'seed': 0, 'set': {'chitin.m_pEngineCreateChar': 0}},
 }
 
 
