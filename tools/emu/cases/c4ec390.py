@@ -409,6 +409,7 @@ def build(side, inp, pe, addrs, ctx):
         # with lstrlenA (IAT 0x84713C)
         m.add_stub({'name': 'lstrlenA', 'kind': 'iat', 'addr': 0x84713c,
                     'conv': 'stdcall', 'nargs': 1, 'pop': 4, 'inline_ok': True,
+                    'side': 'orig',
                     'default': {'ret': len(inp['script'])}})
         # CString::AllocBuffer (inside AssignCopy 0x7FCA87) takes its node
         # for texts <= 0x40 from a CFixedAlloc whose startup constructor
@@ -416,7 +417,8 @@ def build(side, inp, pe, addrs, ctx):
         # ours takes its nodes from the 'malloc' stub below).
         m.add_stub({'name': 'CFixedAlloc::Alloc', 'kind': 'code',
                     'addr': 0x7E729C, 'conv': 'thiscall', 'nargs': 0,
-                    'pop': 0, 'inline_ok': True, 'rets': fixed_nodes})
+                    'pop': 0, 'inline_ok': True, 'side': 'orig',
+                    'rets': fixed_nodes})
         m.add_stub({'name': 'CNamedCreatureVariableHash::AddKey', 'kind': 'code',
                     'addr': addrs['addk_' + side], 'conv': 'thiscall',
                     # 0x4EC723 vcall slot 0 (vtable 0x84ED20) with &cVariable;
