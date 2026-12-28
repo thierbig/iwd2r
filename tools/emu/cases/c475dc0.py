@@ -35,7 +35,7 @@ Undriven arms (fixture waivers, not stepping around any code delta):
     driven:
     - the -1-reset tail ends in ours' real CInfGame::SetTempCursor
       (ours 0x40c315 ILT -> 0x64a360: SEH frame + helper calls) where
-      the exe inlines a single `mov byte [game+0x1BA1],4` (0x47565a8).
+      the exe inlines a single `mov byte [game+0x1BA1],4` (0x4765a8).
       Driving the tail natively would run SEH setup over planted
       memory, and stubbing ours' side alone would break calls_eq (the
       exe has no call site to stub) -- waived, not a code-delta claim.
