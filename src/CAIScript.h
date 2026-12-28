@@ -36,6 +36,9 @@ public:
     void Read(CResRef cNewResRef, BOOL playerScript);
     void SetResRef(CResRef cNewResRef);
 
+    // Deletes a script a creature gives up, once Find has left it.
+    static void Discard(CAIScript* pScript);
+
     BOOL IsEmpty();
 
     /* 0000 */ CResRef m_cResRef;

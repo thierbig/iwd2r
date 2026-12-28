@@ -65,9 +65,55 @@ void CAIScript::SetResRef(CResRef cNewResRef)
     m_cResRef = cNewResRef;
 }
 
+// DEVIATION: Find runs a block's instant actions while it walks the script, and
+// they can give the creature another one: Enemy() ends its script effects, and
+// an item put on or taken off can carry one. The original deletes the script it
+// is reading and reads on from freed memory; ours waits until Find is done.
+namespace {
+
+struct Reading {
+    explicit Reading(CAIScript* pScript)
+        : m_pScript(pScript)
+        , m_pOuter(s_pInnermost)
+    {
+        s_pInnermost = this;
+    }
+
+    ~Reading()
+    {
+        s_pInnermost = m_pOuter;
+        if (m_bDiscarded) {
+            CAIScript::Discard(m_pScript);
+        }
+    }
+
+    CAIScript* m_pScript;
+    Reading* m_pOuter;
+    bool m_bDiscarded = false;
+
+    static thread_local Reading* s_pInnermost;
+};
+
+thread_local Reading* Reading::s_pInnermost = NULL;
+
+}
+
+void CAIScript::Discard(CAIScript* pScript)
+{
+    for (Reading* pReading = Reading::s_pInnermost; pReading != NULL; pReading = pReading->m_pOuter) {
+        if (pReading->m_pScript == pScript) {
+            pReading->m_bDiscarded = true;
+            return;
+        }
+    }
+
+    delete pScript;
+}
+
 // 0x40EBA0
 CAIResponse* CAIScript::Find(CTypedPtrList<CPtrList, CAITrigger*>& triggerList, CGameAIBase* caller)
 {
+    Reading reading(this);
     SHORT responseSetNum = 0;
     CAIResponse* response = new CAIResponse();
 

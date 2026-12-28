@@ -1,0 +1,141 @@
+// Lists that are walked while what the walk calls takes nodes, or the whole
+// list, away. The memory-checking build (IWD2R_SANITIZE) sees the freed
+// memory; the plain build sees what the tests CHECK.
+
+#define NOMINMAX
+#include <catch2/catch_test_macros.hpp>
+
+#include "CAIAction.h"
+#include "CAICondition.h"
+#include "CAIResponse.h"
+#include "CAIScript.h"
+#include "CAITrigger.h"
+#include "CBaldurChitin.h"
+#include "CCreatureFile.h"
+#include "CGameEffect.h"
+#include "CGameSprite.h"
+#include "CInfGame.h"
+#include "CScreenMap.h"
+#include "CScreenStore.h"
+#include "CStore.h"
+#include "CUIControlBase.h"
+#include "CUIManager.h"
+#include "CUIPanel.h"
+#include "CVisualEffect.h"
+#include "engine_world.h"
+
+#include <atomic>
+#include <chrono>
+#include <climits>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+CGameSprite* MakeSprite()
+{
+    CCreatureFile file;
+    file.SetResRef(CResRef("CHARBASE"), TRUE, TRUE);
+    BYTE* pData = file.GetData();
+    REQUIRE(pData != NULL);
+    std::vector<BYTE> bytes(pData, pData + file.GetDataSize());
+    file.Release();
+    return new CGameSprite(bytes.data(), static_cast<LONG>(bytes.size()), 0, 0, static_cast<DWORD>(-1), 0, 0, INT_MAX,
+        CPoint(-1, -1), 0);
+}
+
+#define REQUIRE_ENGINE()                                        \
+    do {                                                        \
+        if (engine_world::DataDir() == nullptr) {               \
+            SKIP("[iwd2r-skip] IWD2_DATA unset");               \
+        }                                                       \
+        std::string error;                                      \
+        const bool bStarted = engine_world::StartEngine(error); \
+        INFO(error);                                            \
+        REQUIRE(bStarted);                                      \
+    } while (0)
+
+// A block without triggers, so it always holds.
+void AddBlock(CAIScript* pScript, std::initializer_list<CAIAction> actions)
+{
+    CAIResponse response;
+    response.m_weight = 100;
+    for (const CAIAction& action : actions) {
+        response.Add(action);
+    }
+    CAIResponseSet set;
+    set.Add(response);
+    pScript->Add(CAICondition(), set);
+}
+
+CGameEffect* MakeSetScript(SHORT nLevel)
+{
+    ITEM_EFFECT effect;
+    memset(&effect, 0, sizeof(effect));
+    effect.effectID = CGAMEEFFECT_SETAISCRIPT;
+    effect.dwFlags = nLevel;
+    effect.durationType = 1;
+    effect.probabilityUpper = 100;
+    return CGameEffect::DecodeEffect(&effect, CPoint(-1, -1), -1, CPoint(-1, -1));
+}
+
+const SHORT ENEMY = 10;
+
+class Control : public CUIControlBase {
+public:
+    using CUIControlBase::CUIControlBase;
+    void InvalidateRect() override { }
+    BOOL Render(BOOL) override { return FALSE; }
+};
+
+}
+
+TEST_CASE("walks: a script whose instant action takes the script away is read to its end", "[walks][data]")
+{
+    REQUIRE_ENGINE();
+    REQUIRE(g_pBaldurChitin->GetObjectGame()->GetRuleTables().m_lSCRINST.Find(ENEMY) != NULL);
+    CGameSprite* pSprite = MakeSprite();
+    CTypedPtrList<CPtrList, CAITrigger*> triggers;
+
+    // Enemy() ends the creature's script effects, and the end of such an
+    // effect gives its level an empty script.
+    const SHORT nLevel = 4;
+    CAIScript* pScript = new CAIScript();
+    AddBlock(pScript, { CAIAction(ENEMY, 0), CAIAction(CAIAction::CONTINUE, 0) });
+    AddBlock(pScript, { CAIAction(61, 7) });
+    pSprite->SetScript(nLevel, pScript);
+    pSprite->m_timedEffectList.AddTail(MakeSetScript(nLevel));
+
+    CAIResponse* pResponse = pScript->Find(triggers, pSprite);
+    CHECK(pSprite->m_combatScript != pScript);
+    CHECK(pSprite->m_combatScript->m_caList.IsEmpty());
+    REQUIRE(pResponse != NULL);
+    CHECK(pResponse->m_responseSetNum == 2);
+    CHECK(pResponse->InList(61));
+    delete pResponse;
+
+    delete pSprite;
+}
+
+TEST_CASE("walks: a script that takes a later one away does not leave it to be read", "[walks][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+
+    CAIScript* pFirst = new CAIScript();
+    AddBlock(pFirst, { CAIAction(ENEMY, 0), CAIAction(CAIAction::CONTINUE, 0) });
+    CAIScript* pLater = new CAIScript();
+    AddBlock(pLater, { CAIAction(CAIAction::NO_ACTION, 0), CAIAction(CAIAction::CONTINUE, 0) });
+    pSprite->SetScript(1, pFirst);
+    pSprite->SetScript(4, pLater);
+    pSprite->m_timedEffectList.AddTail(MakeSetScript(4));
+
+    pSprite->m_nLastActionReturn = CGameAIBase::ACTION_DONE;
+    pSprite->ProcessPendingTriggers();
+    CHECK(pSprite->m_special1Script == pFirst);
+    CHECK(pSprite->m_combatScript != pLater);
+    CHECK(pSprite->m_typeAI.m_nEnemyAlly == CAIObjectType::EA_ENEMY);
+
+    delete pSprite;
+}

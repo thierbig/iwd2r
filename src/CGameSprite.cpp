@@ -12356,7 +12356,7 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
     switch (level) {
     case 0:
         if (m_overrideScript != NULL) {
-            delete m_overrideScript;
+            CAIScript::Discard(m_overrideScript);
             m_overrideScript = NULL;
         }
 
@@ -12365,7 +12365,7 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
         break;
     case 1:
         if (m_special1Script != NULL) {
-            delete m_special1Script;
+            CAIScript::Discard(m_special1Script);
             m_special1Script = NULL;
         }
         m_special1Script = script;
@@ -12376,7 +12376,7 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
         break;
     case 2:
         if (m_teamScript != NULL) {
-            delete m_teamScript;
+            CAIScript::Discard(m_teamScript);
             m_teamScript = NULL;
         }
 
@@ -12388,7 +12388,7 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
         break;
     case 3:
         if (m_special2Script != NULL) {
-            delete m_special2Script;
+            CAIScript::Discard(m_special2Script);
             m_special2Script = NULL;
         }
         m_special2Script = script;
@@ -12396,7 +12396,7 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
         break;
     case 4:
         if (m_combatScript != NULL) {
-            delete m_combatScript;
+            CAIScript::Discard(m_combatScript);
             m_combatScript = NULL;
         }
         m_combatScript = script;
@@ -12404,7 +12404,7 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
         break;
     case 5:
         if (m_special3Script != NULL) {
-            delete m_special3Script;
+            CAIScript::Discard(m_special3Script);
             m_special3Script = NULL;
         }
         m_special3Script = script;
@@ -12412,7 +12412,7 @@ void CGameSprite::SetScript(SHORT level, CAIScript* script)
         break;
     case 6:
         if (m_movementScript != NULL) {
-            delete m_movementScript;
+            CAIScript::Discard(m_movementScript);
             m_movementScript = NULL;
         }
         m_movementScript = script;
