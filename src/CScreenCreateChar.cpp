@@ -3489,7 +3489,7 @@ void CScreenCreateChar::UpdateMemorizeDomainSpellsPanel(CUIPanel* pPanel, CGameS
         CUIControlButtonCharGenMemorizedDivineSpellSelection* pButton = static_cast<CUIControlButtonCharGenMemorizedDivineSpellSelection*>(pPanel->GetControl(nButtonID));
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
-        // __LINE__: 4863
+        // __LINE__: 4934
         UTIL_ASSERT(pButton != NULL);
 
         if (nIndex < nSpells) {
