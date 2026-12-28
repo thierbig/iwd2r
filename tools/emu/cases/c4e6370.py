@@ -1,8 +1,12 @@
 """0x4E6370 CUIControlButtonScrollBar::TimerAsynchronousUpdate, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 10 of the 13
-basic blocks of the original.
-No set reaches 0x4E63B3, 0x4E63BA, 0x4E63C5.
+7 sets, found by the search in that module; they reach 12 of the 13
+basic blocks of the original (draw-6 pins DIRECTION_DOWN, driving the
+m_nDirection==2 arm 0x4E63BA/0x4E63C5: both sides call
+CUIControlScrollBar->OnScrollDown on &this.m_pScrollBar, records identical).
+The one miss, 0x4E63B3, is the dead `add esp,0x10; pop esi; ret 4` tail behind
+the noreturn UtilAssert 0x780C00 (id 0x2441, ChUIControls.cpp:9281) -- the
+default direction arm; no run can reach it on either side.
 """
 import world
 
@@ -24,6 +28,10 @@ SETS = {
         'this.m_nAUCounter': 20,
         'TimerAsynchronousUpdate#0.ret': 19,
         'this.m_nDirection': 1,
+    }},
+    'draw-6': {'seed': 0, 'set': {
+        'this.m_nAUCounter': 20,
+        'this.m_nDirection': 2,
     }},
 }
 
