@@ -339,14 +339,18 @@ BOOL CUIControlButton::Render(BOOL bForce)
         SHORT nBaseLineHeight = m_cVidFont.GetBaseLineHeight(TRUE);
         SHORT nFontHeight = m_cVidFont.GetFontHeight(TRUE);
 
-        // NOTE: A copy; see CUITextLines.
-        CUITextLines cText(m_pText, m_nTextLines);
+        // NOTE: A copy; see CUITextLines.  The exe reads the line count as a
+        // BYTE at [esi+0x64a] everywhere (y-arms 0x4D5334/0x4D5351/0x4D53BA,
+        // draw gate 0x4D53EF test/jbe, per-line loop bound 0x4D5655 movzx),
+        // so a count of 256 renders as 0 lines there.
+        const SHORT nTextLines = static_cast<SHORT>(m_nTextLines & 0xFF);
+        CUITextLines cText(m_pText, nTextLines);
 
         if ((m_nTextFlags & 0x10) != 0) {
             if ((m_nTextFlags & 0x4) != 0) {
                 pt.y += field_65C;
             } else if ((m_nTextFlags & 0x8) != 0) {
-                pt.y += field_65C - m_nTextLines * nFontHeight;
+                pt.y += field_65C - nTextLines * nFontHeight;
             } else {
                 pt.y += field_65C - nFontHeight * cText.GetCount() / 2;
             }
