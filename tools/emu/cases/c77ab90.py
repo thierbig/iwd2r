@@ -1,8 +1,17 @@
 """0x77AB90 CUIControlPortraitBase::ActivateToolTip, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 10 of the 12
-basic blocks of the original.
-No set reaches 0x77ABB9, 0x77ABC7.
+15 sets (3 search draws + the 4 sibling classes sharing vtable slot 0x4c x
+the same 3 seeds); they reach 10 of the 12 basic blocks of the original.
+0x77ABB9 is dead: the inlined CInfGame::GetCharacterId bounds check leaves
+complementary branches jge 0x77ac37 (return INVALID) / jl 0x77abbd (index),
+so nothing falls through into its mov esi,edx. 0x77ABC7 is the TB-start
+counter artifact: entered mid-TB by fallthrough from 0x77abc0, provably
+executed whenever the portrait id is valid (--one trace: GetShare 0x599a50
+takes that id, SetCharacterToolTip 0x706720 + ReleaseShare 0x599e70 fire on
+both sides). The exe inlines GetCharacterId here (cmp cx,[pGame+0x3846]
+signed, portraits at [pGame+0x382e]); ours calls it out-of-line
+(src/CInfGame.cpp) - arm-for-arm same. Ours' twins: base
+src/CUIControlFactory.cpp:3660, store src/CScreenStore.cpp:8185.
 """
 import world
 
