@@ -2273,7 +2273,7 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
             // 0x77385F
             switch (controlInfo->nID) {
             case 1:
-                return new CUIControlButtonCharacterPopupCancel(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo), 0);
+                return new CUIControlButtonCharacterPopupDone(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo), 0);
             case 2:
                 return new CUIControlTextDisplay(pPanel, reinterpret_cast<UI_CONTROL_TEXTDISPLAY*>(controlInfo), TRUE);
             case 3:
