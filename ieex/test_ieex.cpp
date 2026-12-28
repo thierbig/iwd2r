@@ -667,6 +667,36 @@ TEST_CASE("a script's line of Lua")
     CHECK_FALSE(rt.run_script(1, "return true", 1, &holds)); // no such state
 }
 
+// An effect's rule applies an effect, which asks the rule again: the mod has
+// such circles, and a thread's stack on Windows holds 1 MB.
+TEST_CASE("the Lua and the engine calling each other without end are stopped")
+{
+    static Runtime* rt;
+    Runtime runtime { Options() };
+    rt = &runtime;
+    lua_pushcfunction(runtime.lua(), [](lua_State*) {
+        volatile char frame[4096]; // what the engine puts between two calls
+        frame[0] = 0;
+        rt->call_global(0, "Rule", {}, nullptr);
+        return static_cast<int>(frame[0]);
+    });
+    lua_setglobal(runtime.lua(), "ApplyEffect");
+
+    exec(runtime, "asked = 0; function Rule() asked = asked + 1; ApplyEffect() end");
+    CHECK(runtime.call_global(0, "Rule", {}, nullptr));
+    CHECK(eval(runtime, "asked") > 40); // more than any spell of the mod needs
+    CHECK(eval(runtime, "asked") <= 128);
+    CHECK(runtime.log().count("lua-circle") == 1);
+
+    // Two at each level end as well, and the next call is a new chain.
+    exec(runtime, "asked = 0; function Rule() asked = asked + 1; ApplyEffect(); ApplyEffect() end");
+    CHECK(runtime.call_global(0, "Rule", {}, nullptr));
+    CHECK(eval(runtime, "asked") <= 128);
+    exec(runtime, "asked = 0; function Rule() asked = asked + 1; if asked < 40 then ApplyEffect() end end");
+    CHECK(runtime.call_global(0, "Rule", {}, nullptr));
+    CHECK(eval(runtime, "asked") == 40);
+}
+
 TEST_CASE("action indicators: the orders and their spells")
 {
     using namespace iwd2ee::ui;
