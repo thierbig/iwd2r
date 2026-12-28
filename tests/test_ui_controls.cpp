@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "CBaldurChitin.h"
+#include "CResBinary.h"
 #include "CResUI.h"
 #include "CUIControlBase.h"
 #include "CUIManager.h"
@@ -133,4 +134,19 @@ TEST_CASE("every control of the screens is made as the original's class", "[ui][
     CHECK(screens["GUIMOVIE"] > 0);
     CHECK(screens["GUIREC"] > 0);
     CHECK(screens["GUIW08"] > 0);
+}
+
+TEST_CASE("a visual effect's file is read as the class its reader expects", "[resources]")
+{
+    if (engine_world::DataDir() == nullptr)
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    std::string error;
+    REQUIRE(engine_world::StartEngine(error));
+    // CVisualEffectFile demands .VEF files as CResBinary, whose two members
+    // are past the plain CRes the factory made of them (0x4235C9, 0x423600).
+    for (int nType : { 1019, 1020 }) {
+        CRes* pRes = g_pChitin->AllocResObject(nType);
+        CHECK(typeid(*pRes) == typeid(CResBinary));
+        delete pRes;
+    }
 }
