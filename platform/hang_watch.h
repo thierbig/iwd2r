@@ -9,7 +9,7 @@ namespace platform::hang_watch {
 // every pass. When the loop has not come round for IWD2R_HANG_SECONDS (default
 // 10; 0 turns the watchdog off) it writes hang-<n>.txt into IWD2R_SHOT_DIR (or
 // the working directory) and says so on stderr:
-//   Linux:   every thread's backtrace, in the .txt;
+//   Linux and macOS: each other thread's backtrace in the .txt;
 //   Windows: a minidump of the whole process beside it, hang-<n>.dmp, written
 //            by a second copy of the program (DumpCommand).
 // The game keeps running: a stall that ends re-arms the watchdog, and it
