@@ -5,9 +5,7 @@
 
 #include <algorithm>
 #include <cerrno>
-#include <chrono>
 #include <cstring>
-#include <thread>
 
 namespace launcher {
 
@@ -107,14 +105,6 @@ namespace {
         int m_error = 0;
         int m_refusal = 0;
     };
-
-    void Wait(const Job& job, int milliseconds)
-    {
-        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(milliseconds);
-        while (!job.Stopping() && std::chrono::steady_clock::now() < end)
-            std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    }
-
 }
 
 Result Fetch(const Download& download, const stdfs::path& folder, System& system, Job& job)
@@ -203,7 +193,7 @@ Result Fetch(const Download& download, const stdfs::path& folder, System& system
         best = std::max(best, file.Have());
         if (idle >= 3)
             return { Code::NoNetwork, "Can't download " + download.name + " from " + download.page + (trouble.empty() ? std::string(": the connection broke off.") : ": " + trouble + ".") + later };
-        Wait(job, idle == 0 ? 300 : idle * 1000);
+        job.Wait(idle == 0 ? 300 : idle * 1000);
         if (job.Stopping())
             return stopped;
     }

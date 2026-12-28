@@ -28,6 +28,8 @@ public:
     void Add(uint64_t bytes);
     void Reach(uint64_t done); // sets it, also back
     Progress Now() const;
+    // Sleeps, but not past a stop.
+    void Wait(int milliseconds) const;
 
     // Called from the working thread at every change; for the unattended runs.
     std::function<void(const Progress&)> onChange;

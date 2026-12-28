@@ -31,9 +31,10 @@ struct HttpEnd {
 class Http {
 public:
     virtual ~Http() = default;
-    // Asks for the file from this byte on, follows redirections, ends early
-    // when job is asked to stop.
-    virtual HttpEnd Get(const std::string& url, uint64_t from, HttpSink& sink, const Job& job) = 0;
+    // Asks for the file from this byte on, or for count bytes from there; a
+    // server may send the whole file all the same. Follows redirections, ends
+    // early when job is asked to stop.
+    virtual HttpEnd Get(const std::string& url, uint64_t from, HttpSink& sink, const Job& job, uint64_t count = 0) = 0;
 };
 
 std::unique_ptr<Http> RealHttp();

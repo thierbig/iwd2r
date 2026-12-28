@@ -130,14 +130,16 @@ void FakeServer::Answer(intptr_t client)
     }
     const std::string path = head.substr(4, head.find(' ', 4) - 4);
     const size_t range = head.find("Range: bytes=");
-    const uint64_t from = range == std::string::npos ? 0 : std::strtoull(head.c_str() + range + 13, nullptr, 10);
+    char* dash = nullptr;
+    const uint64_t from = range == std::string::npos ? 0 : std::strtoull(head.c_str() + range + 13, &dash, 10);
+    const uint64_t to = dash != nullptr && *dash == '-' ? std::strtoull(dash + 1, nullptr, 10) : 0; // 0: to the end
 
     Served served;
     bool cut = false;
     {
         const std::lock_guard<std::mutex> guard(m_mutex);
         m_head = head;
-        m_asked.push_back(path + (from > 0 ? " from " + std::to_string(from) : std::string()));
+        m_asked.push_back(path + (from > 0 || to > 0 ? " from " + std::to_string(from) : std::string()) + (to > 0 ? " to " + std::to_string(to) : std::string()));
         const auto it = m_files.find(path);
         if (it == m_files.end())
             served.status = 404;
@@ -146,20 +148,24 @@ void FakeServer::Answer(intptr_t client)
         cut = served.cutAfter >= 0 && served.cuts > 0;
         if (cut)
             --it->second.cuts;
+        if (served.damages > 0 && served.damageAt >= 0) {
+            --it->second.damages;
+            served.data[static_cast<size_t>(served.damageAt)] ^= 1;
+        }
     }
     if (!served.redirect.empty())
         served.status = 302;
-    std::string data = served.data;
+    std::string data = std::move(served.data);
     std::string answer = "HTTP/1.1 " + std::to_string(served.status) + " x\r\nConnection: close\r\n";
     if (served.status == 302)
         answer += "Location: " + served.redirect + "\r\n";
-    if (served.status == 200 && served.ranges && from > 0) {
+    if (served.status == 200 && served.ranges && (from > 0 || to > 0)) {
         if (from >= data.size()) {
             answer = "HTTP/1.1 416 x\r\nConnection: close\r\n";
             data.clear();
         } else {
-            answer = "HTTP/1.1 206 x\r\nConnection: close\r\nContent-Range: bytes " + std::to_string(from) + "-" + std::to_string(data.size() - 1) + "/" + std::to_string(data.size()) + "\r\n";
-            data = data.substr(from);
+            answer = "HTTP/1.1 206 x\r\nConnection: close\r\nContent-Range: bytes " + std::to_string(from) + "-" + std::to_string(to > 0 ? to : data.size() - 1) + "/" + std::to_string(data.size()) + "\r\n";
+            data = data.substr(from, to > 0 ? to - from + 1 : std::string::npos);
         }
     }
     if (served.sayLength)
