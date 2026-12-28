@@ -1,6 +1,6 @@
 """0x641990 CScreenMap::SummonPopup, in a made-up world (tools/emu/world.py).
 
-26 sets; they reach 38 of the 47 basic blocks of the original, which is
+25 sets; they reach 38 of the 47 basic blocks of the original, which is
 all that a stub world can reach. The draw-* sets were found by the search
 in that module; the rest are hand sets.
 
