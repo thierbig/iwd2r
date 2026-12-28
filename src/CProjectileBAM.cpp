@@ -430,8 +430,9 @@ void CProjectileBAM::SetSequenceDirection(CVidCell* pVidCell)
 
     // 0x52c8ea: `cmp word ptr [edi+0x1da], ax` -- a raw 16-bit compare, so
     // a negative m_nDirection whose low word equals field_1DA still hits the
-    // early out (the WORD->int/SHORT->int promotion would miss it).
-    if (static_cast<SHORT>(field_1DA) == m_nDirection) {
+    // early out. field_1DA is SHORT (the exe reads it signed everywhere:
+    // 0x52b3ae/0x52b3b5 and siblings), so this is that 16-bit compare.
+    if (field_1DA == m_nDirection) {
         return;
     }
 
