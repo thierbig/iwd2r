@@ -674,7 +674,10 @@ SHORT CUIControlTextDisplay::ParseAndInsertStringAfter(POSITION posInsertAfter, 
     }
 
     while (!sStringCopy.IsEmpty()) {
-        if (field_AB4 != 0 && nNumLines >= field_AB4) {
+        if (field_AB4 != 0 && nNumLines >= static_cast<unsigned short>(field_AB4)) {
+            // The original zero-extends field_AB4 before the compare (0x4e3001
+            // and eax,0xffff; cmp/jl at 0x4e3006/0x4e3008): a wrapped value
+            // reads 65535, so the reset never fires.
             nOffset = 3 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1);
         }
 
