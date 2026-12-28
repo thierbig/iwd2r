@@ -1845,6 +1845,69 @@ TEST_CASE("spawn: the spec key's object type gates an INI spawn on the area's co
     }
 }
 
+// The spec_var gate compares the variable with spec_var_value (0x769E82), not
+// with spec_var_inc: the war drums of AR3000 (greater_than 0, inc -1) call no
+// worg until a drummer has raised the variable, and each worg lowers it by
+// one. law_mod and check_by_view_port are keys of their own (0x76A6BB,
+// 0x76AC79).
+TEST_CASE("spawn: spec_var is gated by spec_var_value and moved by spec_var_inc", "[spawn][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameSprite* pSprite = NewGameWithOneCharacter(cre, "Probe");
+    pGame->UpdateCharacterSlots();
+    pGame->SetupCharacters(FALSE);
+    CGameArea* pArea = pSprite->GetArea();
+    REQUIRE(pArea != NULL);
+
+    CMemINISection section(CString("probe"));
+    section.Set(CString("cre_file"), CString("10JON"));
+    section.Set(CString("create_qty"), CString("1"));
+    section.Set(CString("spawn_point"), CString("[1100.700:4]"));
+    section.Set(CString("spec_var"), CString("PROBE_DRUM_SUMMON"));
+    section.Set(CString("spec_var_value"), CString("0"));
+    section.Set(CString("spec_var_operation"), CString("GREATER_THAN"));
+    section.Set(CString("spec_var_inc"), CString("-1"));
+    section.Set(CString("good_mod"), CString("3"));
+    section.Set(CString("law_mod"), CString("5"));
+    section.Set(CString("ignore_can_see"), CString("1"));
+    CSpawn spawn(&section);
+    REQUIRE(spawn.DataIsValid);
+    CHECK(spawn.field_136 == 0);
+    CHECK(spawn.field_13A == -1);
+    CHECK(spawn.mDeathGoodModifier == 3);
+    CHECK(spawn.mDeathLawModifier == 5);
+    CHECK((spawn.SpawnFlags & SPAWN_IGNORE_CAN_SEE) != 0);
+    CHECK((spawn.SpawnFlags & SPAWN_CHECK_VIEW_PORT) == 0);
+
+    auto drums = [&]() {
+        CVariable* pVar = CGameAIBase::GetGlobalVariable(CString("GLOBAL"), CString("PROBE_DRUM_SUMMON"), 1);
+        REQUIRE(pVar != NULL);
+        return pVar;
+    };
+
+    CHECK(spawn.ExecuteSpawn(pArea) == 0);
+    CHECK(drums()->m_intValue == 0);
+
+    drums()->m_intValue = 2;
+    CHECK(spawn.ExecuteSpawn(pArea) == 1);
+    CHECK(drums()->m_intValue == 1);
+    CHECK(spawn.ExecuteSpawn(pArea) == 1);
+    CHECK(drums()->m_intValue == 0);
+    CHECK(spawn.ExecuteSpawn(pArea) == 0);
+}
+
 // ARE spawn points (CGameSpawning::Spawn, 0x4C9CE0) on AR1000. There is no
 // per-level table: the budget is m_difficulty * total level / 100 against
 // the running sum of the creatures' m_nXP (the CRE's current-XP field, the
