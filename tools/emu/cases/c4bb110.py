@@ -6,7 +6,8 @@ from commit c6767e5b3 (the exe uppercases the polymorph resref through
 CResRef::operator=(const CString&) at 0x78acc0; ours passed it verbatim
 until the fix). Unreached: 0x4bb1d9 0x4bb211 0x4bb21f 0x4bb223 0x4bb229
 0x4bb242 0x4bb259 0x4bb2d5 0x4bb2ec 0x4bb314 0x4bb438 0x4bb462 0x4bb478
-0x4bb51 and 8 further blocks the search could not open.
+0x4bb51 and 8 further blocks the search could not open. draw-4 fixes the creature file's size: ours is done
+at 0 (DEVIATION).
 """
 import world
 
@@ -17,7 +18,7 @@ SETS = {
     'draw-1': {'seed': 1},
     'draw-2': {'seed': 0, 'set': {'arg0.m_animation.m_animation': 0, 'arg0.m_pArea': 0}},
     'draw-3': {'seed': 0, 'set': {'arg0.m_animation.m_animation': 0}},
-    'draw-4': {'seed': 11},
+    'draw-4': {'seed': 11, 'set': {'GetDataSize#0.ret': 0x400}},
     'draw-5': {'seed': 32},
     'draw-6': {'seed': 0, 'set': {'this.m_res': b'AbCdEfG\x00'}},
 }
