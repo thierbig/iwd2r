@@ -13,48 +13,56 @@ EXPANDED INLINE (GetResObject 0x786DF0), GetDataSize 0x7123C0 / GetData
 0x7123B0, operator new 0x7FC95B (0x9D16), CGameSprite ctor 0x6EF990
 (11 stack slots: pData, nSize, 0, 0, -1, 0, 0, 0x7FFFFFFF, CPoint(-1,-1),
 0), SetResRef 0x42FDC0 twice, ReleaseData 0x5C7B00, script-name gate
-(sprite+0x554, op!= 0x7E7A54 vs empty global 0x8C5CF8 -- blank here so
-the CVariable/AddKey branch is skipped on both sides),
+(sprite+0x554 -> CString temp, CString::TrimLeft 0x7FAF47, strcmp
+0x7E7A54 vs the empty global 0x8C5CF8; non-empty: GetScriptName 0x460D60,
+CVariable::SetName 0x452C60, m_intValue = m_id, vcall slot 0 of the
+CNamedCreatureVariableHash vtable 0x84ED20 at area+0xADA = AddKey
+0x550D10),
 GetNearestOpenSquare 0x548B80 (sret, pt, table 0x84C524, space, dir -1),
 m_animation at sprite+0x50F0 (vcall 0x3C GetListType, 0x5C
 GetPersonalSpace), AddToArea via the sprite vtable.
 
-ours (src/CtrlAltDelete.cpp:64): same shape; GetVisibleArea/GetInfinity/
-GetObjectGame/CRect ctor/CResRef ops/TrimLeft run real, the CCreatureFile
-data chain (GetDataSize/GetData -> 0, ReleaseData) and GetResObject are
+ours (src/CtrlAltDelete.cpp): same shape; GetVisibleArea/GetInfinity/
+GetObjectGame/CRect ctor/CResRef ops run real, the CCreatureFile data
+chain (GetDataSize/GetData -> 0, ReleaseData) and GetResObject are
 stubbed on both sides -- fixture-neutral, not the row's claim.  Sprite/
 anim objects get fake (exe) vs real (ours, PDB-planted offsets) vtables;
 GetListType/GetPersonalSpace/AddToArea vcalls therefore also check ours'
 vtable slot placement.
 
-The row's claim, COMPARED stubs: branch selection -- both shipped sets
-exercise the miss arm; FindKey's resref arg_cstr proves both sides' real
-CResRef ctors uppercase the lowercase set, its ret 0 selects the miss
-arm on each side, and the miss-arm DisplayText thunk chain (per-side
-pops: exe 0x4EC1C0 exits ret 4 cdecl, ours takes the arg differently)
-compares end to end.
-
-WAIVED per the row turn cap: the hit arm.  Trystate anchors pinned the
-exe's real body drift at -0xb0 (D=0xac) and exposed an 8-byte stub
-under-pop, corrected against the exe: CCreatureFile::ReleaseData exits
-`ret 4` at 0x5C7B0C (pop 4 orig-side) and CString::~CString(temp) exits
-`ret 4` at 0x78AAAE.  With those, the exe side runs the whole hit arm
-to completion -- but ours still faults wild (eip 0xc3e0cc, just above
-the ours image end) in its real CRT/CString lane right after the
-CGameSprite ctor stub (thunks 0x4169e1/0x41d075 -> CRT 0x6f1400/0x6f0eb0
-run before the SetResRef call), which needs CRT-lane stubbing that does
-not fit the cap.  The hit-arm world-walk and sprite-construction
-claims (GetViewPosition retwrites, IAT CRect ctor, GetNearestOpenSquare
-pt args, operator new, 11-slot ctor, SetResRef x2, ReleaseData,
-GetPersonalSpace=2/GetListType=3, AddToArea) are therefore waived; the
-pop corrections stand (they fire only on the hit path).
+The row's claim, COMPARED stubs:
+  s1/s2 (miss): FindKey's resref arg_cstr proves both sides' real
+  CResRef ctors uppercase the lowercase set, its ret 0 selects the miss
+  arm, and the miss-arm DisplayText thunk chain (per-side pops: exe
+  0x4EC1C0 exits ret 4 cdecl, ours takes the arg differently) compares
+  end to end.  s4: same miss with no game loaded -- the exe reads the
+  game and the visible area only on the hit arm (0x4EC463-0x4EC483);
+  ours read them first and faulted (fixed, a5e4c679d).
+  s3, s5-s8 (hit): the whole hit arm runs on both sides.  Script sets
+  carry a 'script' key (b'' included) and then the REAL exe MFC code
+  runs: CString::CString(LPCTSTR) 0x7FCC88 (lstrlenA IAT stub; its
+  CString::AllocBuffer takes nodes from CFixedAlloc::Alloc 0x7E729C,
+  whose startup constructor never ran in the emulator -- stubbed to
+  plain nodes, ours takes its nodes from the 'malloc' stub), TrimLeft
+  0x7FAF47 and strcmp 0x7E7A54 real.  AddKey is a compared stub: the
+  receiver and the CVariable& (m_name text, m_intValue +0x28).
+  s5 'JEFFK' and s6 '\t\r WOLF' end in AddKey; s3 '' and s8 ' \t '
+  trim to empty and skip it.  s7 '\v\f' is the set that was DIFF before
+  the fix c7727e1da: the exe's CString::TrimLeft strips every isspace
+  character, ours called CUtil::TrimLeft (0x781470, keeps \v \f \r)
+  and so called AddKey for a name the original reads as empty.
 
 Waived, not this row's claim: operator new's size arg is masked (exe
 0x9D16 vs ours sizeof(CGameSprite) -- CGameSprite is Bart-lane; the
-sizes are visible in --verbose), AddToArea's const CPoint& is a stack
-temp (pointer masked; the grid math is compared at GetNearestOpenSquare),
-the AddKey/CVariable branch (blank script name), CString temp contents
-and the CCreatureFile internals.  Returns 'void'.
+sizes are visible in --verbose) and the call itself is inline_ok (the
+exe VC6 allocates before evaluating the ctor arguments, ours C++17
+evaluates them first); AddToArea's const CPoint& is a stack temp
+(pointer masked; the grid math is compared at GetNearestOpenSquare);
+CGameSprite::SetResRef's CResRef pointer is a stack temp (masked, only
+presence and order compared); CResRef::GetResRefStr is stubbed on both
+sides with the same rendered text; the CCreatureFile internals; the
+assert arm (m_pAnimation != NULL, 0x4EC73D) and the new-NULL arm; the
+real CNamedCreatureVariableHash::AddKey (own case).  Returns 'void'.
 """
 
 import struct
@@ -85,6 +93,8 @@ CASE = {
         'on_ours': ('map', '??2@YAPAXI@Z'),
         'ctor_orig': 0x6EF990,
         'ctor_ours': ('map', '??0CGameSprite@@QAE@PAEHHGIGGIVCPoint@@G@Z'),
+        'grs_orig': 0x78AA30,
+        'grs_ours': ('map', '?GetResRefStr@CResRef@@QBE?AVCString@@XZ'),
         'sr_orig': 0x42FDC0,
         'sr_ours': ('map', '?SetResRef@CGameSprite@@QAEXABVCResRef@@@Z'),
         'gn_orig': 0x548B80,
@@ -95,7 +105,7 @@ CASE = {
         'glt_ours': ('map', '?GetListType@CGameAnimationType@@UAEEXZ'),
         'gps_orig': 0x4A7E20,
         'gps_ours': ('map', '?GetPersonalSpace@CGameAnimationType@@UAEEXZ'),
-        'add_orig': 0x690410,
+        'add_orig': 0x6F40F0,
         'add_ours': ('map',
                      '?AddToArea@CGameSprite@@UAEXPAVCGameArea@@'
                      'ABVCPoint@@HE@Z'),
@@ -111,7 +121,12 @@ CASE = {
         'gvo_orig': 0x786DF0,
         'gvo_ours': ('map',
                      '?GetResObject@CDimm@@QAEPAVCRes@@ABVCResRef@@GH@Z'),
-        'cmp_orig': 0x7E7A54,
+        'addk_orig': 0x550D10,
+        'addk_ours': ('map', '?AddKey@CNamedCreatureVariableHash@@UAEHAAVCVariable@@@Z'),
+        'ncvvtbl_orig': 0x84ED20,
+        'ncvvtbl_ours': ('map', '??_7CNamedCreatureVariableHash@@6B@'),
+        'gpchitin_orig': 0x8CF6D8,
+        'gpchitin_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
         'vtblspr_ours': ('map', '??_7CGameSprite@@6B@'),
         'vtblanim_ours': ('map', '??_7CGameAnimationType@@6B@'),
         'secchk_ours': ('map', '@__security_check_cookie@4'),
@@ -119,6 +134,7 @@ CASE = {
         'free_ours': ('import', 'free'),
         'mcpyiat_ours': ('import', 'memcpy'),
         'msetiat_ours': ('import', 'memset'),
+        'strncpy_ours': ('import', 'strncpy'),
     },
 }
 
@@ -151,12 +167,19 @@ def build(side, inp, pe, addrs, ctx):
     fake_svtbl = blk_alloc(0x100)
     fake_avtbl = blk_alloc(0x100)
     malloc_rets = [blk_alloc(0x100) for _ in range(12)]
+    fixed_nodes = [blk_alloc(0x80) for _ in range(6)]   # exe CFixedAlloc rets
+    # GetResRefStr's answer: a real CString buffer (nRefs -1, len, alloc)
+    # holding the creature's own name -- allocated LAST so every block
+    # address above stays where the committed sets had it.
+    grsbuf = blk_alloc(0x40)
     m = Machine(side, pe, addrs[side], 'cdecl', this, 4,
                 [('sName', cell, 4, 'val')])
     m.uc.mem_write(sbuf, struct.pack('<iii', -1, len(text),
                                      max(len(text), 4)))
     m.uc.mem_write(pch, text + b'\x00')
     m.set_arg('sName', 0, struct.pack('<I', pch))
+    m.uc.mem_write(grsbuf, struct.pack('<iii', -1, len(text), max(len(text), 4))
+                   + text + b'\x00')
 
     fk_ret = 0
     if inp.get('hit'):
@@ -200,6 +223,12 @@ def build(side, inp, pe, addrs, ctx):
         if 'm_animation' not in sd:
             sd.update(layout.our_offsets(pdb, 'CGameObject'))
         anim_off = sd['m_animation'][0]
+        # ours' CGameAnimation is a polymorphic wrapper: vfptr at +0 and
+        # CGameAnimationType* m_animation at +4 (src/CGameAnimation.h:68); its
+        # real GetPersonalSpace/GetListType (0x504CD0/0x504C10) read that
+        # pointer.  The exe inlines the wrapper and loads sprite+0x50F0.
+        anim_ptr_off = anim_off + layout.our_offsets(
+            pdb, 'CGameAnimation')['m_animation'][0]
         try:
             script_off = sd['m_scriptName'][0]
         except Exception:
@@ -208,7 +237,11 @@ def build(side, inp, pe, addrs, ctx):
         svtbl = addrs['vtblspr_ours']
         avtbl = addrs['vtblanim_ours']
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
-    m.uc.mem_write(chitin + game_load, struct.pack('<I', game))
+    # the second global for the same object (exe 0x8CF6D8; CUtil::TrimLeft
+    # 0x781470 reads its +0x1A0)
+    m.uc.mem_write(addrs['gpchitin_' + side], struct.pack('<I', chitin))
+    m.uc.mem_write(chitin + game_load,
+                   struct.pack('<I', 0 if inp.get('nogame') else game))
     if side == 'orig':
         m.uc.mem_write(chitin + 0x78E, struct.pack('<I', 0))
         # exe derefs the key table only through the stubbed FindKey; still
@@ -221,8 +254,15 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(inf_addr + rvp_off,
                    struct.pack('<iiii', 100, 200, 612, 584))
     m.uc.mem_write(sprite, struct.pack('<I', svtbl))
-    m.uc.mem_write(sprite + anim_off, struct.pack('<I', anim))
-    m.uc.mem_write(sprite + script_off, b'\x00' * 32)
+    if side == 'orig':
+        anim_ptr_off = anim_off            # 0x50F0
+    m.uc.mem_write(sprite + anim_ptr_off, struct.pack('<I', anim))
+    script = inp.get('script', b'')
+    m.uc.mem_write(sprite + script_off, script.ljust(32, b'\x00'))
+    if 'script' in inp:
+        m.uc.mem_write(sprite + 0x5C, struct.pack('<I', inp.get('sprite_id', 0)))
+        m.uc.mem_write(area + 0xADA, struct.pack(
+            '<I', addrs['ncvvtbl_' + side]))
     m.uc.mem_write(anim, struct.pack('<I', avtbl))
 
     for stub in (
@@ -246,7 +286,14 @@ def build(side, inp, pe, addrs, ctx):
          'addr': addrs['on_' + side], 'conv': 'cdecl',
          # 0x7FC95B is real cdecl operator new (malloc wrapper, ret 0);
          # call site 0x4EC5F7 does `add esp,4` itself (caller cleans).
-         'nargs': 1, 'pop': 0, 'arg_masks': [0],
+         # inline_ok BOTH sides = a kept divergence, not compared: the exe
+         # (VC6) allocates FIRST (0x4EC5F0 operator new -> 0x4EC622
+         # GetDataSize -> 0x4EC62C GetData -> 0x4EC634 ctor), ours
+         # (C++17) evaluates the ctor args first (GetDataSize, GetData,
+         # operator new, ctor) -- evaluation order the C++ of the exe did
+         # not specify; same calls, same args, same result, the ctor row
+         # stays compared (c43a7c0 / c52dd60 / c52e4d0 precedent).
+         'nargs': 1, 'pop': 0, 'arg_masks': [0], 'inline_ok': True,
          'default': {'ret': sprite}},
         {'name': 'CGameSprite::CGameSprite', 'kind': 'code',
          'addr': addrs['ctor_' + side], 'conv': 'thiscall',
@@ -301,27 +348,23 @@ def build(side, inp, pe, addrs, ctx):
         {'name': 'CString::~CString', 'kind': 'code', 'addr': 0x7FCC1A, 'side': 'orig',
          'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'inline_ok': True,
          'default': {'ret': 0}},
-        {'name': 'CString::~CString(temp)', 'kind': 'code', 'addr': 0x78AA30, 'side': 'orig',
-         'conv': 'thiscall',
-         # real callee exits `ret 4` on its normal path (0x78AAAE), popping
-         # the &S1 leftover pushed at 0x4EC646; the other +4 of the 8-byte
-         # under-pop the trystate anchors proved (real -0xb0 vs emu -0xb8).
-         'nargs': 1, 'pop': 4, 'arg_masks': [0, None], 'inline_ok': True,
-         'default': {'ret': 0}},
-        {'name': 'CString::CString(LPCTSTR)', 'kind': 'code', 'addr': 0x7FCC88, 'side': 'orig',
-         'conv': 'thiscall', 'nargs': 1, 'pop': 4, 'inline_ok': True,
-         'default': {'ret': 0}},
+        {'name': 'CResRef::GetResRefStr', 'kind': 'code',
+         'addr': addrs['grs_' + side], 'conv': 'thiscall',
+         # 0x78AA30 = CResRef::GetResRefStr (CString sret = stack arg 0,
+         # `ret 4` at 0x78AAAE; own case c78aa30.py). BOTH sides now: ours
+         # used to run the real one into the compat FormatPrintf -> CRT
+         # vfprintf import (int3 at 0xCE2307, icount 588). The stub plants
+         # the honest "%.*s" rendering through the sret slot, so ours' real
+         # CResRef(const CString&) / CGameSprite::SetResRef / teardown lanes
+         # run on real bytes.  ret 'arg0': ours' codegen passes EAX (the
+         # sret slot) straight on as the CString& of CResRef(const CString&)
+         # (0x7FD284 push eax), the exe reloads it from its own frame slot.
+         'nargs': 1, 'pop': 4, 'arg_masks': [0, 0],
+         'rets_writes': [[(0, [grsbuf])]],
+         'ret': 'arg0'},
         {'name': 'CString::CString(const CString&)', 'kind': 'code',
          'addr': 0x78AC30, 'side': 'orig', 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
          'inline_ok': True, 'default': {'ret': 0}},
-        # exe trims the temp CString built by the stubbed 0x7FCC88 ctor before
-        # comparing it to "" (0x4EC6B8). The ctor stub leaves m_pchData
-        # untouched, so the real trim would read a garbage buffer header
-        # (faulted at 0x7FCBC9 copy-on-write). Stub it: ours trims a real
-        # default-ctor'd (empty shared) string, which writes nothing either.
-        {'name': 'CUtil::TrimCString', 'kind': 'code', 'addr': 0x7FAF47, 'side': 'orig',
-         'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'inline_ok': True,
-         'default': {'ret': 0}},
         # exe stack-object teardown (0x4EC839): with GetResObject stubbed
         # ret 0 the holder's [esi+4] is null on ours so our real teardown
         # je-skips to a no-op, but the exe's walks on to deref unplanted
@@ -356,15 +399,35 @@ def build(side, inp, pe, addrs, ctx):
         {'name': 'operator+(const CString&, LPCTSTR)', 'kind': 'code',
          'addr': 0x7FCE63, 'side': 'orig', 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
          'inline_ok': True, 'default': {'ret': 0}},
-        {'name': 'CString::operator!=(const CString&, const CString&)',
-         'kind': 'code', 'addr': addrs['cmp_orig'], 'conv': 'cdecl',
-         'nargs': 1, 'pop': 0, 'inline_ok': True, 'default': {'ret': 0}},
         {'name': 'CDimm::GetResObject', 'kind': 'code',
          'addr': addrs['gvo_' + side], 'conv': 'thiscall',
          'nargs': 3, 'pop': 12, 'inline_ok': True, 'default': {'ret': 0}},
     ):
         m.add_stub(stub)
+    if 'script' in inp:
+        # the real CString::CString(LPCTSTR) 0x7FCC88 measures its text
+        # with lstrlenA (IAT 0x84713C)
+        m.add_stub({'name': 'lstrlenA', 'kind': 'iat', 'addr': 0x84713c,
+                    'conv': 'stdcall', 'nargs': 1, 'pop': 4, 'inline_ok': True,
+                    'default': {'ret': len(inp['script'])}})
+        # CString::AllocBuffer (inside AssignCopy 0x7FCA87) takes its node
+        # for texts <= 0x40 from a CFixedAlloc whose startup constructor
+        # never ran in the emulator: hand out plain nodes (exe lane only,
+        # ours takes its nodes from the 'malloc' stub below).
+        m.add_stub({'name': 'CFixedAlloc::Alloc', 'kind': 'code',
+                    'addr': 0x7E729C, 'conv': 'thiscall', 'nargs': 0,
+                    'pop': 0, 'inline_ok': True, 'rets': fixed_nodes})
+        m.add_stub({'name': 'CNamedCreatureVariableHash::AddKey', 'kind': 'code',
+                    'addr': addrs['addk_' + side], 'conv': 'thiscall',
+                    # 0x4EC723 vcall slot 0 (vtable 0x84ED20) with &cVariable;
+                    # m_name as text and m_intValue (+0x28) are compared.
+                    'nargs': 1, 'pop': 4,
+                    'arg_cstr': [None, True], 'arg_dwords': {1: [0x28]},
+                    'default': {'ret': 1}})
     if side == 'orig':
+        m.add_stub({'name': 'HeapFree', 'kind': 'iat', 'addr': 0x8471E4,
+                    'side': 'orig', 'conv': 'stdcall', 'nargs': 3, 'pop': 12,
+                    'inline_ok': True, 'default': {'ret': 1}})
         m.add_stub({'name': 'HeapAlloc', 'kind': 'iat', 'addr': 0x8471E8,
                     'conv': 'stdcall', 'nargs': 3, 'pop': 12,
                     'inline_ok': True, 'rets': [alloc, alloc2]})
@@ -395,6 +458,15 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': addrs['msetiat_ours'], 'conv': 'cdecl',
                     'nargs': 3, 'pop': 0, 'inline_ok': True,
                     'action': 'fill', 'default': {'ret': 0}})
+        # ours' real CVariable ctor (0x845050) strncpy()s "" into both
+        # 32-byte char members; the exe's 0x452BD0 calls its own statically
+        # linked _strncpy 0x7E83A0 for real.  harness 'strncpy' action =
+        # copy-to-NUL + NUL pad (c452bd0 pads the literal instead; here the
+        # literal sits beside a live pointer table).
+        m.add_stub({'name': 'strncpy', 'kind': 'iat',
+                    'addr': addrs['strncpy_ours'], 'conv': 'cdecl',
+                    'nargs': 3, 'pop': 0, 'action': 'strncpy',
+                    'inline_ok': True, 'arg_masks': [None, 0, None]})
         m.add_stub({'name': '@__security_check_cookie@4', 'kind': 'code',
                     'addr': addrs['secchk_ours'], 'conv': 'cdecl',
                     'nargs': 0, 'pop': 0, 'inline_ok': True,
@@ -405,4 +477,16 @@ def build(side, inp, pe, addrs, ctx):
 SETS = {
     's1-miss': dict(text=b'AR0100', hit=False),
     's2-lower-miss': dict(text=b'ar2000', hit=False),
+    's3-hit-blank-script': dict(text=b'AR0100', hit=True, script=b''),
+    's4-miss-no-game': dict(text=b'AR0100', hit=False, nogame=True),
+    's5-hit-script': dict(text=b'AR0100', hit=True, script=b'JEFFK',
+                          sprite_id=0x11223344),
+    's6-hit-tab-crlf-script': dict(text=b'ar2000', hit=True,
+                                   script=b'\t\r WOLF', sprite_id=0x7fffffff),
+    # whitespace the exe's CString::TrimLeft (0x7FAF47) strips and
+    # CUtil::TrimLeft (0x781470) keeps: empty after trimming -> no AddKey
+    's7-hit-vt-ff-script': dict(text=b'AR0100', hit=True,
+                                script=b'\x0b\x0c', sprite_id=0x0000002A),
+    's8-hit-spaces-only': dict(text=b'AR0100', hit=True,
+                               script=b' \t ', sprite_id=0x0000002B),
 }
