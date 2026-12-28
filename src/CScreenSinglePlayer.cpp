@@ -1724,6 +1724,8 @@ void CScreenSinglePlayer::OnModifyButtonClick()
             if (g_pBaldurChitin->cNetwork.GetSessionHosting()) {
                 pGame->MultiplayerSetCharacterCreationLocation();
                 pGame->GetMultiplayerSettings()->SetArbitrationLockStatus(TRUE, 0);
+            } else {
+                g_pBaldurChitin->m_cBaldurMessage.SendArbitrationLockRequestToServer(TRUE);
             }
         } else {
             CSingleLock renderLock(&(GetManager()->field_36), FALSE);
