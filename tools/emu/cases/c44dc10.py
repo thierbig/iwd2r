@@ -1,7 +1,10 @@
 """0x44DC10 CGameAIBase::ExecuteAction() -- dispatch m_curAction.m_actionID
 through the giant switch and drive the three share-consuming arms:
 290 (attack the share target), 291 (attack the actee object), and
-294 (equip the string item on the share target).
+294 (equip the string item on the share target); the stat arms that
+hold the share until the tail (287 SetHPPercent, 254 SetHP, 304 AddHP,
+318 SetCreatureAreaFlag, 323 WaitAnimation); and the target-less arms
+325 SetAreaFlags, 164 / 315 AddExperienceParty and the default arm.
 
 exe: virtual void ExecuteAction() (?ExecuteAction@CGameAIBase@@UAEFXZ,
 void return); entry ebx = this, edi = &this->m_curAction (this+0x476,
@@ -91,12 +94,52 @@ sides -- c410b40's locked-CString shape.  g2 seam (c580b30 rule) for
 ReleaseShare/ReleaseDeny's `this` -- exe inline [[chitin]+0x1c54],
 ours the ds accessor pair -- SAME game address both sides.
 
-exe-only arms NOT driven: the other ~400 switch arms; arm 290's
+Stat arms, from the listings (task 260 read: every one of the 238
+dispatch ids, the default arm and both tails ticked against ours; the
+sets below are the ones that need no world beyond this fixture).
+The share object doubles as the CGameSprite: its base stats block
+(exe sprite+0x5a4: m_generalState +0x18, m_hitPoints word +0x1c,
+m_flags +0x8), derived block (exe +0x920: m_generalState +0, STAT 1
+max hit points +4) and the sequence word (exe +0x5348, 0x453180
+`mov ax,[ecx+0x5348]`) are planted on the preseeded heap at each
+side's live offsets (CGameSprite offsets + nested members from the
+PDB).  preseed_heap blocks are in the state compare, so the stat
+stores compare directly, and ReleaseShare's action echoes the hit
+points / base flags as they are at release time.
+254 SetHP (0x4506cb): NULL -> DONE; bShare=1 BEFORE the dead test
+(STATE_DEAD 0x800 in the derived m_generalState -> DONE, share still
+released); max = GetAtOffset(1); `spec <= max` is SIGNED (jle) -> hp =
+spec, also at equality and for a negative spec (-16 lands as 0xfff0);
+else hp = max through a second GetAtOffset.  304 AddHP (0x45074b):
+NULL -> DONE; bShare; dead -> DONE; `hp + spec >= max` (jge) -> max,
+else hp = (short)(spec + (short)hp).  318 SetCreatureAreaFlag
+(0x452575): NULL -> 0x451451 error with NO bShare; bShare=1; spec2 !=
+0 -> base m_flags |= spec, else &= ~spec; DONE.  323 WaitAnimation
+(0x4525ea): NULL -> ACTION_ERROR; bShare=1; sequence == spec ->
+ACTION_INTERRUPTABLE (1, the action stays queued), else DONE.
+325 SetAreaFlags (0x45262c): spec2 1 / 2 / 3 -> `and` / `or` / `xor`
+DWORD [GetArea()->GetHeader()+0xc] with spec (0x452650 / 0x45267c /
+0x4526a5; GetArea 0x40cb00 `mov eax,[ecx+0x12]` and GetHeader
+0x68bff0 `mov eax,ecx` are real code on both sides, ours' flags
+offset comes from the PDB); any other spec2 leaves the flags; ALWAYS
+ACTION_ERROR (esi untouched = entry default -2).  The area header is
+a 0x40-byte preseeded block, this->m_pArea (exe +0x12 / ours' live
+m_pArea) points at it.  164 / 315: AddExperienceParty(spec, FALSE,
+FALSE / TRUE) -> DONE.  Default (0x4526aa):
+sError.Format("Error: Action number: %d not implemented" [0x8a7f04],
+(SHORT)GetActionID()) -> ACTION_ERROR.  The exe calls CString::Format
+0x7faee8 as cdecl (this, literal, movsx id; caller-cleaned); ours
+inlines the compat Format template (0x4f8300..0x4f831f) into the
+variadic cdecl FormatPrintf with the SAME three stack words, so one
+cdecl stub per side compares the literal and the sign-extended id.
+
+exe-only arms NOT driven: the other ~225 switch arms (they need the
+game world: areas, inventories, spells, messages); arm 290's
 container fallback with nonzero bShare garbage (exe reads an
 uninitialized stack slot -- undefined behaviour ours never copies;
 machine zero-fill makes both sides take the ReleaseDeny arm, which is
 the documented-ours behaviour); the pTarget-NULL probes of arms other
-than 294 (a294-notarget pins the DONE path).
+than 254 / 294 (DONE) / 304 (DONE) / 318 / 323 (ACTION_ERROR).
 
 Per-set stub streams (the false-green check): sprite sets run
 scca0, ot_obj, onl, stov, ot_obj, ot_this, stov before the arm body
@@ -109,9 +152,12 @@ pattern, g2 seam, symmetric this_init re-snapshot), c410b40
 our_offsets dual plants).
 
 Expected verdict: EQUAL per set -- the only this-window store is
-m_nLastActionReturn (field-mapped; 0, -2, or -1 per set), everything
-else is the stub raw-arg streams; 'void' return so the exe's /GS
-epilogue eax noise is out of scope.
+m_nLastActionReturn (field-mapped; 0, 1 (323 playing), -2 or -1 per
+set); the stat arms also store the hit points word or the base flags
+dword of the sprite block and 325 the area header flags dword (all
+preseeded-heap writes, in the compare); everything else is the stub
+raw-arg streams; 'void' return so the exe's /GS epilogue eax noise is
+out of scope.
 """
 
 import struct
@@ -154,6 +200,18 @@ CASE = {
         'gs1_ours': ('map', '?GetString1@CAIAction@@QBE?AVCString@@XZ'),
         'xeq_orig': 0x7625F0,
         'xeq_ours': ('map', '?XEquipItem@CGameSprite@@QAEFVCString@@HH@Z'),
+        'aep_orig': 0x5C0BB0,
+        'aep_ours': ('map', '?AddExperienceParty@CInfGame@@QAEHIEE@Z'),
+        # The default arm's sError.Format: the exe calls MFC's variadic
+        # cdecl Format(LPCTSTR, ...) with `this` pushed first (3 stack
+        # args, caller-cleaned).  Ours inlines the compat CString::Format
+        # template (the map's out-of-line ??$Format@F@ copy 0x4E58F0 is
+        # NOT what ExecuteAction calls: 0x4F8300..0x4F831F is the inlined
+        # body) and lands in the variadic cdecl FormatPrintf(fmt, ...)
+        # with the SAME shape: push id; push fmt; push &sError; call
+        # 0x411AF4 -> 0x98A0B0; add esp,0x10.
+        'fmt_orig': 0x7FAEE8,
+        'fmt_ours': ('map', '?FormatPrintf@CString@@AAAXPBDZZ'),
         # Frozen exe globals (in-image bytes) vs ours' named static
         # const BYTE globals resolved live from the map.
         'spr_orig': 0x84C507,
@@ -257,26 +315,51 @@ def build(side, inp, pe, addrs, ctx):
         struct.pack('<i', inp['area'])
     # SetHPPercent (287) reads and writes the sprite's own stats: the base
     # (exe 0x453190) and derived (0x4531A0) blocks, each at its side's offset.
-    hp_at = None
-    if 'hp' in inp:
+    # Same for SetHP (254) / AddHP (304), and SetCreatureAreaFlag (318)
+    # (base m_flags dword, exe base+8) and WaitAnimation (323) (exe
+    # 0x453180 GetSequence `mov ax,[ecx+0x5348]`).
+    hp_at = flags_at = seq_at = None
+    if 'hp' in inp or 'flags' in inp or 'seq' in inp:
         if side == 'orig':
-            base, deriv = 0x5A4, 0x920
-            gs_b, hp_b, gs_d, max_d = 0x18, 0x1C, 0x0, 0x4
+            base, deriv, seq = 0x5A4, 0x920, 0x5348
+            gs_b, hp_b, gs_d, max_d, fl_b = 0x18, 0x1C, 0x0, 0x4, 0x8
         else:
             so = layout.our_offsets(pdb, 'CGameSprite')
             base, deriv = so['m_baseStats'][0], so['m_derivedStats'][0]
+            seq = so['m_nSequence'][0]
             no = lambda *q: layout.nested_offset(pdb, 'CGameSprite', q)
             gs_b = no('m_baseStats', 'm_generalState') - base
             hp_b = no('m_baseStats', 'm_hitPoints') - base
+            fl_b = no('m_baseStats', 'm_flags') - base
             gs_d = no('m_derivedStats', 'm_generalState') - deriv
             max_d = no('m_derivedStats', 'm_nMaxHitPoints') - deriv
-        sb.extend(bytes(0x2000 - len(sb)))
+        sb.extend(bytes((max(len(sb), seq + 4, 0x2000)) - len(sb)))
         struct.pack_into('<I', sb, base + gs_b, 0)
-        struct.pack_into('<h', sb, base + hp_b, inp['hp'])
-        struct.pack_into('<I', sb, deriv + gs_d, inp['state'])
-        struct.pack_into('<h', sb, deriv + max_d, inp['maxhp'])
-        hp_at = base + hp_b
+        struct.pack_into('<I', sb, deriv + gs_d, inp.get('state', 0))
+        struct.pack_into('<h', sb, deriv + max_d, inp.get('maxhp', 0))
+        if 'hp' in inp:
+            struct.pack_into('<h', sb, base + hp_b, inp['hp'])
+            hp_at = base + hp_b
+        if 'flags' in inp:
+            struct.pack_into('<I', sb, base + fl_b, inp['flags'])
+            flags_at = base + fl_b
+        if 'seq' in inp:
+            struct.pack_into('<h', sb, seq, inp['seq'])
+            seq_at = seq
     spr = m.preseed_heap(len(sb), bytes(sb), 0)
+    # SetAreaFlags (325): this->GetArea()->GetHeader()->m_flags.  The exe's
+    # GetHeader (0x68BFF0) is `mov eax,ecx; ret` (flags at area+0xc); ours
+    # returns &m_header.  Real code on both sides.
+    if 'areaflags' in inp:
+        hdr = bytearray(0x40)
+        struct.pack_into('<I', hdr, 0xC, inp['areaflags'])
+        if side == 'ours':
+            fo = layout.our_offsets(pdb, 'CGameArea')['m_header'][0] + \
+                layout.our_offsets(pdb, 'CAreaFileHeader')['m_flags'][0]
+            struct.pack_into('<I', hdr, fo, inp['areaflags'])
+        aflags_at = m.preseed_heap(len(hdr), bytes(hdr), 0) + 0xC
+    else:
+        aflags_at = None
     cpt = m.preseed_heap(8, struct.pack('<ii', 0x60, 0x70), 0)
     cdata = inp['cstr']
     blob = struct.pack('<iii', -1, len(cdata), len(cdata)) + cdata + b'\x00'
@@ -298,6 +381,10 @@ def build(side, inp, pe, addrs, ctx):
     w(this_addr + cur_u + dst_u, struct.pack('<ii', dx, dy))
     w(this_addr + 0x5C, struct.pack('<i', inp['id']))
     w(this_addr + off_id['m_id'][0], struct.pack('<i', inp['id']))
+    if aflags_at is not None:
+        # this->m_pArea = the header block (exe +0x12 AND ours' live offset).
+        w(this_addr + 0x12, struct.pack('<I', aflags_at - 0xC))
+        w(this_addr + off_id['m_pArea'][0], struct.pack('<I', aflags_at - 0xC))
     # Symmetric re-snapshot: Machine._build snaps the compare buffers
     # at construction, so both sides re-snapshot AFTER planting.
     m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
@@ -342,14 +429,32 @@ def build(side, inp, pe, addrs, ctx):
           'addr': addrs['rs_' + side], 'conv': 'thiscall',
           'nargs': 3, 'pop': 12, 'arg_masks': ta_mask,
           'default': {'ret': 0}}
-    if hp_at is not None:
-        # The hit points as they are when the target is released.
+    if hp_at is not None or flags_at is not None:
+        # The hit points / base flags as they are when the target is
+        # released (the preseed heap is in the state compare too).
         def _rs_action(mach, raw):
-            hp = struct.unpack('<h', mach.uc.mem_read(spr + hp_at, 2))[0]
-            return 0, ['0x%x' % raw[1], '0x%x' % (raw[2] & 0xFF),
-                       '0x%x' % raw[3], ('hit points', hp)]
+            rec = ['0x%x' % raw[1], '0x%x' % (raw[2] & 0xFF), '0x%x' % raw[3]]
+            if hp_at is not None:
+                rec.append(('hit points',
+                            struct.unpack('<h', mach.uc.mem_read(spr + hp_at, 2))[0]))
+            if flags_at is not None:
+                rec.append(('base flags',
+                            struct.unpack('<I', mach.uc.mem_read(spr + flags_at, 4))[0]))
+            return 0, rec
         rs['action'] = _rs_action
     m.add_stub(rs)
+    m.add_stub({'name': 'CInfGame::AddExperienceParty', 'kind': 'code',
+                'addr': addrs['aep_' + side], 'conv': 'thiscall',
+                'nargs': 3, 'pop': 12, 'default': {'ret': 0}})
+    # Default arm's Format: compared by CONTENT (format literal + the
+    # sign-extended id); exe `movsx eax,ax` vs ours' `cwde` in the inlined
+    # template (see CASE['extra']).
+    def _fmt_action(mach, raw):
+        aid = struct.unpack('<h', struct.pack('<H', raw[2] & 0xFFFF))[0]
+        return 0, ['fmt ' + mach._cstr_at(raw[1]), ('action id', aid)]
+    m.add_stub({'name': 'CString::Format', 'kind': 'code',
+                'addr': addrs['fmt_' + side], 'conv': 'cdecl',
+                'nargs': 3, 'pop': 0, 'action': _fmt_action})
     m.add_stub({'name': 'CGameObjectArray::ReleaseDeny', 'kind': 'code',
                 'addr': addrs['rdn_' + side], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12, 'arg_masks': ta_mask,
@@ -433,4 +538,43 @@ SETS = {
     'a287-over-100': dict(W, action=287, spec=250, spec2=0, hp=10, maxhp=57, state=0),
     'a287-negative': dict(W, action=287, spec=0xFFFFFFFB, spec2=1, hp=40, maxhp=57, state=0),
     'a287-dead': dict(W, action=287, spec=50, spec2=0, hp=1, maxhp=57, state=0x800),
+    # Arm 254 (SetHP, 0x4506CB): specifics > max -> the max (read a second
+    # time at 0x450728), else the specifics as a word; dead target untouched.
+    'a254-clamp': dict(W, action=254, spec=150, hp=10, maxhp=100, state=0),
+    'a254-set': dict(W, action=254, spec=30, hp=10, maxhp=100, state=0),
+    'a254-equal': dict(W, action=254, spec=100, hp=10, maxhp=100, state=0),
+    'a254-negative': dict(W, action=254, spec=0xFFFFFFF0, hp=10, maxhp=100, state=0),
+    'a254-dead': dict(W, action=254, spec=30, hp=10, maxhp=100, state=0x800),
+    'a254-notarget': dict(W, action=254, scca_rets=[0], obj_rets=[]),
+    # Arm 304 (AddHP, 0x45074B): hp + specifics >= max -> the max, else the
+    # truncated word sum; dead target untouched.
+    'a304-add-clamp': dict(W, action=304, spec=20, hp=90, maxhp=100, state=0),
+    'a304-add': dict(W, action=304, spec=20, hp=50, maxhp=100, state=0),
+    'a304-equal': dict(W, action=304, spec=20, hp=80, maxhp=100, state=0),
+    'a304-negative': dict(W, action=304, spec=0xFFFFFFF6, hp=50, maxhp=100, state=0),
+    'a304-dead': dict(W, action=304, spec=20, hp=50, maxhp=100, state=0x800),
+    'a304-notarget': dict(W, action=304, scca_rets=[0], obj_rets=[]),
+    # Arm 318 (SetCreatureAreaFlag, 0x452575): specifics2 selects OR / AND NOT
+    # of the base m_flags; no target -> error without releasing.
+    'a318-flag-set': dict(W, action=318, spec=0x11, spec2=1, hp=10, maxhp=100,
+                          state=0, flags=0xF0),
+    'a318-flag-clear': dict(W, action=318, spec=0x11, spec2=0, hp=10, maxhp=100,
+                            state=0, flags=0xF0),
+    'a318-notarget': dict(W, action=318, scca_rets=[0], obj_rets=[]),
+    # Arm 323 (WaitAnimation, 0x4525EA): sequence == specifics keeps the
+    # action running (interruptable), anything else ends it.
+    'a323-playing': dict(W, action=323, spec=7, spec2=0, seq=7),
+    'a323-finished': dict(W, action=323, spec=7, spec2=0, seq=8),
+    'a323-notarget': dict(W, action=323, scca_rets=[0], obj_rets=[]),
+    # Arm 325 (SetAreaFlags, 0x45262C): specifics2 1/2/3 = AND / OR / XOR on
+    # the area header flags, other values leave them; always an error return.
+    'a325-and': dict(W, action=325, spec=0x0F0F0F0F, spec2=1, areaflags=0x12345678),
+    'a325-or': dict(W, action=325, spec=0x0F0F0F0F, spec2=2, areaflags=0x12345678),
+    'a325-xor': dict(W, action=325, spec=0x0F0F0F0F, spec2=3, areaflags=0x12345678),
+    'a325-noop': dict(W, action=325, spec=0x0F0F0F0F, spec2=4, areaflags=0x12345678),
+    # Arms 164 / 315: AddExperienceParty(specifics, FALSE, FALSE / TRUE).
+    'a164-xp': dict(W, action=164, spec=250),
+    'a315-xp-cr': dict(W, action=315, spec=250),
+    # Default arm (0x4526AA): Format("... %d not implemented", id), error.
+    'adefault-unknown': dict(W, action=400),
 }

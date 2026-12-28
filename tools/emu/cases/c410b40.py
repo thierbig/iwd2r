@@ -5,7 +5,9 @@ ret 4: one condition of a script from its text, "Name(parameters)" or
 Like ParseAction (c415080.py): every parameter list is driven whole and with
 each parameter empty or missing in turn, and the trigger that reaches
 CAICondition::Add is compared by content.  An unknown list reports an error and
-still adds the trigger.
+still adds the trigger.  A name that is quoted but empty is taken as given (no
+error), and text behind the closing bracket stays in the last parameter (each
+arm drops the last character only).
 
 Real on both sides: ReadToChar, ReadAfterChar, GetParameter, GetConstFile and
 the CAITrigger and CAIObjectType bodies.  ParseInt, ParseObjectType, GetIdLine,
@@ -84,6 +86,19 @@ for _n, _kinds in PARAMS.items():
         SETS[f't{_n}-no{_i + 1}'] = dict(data=line(_n, _full[:_i] + [b''] + _full[_i + 1:]))
         if _i:
             SETS[f't{_n}-only{_i}'] = dict(data=line(_n, _full[:_i]))
+# a quoted string that is empty: the name readers only report text that is
+# missing before the comma or the quote (the -no sets), so an empty name is
+# taken as given and reaches the trigger
+for _n, _kinds in PARAMS.items():
+    for _i, _k in enumerate(_kinds):
+        if _k == S:
+            _parts = [text(k, j + 1) for j, k in enumerate(_kinds)]
+            _parts[_i] = b'""'
+            SETS[f't{_n}-empty{_i + 1}'] = dict(data=line(_n, _parts))
+# text behind the closing bracket is not looked at: every arm drops the last
+# character only
+SETS['t4-trail'] = dict(data=b'T4([obj1]) junk')
+SETS['t9-trail-space'] = dict(data=b'T9([obj1], int1 ) x')
 
 
 def build(side, inp, pe, addrs, ctx):
