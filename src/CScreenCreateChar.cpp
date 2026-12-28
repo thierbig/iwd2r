@@ -7621,7 +7621,14 @@ void CUIControlScrollBarCharGenSkills::OnPageUp(DWORD nLines)
     UTIL_ASSERT(pCreateChar != NULL);
 
     INT nStep = min(nLines, SKILL_SLOTS - 1);
-    pCreateChar->m_nTopSkill = max(pCreateChar->m_nTopSkill - nStep, 0);
+
+    // NOTE: The exe zero-extends m_nTopSkill before the subtraction
+    // (0x61A46B xor eax,eax / mov ax,[esi+0x15DE]; max via 0x61A47F sets /
+    // 0x61A482 dec / 0x61A483 and), so a wrapped negative value (reachable
+    // through OnPageDown/OnScrollDown) stays large instead of clamping to
+    // 0 - same idiom as OnScrollUp 0x61A300.
+    pCreateChar->m_nTopSkill =
+        static_cast<SHORT>(max(static_cast<WORD>(pCreateChar->m_nTopSkill) - nStep, 0));
 
     InvalidateItems();
 
