@@ -1,7 +1,7 @@
 """0x75B280 CGameSprite::EscapeArea, in a made-up world (tools/emu/world.py).
 
-14 sets, found by the search in that module; they reach 138 of the 149
-basic blocks of the original.
+15 sets, found by the search in that module (draw-14 hand-steered); they
+reach 139 of the 149 basic blocks of the original.
 """
 import world
 
@@ -200,6 +200,34 @@ SETS = {
         'AdjustTarget#37.ret': 0,
         'AdjustTarget#38.ret': 0,
         'AdjustTarget#39.ret': 0,
+    }},
+    # m_pPath != NULL with bFindEdge TRUE (m_actionCount % 16 == 0) so the
+    # !bFindEdge early return at 0x75B625 does not fire, and specificID2 != 0
+    # so 0x75B644's jne jumps straight to 0x75B951: the exe takes the
+    # m_pPath != NULL -> return ACTION_NORMAL arm at 0x75B95B.
+    'draw-14': {'seed': 9, 'set': {
+        'this.m_pArea.m_cInfinity.rViewPort.0': 0,
+        'this.m_pArea.m_cInfinity.rViewPort.4': 0,
+        'this.m_pArea.m_cInfinity.rViewPort.8': 48,
+        'this.m_pArea.m_cInfinity.rViewPort.12': 30,
+        'GetViewPosition#0.out0': 0,
+        'GetViewPosition#0.out1': 0,
+        'this.m_pArea.m_cInfinity.nCurrentX': 0,
+        'this.m_pArea.m_cInfinity.nCurrentY': 0,
+        'this.m_pArea.m_cInfinity.nAreaX': 640,
+        'this.m_pArea.m_cInfinity.nAreaY': 480,
+        'this.m_pos.0': 40,
+        'this.m_pos.4': 20,
+        'this.m_pPath': 1,
+        'this.m_currentSearchRequest': 0,
+        'GetNearestTravelTrigger#0.ret': 4294967295,
+        'this.m_curAction.m_specificID2': 1,
+        'this.m_canBeSeen': 1,
+        'this.m_actionCount': 16,
+        'this.m_curAction.m_actionID': 5,
+        'this.m_curAction.m_dest.0': 5,
+        'this.m_curAction.m_dest.4': 5,
+        'this.m_curAction.m_string1': b'',
     }},
 }
 
