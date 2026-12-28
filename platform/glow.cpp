@@ -387,7 +387,7 @@ void EnlargeChange(const std::vector<uint32_t>& before, const std::vector<uint32
     const size_t height = static_cast<size_t>(h);
     const size_t f = static_cast<size_t>(factor);
     const size_t across = (width + 2 * kReach) * 4;
-    const auto at = [across](size_t x, size_t y) { return (y + kReach) * across + (x + kReach) * 4; };
+    const auto at = [&](size_t x, size_t y) { return (y + kReach) * across + (x + kReach) * 4; };
     change.resize(std::max(change.size(), across * (height + 2 * kReach)));
     changed.resize(width * height);
     found.resize(height);
