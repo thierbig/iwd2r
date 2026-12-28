@@ -1,30 +1,95 @@
 """0x6257C0 CScreenInventory::OnKeyDown, in a made-up world (tools/emu/world.py).
 
-23 sets: 16 search-found draw sets plus 7 hand sets (keys-lpanel, ret-esc-popup,
-esc-nopopup, snapshot, requester-plus, requester-minus, requester-minus-low).
-Together they
-reach 91 of the 100 basic blocks of the original (union measured by replaying
-every set under a block hook, orig side). Every branch arm is covered: TAB
-tooltip, RETURN done, both ESCAPE arms, snapshot, portraits, the default
-keymap scan with all eight CBaldurEngine::OnLeftPanelButtonClick arms and the
-OnRestButtonClick vcall, and both requester amount clamps on both sides of
-their compares.
+49 sets: 16 search-found draw sets and 33 hand sets.  They reach 92 of the 100
+basic blocks of the original (union measured by replaying every set under a
+block hook, orig side).  Every branch arm is covered: TAB tooltip, RETURN
+done, both ESCAPE arms, snapshot, portraits, the default keymap scan with all
+eight CBaldurEngine::OnLeftPanelButtonClick arms and the OnRestButtonClick
+vcall, and both requester amount clamps on both sides of their compares.
 
-The 9 remaining blocks, none reachable by planted state:
-- 0x625865, 0x62586F: the snapshot arm's NULL-video tail — PrintScreen
-  dereferences a null video pointer, crashing the emulator run.
-- 0x62594D, 0x6259ED: dead compiler null-ternary arms; both arms early-return
-  on a null popup before these blocks, so they have no live predecessor.
-- 0x625AB6, 0x625ACB, 0x625AF3, 0x625B08: keymap-loop assertions (index < 0
-  or >= 0x174); the loop's own induction range makes them unreachable for any
-  in-bounds iteration state.
-- 0x625BE9: a leader that only ever executes as fall-through (the ret 0x4
-  epilogue path); Unicorn's block hook fires only on jump-target entries, and
-  a code hook proves the instruction does execute.
+The second reading (the function next to src/CScreenInventory.cpp:486 and the
+inlined requester handlers; no difference found) added:
+- keys-zero, keys-negative: the key count is compared signed (0x6257F5 jle),
+  so there is no round at all.
+- esc-twice: two ESCAPE rounds.  The first deletes the animation and stores
+  NULL (0x6258C8); the second reads that NULL and skips lock and delete
+  (0x625895 je).  Seed 15 draws the animation object: a planted CGameAnimation
+  has no vtable, its virtual delete crashes.
+- esc-null-data: a popup node with NULL data is no popup (0x62587E).
+- keys-idx8 / keys-idx30 / keys-ctrl: the keymap loop.  m_pKeymap is
+  BYTE[372]: a key of 200 is compared unsigned (0x625AE3), index 8 maps to no
+  button, index 30 is past the last button (0x625B2C ja), and with CTRL held
+  the flag compare (0x625B11) rejects the first entry carrying the key.
+- ret-nopopup, plus-* and minus-*: both requester arms with the stub's count
+  pinned (the clamps 0x6259AD jge and 0x625A45 jle, one step, no item, no
+  popup, another popup id, two rounds).
+
+NOT TESTED:
+- every callee is a stub, the virtual ones too (OnKeyDown of the focused
+  control, the delete of the animation, OnRestButtonClick, SelectEngine): only
+  that they are called, and with what, is compared.
+- 0x625865, 0x62586F: the snapshot arm's NULL-video tail; PrintScreen
+  dereferences a NULL video pointer.
+- 0x62594D, 0x6259ED: dead `je` arms behind a NULL check that returned.
+- 0x625AB6, 0x625ACB, 0x625AF3, 0x625B08: assert bodies of the keymap loop;
+  the index cannot leave [0, 0x174).
+- 0x625BE9: reached only by the jump of 0x6257F5 (keys-zero), never by falling
+  out of the loop: every set with rounds ends on a `break`.
 """
 import world
 
 CASE = world.case(0x6257C0, 1084, 'CScreenInventory', 'CScreenInventory::OnKeyDown')
+
+GAME = 'chitin.m_pObjectGame.'
+REQUESTER = 'MapButtonIdToItemInfo#%d.'
+ITEM = '&item:CItem*'
+
+
+def _keys(keys, popup=0, **pins):
+    """keys: the virtual key of every round, each one the UI does not swallow
+    (CUIManager::OnKeyDown FALSE); popup > 0: one popup with that id on the
+    stack.  Returns the 'set' dict; pins go through by their full key."""
+    s = {
+        'arg0': len(keys),
+        'this.m_bCtrlKeyDown': 0,
+        'this.m_lPopupStack.count': 1 if popup else 0,
+    }
+    for i, key in enumerate(keys):
+        s['this.m_pVirtualKeysFlags[%d]' % i] = key
+        s['OnKeyDown#%d.ret' % i] = 0
+    if popup:
+        s['this.m_lPopupStack.n0.data.m_nID'] = popup
+    s.update(pins)
+    return s
+
+
+KEYMAP = 'chitin.m_pObjectGame.m_pKeymap'
+
+
+def _keymap(s, hits):
+    for i in range(31):
+        s[KEYMAP + '[%d]' % i] = 128 + i
+        s[KEYMAP + 'Flags[%d]' % i] = 0
+    for i, (key, flag) in hits.items():
+        s[KEYMAP + '[%d]' % i] = key
+        s[KEYMAP + 'Flags[%d]' % i] = flag
+    return s
+
+
+def _requester(key, amount, count, **over):
+    """One VK_ADD (107) / VK_SUBTRACT (109) round with popup 4, button id
+    0x10000012, and the stub's out arguments pinned: the item is not NULL and
+    the count is <count>.  count=None leaves the count to the seed."""
+    s = _keys([key], 4, **{
+        'this.m_nRequesterButtonId': 0x10000012,
+        'this.m_nRequesterAmount': amount,
+        REQUESTER % 0 + 'out1': ITEM,
+    })
+    if count is not None:
+        s[REQUESTER % 0 + 'out5'] = count
+    s.update(over)
+    return s
+
 
 SETS = {
     'draw-0': {'seed': 3, 'set': {
@@ -1277,6 +1342,88 @@ SETS = {
         'this.m_lPopupStack.n0.data.m_nID': 4,
         'this.m_nRequesterAmount': 2,
     }},
+    # ---- second reading ----
+    # keys-zero / keys-negative: no round at all.  0x6257F5 compares the key
+    # count signed (jle): 0 and -1 both jump over the loop to 0x625BE9.
+    'keys-zero': {'seed': 3, 'set': _keys([])},
+    'keys-negative': {'seed': 3, 'set': dict(_keys([]), arg0=-1)},
+    # esc-twice: VK_ESCAPE twice.  Seed 15 draws the animation object (as in
+    # draw-2; a planted CGameAnimation has no vtable).  The first round
+    # deletes it (0x625897..0x6258C4) and stores NULL (0x6258C8); the second
+    # round reads that NULL and skips the delete (0x6258E4).
+    'esc-twice': {'seed': 15, 'set': _keys([27, 27])},
+    # esc-null-data: a popup node whose data is NULL: 0x62587E je.
+    'esc-null-data': {'seed': 3, 'set': _keys([27], **{
+        'this.m_lPopupStack.count': 1, 'this.m_lPopupStack.n0.data': 0})},
+    # The keymap loop (0x625AA8..0x625B21).  m_pKeymap is BYTE[372]: the key
+    # compare 0x625AE3 and the flag compare 0x625B11 are byte compares, so a
+    # key above 0x7F is decided here.  keys-idx8: the key sits on index 8,
+    # which maps to no button (0x625BCF).  keys-idx30: index 30 is past the
+    # last button: 0x625B2C ja.  keys-ctrl: CTRL held; the flag matches only
+    # on the second entry that carries the key: button 1 (push 8) through
+    # m_pActiveEngine (0x625B88).
+    'keys-idx8': {'seed': 3, 'set': _keymap(_keys([200]), {8: (200, 0)})},
+    'keys-idx30': {'seed': 3, 'set': _keymap(_keys([200]), {30: (200, 0)})},
+    'keys-ctrl': {'seed': 3, 'set': _keymap(
+        _keys([200], **{'this.m_bCtrlKeyDown': 1}), {0: (200, 0), 1: (200, 1)})},
+    # ret-nopopup: VK_RETURN with no popup on the stack: 0x625905 je.
+    'ret-nopopup': {'seed': 3, 'set': _keys([13])},
+    # The requester arms (popup 4).  The stub's out arguments are pinned:
+    # the item is not NULL, the count is 10.
+    #   plus-step      amount 5 < 10: stores 6, updates the panel
+    #   plus-edge      amount 9: 9 + 1 >= 10, 0x6259B6 jge stores the count
+    #   plus-full      amount 10 == count: 0x6259AD jge, no store
+    #   plus-over      amount 11 > count: no store
+    #   plus-negative  amount 0x80000000 counts as a negative int: stores
+    #                  0x80000001
+    #   plus-twice     two rounds: 6, then 7 (the second reads what the first
+    #                  stored)
+    #   plus-no-item   the stub sets the item to NULL: 0x625996 je
+    #   plus-no-popup  no popup: 0x625934 je
+    #   plus-other     a popup with id 5: 0x625953 jne
+    'plus-step': {'seed': 3, 'set': _requester(107, 5, 10)},
+    'plus-edge': {'seed': 3, 'set': _requester(107, 9, 10)},
+    'plus-full': {'seed': 3, 'set': _requester(107, 10, 10)},
+    'plus-over': {'seed': 3, 'set': _requester(107, 11, 10)},
+    'plus-negative': {'seed': 3, 'set': _requester(107, -0x80000000, 10)},
+    'plus-twice': {'seed': 3, 'set': dict(_requester(107, 5, 10), **{
+        'arg0': 2,
+        'this.m_pVirtualKeysFlags[1]': 107,
+        'OnKeyDown#1.ret': 0,
+        REQUESTER % 1 + 'out1': ITEM,
+        REQUESTER % 1 + 'out5': 10,
+    })},
+    'plus-no-item': {'seed': 3, 'set': dict(_requester(107, 5, 10), **{REQUESTER % 0 + 'out1': 0})},
+    'plus-no-popup': {'seed': 3, 'set': _requester(107, 5, 10, **{
+        'this.m_lPopupStack.count': 0})},
+    'plus-other': {'seed': 3, 'set': _requester(107, 5, 10, **{
+        'this.m_lPopupStack.n0.data.m_nID': 5})},
+    #   minus-clamp    amount 30: 29 >= count 29, 0x625A59 jge stores the count
+    #   minus-step     amount 2: stores 1
+    #   minus-low      amount 1: 0x625A45 jle, no store
+    #   minus-zero     amount 0: no store
+    #   minus-negative amount 0x80000000: no store
+    #   minus-twice    two rounds: 3, then 2
+    #   minus-no-item  the stub sets the item to NULL: 0x625A36 je
+    #   minus-no-popup no popup: 0x6259D4 je
+    #   minus-other    a popup with id 5: 0x6259F3 jne
+    'minus-clamp': {'seed': 3, 'set': _requester(109, 30, 29)},
+    'minus-step': {'seed': 3, 'set': _requester(109, 2, 29)},
+    'minus-low': {'seed': 3, 'set': _requester(109, 1, 29)},
+    'minus-zero': {'seed': 3, 'set': _requester(109, 0, 29)},
+    'minus-negative': {'seed': 3, 'set': _requester(109, -0x80000000, 29)},
+    'minus-twice': {'seed': 3, 'set': dict(_requester(109, 4, 29), **{
+        'arg0': 2,
+        'this.m_pVirtualKeysFlags[1]': 109,
+        'OnKeyDown#1.ret': 0,
+        REQUESTER % 1 + 'out1': ITEM,
+        REQUESTER % 1 + 'out5': 29,
+    })},
+    'minus-no-item': {'seed': 3, 'set': dict(_requester(109, 30, 29), **{REQUESTER % 0 + 'out1': 0})},
+    'minus-no-popup': {'seed': 3, 'set': _requester(109, 30, 29, **{
+        'this.m_lPopupStack.count': 0})},
+    'minus-other': {'seed': 3, 'set': _requester(109, 30, 29, **{
+        'this.m_lPopupStack.n0.data.m_nID': 5})},
 }
 
 
