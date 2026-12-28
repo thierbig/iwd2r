@@ -165,6 +165,11 @@ def build_anim(case, side, inp, pe, addrs, ctx):
     m.set_arg('colorRangeValues', 0,
               bytes((inp.get('cr0', 0x11) + i * 0x11) & 0xFF for i in range(8)))
     m.set_arg('facing', 0, pack('<I', inp.get('facing', 3) & 0xFFFF))
+    # optional pre-planted member (add-only steering): the zero-initialized
+    # fixture cannot catch a missing zero-store, so a set may plant a nonzero
+    # m_currentBamSequence to expose one (exe 0x6a2223 vs ours' bare arm).
+    if inp.get('seq') is not None:
+        m.set_this(off['m_currentBamSequence'], pack('<H', inp['seq'] & 0xFFFF))
 
     # optional heap CVidCell-array offset reconciliation (MonsterMulti /
     # MonsterQuadrant new[] arrays): our CVidCell inner offsets differ from
