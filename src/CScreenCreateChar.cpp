@@ -11394,6 +11394,9 @@ CUIControlButtonCharGenFeatsPlusMinus::~CUIControlButtonCharGenFeatsPlusMinus()
 BOOL CUIControlButtonCharGenFeatsPlusMinus::OnLButtonDown(CPoint pt)
 {
     DWORD offset;
+    // NOTE: the exe's default-case assert here pushes __LINE__ 0x4411 = 17425
+    // (0x6231c3); the sibling SkillsPlusMinus 0x61A830 pushes 0x2d42 = 11586 —
+    // this block was restored with the twin's number in error once already.
     switch (m_nID) {
     case 14:
     case 15:
@@ -11441,7 +11444,7 @@ BOOL CUIControlButtonCharGenFeatsPlusMinus::OnLButtonDown(CPoint pt)
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
-        // __LINE__: 11586
+        // __LINE__: 17425
         UTIL_ASSERT(FALSE);
     }
 
