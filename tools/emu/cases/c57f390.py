@@ -11,8 +11,9 @@ Vanilla (exe disasm, /tmp listing): SEH frame; chitin chain
 0x57f62b): NO GetPos, NO helper, NO bolt, NO ReleaseShare.  Hit:
 GetPos `call [edx+0x1c]` on the shared sprite; dx/ty deltas;
 CUtil_Hypotenuse 0x7e8034 + __ftol 0x7e812c -> ebx = nDistance
-(NATIVE, in-image); nType loaded once into scratch and never consumed
-(0x57f43b -> 0x57f45a, read-dead); three NATIVE sub_5847B0 0x5847b0
+(NATIVE, in-image); targetPos.y reloaded under the pushed double
+(0x57f43b) and stored as points[0].y (0x57f45a; points[0].x came off ebp
+0x57f443) -- nHeight/nType are NEVER read; three NATIVE sub_5847B0 0x5847b0
 calls build points[1..3] from the perpendicular/anti-parallel deltas
 with radius = nDistance; points[0] = targetPos.  Loop 4x
 (0x57f4d0): operator_new 0x7fc95b(0x2e8); CResRef("LightnT" 0x8acfd4)
@@ -25,7 +26,7 @@ walk [this+0x82] -> node data [node+8] -> Copy `call [edx+4]` ->
 AddEffect 0x51ea90; launch `call [edx+0x6c]`(pArea=[S+0x12],
 source=[S+0x5c], target=[0x851878]=INVALID, pt, 0, 0) ret 0x1c;
 ReleaseShare 0x599e70(id, flag, -1); `ret 0x1c`.  Ours
-(src/CProjectile.cpp:5084): identical shape -- real
+(src/CProjectile.cpp:5984): identical shape -- real
 GetObjectGame/GetObjectArray, same GetPos/Copy vtable slots (+0x1c,
 +4), inline sqrt for the distance, points[] then the same per-bolt
 construction, AddEffect of effect->Copy(), child Fire with
@@ -37,7 +38,13 @@ area blob), source (the planted sprite m_id), INVALID (exe image
 constant [0x851878] vs ours' own constant -- a mismatch here is a REAL
 finding), and the four computed point pairs = the whole numeric result
 of the row; plus the per-iteration stub sequence new/ctor/vfx and the
-effect-walk Copy/AddEffect pairs and their counts.
+effect-walk Copy/AddEffect pairs and their counts.  The child Fire stub
+also carries arg_dwords on `this` (build()): at every launch the bolt's
+m_speed, m_fireSoundRef (8 bytes), m_bHasHeight, field_1C2, field_1D8,
+m_beamRange and m_targetMap.m_nRange are recorded exe-offset vs PDB
+offset and compared -- Fire's own per-bolt stores (0x57f546/0x57f550/
+0x57f569/0x57f56f/0x57f5a3/0x57f586/0x57f58c) sit in the dropped bolt
+blob of waiver 1 and are visible ONLY here.
 
 WAIVERS (standing layout drift, c5806c0 covers the bolt ctor bytes):
 1. The bolt blob lives at STACK_LO+0x2000 -- a constant STACK-region
@@ -72,8 +79,7 @@ WAIVERS (standing layout drift, c5806c0 covers the bolt ctor bytes):
    returning the caster CPoint blob; effect slot +4 -> Copy pocket
    returning a fixed copy blob) -- c580b30 / c46e130 precedent; the
    caster coords travel through the GetPos stub log (compared).
-6. nHeight/nType are read-dead in the exe (nType's single load feeds a
-   scratch slot, 0x57f43b -> 0x57f45a) and (void)-cast in ours; the
+6. nHeight/nType are never read in the exe and (void)-cast in ours; the
    launch constants (0, 0) still compare in the child stub args.
 7. sub_5847B0/CUtil_Hypotenuse/__ftol run NATIVE both sides; the exe
    chain is x87 double and, since the 7930139d0 fix (this case's
@@ -98,9 +104,27 @@ no GetPos/new/ctor/vfx/Copy/AddEffect/child-Fire/ReleaseShare may
 fire), the happy 4-bolt launch with one listed effect, the exact-3-4-5
 and whirlwind-style geometry, pure negative deltas, a negative-coords
 diagonal, an EMPTY effect list (no Copy/AddEffect), and pass-through
-edges (nHeight 0, nType -1, source 0, target -1).  Zero delta is
-deliberately NOT driven: radius = nDistance = 0 makes the helper scale
+edges (nHeight 0, nType -1, source 0, target -1), and TWO / THREE listed
+effects (the later rounds of the effect walk: exe back edge 0x57f5cc ->
+0x57f5b6, ours' while -- each listed effect has its own Copy pocket
+returning its own copy blob, so the pairing Copy(eff_i) -> AddEffect is
+in the log per bolt).
+Zero delta is deliberately NOT driven: radius = nDistance = 0 makes the helper scale
 0/0 -> NaN -> ftol/cvttts2si integer-indefinite (never copy UB).
+
+NOT TESTED (never driven, all UB or emu-only limits):
+- the failed-new arm: `test esi,esi; je 0x57f544` -> esi = 0 and the very
+  next store `mov [esi+0x2ae],0x12c` (0x57f546) writes NULL+0x12C (exe
+  UB; ours' `new` throws instead of returning NULL, so the arm does not
+  exist in ours).  Only reachable through operator_new returning NULL.
+- a NULL pObject after a successful GetShare: the exe calls GetPos
+  through it at once (0x57f3ed, UB; ours derefs the same way).
+- dx*dx + dy*dy as 32-bit imul (0x57f40b-0x57f415) overflows for deltas
+  beyond 46340: wraps/negative in the exe, int overflow in ours.
+- the x87-vs-double truncation boundary (waiver 7).
+- the inlined base-ctor tail 0x57f50f-0x57f538 (vptr/owner/strike
+  interval/service period) and the exe-only target-map ctor 0x55acc0
+  (stubbed, waiver 8): nothing compared reads them here.
 """
 
 import struct
@@ -246,6 +270,56 @@ def build(side, inp, pe, addrs, ctx):
     arrobj = game + EXE_ARRAY_OFF        # self-referential: load or lea agree
     m.uc.mem_write(game + EXE_ARRAY_OFF, struct.pack('<I', arrobj))
 
+    # LATER ROUNDS of the effect walk (exe back edge 0x57f5cc -> 0x57f5b6,
+    # ours' while): nodes=2/3 chain further nodes after node0, each with
+    # its OWN effect object and its OWN Copy pocket returning its OWN copy
+    # blob, so the stub log shows which effect every Copy/AddEffect pair
+    # carried (a side that re-walked node0 or stopped early shows it).
+    # Allocated after game/chitin: every one-node set keeps its addresses.
+    chain = [(node, eff, copy)]
+    for i in range(1, inp.get('nodes', 1)):
+        evt_i = blk_alloc(0x40)
+        eff_i = blk_alloc(0x20)
+        copy_i = blk_alloc(0x20)
+        node_i = blk_alloc(0x10)
+        m.uc.mem_write(evt_i + 4, struct.pack('<I', STUB_PAGE + 0x440 + 8 * i))
+        m.uc.mem_write(eff_i, struct.pack('<I', evt_i))
+        m.uc.mem_write(node_i, struct.pack('<II', 0, 0))
+        m.uc.mem_write(node_i + 8, struct.pack('<I', eff_i))
+        prev_node = chain[-1][0]
+        m.uc.mem_write(prev_node, struct.pack('<I', node_i))      # pNext
+        m.uc.mem_write(node_i + 4, struct.pack('<I', prev_node))  # pPrev
+        chain.append((node_i, eff_i, copy_i))
+
+    # the PER-BOLT STORES made visible: the bolt blob sits in the dropped
+    # STACK region (waiver 1), so its fields ride the child Fire stub log
+    # instead -- arg_dwords records, at every launch, the dwords behind
+    # `this` (the bolt): exe offsets vs ours' PDB offsets, paired by
+    # meaning: m_speed, m_fireSoundRef (both dwords), m_bHasHeight,
+    # field_1C2, field_1D8, m_beamRange, m_targetMap.m_nRange (the exe
+    # stores the range as a DWORD, 0x57f550: word + the two pad bytes
+    # after it).  The high halves of the byte/word fields are 0 on both
+    # sides before Fire's stores: ours' ctor is stubbed, and the exe's
+    # inlined ctor tail (0x57f50f-0x57f538) touches none of them.
+    if side == 'orig':
+        bolt_dw = [0x70, 0x152, 0x156, 0x16A, 0x1C2, 0x1D8, 0x2AE, 0x2E4]
+    else:
+        import layout
+        pdb = Path(pe.path).with_suffix('.pdb')
+        boff = layout.our_offsets(pdb, 'CProjectileLightningBolt')
+        rng = layout.nested_offset(pdb, 'CProjectileLightningBolt',
+                                   ['m_targetMap', 'm_nRange'])
+        # a stale (first-wins) PDB record would fake an EQUAL: order check
+        assert (boff['m_speed'][0] < boff['m_fireSoundRef'][0]
+                < boff['m_bHasHeight'][0] < boff['field_1C2'][0]
+                < boff['field_1D8'][0] < boff['m_beamRange'][0]
+                < boff['m_targetMap'][0] < rng
+                <= boff['m_targetMap'][0] + 0x32), ('bolt layout', boff, rng)
+        bolt_dw = [boff['m_speed'][0], boff['m_fireSoundRef'][0],
+                   boff['m_fireSoundRef'][0] + 4, boff['m_bHasHeight'][0],
+                   boff['field_1C2'][0], boff['field_1D8'][0],
+                   boff['m_beamRange'][0], rng]
+
     # GetShare(source, THREAD_ASYNCH, &S, INFINITE): exe pushes -1, &S,
     # flag, source (source LAST = slot1, &S = slot3, listing
     # 0x57f3c3-0x57f3d0); hit writes pobj over slot3 (&S); miss leaves it
@@ -266,10 +340,12 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 3, 'pop': 12,
                 'arg_masks': [None, None, 0xFF, None],
                 'default': {'ret': 0}})
-    # the CHILD FIRE -- all args compare (the differential payload)
+    # the CHILD FIRE -- all args compare (the differential payload), and
+    # the bolt fields behind `this` ride along (arg_dwords, see above)
     m.add_stub({'name': 'CProjectileLightningBolt::Fire', 'kind': 'code',
                 'addr': addrs['childfire_' + side], 'conv': 'thiscall',
-                'nargs': 7, 'pop': 28, 'default': {}})
+                'nargs': 7, 'pop': 28, 'arg_dwords': {0: bolt_dw},
+                'default': {}})
     m.add_stub({'name': 'CProjectile::AddEffect', 'kind': 'code',
                 'addr': addrs['addeffect_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'default': {}})
@@ -305,6 +381,12 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': STUB_PAGE + 0x440, 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0,
                 'default': {'ret': copy}})
+    # one Copy pocket per further listed effect (same stub name, own slot)
+    for i in range(1, len(chain)):
+        m.add_stub({'name': 'CGameEffect::Copy', 'kind': 'code',
+                    'addr': STUB_PAGE + 0x440 + 8 * i, 'conv': 'thiscall',
+                    'nargs': 0, 'pop': 0,
+                    'default': {'ret': chain[i][2]}})
     # sub_5847B0 (exe 0x5847B0) + CUtil_Hypotenuse 0x7e8034 + __ftol
     # 0x7e812c run NATIVE both sides (waiver 7)
     return m
@@ -334,6 +416,11 @@ SETS = {
     'hit-diag-tiny': dict(W, cx=-500, cy=-1000, tx=-497, ty=-1004),
     # EMPTY effect list: no Copy / no AddEffect may appear
     'no-effects': dict(W, head=0),
+    # LATER ROUNDS of the effect walk: two / three listed effects -> per
+    # bolt one Copy + one AddEffect per effect, each Copy handing its own
+    # effect to its own copy blob (8+8 and 12+12 calls over the four bolts)
+    'two-effects': dict(W, nodes=2),
+    'three-effects': dict(W, cx=0, cy=0, tx=300, ty=400, nodes=3),
     # pass-through edges: height 0, type -1, source 0, target -1
     # (scale 28/28.28, >= 0.06 from a truncation boundary)
     'hit-edge-args': dict(W, cx=10, cy=20, tx=30, ty=40,

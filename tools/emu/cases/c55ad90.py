@@ -34,10 +34,17 @@ Waivers, all listing-verified (exe 0x55AD90 / ours 0x8685e0 listings):
     gathered-list CONTENT is delivered identically through the
     GetAllInRange / GetAllInRangeBack stubs' 'writes' into the &list
     argument (vptr/head/tail/count), so both sides walk the same
-    planted LIST1/LIST2 nodes (next at +0, LONG* value at +8; ours
-    dereferences nothing -- it stores the node's value POINTER as the
-    key, the exe passes a junk key from its pre-planted maplocal
-    _Myhead deref; both keys are masked insert args).
+    planted LIST1/LIST2 nodes (next at +0, LONG* value at +8; the KEY
+    is the raw stored pointer on BOTH sides: read inside the stubbed
+    insert callee 0x55B5E0 at 0x55b608 `mov eax,[ebx]` with ebx =
+    arg3 = node+8 (MFC CNode data), then stored into the new tree
+    node by the 4-byte helper 0x517000 (*(newnode+0xC) = *(node+8) --
+    the mapped CPoint stays uninit heap and CollectDueStrikes
+    (src/IcewindCProjectileTargetMap.cpp:44-54) only touches keys);
+    ours keys the same pointer via (LONG)(INT_PTR)GetNext(pos).  The
+    exe's arg2 = *(_Myhead) deref is the VC6 insert hint node, NOT
+    the key (earlier note claiming a 'junk key' from it was wrong).
+    Both insert args stay masked, so the emu never compares keys).
 3.  m_nRange reconciliation: exe reads word [this+0x32]
     (0x55add0/0x55ae18), ours word [this+0x2A] (live PDB probe,
     asserted).  Both zero-extend into the range arg, which stays
@@ -225,7 +232,9 @@ def build(side, inp, pe, addrs, ctx):
 
     # exe-side fixtures (never compared; waiver 8)
     if side != 'ours':
-        # maplocal _Myhead pre-plant: 0x55ae60 derefs it (junk key).
+        # maplocal _Myhead pre-plant: 0x55ae60 derefs it as the insert
+        # hint arg2 (arg1-style caller-frame slot; never the key -- the
+        # key is [arg3] = *(node+8) read inside the stubbed callee).
         # entry esp: ESP0 - 8 (one sret push + ret); steady esp =
         # entry - 0x50 (3 SEH pushes + sub 0x34 + 4 reg pushes), and
         # the slot is [esp+0x1c] at steady.

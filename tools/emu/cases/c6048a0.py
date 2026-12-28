@@ -1,8 +1,10 @@
 """0x6048A0 CUIControlEditConnectionWithDefault::OnKeyDown, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 6 of the 8
-basic blocks of the original.
-No set reaches the assertion at 0x6048BE.
+5 sets; the four search draws reach 6 of the 8 basic blocks of the
+original. 'pconn-null' plants chitin.m_pEngineConnection = 0 and drives the
+pConnection-null assert at 0x6048be (both sides terminate in assert()); the
+last miss is the dead `add esp,0x10` tail 0x6048d3 behind the noreturn
+UtilAssert 0x780C00.
 
 Without the fix (commit 250b5cc7e) the set draw-0 differs.
 """
@@ -15,6 +17,7 @@ SETS = {
     'draw-1': {'seed': 1},
     'draw-2': {'seed': 2},
     'draw-3': {'seed': 3},
+    'pconn-null': {'seed': 1, 'set': {'chitin.m_pEngineConnection': 0}},
 }
 
 

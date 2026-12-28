@@ -34,6 +34,17 @@ carries:
    stack stays aligned.  The override BOOL (leave TRUE 0x475b07 push 1
    / move FALSE 0x475b4e push ebx, mirrored in ours' body) is waived
    under this shape -- same as c47e970's GroupAction compare.
+   The blob CONTENTS are uncompared by this fixture and were verified
+   by reading instead: the exe default-ctors each action and stores
+   members raw -- leave = id WORD 0x5b = 91 LEAVEAREA (0x4759fa via
+   ds:0x84782a), SetString1("") 0x475a08, m_dest 0x475a15/0x475a1c,
+   m_specificID dir|(flags&1)<<16 0x475a30, zeros 0x475a37 (specificID2)
+   / 0x475a3e (specificID3) / 0x475a45 (internalFlags); move = id WORD
+   0x17 = 23 MOVETOPOINT (0x475c37), 0 / -1 / 0 (0x475c40..0x475c4e),
+   m_dest (0x475c55/0x475c5c), 0 (0x475c63).  The 0x475a3e store
+   (m_specificID3 = 0) was missing from ours' leave ctor (the
+   NOTE-Inlined ctor-163 shape) -- fixed in src; ctor-145 0x593d70
+   already had the matching line.
 3. The edge RESREF strings are planted EMPTY (the this-window is
    zeroed) on both sides: a non-empty CString(const char*)
    construction would route the exe's real CRT heap (uninitialized

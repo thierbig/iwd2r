@@ -19,12 +19,19 @@ their own copies already wrote past the buffer, and cnt stays <= nData
 whenever the item loop walks at most count nodes, which the planted
 chain always does; the final offset check 378 (0x54bc58) needs the
 loop to stop before count items, but list_head() plants exactly count
-linked nodes, so GetNext ends where GetCount says; 0x54bc76 is only
-entered via the jmp behind that assert; 0x54bc7e needs the post-loop
-temp CString to be the same object as the member (stub ctors never
-alias); 0x54bc91/0x54bc9f/0x54bca3 test [esp+0x30], which only the
-prologue ever writes (zeroed at 0x54b9dc), so with a zero-init stack
-the je at 0x54bc8f always takes the skip.
+linked nodes, so GetNext ends where GetCount says. 0x54bc76 actually
+runs every call: it is plain fall-through from 0x54bc74 (where assert
+378 passes), and with no branch in between the only static boundary
+at it is the dead `jmp 0x54bc76` at 0x54bc72 behind the noreturn
+assert, so the block hook never fires mid-TB - a miss that means
+executed. 0x54bc7e is the second dword of the m_resRef-vs-local-""
+compare (0x54bc76 checks [ebx] vs [esp+0x34]): entered only when the
+member's first dword is 0, and every input that enters either matches
+the local outright (je 0x54bd33) or reads as empty to operator==
+0x78abb0 (0x54bcb9), so flow reaches Write with the held slot still 0
+and both sides fault - NULL verdict, no contract. 0x54bc91/0x54bc9f/
+0x54bca3 test [esp+0x30], which only 0x54bd13 ever writes, after the
+check, so in a one-call run the je at 0x54bc8f always takes the skip.
 """
 import world
 

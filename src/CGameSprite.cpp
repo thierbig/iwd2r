@@ -7397,8 +7397,18 @@ void CGameSprite::StartSpriteEffect(BYTE spriteEffect, BYTE intensityLevel, BYTE
         m_spriteEffectSequenceNumber = 1;
         m_spriteEffectSequenceLength = m_spriteEffectVidCell.GetSequenceLength(m_spriteEffectVidCell.m_nCurrentSequence, FALSE);
         m_effectExtendDirection = 1;
-        m_spriteEffectBaseIntensity = 0;
-        m_spriteEffectRandomIntensity = 1;
+        switch (intensityLevel) {
+        case 0:
+        case 1:
+        case 2:
+            m_spriteEffectBaseIntensity = 0;
+            m_spriteEffectRandomIntensity = 1;
+            break;
+        default:
+            // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+            // __LINE__: 10147
+            UTIL_ASSERT(FALSE);
+        }
         break;
     case 4:
         if (a4 == TRUE) {

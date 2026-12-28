@@ -59,7 +59,10 @@ Seam map (exe disasm 0x5363F0..0x5366E1, ret 0xc):
         pop 0).
     no-palette (0x536647..0x536664): FXRender straight, no res calls.
   FXRenderClippingPolys 0x5CE350(ptPos.x,ptPos.y,0,&ptRef,&rBounds,FALSE,
-        dwFlags); FXUnlock 0x5CE930(dwFlags,NULL,&rBounds); FXBltFrom
+        dwFlags); FXUnlock 0x5CE930(dwFlags,NULL,&pt0) -- 536695 lea
+        [esp+0x28] then 53669e/5366a2 zero that 8 bytes: a stack
+        CPoint(0,0) temp, ours' literal CPoint(0,0); NOT &rBounds
+        (rBounds lives at [esp+0x48], full read 0x5363F0..0x5366E1). FXBltFrom
         0x5CE0A0(a3,&rFx,ptPos.x,ptPos.y,ptRef.x,ptRef.y,dwFlags) --
         post-OR member value, no |1 here. All FX receivers masked (exe
         area+0x4CC vs ours nested m_cInfinity; m_animation ptr differs);

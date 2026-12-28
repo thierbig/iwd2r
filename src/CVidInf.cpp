@@ -435,9 +435,13 @@ BOOL CVidInf::CreateSurfaces(BOOLEAN bFullscreen)
 
     pSurfaces[CVIDINF_SURFACE_7]->SetColorKey(DDCKEY_SRCBLT, &colorKey);
 
+    // 0x79bc07 `mov cl,[eax+0x7f5]` (m_bSoftBlt) / 0x79bc11
+    // `mov cl,[eax+0x7f3]` (m_bSoftBltFast): the VRAM-surface caps arm
+    // tests the BLT pair, not the SRC-KEY pair the other caps arms read
+    // (SURFACE_4 0x79b77f/0x79b789, loop-2 gate 0x79bce8/0x79bcf6).
     if (g_pChitin->cVideo.m_nBpp == 16
-        && (g_pChitin->cVideo.cVidBlitter.m_bSoftSrcKeyBlt
-            || g_pChitin->cVideo.cVidBlitter.m_bSoftSrcKeyBltFast)) {
+        && (g_pChitin->cVideo.cVidBlitter.m_bSoftBlt
+            || g_pChitin->cVideo.cVidBlitter.m_bSoftBltFast)) {
         surfaceDesc.ddsCaps.dwCaps = DDSCAPS_SYSTEMMEMORY | DDSCAPS_OFFSCREENPLAIN;
     } else {
         surfaceDesc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN;

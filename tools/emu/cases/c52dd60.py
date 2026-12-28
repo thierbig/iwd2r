@@ -129,7 +129,9 @@ product 7); burst type 5 (last case body, 0x41414141 fill); burst
 type 0xFF early return (no op-new/ctor); final strike
 (remove+delete+dtor); strikes already 0 with AE miss; strikes
 negative; delete FAILURE (no dtor); burst-tail op-new NULL (ctor
-skipped); linger period 0.
+skipped); linger period 0; burst pending already 0 between strikes
+(0x52DFA0 je 0x52E12E bare epilogue); burst product 16-bit wrap +
+speed high-byte discard (type-2 fill 0x31).
 """
 
 import struct
@@ -159,6 +161,7 @@ CASE = {
     'name': 'CProjectileExploding::AIUpdate',
     'short': 'CProjectileExploding::AIUpdate',
     'exe': 0x52DD60,
+    'size': 0x400,                    # 0x52DD60..0x52E160, 1024 bytes
     'ours': ('map', 'CProjectileExploding::AIUpdate'),
     'convention': 'thiscall',
     'this_class': 'CProjectileExploding',
@@ -185,6 +188,13 @@ CASE = {
         'delete_orig': 0x59A530,
         'delete_ours': ('map',
                         '?Delete@CGameObjectArray@@QAEEHEPAPAVCGameObject@@I@Z'),
+        # world.py search() requires both chitin_ours and base_ours in
+        # extra (it replaces hand-written tables that lack either with a
+        # generated default, which needs a sizes.tsv row this address has
+        # no entry for); base_* mirrors the g_pChitin pair world.py's own
+        # preset uses and is inert on the oracle.py emu path
+        'base_orig': 0x8CF6D8,
+        'base_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
         'chitin_orig': 0x8CF6DC,
         'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
     },
@@ -425,4 +435,13 @@ SETS = {
     'linger-burst-newnull': dict(W, state=1, new_null=True),
     # linger period 0: countdown stores 0; AE miss keeps strikes
     'linger-period-0': dict(W, state=1, period=0, ae_hit=False),
+    # burst pending ALREADY 0 with strikes left: AE hit, strikes 3 -> 2
+    # > 0, then 0x52DFA0 je 0x52E12E -- bare epilogue, NO burst (the
+    # between-strikes tick of a multi-strike lingering explosion)
+    'linger-pending-zero': dict(W, state=1, burst=0),
+    # burst product wraps the ctor's WORD arg (imul cx,di at 0x52E0D6:
+    # 2000 * 999 = 0x1E7CB0 -> 0x7CB0) and speed 0x1FF passes only the
+    # low byte (0x52E0E5); also drives the middle type-2 fill 0x31313131
+    'linger-burst-wrap-speed': dict(W, state=1, period=2000,
+                                    strikes=1000, btype=2, speed=0x1FF),
 }

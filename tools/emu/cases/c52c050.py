@@ -98,6 +98,16 @@ EQUAL never holds on this set):
     raw targetPos -- stored to msg+0x20/+0x24 at 0x52C4DD/0x52C4E0.  Ours
     passed ptTarget (the target object's GetPos when one exists); the port
     now passes targetPos (src/CProjectileBAM.cpp, CMessageProjectileTrailingVFX).
+  - FIXED Load arg5 (task 262, src fix 74d36d633): the exe's Load call
+    0x52C3D4-0x52C3FC pushes lea ecx,[esp+0x8c] (frame E-0x7C -> E+0x10,
+    the caller's raw targetPos) as arg5 at 0x52C3E4, while ours passed
+    ptTarget (the resolved GetPos point).  Ours' Load consumes arg5 in
+    its first line (src/CVisualEffect.cpp:262, targetPos == (-1,-1) ?
+    pos : targetPos -> m_ptTargetPos), so ours aimed the trailing effect
+    at the target sprite where the exe aims at the target point (or the
+    launch point when targetPos is (-1,-1)).  Emu cannot see it: the Load
+    stub masks all six args on both sides; the proof is the read-only
+    disassembly, same family as the msg+0x20/+0x24 fix above.
   - CLOSED (was suspected): the exe's sAreaName source is
     pArea->m_resRef after all -- `lea ecx,[edi+0x1f0]` / `call
     0x78a9f0` (0x52c41e-0x52c42c) is CGameArea::m_resRef at +0x1F0

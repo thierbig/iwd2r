@@ -1,8 +1,11 @@
 """0x6A01D0 CScreenWorldMap::GetChatEditBoxStatus, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 9 of the 11
+5 sets, found by the search in that module; they reach 10 of the 11
 basic blocks of the original.
-No set reaches the assertion at 0x6A0203.
+'edit-null' makes m_pMainPanel->GetControl(7) return NULL so the
+pEdit != NULL assertion at 0x6A0203 (line 4442) fires on both sides.
+The last unreached block is the dead add esp,0x10 tail 0x6A0218
+behind the noreturn UtilAssert 0x780C00, undrivable by design.
 """
 import world
 
@@ -20,6 +23,10 @@ SETS = {
         'this.m_pMainPanel.m_nID': 3,
         'this.m_pMainPanel': None,
         'CUIControlEdit->GetText#0.ret': 0,
+    }},
+    'edit-null': {'seed': 0, 'set': {
+        'this.m_pMainPanel.m_nID': 3,
+        'this.m_pMainPanel.GetControl(0x7)': 0,
     }},
 }
 

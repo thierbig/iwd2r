@@ -32,26 +32,45 @@ BYTES_PER_TEXEL<<9 : BYTES_PER_TEXEL*Width ([0x85E838]=4 auto-mapped).
 Blt8To32 THISCALL 7 stack args BOTH sides (ours
 ?Blt8To32@CVidCell@@QAEHPAIHABVCPoint@@ABVCRect@@I1H@Z, same 7-dword
 shape, no inline_ok): (texImageData*, lPitch, &ptStart, &rFrameClip,
-dwFlags, &ptSource, 0), this in ecx; the three stack-local refs are
-masked (per-side stack addresses), lPitch/dwFlags/0 compared, ret drives
-bResult (flip -> fail path 0x7C5190: pRes=[esi+0xA8] Release DIRECT,
-m_pFrame=0, ret FALSE, NO RenderTexture).  (dwFlags & 0x40)==0 ->
+dwFlags, &ptSource, 0), this in ecx; the three stack-local refs read
+'STACK*' on both sides and their CONTENTS are the claim (arg_dwords:
+ptStart, the 4 longs of rFrameClip, ptSource), lPitch/dwFlags/0
+compared, ret drives bResult (flip -> fail path 0x7C5190:
+pRes=[esi+0xA8] Release DIRECT, m_pFrame=0, ret FALSE, NO
+RenderTexture).  (dwFlags & 0x40)==0 ->
 rFxRect SetRect (same one-sided stub) + glColor4f(1,1,1,1) + CR3 +
 RenderTexture(x+xOff, y+yOff, &rFxRect, Width, Height, &rClip, dwFlags)
-static cdecl 7 dwords both sides (&rFxRect masked, &rClip is the
-planted ref block and IS compared).  Tail: (flags & 0x40) -> glColor4f
-+ CR3; m_pFrame = NULL; !bDemanded (byte read [esp+0x5c]) -> CResCell::
-Release (DIRECT both: ours CRes::Release non-virtual, src/CRes.h:39);
-bResult==0 unreachable through Blt8To32 (its ret 0 jumps to the fail
-path) -> UtilAssert never fires in these sets (noreturn stub kept as a
-tripwire).  Return bResult.
+static cdecl 7 dwords both sides (&rFxRect 'STACK*', its 4 longs
+compared through arg_dwords; &rClip is the planted ref block and IS
+compared).  Tail: (flags & 0x40) -> glColor4f + CR3; m_pFrame = NULL;
+!bDemanded (byte read [esp+0x5c]) -> CResCell::Release (DIRECT both:
+ours CRes::Release non-virtual, src/CRes.h:39).  Return bResult.
+
+Loop order (exe 0x7C4FD7/0x7C513D): outer yOffset in ebx, inner xOffset
+in ebp.  task 259 CASE DEFECT: the stub's 'rets' list EXHAUSTS TO 0, and
+the old case passed 'rets': [blt] -- so in every multi-tile set Blt8To32
+failed on tile 2 (fail path, 1 RenderTexture): no later round, no
+shifted clip/ptSource/RenderTexture argument had ever run, and the three
+pointer arguments were only 'STACK*' tokens.  Now an int ret repeats,
+'blt' may be a per-call list, and the sets below run 4 and 6 tiles.
+
+Sets: r3-main, r3-4tile (4 tiles: clip 512x512, 88x512, 512x38, 88x38,
+ptSource 0/512 either way, RenderTexture x/y shifted), r3-pitch (lPitch
+2048 / 4*88), r3-40, r3-fail, r3-noframe, r3-noframe0, r3-demanded,
+r3-cx; task 259: r3-fail-t2 / r3-fail-t4 (fail after 1 / 3 tiles),
+r3-40-multi, r3-40-dem, r3-40-pitch (ptStart = negative x,y, lPitch
+2048/352), r3-3row (6 tiles), r3-513, r3-thin, and the EMPTY frame
+r3-h0 / r3-w0 / r3-w0h0-40: no round stores bResult, the exe reads its
+uninitialized [esp+0x18] (UB, same source in ours); the emu stack is
+zeroed, both take the assert arm 0x7C51E5 (UtilAssert args masked).
 
 Fixture: fake vtable (this+0, slot 0x18 = GetFrame, ours declares it
 /* 0018 */ virtual, same slot), frame {w,h,cx,cy} words + nOffset 0,
 res block at this+0xA8, chitin {engine@0x3C4, field_13A@0x924,
 field_13E=0@0x928}, engine[4]=VM.  Ours offsets asserted via layout.
-Sets: r3-main, r3-4tile, r3-pitch, r3-40, r3-fail, r3-noframe,
-r3-noframe0, r3-demanded, r3-cx.
+Not tested: the callees are call records (Blt8To32, RenderTexture,
+FXClear have their own cases); a frame wider/taller than 32767 px
+(exe: signed `jl` on a zero-extended word).
 """
 
 import struct
@@ -220,18 +239,28 @@ def build(side, inp, pe, addrs, ctx):
     #    (&ptStart/&rFrameClip/&ptSource) are per-side addresses ->
     #    masked; lPitch/dwFlags/0 compared; ret IS bResult (flip in
     #    r3-fail).
+    # task 259: a scripted rets list EXHAUSTS TO 0, so the old
+    # 'rets': [inp['blt']] made tile 2 fail in every multi-tile set.  An
+    # int now repeats; a list is a per-call script.
+    blt_seq = inp['blt'] if isinstance(inp['blt'], list) else [inp['blt']] * 64
+    # arg_dwords: ptStart / rFrameClip / ptSource are stack locals whose
+    # ADDRESS is 'STACK*' on both sides -- their CONTENTS are the claim
+    # (callees only see them through the pointer).
     m.add_stub({'name': 'CVidCell::Blt8To32', 'kind': 'code',
                 'addr': EXE_BLT if not ours else addrs['blt_ours'],
                 'conv': 'thiscall', 'nargs': 7, 'pop': 28,
                 'arg_masks': [0, 0, None, 0, 0, None, 0, None],
-                'default': {'ret': 1}, 'rets': [inp['blt']]})
+                'arg_dwords': {3: [0, 4], 4: [0, 4, 8, 12], 6: [0, 4]},
+                'default': {'ret': 1}, 'rets': blt_seq})
     # 7. RenderTexture -- static cdecl 7 dwords both sides; &rFxRect is
-    #    each side's own stack local (masked), &rClip is the planted
-    #    ref block and IS compared.
+    #    each side's own stack local (address 'STACK*', contents compared
+    #    through arg_dwords), &rClip is the planted ref block and IS
+    #    compared.
     m.add_stub({'name': 'CVidCell::RenderTexture', 'kind': 'code',
                 'addr': EXE_RT if not ours else addrs['rt_ours'],
                 'conv': 'cdecl', 'nargs': 7, 'pop': 0,
                 'arg_masks': [None, None, 0, None, None, None, None],
+                'arg_dwords': {2: [0, 4, 8, 12]},
                 'default': {'ret': 0}})
     # 8. CResCell::Release -- direct call both sides.
     m.add_stub({'name': 'CResCell::Release', 'kind': 'code',
@@ -281,6 +310,35 @@ SET_LIST = (
     ('r3-demanded', _s(dem=1)),
     # negative/large center offsets flow into RenderTexture x/y args
     ('r3-cx', _s(cx=200, cy=-50)),
+    # ---- task 259: the loop's later rounds (no set had ever rendered
+    # tile 2 -- see the rets note in build()) ----
+    # Blt8To32 fails on tile 2, after ONE good RenderTexture; dem 0 ->
+    # Release in the fail path
+    ('r3-fail-t2', _s(w=600, h=550, blt=[1, 0])),
+    # fails on the LAST tile (3 RenderTexture first)
+    ('r3-fail-t4', _s(w=600, h=550, blt=[1, 1, 1, 0])),
+    # 0x40 over 4 tiles: no RenderTexture at all, ptStart=(x,y) in every
+    # Blt8To32, FXClear x3, tail glColor4f
+    ('r3-40-multi', _s(w=600, h=550, flags=0x40)),
+    # 0x40 + bDemanded: tail glColor4f/CheckResults3d, NO Release
+    ('r3-40-dem', _s(flags=0x40, dem=1)),
+    # 0x40 + field_13A clear + partial tiles + negative x/y:
+    # lPitch 2048/352 per row
+    ('r3-40-pitch', _s(w=600, h=550, flags=0x40, pitch3d=0, cx=300, cy=300)),
+    # 3 rows x 2 columns (600x1100): 6 tiles, 5 FXClear, negative x/y
+    ('r3-3row', _s(w=600, h=1100, x=-7, y=-20)),
+    # 513x513: 4 tiles, the 2nd column/row only 1 px wide/high
+    ('r3-513', _s(w=513, h=513)),
+    # 1 px wide, 600 high: two rows of 1-px tiles, pitch3d clear
+    ('r3-thin', _s(w=1, h=600, pitch3d=0)),
+    # ---- task 259: an EMPTY frame.  No loop round ever stores bResult:
+    # the exe's [esp+0x18] is uninitialized (0x7c4fc3 `jbe 0x7c515d`
+    # jumps over both loops with edi = dwFlags&0x40 still live; nWidth 0
+    # leaves the outer loop running empty rounds) and so is ours' local.
+    # The emu stack is zeroed -> both read 0 -> assert arm 0x7c51e5.
+    ('r3-h0', _s(h=0)),
+    ('r3-w0', _s(w=0, h=600)),
+    ('r3-w0h0-40', _s(w=0, h=0, flags=0x40)),
 )
 
 SETS = dict(SET_LIST)
