@@ -17,6 +17,7 @@
 
 #include "compat/win_types.h"
 #include "mfc.h"
+#include "platform/frame_times.h"
 #include "render/world_lines.h"
 
 #include <string>
@@ -115,6 +116,7 @@ public:
 private:
     void DrawTexts();
 
+    platform::frame_times::Scope m_timed { platform::frame_times::Part::World };
     CGameArea* m_pArea;
     CVidMode* m_pVidMode;
     IDirectDrawSurface* m_pBack = nullptr;

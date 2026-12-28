@@ -1076,6 +1076,35 @@ TEST_CASE("an effect that removes the one after it leaves the walk on the third"
     delete pSprite;
 }
 
+TEST_CASE("a spell that ends its own effects ends them all while the list is walked", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    CGameEffectList& list = pSprite->m_timedEffectList;
+    const auto add = [&list](WORD effectID, const char* source) {
+        CGameEffect* pEffect = Make(effectID, 0, 1, 2); // lasts: a permanent one is done at once
+        pEffect->m_sourceRes = CResRef(source);
+        list.AddTail(pEffect);
+        return pEffect;
+    };
+    // One of another spell, the one that ends them (of that same spell), the
+    // one right behind it, one of another spell, the last.
+    CGameEffect* pFirst = add(CGAMEEFFECT_STR, "SPOTHER");
+    add(ICEWIND_CGAMEEFFECT_REMOVEEFFECTOFRESOURCE, "spthis")->m_res = CResRef("SPTHIS");
+    add(CGAMEEFFECT_STR, "SPTHIS");
+    CGameEffect* pFourth = add(CGAMEEFFECT_STR, "SPOTHER");
+    add(CGAMEEFFECT_STR, "SPTHIS");
+
+    list.HandleList(pSprite);
+    REQUIRE(list.GetCount() == 2);
+    CHECK(list.GetHead() == pFirst);
+    CHECK(list.GetTail() == pFourth);
+    CHECK(list.m_posNext == NULL);
+    CHECK(list.m_posCurrent == NULL);
+
+    delete pSprite;
+}
+
 TEST_CASE("stoneskin's exhausted pool removes only its effect and later hits take full damage", "[effects][data]")
 {
     REQUIRE_ENGINE();

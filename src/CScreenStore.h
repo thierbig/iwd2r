@@ -125,7 +125,7 @@ public:
     void ResetErrorPanel(CUIPanel* pPanel);
     void sub_6734F0(CUIPanel* pPanel);
     void sub_673740(CUIPanel* pPanel);
-    BOOL IsCharacterAlive(SHORT nPortraitNum);
+    static BOOL IsCharacterAlive(SHORT nPortraitNum);
     void CheckEnableButtonBar();
     void SwitchMainPanel(DWORD dwMainPanelId);
     void CheckEnablePanels(BOOL bEnable);

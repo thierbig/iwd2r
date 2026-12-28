@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/creature_pack.h"
+#include "platform/pixel_rows.h"
 
 #include <algorithm>
 #include <array>
@@ -9,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <list>
 #include <map>
 #include <system_error>
@@ -59,6 +61,14 @@ namespace {
     std::list<ImageKey> g_imagesUsed;
     size_t g_imageBytes = 0;
 
+    // KeepPainted's.
+    std::list<Painted> g_painteds;
+    size_t g_paintedBytes = 0;
+    uint64_t g_paintings = 0;
+    // Bytes and number of them kept.
+    const size_t kPaintedBytes = size_t { 48 } << 20;
+    const size_t kPainteds = 160;
+
     unsigned g_painted = 0;
     unsigned g_total = 0;
 
@@ -102,6 +112,9 @@ namespace {
     struct Inks {
         std::array<Ink, 256> ink;
         uint32_t under = 0; // of 256, how much of the paint under a colour stays
+        // The paint a colour is where nothing under it stays; keep is 256, which
+        // no colour's is, for every other ink.
+        std::array<Paint, 256> flat;
     };
 
     Inks InksOf(const Cell& cell, uint8_t transparent)
@@ -119,6 +132,8 @@ namespace {
                 ink.kind = Ink::Erase;
             else
                 ink = { Ink::Colour, (rgb >> 16 & 0xFF) * (256 - out.under), (rgb >> 8 & 0xFF) * (256 - out.under), (rgb & 0xFF) * (256 - out.under) };
+            if (ink.kind == Ink::Colour && out.under == 0)
+                out.flat[i] = { 0, static_cast<uint16_t>(ink.r), static_cast<uint16_t>(ink.g), static_cast<uint16_t>(ink.b) };
         }
         return out;
     }
@@ -157,6 +172,17 @@ namespace {
             Put(p, first, under);
             return;
         }
+        if (under == 0 && first.kind == Ink::Colour && (second.kind == Ink::Colour || share == 0)) {
+            // Nearly every pixel of a creature.
+            const uint32_t ofFirst = cover * (15 - share);
+            const uint32_t ofSecond = cover * share;
+            const uint32_t left = 225 - ofFirst - ofSecond;
+            p->keep = static_cast<uint16_t>(p->keep * left / 225);
+            p->r = static_cast<uint16_t>((p->r * left + first.r * ofFirst + second.r * ofSecond) / 225);
+            p->g = static_cast<uint16_t>((p->g * left + first.g * ofFirst + second.g * ofSecond) / 225);
+            p->b = static_cast<uint16_t>((p->b * left + first.b * ofFirst + second.b * ofSecond) / 225);
+            return;
+        }
         Paint a = *p;
         Paint b = *p;
         Put(&a, first, under);
@@ -184,58 +210,88 @@ namespace {
         bool mixed = false;
     };
 
-    // Paints row y of the maps onto out, a row of outW, in order.
-    void DrawRow(Paint* out, int outW, const std::vector<Map>& maps, int y)
+    // PutMix of two inks that leave nothing of what is under them.
+    void PutFlat(Paint* p, const Paint& first, const Paint& second, uint32_t share, uint32_t cover)
+    {
+        const uint32_t ofA = cover * (15 - share);
+        const uint32_t ofB = cover * share;
+        const uint32_t rest = 225 - ofA - ofB;
+#ifdef IWD2R_SSE2
+        const auto times = [](const Paint* c, uint32_t by) {
+            const __m128i v = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(c));
+            const __m128i b = _mm_shufflelo_epi16(_mm_cvtsi32_si128(static_cast<int>(by)), 0);
+            return _mm_unpacklo_epi16(_mm_mullo_epi16(v, b), _mm_mulhi_epu16(v, b));
+        };
+        const __m128i sum = _mm_add_epi32(_mm_add_epi32(times(&first, ofA), times(&second, ofB)), times(p, rest));
+        // Below 1 << 24 and never within a float's step under a whole number:
+        // cut off, the quotient is the integer division's.
+        __m128i q = _mm_cvttps_epi32(_mm_div_ps(_mm_cvtepi32_ps(sum), _mm_set1_ps(225.0f)));
+        q = _mm_shufflehi_epi16(_mm_shufflelo_epi16(q, _MM_SHUFFLE(3, 3, 2, 0)), _MM_SHUFFLE(3, 3, 2, 0));
+        _mm_storel_epi64(reinterpret_cast<__m128i*>(p), _mm_shuffle_epi32(q, _MM_SHUFFLE(3, 3, 2, 0)));
+#else
+        p->keep = static_cast<uint16_t>(p->keep * rest / 225);
+        p->r = static_cast<uint16_t>((p->r * rest + first.r * ofA + second.r * ofB) / 225);
+        p->g = static_cast<uint16_t>((p->g * rest + first.g * ofA + second.g * ofB) / 225);
+        p->b = static_cast<uint16_t>((p->b * rest + first.b * ofA + second.b * ofB) / 225);
+#endif
+    }
+
+    // Paints row y of the maps onto out, a row of outW, in order, and grows
+    // span to what they painted.
+    void DrawRow(Paint* out, int outW, const std::vector<Map>& maps, int y, Paints::Span* span)
     {
         for (const Map& m : maps) {
             if (y < m.y0 || y >= m.y0 + m.h)
                 continue;
-            const uint8_t* const row = m.pixels + static_cast<size_t>((y - m.y0) / m.up) * static_cast<size_t>(m.w / m.up);
+            const int up = m.up;
+            const int across = m.w / up;
+            const uint8_t* const row = m.pixels + static_cast<size_t>((y - m.y0) / up) * static_cast<size_t>(across);
+            const size_t plane = static_cast<size_t>(across) * static_cast<size_t>(m.h / up);
+            const int begin = std::max(0, -m.x0);
             const int end = std::min(m.w, outW - m.x0);
-            if (m.mixed) {
-                const size_t plane = static_cast<size_t>(m.w / m.up) * static_cast<size_t>(m.h / m.up);
-                for (int x = std::max(0, -m.x0); x < end; x++) {
-                    const uint8_t* const p = row + x / m.up;
-                    const uint32_t mix = p[2 * plane];
-                    if (mix >= 16)
-                        PutMix(out + m.x0 + x, m.inks.ink[p[0]], m.inks.ink[p[plane]], mix & 15, mix >> 4, m.inks.under);
-                }
+            if (begin >= end)
                 continue;
+            int first = end;
+            int last = begin;
+            // The image's own pixels, each up wide.
+            const int stop = (end + up - 1) / up;
+            for (int s = begin / up; s < stop; s++) {
+                const uint8_t* const p = row + s;
+                uint32_t mix = 0xF0;
+                if (m.mixed) {
+                    mix = p[2 * plane];
+                    if (mix < 16) {
+                        s += static_cast<int>(pixel_rows::Below16(p + 2 * plane, static_cast<size_t>(stop - s))) - 1;
+                        continue;
+                    }
+                } else if (m.inks.ink[*p].kind == Ink::None) {
+                    continue;
+                }
+                const int from = std::max(s * up, begin);
+                const int to = std::min(s * up + up, end);
+                first = std::min(first, from);
+                last = to;
+                const uint32_t share = mix & 15;
+                const Paint& flat = m.inks.flat[p[0]];
+                const Paint& second = share == 0 ? flat : m.inks.flat[p[plane]];
+                for (int x = from; x < to; x++) {
+                    Paint* const o = out + m.x0 + x;
+                    if (flat.keep != 0 || second.keep != 0) {
+                        if (m.mixed)
+                            PutMix(o, m.inks.ink[p[0]], m.inks.ink[p[plane]], share, mix >> 4, m.inks.under);
+                        else
+                            Put(o, m.inks.ink[p[0]], m.inks.under);
+                    } else if (mix == 0xF0) {
+                        *o = flat;
+                    } else {
+                        PutFlat(o, flat, second, share, mix >> 4);
+                    }
+                }
             }
-            for (int x = std::max(0, -m.x0); x < end; x++)
-                Put(out + m.x0 + x, m.inks.ink[row[x / m.up]], m.inks.under);
-        }
-    }
-
-    // Averages N x N squares of N rows (stride apart) into out[from] to out[to - 1].
-    template <uint32_t N>
-    void Average(Paint* out, const Paint* rows, size_t stride, int from, int to)
-    {
-        for (int x = from; x < to; x++) {
-            uint32_t keep = 0;
-            uint32_t r = 0;
-            uint32_t g = 0;
-            uint32_t b = 0;
-            for (uint32_t i = 0; i < N * N; i++) {
-                const Paint& p = rows[i / N * stride + static_cast<size_t>(x) * N + i % N];
-                keep += p.keep;
-                r += p.r;
-                g += p.g;
-                b += p.b;
+            if (first < last) {
+                *span = span->from >= span->to ? Paints::Span { m.x0 + first, m.x0 + last } : Paints::Span { std::min(span->from, m.x0 + first), std::max(span->to, m.x0 + last) };
             }
-            const auto mean = [](uint32_t sum) { return static_cast<uint16_t>((sum + N * N / 2) / (N * N)); };
-            // keep is rounded down so that "nothing" means none of them.
-            out[x] = { static_cast<uint16_t>(keep / (N * N)), mean(r), mean(g), mean(b) };
         }
-    }
-
-    bool Near(uint32_t a, uint32_t b, int by)
-    {
-        for (int shift = 0; shift < 24; shift += 8) {
-            if (std::abs(static_cast<int>(a >> shift & 0xFF) - static_cast<int>(b >> shift & 0xFF)) > by)
-                return false;
-        }
-        return true;
     }
 
 }
@@ -333,6 +389,8 @@ bool SetFolder(const std::string& folder)
     g_images.clear();
     g_imagesUsed.clear();
     g_imageBytes = 0;
+    g_painteds.clear();
+    g_paintedBytes = 0;
     g_painted = 0;
     g_total = 0;
     g_reading = {};
@@ -436,74 +494,205 @@ Image Decoded(const File& file, const Frame& frame)
     return image;
 }
 
-std::vector<Paint> Fine(const std::vector<Cell>& cells, int factor, int left, int top, int width, int height)
+void Paints::Reset(int w, int h)
 {
-    // Everything is drawn at the finest scale there is, then averaged n x n.
-    int scale = factor;
-    for (const Cell& c : cells)
-        scale = std::max(scale, c.scale);
-    const int n = scale / factor;
-    const int w = width * scale;
-    const int outW = w / n;
-    const int outH = height * scale / n;
-    std::vector<Paint> out(static_cast<size_t>(outW) * static_cast<size_t>(outH));
-
-    std::vector<Map> maps;
-    for (const Cell& c : cells) {
-        if (c.pixels == nullptr || c.pixels->size() < static_cast<size_t>(c.frame.width) * static_cast<size_t>(c.frame.height) * (c.mixed ? 3u : 1u))
-            continue;
-        const int up = scale / c.scale;
-        maps.push_back({ InksOf(c, c.packTransparent), c.pixels->data(), (c.x - left) * scale - c.frame.centerX * up,
-            (c.y - top) * scale - c.frame.centerY * up, c.frame.width * up, c.frame.height * up, up, c.mixed });
+    for (size_t y = 0; y < rows.size(); y++) {
+        Paint* const row = at.data() + y * static_cast<size_t>(width);
+        std::fill(row + rows[y].from, row + rows[y].to, Paint {});
     }
-    if (n == 1) {
-        for (int y = 0; y < outH; y++)
-            DrawRow(out.data() + static_cast<size_t>(y) * static_cast<size_t>(outW), outW, maps, y);
-        return out;
-    }
+    width = w;
+    rows.assign(static_cast<size_t>(h), Span {});
+    const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    if (at.size() < count)
+        at.resize(count);
+}
 
-    // One row of the result at a time: n rows of the pack's scale, averaged.
-    std::vector<Paint> band(static_cast<size_t>(w) * static_cast<size_t>(n));
-    for (int y = 0; y < outH; y++) {
-        int x0 = w;
-        int x1 = 0;
-        for (const Map& m : maps) {
-            if (m.y0 < (y + 1) * n && m.y0 + m.h > y * n) {
-                x0 = std::min(x0, std::max(m.x0, 0));
-                x1 = std::max(x1, std::min(m.x0 + m.w, w));
+namespace {
+
+    // Fine, or with original Coarse, of a place.
+    void PaintAll(const std::vector<Cell>& cells, bool original, int factor, const Place& place, Paints* out)
+    {
+        // Everything is drawn at the finest scale there is, then averaged n x n.
+        int scale = factor;
+        for (const Cell& c : cells)
+            scale = std::max(scale, original ? 1 : c.scale);
+        const int n = scale / factor;
+        const int w = place.width * scale;
+        const int outW = w / n;
+        const int outH = place.height * scale / n;
+        out->Reset(outW, outH);
+
+        static std::vector<Map> maps; // for the main thread, as all of this
+        maps.clear();
+        for (const Cell& c : cells) {
+            const Frame& f = c.frame;
+            if (original) {
+                if (c.original.size() >= static_cast<size_t>(f.width1) * static_cast<size_t>(f.height1))
+                    maps.push_back({ InksOf(c, c.transparent), c.original.data(), c.x - place.left - f.centerX1, c.y - place.top - f.centerY1, f.width1, f.height1 });
+                continue;
+            }
+            if (c.pixels == nullptr || c.pixels->size() < static_cast<size_t>(f.width) * static_cast<size_t>(f.height) * (c.mixed ? 3u : 1u))
+                continue;
+            const int up = scale / c.scale;
+            maps.push_back({ InksOf(c, c.packTransparent), c.pixels->data(), (c.x - place.left) * scale - f.centerX * up,
+                (c.y - place.top) * scale - f.centerY * up, f.width * up, f.height * up, up, c.mixed });
+        }
+        const auto rowOf = [&](int y) { return static_cast<size_t>(place.mirrorY ? outH - 1 - y : y); };
+        const auto mirror = [&](size_t y) {
+            Paints::Span& span = out->rows[y];
+            if (!place.mirrorX || span.from >= span.to)
+                return;
+            Paint* const row = out->at.data() + y * static_cast<size_t>(outW);
+            const int from = std::min(span.from, outW - span.to);
+            std::reverse(row + from, row + outW - from);
+            span = { outW - span.to, outW - span.from };
+        };
+        if (n == 1) {
+            for (int y = 0; y < outH; y++) {
+                const size_t at = rowOf(y);
+                DrawRow(out->at.data() + at * static_cast<size_t>(outW), outW, maps, y, &out->rows[at]);
+                mirror(at);
+            }
+            return;
+        }
+
+        // One row of the result at a time: n rows of the pack's scale, averaged.
+        static std::vector<Paint> band; // without any paint between two rows
+        band.resize(std::max(band.size(), static_cast<size_t>(w) * static_cast<size_t>(n)));
+        for (int y = 0; y < outH; y++) {
+            Paints::Span span;
+            for (int sy = 0; sy < n; sy++)
+                DrawRow(band.data() + static_cast<size_t>(sy) * static_cast<size_t>(w), w, maps, y * n + sy, &span);
+            if (span.from >= span.to)
+                continue;
+            const size_t at = rowOf(y);
+            const Paints::Span small { span.from / n, (span.to + n - 1) / n };
+            out->rows[at] = small;
+            pixel_rows::Average(out->at.data() + at * static_cast<size_t>(outW) + small.from, band.data() + small.from * n, static_cast<size_t>(w), n, static_cast<size_t>(small.to - small.from));
+            mirror(at);
+            for (int sy = 0; sy < n; sy++) {
+                Paint* const row = band.data() + static_cast<size_t>(sy) * static_cast<size_t>(w);
+                std::fill(row + span.from, row + span.to, Paint {});
             }
         }
-        if (x0 >= x1)
-            continue;
-        x0 = x0 / n * n;
-        x1 = (x1 + n - 1) / n * n;
-        for (int sy = 0; sy < n; sy++) {
-            Paint* const row = band.data() + static_cast<size_t>(sy) * static_cast<size_t>(w);
-            std::fill(row + x0, row + x1, Paint {});
-            DrawRow(row, w, maps, y * n + sy);
-        }
-        Paint* const row = out.data() + static_cast<size_t>(y) * static_cast<size_t>(outW);
-        if (n == 2)
-            Average<2>(row, band.data(), static_cast<size_t>(w), x0 / n, x1 / n);
-        else
-            Average<4>(row, band.data(), static_cast<size_t>(w), x0 / n, x1 / n);
     }
-    return out;
+
+    std::vector<Paint> Whole(Paints&& paints)
+    {
+        paints.at.resize(static_cast<size_t>(paints.width) * paints.rows.size());
+        return std::move(paints.at);
+    }
+
+    // What of a cell decides what is painted, apart from its images.
+    uint64_t HashOf(const std::vector<Cell>& cells, const Place& place)
+    {
+        uint64_t hash = 14695981039346656037ull;
+        const auto add = [&hash](uint64_t v) { hash = (hash ^ v) * 1099511628211ull; };
+        add(static_cast<uint64_t>(place.width) << 32 | static_cast<uint32_t>(place.height));
+        add(static_cast<uint64_t>(place.left) << 32 | static_cast<uint32_t>(place.top));
+        for (const Cell& c : cells) {
+            add(static_cast<uint64_t>(c.x) << 32 | static_cast<uint32_t>(c.y));
+            add(reinterpret_cast<uintptr_t>(c.pixels.get()));
+            uint32_t sum = 0;
+            for (size_t i = 0; i < c.palette.size(); i++)
+                sum += c.palette[i] * static_cast<uint32_t>(2 * i + 1);
+            add(sum);
+        }
+        return hash;
+    }
+
+    bool Alike(const Cell& a, const Cell& b)
+    {
+        return a.x == b.x && a.y == b.y && a.frame.offset == b.frame.offset && a.frame.width == b.frame.width && a.frame.height == b.frame.height
+            && a.frame.centerX == b.frame.centerX && a.frame.centerY == b.frame.centerY && a.frame.width1 == b.frame.width1 && a.frame.height1 == b.frame.height1
+            && a.frame.centerX1 == b.frame.centerX1 && a.frame.centerY1 == b.frame.centerY1 && a.pixels == b.pixels && a.scale == b.scale && a.mixed == b.mixed
+            && a.transparent == b.transparent && a.packTransparent == b.packTransparent && a.key == b.key && a.blend == b.blend && a.trans == b.trans
+            && a.palette == b.palette && a.original == b.original;
+    }
+
+}
+
+std::vector<Paint> Fine(const std::vector<Cell>& cells, int factor, int left, int top, int width, int height)
+{
+    Paints out;
+    PaintAll(cells, false, factor, { left, top, width, height }, &out);
+    return Whole(std::move(out));
 }
 
 std::vector<Paint> Coarse(const std::vector<Cell>& cells, int left, int top, int width, int height)
 {
-    std::vector<Paint> out(static_cast<size_t>(width) * static_cast<size_t>(height));
-    std::vector<Map> maps;
-    for (const Cell& c : cells) {
-        if (c.original.size() < static_cast<size_t>(c.frame.width1) * static_cast<size_t>(c.frame.height1))
-            continue;
-        maps.push_back({ InksOf(c, c.transparent), c.original.data(), c.x - left - c.frame.centerX1, c.y - top - c.frame.centerY1,
-            c.frame.width1, c.frame.height1 });
+    Paints out;
+    PaintAll(cells, true, 1, { left, top, width, height }, &out);
+    return Whole(std::move(out));
+}
+
+bool Painted::Is(const std::vector<Cell>& cells, const Place& place, uint64_t hash) const
+{
+    return m_hash == hash && m_place.left == place.left && m_place.top == place.top && m_place.width == place.width && m_place.height == place.height
+        && m_place.mirrorX == place.mirrorX && m_place.mirrorY == place.mirrorY && std::equal(m_cells.begin(), m_cells.end(), cells.begin(), cells.end(), Alike);
+}
+
+size_t Painted::Bytes() const
+{
+    size_t bytes = (m_coarse.at.capacity() + m_fine.at.capacity()) * sizeof(Paint);
+    for (const Cell& c : m_cells)
+        bytes += c.original.size() + (c.pixels != nullptr ? c.pixels->size() : 0);
+    return bytes;
+}
+
+const Paints& Painted::CoarseOnes()
+{
+    if (!m_haveCoarse) {
+        const size_t before = Bytes();
+        PaintAll(m_cells, true, 1, m_place, &m_coarse);
+        m_haveCoarse = true;
+        g_paintedBytes += Bytes() - before;
     }
-    for (int y = 0; y < height; y++)
-        DrawRow(out.data() + static_cast<size_t>(y) * static_cast<size_t>(width), width, maps, y);
-    return out;
+    return m_coarse;
+}
+
+const Paints& Painted::FineOnes(int factor)
+{
+    if (m_factor != factor) {
+        const size_t before = Bytes();
+        PaintAll(m_cells, false, factor, m_place, &m_fine);
+        m_factor = factor;
+        g_paintedBytes += Bytes() - before;
+    }
+    return m_fine;
+}
+
+Painted& KeepPainted(std::vector<Cell>& cells, const Place& place)
+{
+    const uint64_t hash = HashOf(cells, place);
+    g_paintings++;
+    // The last used are in front.
+    for (auto it = g_painteds.begin(); it != g_painteds.end(); ++it) {
+        if (it->Is(cells, place, hash)) {
+            g_painteds.splice(g_painteds.begin(), g_painteds, it);
+            it->m_used = g_paintings;
+            return *it;
+        }
+    }
+    while (g_painteds.size() > 1 && g_paintedBytes > kPaintedBytes) {
+        g_paintedBytes -= g_painteds.back().Bytes();
+        g_painteds.pop_back();
+    }
+    // One that was not used for long gives its memory to the new one.
+    if (g_painteds.size() < kPainteds && (g_painteds.empty() || g_paintings - g_painteds.back().m_used < kPainteds))
+        g_painteds.emplace_front();
+    else
+        g_painteds.splice(g_painteds.begin(), g_painteds, std::prev(g_painteds.end()));
+    Painted& p = g_painteds.front();
+    g_paintedBytes -= p.Bytes();
+    p.m_cells.swap(cells);
+    g_paintedBytes += p.Bytes();
+    p.m_place = place;
+    p.m_hash = hash;
+    p.m_used = g_paintings;
+    p.m_haveCoarse = false;
+    p.m_factor = 0;
+    return p;
 }
 
 RECT Reach(const std::vector<Cell>& cells)
@@ -515,78 +704,170 @@ RECT Reach(const std::vector<Cell>& cells)
         const auto down = [scale](int v) { return v >= 0 ? v / scale : -((-v + scale - 1) / scale); };
         const int l = c.x * scale - c.frame.centerX;
         const int t = c.y * scale - c.frame.centerY;
-        const RECT one = { down(l), down(t), down(l + c.frame.width + scale - 1), down(t + c.frame.height + scale - 1) };
+        RECT one = { down(l), down(t), down(l + c.frame.width + scale - 1), down(t + c.frame.height + scale - 1) };
+        if (c.pixels == nullptr) {
+            // The game's own frame, with a soft edge around it.
+            one = { c.x - c.frame.centerX1 - 1, c.y - c.frame.centerY1 - 1, c.x - c.frame.centerX1 + c.frame.width1 + 1, c.y - c.frame.centerY1 + c.frame.height1 + 1 };
+        }
         r = !any ? one : RECT { std::min(r.left, one.left), std::min(r.top, one.top), std::max(r.right, one.right), std::max(r.bottom, one.bottom) };
         any = true;
     }
     return r;
 }
 
+namespace {
+
+    const uint8_t kUnknown = 0xFF; // for Visible: the original frames do not cover it
+    const uint8_t kWanted = 0xFE; // the same, and its answer is wanted
+
+    // The engine draws those behind a wall as every other pixel: 3 for the
+    // pixels of such a pattern of 0 and 1.
+    void Dithers(const Paints& coarse, int width, std::vector<uint8_t>* out)
+    {
+        static std::vector<uint8_t> seen;
+        seen = *out;
+        const size_t w = static_cast<size_t>(width);
+        for (size_t y = 1; y + 1 < coarse.rows.size(); y++) {
+            const Paints::Span& span = coarse.rows[y];
+            const size_t end = y * w + static_cast<size_t>(std::min(span.to, width - 1));
+            for (size_t i = y * w + static_cast<size_t>(std::max(span.from, 1)); i < end; i++) {
+                if (seen[i] > 1)
+                    continue;
+                const uint8_t opposite = seen[i] == 0 ? 1 : 0;
+                const auto is = [](size_t at, uint8_t what) { return seen[at] == what ? 1 : 0; };
+                if (is(i - 1, opposite) + is(i + 1, opposite) + is(i - w, opposite) + is(i + w, opposite) >= 3
+                    && is(i - w - 1, seen[i]) + is(i - w + 1, seen[i]) + is(i + w - 1, seen[i]) + is(i + w + 1, seen[i]) >= 2)
+                    (*out)[i] = 3;
+            }
+        }
+    }
+
+    // Unknown pixels take the answer of the nearest one that has any, until
+    // wanted of kWanted have it.
+    void Flood(const Paints& coarse, int width, size_t wanted, std::vector<uint8_t>* out)
+    {
+        const size_t w = static_cast<size_t>(width);
+        const size_t count = w * coarse.rows.size();
+        uint8_t* const o = out->data();
+        static std::vector<size_t> queue;
+        queue.clear();
+        // Those with an answer that have an unknown one beside them, in order.
+        const auto edge = [&](size_t i) {
+            if (o[i] >= kWanted || o[i] == 2)
+                return;
+            if ((i > 0 && o[i - 1] >= kWanted) || (i + 1 < count && o[i + 1] >= kWanted) || (i >= w && o[i - w] >= kWanted) || (i + w < count && o[i + w] >= kWanted))
+                queue.push_back(i);
+        };
+        for (size_t y = 0; y < coarse.rows.size(); y++) {
+            size_t i = y * w + static_cast<size_t>(coarse.rows[y].from);
+            const size_t end = y * w + static_cast<size_t>(coarse.rows[y].to);
+#ifdef IWD2R_SSE2
+            for (; i + 16 <= end; i += 16) {
+                if (i < w || i + w + 16 > count) {
+                    for (size_t j = i; j < i + 16; j++)
+                        edge(j);
+                    continue;
+                }
+                const auto unknown = [&](size_t at) { return static_cast<unsigned>(_mm_movemask_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(o + at)))); };
+                unsigned found = ~unknown(i) & (unknown(i - 1) | unknown(i + 1) | unknown(i - w) | unknown(i + w)) & 0xFFFFu;
+                for (size_t j = i; found != 0; j++, found >>= 1) {
+                    if ((found & 1) != 0)
+                        edge(j);
+                }
+            }
+#endif
+            for (; i < end; i++)
+                edge(i);
+        }
+        for (size_t at = 0; at < queue.size() && wanted != 0; at++) {
+            const size_t i = queue[at];
+            const size_t x = i % w;
+            const auto reach = [&](bool inside, size_t to) {
+                if (inside && o[to] >= kWanted) {
+                    wanted -= o[to] == kWanted ? 1 : 0;
+                    o[to] = o[i];
+                    queue.push_back(to);
+                }
+            };
+            reach(x > 0, i - 1);
+            reach(x + 1 < w, i + 1);
+            reach(i >= w, i - w);
+            reach(i + w < count, i + w);
+        }
+    }
+
+}
+
+bool Judge(const Paints& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height, std::vector<uint8_t>* out, bool* shown)
+{
+    const size_t w = static_cast<size_t>(width);
+    out->resize(w * static_cast<size_t>(height));
+    pixel_rows::Found found;
+    for (size_t y = 0; y < static_cast<size_t>(height); y++) {
+        const size_t row = y * w;
+        const size_t from = static_cast<size_t>(coarse.rows[y].from);
+        const size_t to = static_cast<size_t>(coarse.rows[y].to);
+        pixel_rows::Changed(before.data() + row, after.data() + row, from, out->data() + row, &found);
+        pixel_rows::Compare(coarse.at.data() + row + from, before.data() + row + from, after.data() + row + from, to - from, out->data() + row + from, &found);
+        pixel_rows::Changed(before.data() + row + to, after.data() + row + to, w - to, out->data() + row + to, &found);
+    }
+    *shown = found.shown != 0;
+    if (found.other * 4 > found.drawn)
+        return false;
+    // Without a pixel that a wall took there is no such pattern.
+    if (found.shown != 0 && found.shown < found.drawn)
+        Dithers(coarse, width, out);
+    return true;
+}
+
+void Spread(const Paints& coarse, const Paints& fine, int factor, int width, int height, std::vector<uint8_t>* out)
+{
+    const size_t f = static_cast<size_t>(factor);
+    const size_t w = static_cast<size_t>(width);
+    size_t wanted = 0;
+    for (size_t y = 0; y < static_cast<size_t>(height); y++) {
+        size_t from = w;
+        size_t to = 0;
+        for (size_t row = y * f; row < (y + 1) * f; row++) {
+            const Paints::Span& span = fine.rows[row];
+            if (span.from < span.to) {
+                from = std::min(from, static_cast<size_t>(span.from) / f);
+                to = std::max(to, (static_cast<size_t>(span.to) + f - 1) / f);
+            }
+        }
+        const Paint* const paints = fine.at.data() + y * f * static_cast<size_t>(fine.width);
+        uint8_t* const o = out->data() + y * w;
+        for (size_t x = from; x < to; x++) {
+#ifdef IWD2R_SSE2
+            // Inside the creature nothing is unknown.
+            while (x + 16 <= to && _mm_movemask_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(o + x))) == 0)
+                x += 16;
+            if (x == to)
+                break;
+#endif
+            if (o[x] == kUnknown && !(factor == 1 ? paints[x].Nothing() : pixel_rows::AllNothing(paints + x * f, static_cast<size_t>(fine.width), factor))) {
+                o[x] = kWanted;
+                wanted++;
+            }
+        }
+    }
+    Flood(coarse, width, wanted, out);
+}
+
 std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height)
 {
-    const uint8_t unknown = 0xFF;
-    const size_t count = static_cast<size_t>(width) * static_cast<size_t>(height);
-    std::vector<uint8_t> out(count, unknown);
-    std::vector<size_t> queue;
-    size_t drawn = 0;
-    size_t other = 0;
-    for (size_t i = 0; i < count; i++) {
-        const uint32_t was = before[i] & 0xFFFFFF;
-        const uint32_t is = after[i] & 0xFFFFFF;
-        if (coarse[i].Nothing()) {
-            if (was != is) {
-                out[i] = 2;
-                other++;
-            }
-            continue;
-        }
-        drawn++;
-        if (Near(coarse[i].Over(was), is, 3)) {
-            out[i] = 1;
-        } else if (was == is) {
-            out[i] = 0;
-        } else {
-            out[i] = 2;
-            other++;
-            continue;
-        }
-        queue.push_back(i);
-    }
-    if (drawn == 0 && other == 0)
-        return std::vector<uint8_t>(count, 0);
-    if (other * 4 > drawn)
+    Paints paints;
+    paints.at = coarse;
+    paints.width = width;
+    paints.rows.assign(static_cast<size_t>(height), { 0, width });
+    std::vector<uint8_t> out;
+    bool shown = false;
+    if (!Judge(paints, before, after, width, height, &out, &shown))
         return {};
-    // The engine draws those behind a wall as every other pixel.
-    const std::vector<uint8_t> seen = out;
-    for (const size_t i : queue) {
-        const size_t w = static_cast<size_t>(width);
-        const size_t x = i % w;
-        if (x == 0 || x + 1 == w || i < w || i + w >= count)
-            continue;
-        const uint8_t opposite = seen[i] == 0 ? 1 : 0;
-        const auto is = [&seen](size_t at, uint8_t what) { return seen[at] == what ? 1 : 0; };
-        if (is(i - 1, opposite) + is(i + 1, opposite) + is(i - w, opposite) + is(i + w, opposite) >= 3
-            && is(i - w - 1, seen[i]) + is(i - w + 1, seen[i]) + is(i + w - 1, seen[i]) + is(i + w + 1, seen[i]) >= 2)
-            out[i] = 3;
-    }
-    for (size_t at = 0; at < queue.size(); at++) {
-        const size_t i = queue[at];
-        const size_t x = i % static_cast<size_t>(width);
-        const auto reach = [&](bool inside, size_t to) {
-            if (inside && out[to] == unknown) {
-                out[to] = out[i];
-                queue.push_back(to);
-            }
-        };
-        reach(x > 0, i - 1);
-        reach(x + 1 < static_cast<size_t>(width), i + 1);
-        reach(i >= static_cast<size_t>(width), i - static_cast<size_t>(width));
-        reach(i + static_cast<size_t>(width) < count, i + static_cast<size_t>(width));
-    }
-    for (uint8_t& v : out) {
-        if (v == unknown)
-            v = 2;
-    }
+    if (std::all_of(coarse.begin(), coarse.end(), [](const Paint& p) { return p.Nothing(); }))
+        return std::vector<uint8_t>(out.size(), 0);
+    Flood(paints, width, out.size(), &out);
+    std::replace(out.begin(), out.end(), kUnknown, uint8_t { 2 });
     return out;
 }
 

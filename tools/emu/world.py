@@ -1547,6 +1547,18 @@ class World:
             self.fill(key, t, at, how)
         if name == 'CUtil::SplitString' and sh.set.get(tag + '.rest'):     # the text that did not fit: the second string out
             self.fill(tag + '.rest', 'CString', raw[4] + 4, '&')
+        if name == 'CGameArea::GetAllInRangeBack' and sh.set.get(tag + '.head'):
+            # fill() has no MFC branch: the targets list is CTypedPtrList<CPtrList, LONG*>
+            # (vptr +0, m_pNodeHead +4, m_pNodeTail +8, m_nCount +0xC, CNode::data +8,
+            # the same offsets the exe reads at 40d00f/40d017/40d01b).  The set keys
+            # <tag>.head/<tag>.count/<tag>.id let a case plant the caller's list so the
+            # first-target arm runs on both sides.  Nothing happens without the key.
+            node = sh.place(tag + '.n0', '')                             # a list node: m_delete stays quiet
+            self.touch(node)
+            self.store(raw[4] + 4, 4, node)                              # m_pNodeHead
+            self.store(raw[4] + 8, 4, node)                              # m_pNodeTail
+            self.store(raw[4] + 0xC, 4, sh.number(tag + '.count') or 1)  # m_nCount
+            self.store(node + 8, 4, sh.number(tag + '.id'))              # the id the caller reads
         if cell is not None:
             self.fill(tag + '.ret', ret, cell, '&')
             return cell

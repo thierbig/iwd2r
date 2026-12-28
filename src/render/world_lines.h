@@ -44,6 +44,7 @@ public:
 
 private:
     Backend* m_pNext;
+    Backend* m_pBefore; // this thread's
     RECT m_clip {};
 };
 

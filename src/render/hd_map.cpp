@@ -5,9 +5,9 @@
 #include <array>
 #include <cctype>
 #include <cstring>
-#include <map>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -19,6 +19,7 @@
 #include "CVisibility.h"
 #include "platform/area_pack.h"
 #include "platform/ddraw_shim.h"
+#include "platform/frame_times.h"
 #include "platform/map_layer.h"
 #include "platform/sprite_layer.h"
 #ifdef IWD2R_IWD2EE
@@ -59,11 +60,15 @@ namespace {
     COLORREF g_tint = 0;
     COLORREF g_add = 0;
     size_t g_plain = 0; // tiles made by PlainOf that are kept
-    std::map<std::pair<std::string, int>, std::shared_ptr<const Original>> g_originals;
+    using Name = std::pair<std::string, int>; // tile set, index
+    struct NameHash {
+        size_t operator()(const Name& name) const { return std::hash<std::string>()(name.first) ^ static_cast<size_t>(name.second) * 0x9E3779B1u; }
+    };
+    std::unordered_map<Name, std::shared_ptr<const Original>, NameHash> g_originals;
 
     std::shared_ptr<const Original> OriginalOf(const std::string& name, INT nTile, CResTile* pRes)
     {
-        const std::pair<std::string, int> key(name, nTile);
+        const Name key(name, nTile);
         const auto known = g_originals.find(key);
         if (known != g_originals.end()) {
             return known->second;
@@ -191,6 +196,8 @@ namespace {
 
 void SkipPass() { g_skipNext = true; }
 
+bool Skipped() { return g_skip; }
+
 void BeginFrame()
 {
     g_skip = g_skipNext;
@@ -234,6 +241,7 @@ void EndTiles(CInfinity& view, CVidMode* pVidMode, CVisibilityMap& map)
     if (g_skip || !platform::map_layer::Drawing()) {
         return;
     }
+    const platform::frame_times::Scope timed(platform::frame_times::Part::Map);
     platform::map_layer::Layer& layer = platform::map_layer::World();
     IDirectDrawSurface* const pBack = pVidMode->pSurfaces[CVIDINF_SURFACE_BACK];
     const bool direct = platform::sprites::Direct();

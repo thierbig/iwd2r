@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/portraits.h"
+#include "platform/pixel_rows.h"
 
 #include "platform/backdrop.h"
 
@@ -346,11 +347,9 @@ const text::Overlay* Compose(const uint32_t* frame, int frameW, int frameH, int 
 
     if (text != nullptr && !text->empty && text->width == outW && text->height == outH) {
         for (LONG y = textDrawn.top; y < textDrawn.bottom; y++) {
-            for (LONG x = textDrawn.left; x < textDrawn.right; x++) {
-                const size_t at = static_cast<size_t>(y) * w + static_cast<size_t>(x);
-                if (text->pixels[at] != 0)
-                    o.pixels[at] = text::Over(text->pixels[at], o.pixels[at]);
-            }
+            const size_t at = static_cast<size_t>(y) * w + static_cast<size_t>(textDrawn.left);
+            if (textDrawn.left < textDrawn.right)
+                pixel_rows::LayOver(o.pixels.data() + at, text->pixels.data() + at, static_cast<size_t>(textDrawn.right - textDrawn.left));
         }
         drawn = Join(drawn, textDrawn);
     }

@@ -143,7 +143,7 @@ namespace {
         if (!Copy(pBack, rect, &after, false)) {
             return true;
         }
-        const std::vector<uint8_t> cover = line::Cover(path, thickness, rect, layer.Factor());
+        const std::vector<uint8_t>& cover = line::CoverKept(path, thickness, rect, layer.Factor());
         uint32_t colour = 0;
         if (rgbLine) {
             colour = static_cast<uint32_t>(GetRValue(*rgbLine)) << 16 | static_cast<uint32_t>(GetGValue(*rgbLine)) << 8 | GetBValue(*rgbLine);
@@ -169,16 +169,12 @@ namespace {
 }
 
 Scope::Scope()
-    : m_pNext(render::Set(this))
+    : m_pNext(render::Active())
+    , m_pBefore(render::SetHere(this))
 {
 }
 
-Scope::~Scope()
-{
-    if (render::Active() == this) {
-        render::Set(m_pNext);
-    }
-}
+Scope::~Scope() { render::SetHere(m_pBefore); }
 
 void Scope::BeginFrame()
 {

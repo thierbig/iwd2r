@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "platform/present.h"
 #include "platform/backdrop.h"
+#include "platform/frame_times.h"
 #include "platform/movie.h"
 #include "platform/portraits.h"
 
@@ -20,6 +21,7 @@
 #include <cstdlib>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -253,6 +255,8 @@ namespace {
         int oh = 0;
         if (!b.OutputSize(&ow, &oh))
             return;
+        std::optional<frame_times::Scope> timed;
+        timed.emplace(frame_times::Part::Compose);
         if (ui_pack::Available()) {
             if (const text::Overlay* const ui = ui_layer::Frame().Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh))
                 b.DrawUi(*ui);
@@ -270,6 +274,7 @@ namespace {
         RECT overDrawn = composer.Drawn();
         if (const text::Overlay* const shown = portraits::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn, &overDrawn))
             over = shown;
+        timed.reset();
         if (world) {
             world_view::Draw(b, *world, xrgb, width, height, pitchBytes / 4, over, overDrawn);
             return;
@@ -280,7 +285,9 @@ namespace {
             return;
         }
         sprites::Layer& layer = sprites::WorldLayer();
+        timed.emplace(frame_times::Part::Picture);
         layer.Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn);
+        timed.reset();
         b.DrawText(layer.Result());
     }
 
@@ -327,6 +334,7 @@ namespace {
                     world_view::SetOutputScale(p.sx);
             }
             DrawTextOverlay(b, xrgb, width, height, pitchBytes);
+            const frame_times::Scope timed(frame_times::Part::Show);
             b.EndFrame();
             drawn = !b.lost;
         }
@@ -591,7 +599,11 @@ void Present(const uint32_t* xrgb, int width, int height, int pitchBytes)
 
     if (!s.backend || width <= 0 || height <= 0)
         return;
-    DrawFrame(xrgb, width, height, pitchBytes, false);
+    {
+        const frame_times::Scope timed(frame_times::Part::Present);
+        DrawFrame(xrgb, width, height, pitchBytes, false);
+    }
+    frame_times::EndFrame();
 }
 
 int SkippedFrames() { return S().skipped; }

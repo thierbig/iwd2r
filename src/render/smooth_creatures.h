@@ -29,20 +29,26 @@ public:
     Capture& operator=(const Capture&) = delete;
 
 private:
-    bool Read(std::vector<DWORD>* pixels);
+    bool Read(std::vector<uint32_t>* pixels);
 
     IDirectDrawSurface* m_pBack = nullptr;
     RECT m_rect {};
     int m_width = 0;
     int m_height = 0;
+    void Finish(); // the destructor's work
     bool Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* after);
+    bool PaintGlow(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
     void Write(const std::vector<uint32_t>& pixels);
 
-    std::vector<DWORD> m_before;
+    std::vector<uint32_t> m_before;
     // The creature's cells from the pack, when every one was found there;
     // else it is smoothed from its own pixels.
     std::vector<platform::creature_pack::Cell> m_cells;
     bool m_noted = false;
+    // An effect: blended with the ground by brightness, or not in the pack and
+    // see-through; or no cell at all but dots.
+    bool m_glow = false;
+    bool m_soft = false;
     // The FX rectangle's corner on the back buffer, and its size.
     int m_left = 0;
     int m_top = 0;

@@ -20,6 +20,7 @@
 
 #include "compat/win_types.h"
 #include "platform/creature_pack.h"
+#include "platform/glow.h"
 #include "platform/map_layer.h"
 #include "platform/text_overlay.h"
 
@@ -50,11 +51,22 @@ public:
     // rect and which pixels may show it (creature_pack::Fine and Visible).
     void AddPainted(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
         const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine);
+    // The same for paints that say where they are; coarse is what visible is of.
+    void AddPainted(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
+        const std::vector<uint8_t>& visible, const creature_pack::Paints& coarse, const creature_pack::Paints& fine);
     // A line the engine drew in one colour, as the smooth line it stands for:
     // cover is that line's share of each finer pixel (smooth_line::Cover).
     // before and after are as for Add.
     void AddLine(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
         const std::vector<uint8_t>& cover, uint32_t colour);
+    // Cells that are blended by their brightness: the pictures (Factor() times
+    // the game's size, placed in rect) over what is there. The rest is as for
+    // AddPainted.
+    void AddGlow(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,
+        const std::vector<uint8_t>& visible, const std::vector<glow::Picture>& pictures);
+    // Any other soft drawing (sparks, blood, a glow half in the fog): what it
+    // added to each pixel, as a smooth curve from pixel to pixel.
+    void AddChange(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
     // The see-through fill of a polygon (a door under the pointer): what was
     // there keeps its finer pixels, each filled as CVidPoly fills one.
     void AddTint(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, uint32_t colour);
@@ -79,6 +91,8 @@ public:
     static void Average(int factor, int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after);
     static void AveragePainted(int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after,
         const std::vector<uint8_t>& visible, const std::vector<creature_pack::Paint>& fine);
+    static void AveragePainted(int w, int h, const std::vector<uint32_t>& before, std::vector<uint32_t>* after,
+        const std::vector<uint8_t>& visible, const creature_pack::Paints& coarse, const creature_pack::Paints& fine);
     // The same for a line; cover is AddLine's, w pixels a row.
     static void AverageLine(int factor, const std::vector<uint32_t>& before, std::vector<uint32_t>* after,
         const std::vector<uint8_t>& cover, uint32_t colour, int w);
@@ -88,6 +102,10 @@ private:
     // Whether finer pixels are behind frame pixel p, which holds was: an
     // earlier creature's, left where they are, or the map's, put there.
     bool Behind(size_t p, uint32_t was);
+    // AddPainted for the pixels from to to - 1 of row y of rect.
+    void AddPaintedRow(const RECT& rect, int y, int from, int to, const uint32_t* before, const uint32_t* after, const uint8_t* visible, const creature_pack::Paint* fine);
+    // Pixel p's finer pixels are of this frame and stand for colour.
+    void Stamp(size_t p, uint32_t colour);
 
     const map_layer::Layer* m_map = nullptr;
     int m_factor;

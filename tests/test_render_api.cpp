@@ -22,6 +22,7 @@
 #include <filesystem>
 #include <set>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <variant>
 
@@ -522,4 +523,29 @@ TEST_CASE("recording_backend_receives_start_screen_draws", "[render][data]")
                 captioned = true;
     }
     REQUIRE(captioned);
+}
+
+TEST_CASE("render API: a backend for one thread is not seen by the others", "[render][api]")
+{
+    TailCheckingBackend all;
+    TailCheckingBackend here;
+    TailCheckingBackend inner;
+    render::Backend* const installed = render::Set(&all);
+    const auto elsewhere = [] {
+        render::Backend* seen = nullptr;
+        std::thread([&seen] { seen = render::Active(); }).join();
+        return seen;
+    };
+    CHECK(render::SetHere(&here) == nullptr);
+    CHECK(render::Active() == &here);
+    CHECK(elsewhere() == &all);
+    CHECK(render::SetHere(&inner) == &here);
+    CHECK(render::Active() == &inner);
+    render::SetHere(&here);
+    CHECK(render::Active() == &here);
+    render::SetHere(nullptr);
+    CHECK(render::Active() == &all);
+    CHECK(elsewhere() == &all);
+    render::Set(installed);
+    CHECK(render::Active() == installed);
 }

@@ -463,6 +463,32 @@ TEST_CASE("the pack's area tiles are read behind the game's back", "[hd_pack]")
     CHECK(area::Find("AR3", 0, 2) == nullptr);
 }
 
+#ifndef _WIN32
+TEST_CASE("an area file that cannot be opened for a moment is tried again", "[hd_pack]")
+{
+    namespace area = platform::area_pack;
+    namespace fs = std::filesystem;
+    Pack pack;
+    WriteAreas(pack, std::vector<uint32_t>(256 * 256, 0x204060));
+    const fs::path file = pack.root / "areas" / "AR1.HDT";
+    fs::permissions(file, fs::perms::none);
+    if (std::ifstream(file, std::ios::binary))
+        SKIP("this user opens any file");
+    REQUIRE(area::SetFolder(pack.root.string()));
+    CHECK(area::Find("AR1", 0, 2) == nullptr);
+    area::Finish();
+    CHECK(area::Find("AR1", 0, 2) == nullptr);
+    fs::permissions(file, fs::perms::owner_read | fs::perms::owner_write);
+    std::shared_ptr<const area::Tile> tile;
+    for (int i = 0; tile == nullptr && i < 100; i++) {
+        area::Finish();
+        tile = area::Find("AR1", 0, 2);
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    CHECK(tile != nullptr);
+}
+#endif
+
 TEST_CASE("the HD map shows where the frame still holds the ground", "[hd_pack]")
 {
     namespace map = platform::map_layer;

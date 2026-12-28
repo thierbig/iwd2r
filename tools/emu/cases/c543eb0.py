@@ -1,6 +1,6 @@
 """0x543EB0 CRuleTables::GetClassStringLower, in a made-up world (tools/emu/world.py).
 
-21 sets, found by the search in that module; they reach 51 of the 53
+22 sets, found by the search in that module; they reach 52 of the 53
 basic blocks of the original.
 """
 import world
@@ -29,6 +29,9 @@ SETS = {
     'draw-18': {'seed': 33, 'set': {'arg0': 10}},
     'draw-19': {'seed': 1},
     'draw-20': {'seed': 10},
+    # 0x54405e = jump-table idx7 (nClass-1 == 7): the RANGER arm
+    # (mov esi,0x1c20 = 7200). The 21 sets never draw nClass == 8.
+    'draw-21': {'seed': 3, 'set': {'arg0': 8}},
 }
 
 

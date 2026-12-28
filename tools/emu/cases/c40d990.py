@@ -1,7 +1,8 @@
 """0x40D990 CAIObjectType::AddClass, in a made-up world (tools/emu/world.py).
 
-13 sets, found by the search in that module; they reach 13 of the 14
-basic blocks of the original.
+14 sets, found by the search in that module; they reach 14 of the 14
+basic blocks of the original (draw-13 pins arg0=5 for the fighter arm
+40d9d6, or 0x10, the one block the seed draws never picked).
 """
 import world
 
@@ -21,6 +22,7 @@ SETS = {
     'draw-10': {'seed': 0, 'set': {'arg0': 3}},
     'draw-11': {'seed': 2},
     'draw-12': {'seed': 7},
+    'draw-13': {'seed': 0, 'set': {'arg0': 5}},
 }
 
 

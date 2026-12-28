@@ -104,6 +104,10 @@ enum class Blend {
     Plain, // the palette's colours
     ClearShadow, // the same, and index 1 darkens the ground to half
     Translucent, // colour * (256 - trans) + ground * trans, over 256
+    // By the colour's brightness, which only platform/glow draws: Fine and
+    // Coarse take neither.
+    Glow, // CVidCell::sub_7D1190: the brighter, the less of the ground is left
+    Brightest, // the brighter of colour and ground, channel by channel
 };
 
 // One cell the engine drew: its frame both ways, its centre in the FX
@@ -122,6 +126,8 @@ struct Cell {
     uint32_t key = 0; // the FX surface's transparent colour
     Blend blend = Blend::Plain;
     int trans = 0;
+    uint64_t image = 0; // different for every image of the pack
+    bool skipDark = false; // Brightest leaves out colours below 16
 };
 
 // What a creature does to a finer pixel: ground * keep / 256 + add. Channels
@@ -135,12 +141,60 @@ struct Paint {
     uint32_t Over(uint32_t ground) const;
 };
 
+// Paints row by row, and for each row the columns that may have any: from
+// from to to - 1. Everywhere else they do nothing. Used again and again, as a
+// creature is far smaller than its rectangle.
+struct Paints {
+    struct Span {
+        int from = 0;
+        int to = 0;
+    };
+    std::vector<Paint> at; // at least width * rows.size()
+    std::vector<Span> rows;
+    int width = 0;
+    void Reset(int w, int h);
+};
+
 // The cells over a rectangle of width x height game pixels whose corner is at
 // (left, top) of the FX rectangle: factor (1, 2 or 4) squared paints per
 // pixel. With a factor below the images' scale their pixels are averaged.
 std::vector<Paint> Fine(const std::vector<Cell>& cells, int factor, int left, int top, int width, int height);
 // The same from the original frames, one paint per game pixel.
 std::vector<Paint> Coarse(const std::vector<Cell>& cells, int left, int top, int width, int height);
+
+// Where in the FX surface the rectangle is that a creature is seen in, and
+// whether it is seen mirrored there.
+struct Place {
+    int left = 0;
+    int top = 0;
+    int width = 0;
+    int height = 0;
+    bool mirrorX = false;
+    bool mirrorY = false;
+};
+// Coarse and Fine of a creature as it is seen. Those of the last frames are
+// kept: one that stands still is not painted again.
+class Painted {
+public:
+    const Paints& CoarseOnes();
+    const Paints& FineOnes(int factor);
+
+private:
+    friend Painted& KeepPainted(std::vector<Cell>& cells, const Place& place);
+    bool Is(const std::vector<Cell>& cells, const Place& place, uint64_t hash) const;
+    size_t Bytes() const;
+
+    std::vector<Cell> m_cells;
+    Place m_place;
+    uint64_t m_hash = 0;
+    uint64_t m_used = 0;
+    Paints m_coarse;
+    Paints m_fine;
+    bool m_haveCoarse = false;
+    int m_factor = 0; // of m_fine; 0 for none
+};
+// Those of cells, which may be taken. Good until the next call.
+Painted& KeepPainted(std::vector<Cell>& cells, const Place& place);
 
 // The FX rectangle's pixels the pack images can reach.
 RECT Reach(const std::vector<Cell>& cells);
@@ -154,5 +208,13 @@ RECT Reach(const std::vector<Cell>& cells);
 // when the frames have nothing to show (the MGENS* creatures are blank) and
 // the ground did not change.
 std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height);
+
+// Visible in two steps, for less time. Judge finds what the original frames
+// say: false when too many pixels have some other colour, and shown is whether
+// any may show the creature. 0xFF in out are those they do not cover.
+bool Judge(const Paints& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height, std::vector<uint8_t>* out, bool* shown);
+// Of those the ones fine has something for (factor * factor paints a pixel)
+// take their nearest neighbour's answer; the others may be left.
+void Spread(const Paints& coarse, const Paints& fine, int factor, int width, int height, std::vector<uint8_t>* out);
 
 }

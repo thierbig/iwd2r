@@ -1,8 +1,9 @@
 """0x5D8190 CScreenCharacter::UpdatePortraitList, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 20 of the 25
+7 sets, found by the search in that module; they reach 22 of the 25
 basic blocks of the original.
-No set reaches the assertions at 0x5D81E4, 0x5D820E.
+Missed: 0x5D81D9, 0x5D81F9, 0x5D8223 are dead add esp,0x10 tails behind
+noreturn UtilAssert calls 0x780C00 (ids 2079/2080/2082).
 """
 import world
 
@@ -14,6 +15,11 @@ SETS = {
     'draw-2': {'seed': 1, 'set': {'this.m_pPortraits': 0}},
     'draw-3': {'seed': 0},
     'draw-4': {'seed': 5},
+    # pPanel NULL -> UtilAssert 2080 at 0x5D81E4
+    'assert-panel': {'seed': 1, 'set': {'arg0': 0}},
+    # pText NULL -> UtilAssert 2082 at 0x5D820E
+    'assert-text': {'seed': 1, 'set': {'arg0': 0x41234, 'arg1': 0,
+                                       'x41234.GetControl(0x0)': 0}},
 }
 
 

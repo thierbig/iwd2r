@@ -164,6 +164,7 @@ private:
     // For each kTile x kTile square of the frame the cells that reach into it.
     std::vector<std::vector<uint16_t>> m_squares;
     int m_across = 0; // squares in a row
+    mutable size_t m_under = 0; // the cell Under found last: nearly always the next one's too
     // For each frame pixel the amounts of Darken, the late one in the high
     // byte; empty while nothing got darker.
     std::vector<uint16_t> m_shade;

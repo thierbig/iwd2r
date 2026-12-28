@@ -1,8 +1,10 @@
 """0x66A010 CScreenSpellbook::sub_66A010, in a made-up world (tools/emu/world.py).
 
 4 sets, found by the search in that module; they reach 3 of the 4
-basic blocks of the original.
-Every block is reached.
+counted basic blocks of the original.
+The seeds with arg0 >= 7 fire the nIndex < 8 assert arm at 0x66A01D
+(id 0x4c, __LINE__ 76); block 0x66A030 is the dead add esp,0x10 behind
+the noreturn UtilAssert 0x780C00, unreachable by construction.
 """
 import world
 

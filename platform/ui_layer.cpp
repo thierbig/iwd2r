@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/ui_layer.h"
+#include "platform/pixel_rows.h"
 
 #include <algorithm>
 #include <cmath>
@@ -585,9 +586,7 @@ const text::Overlay* Layer::Compose(const uint32_t* frame, int frameW, int frame
                 for (const Block* const block : { panel, pointer }) {
                     if (block == nullptr)
                         continue;
-                    const uint32_t* const left = block->left.data() + y * kBlock;
-                    for (int x = 0; x < width; x++)
-                        shown |= static_cast<uint32_t>(left[x] == (now[x] & kRgb)) << x;
+                    shown |= pixel_rows::Alike(now, block->left.data() + y * kBlock, static_cast<size_t>(width));
                 }
                 uint32_t& was = seen.shown[static_cast<size_t>(y)];
                 uint32_t& touched = seen.touched[static_cast<size_t>(y)];

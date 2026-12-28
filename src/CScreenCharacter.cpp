@@ -12060,7 +12060,9 @@ void CUIControlScrollBarCharacterFeats::OnScrollUp()
     // __LINE__: 17095
     UTIL_ASSERT(pCharacter != NULL);
 
-    pCharacter->m_nTopFeat = max(pCharacter->m_nTopFeat - 1, 0);
+    // 0x5f695d zero-extends the WORD read before the dec/signed-max, so a
+    // negative m_nTopFeat wraps (SHORT -1 -> 0xFFFE) instead of clamping to 0
+    pCharacter->m_nTopFeat = static_cast<SHORT>(max(static_cast<USHORT>(pCharacter->m_nTopFeat) - 1, 0));
 
     InvalidateItems();
 
@@ -12583,7 +12585,9 @@ void CUIControlScrollBarCharacterSkills::OnScrollUp()
     // __LINE__: 18187
     UTIL_ASSERT(pCharacter != NULL);
 
-    pCharacter->m_nTopSkill = max(pCharacter->m_nTopSkill - 1, 0);
+    // 0x5f7fdd zero-extends the WORD read before the dec/signed-max, so a
+    // negative m_nTopSkill wraps (SHORT -1 -> 0xFFFE) instead of clamping to 0
+    pCharacter->m_nTopSkill = static_cast<SHORT>(max(static_cast<USHORT>(pCharacter->m_nTopSkill) - 1, 0));
 
     InvalidateItems();
 

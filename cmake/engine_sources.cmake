@@ -21,6 +21,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/hd_map.h"
     "src/render/portrait_art.cpp"
     "src/render/portrait_art.h"
+    "src/render/map_screen.cpp"
+    "src/render/map_screen.h"
     "src/render/panel_cover.cpp"
     "src/render/panel_cover.h"
     "src/render/world_lines.cpp"

@@ -2,7 +2,14 @@
 
 4 sets, found by the search in that module; they reach 27 of the 28
 basic blocks of the original.
-No set reaches 0x66D708 (CDimm::ReleaseResObject).
+0x66D708 (CDimm::ReleaseResObject, the inlined ~CResHelper release arm)
+executes on every successful draw -- --one shows orig calling
+CRes::CancelRequest then CDimm::ReleaseResObject -- but never counts:
+the je at 0x66D6F9 (bLoading == 0) never turns, because SetResRef(TRUE,
+TRUE) leaves bLoading = 1 whenever its guard passes and nothing between
+there and the dtor clears it, so control always falls through
+0x66D6FB into 0x66D708 mid-TB.  The taken arm (skip CancelRequest)
+serves other CResHelper call sites; dead here on both sides alike.
 """
 import world
 

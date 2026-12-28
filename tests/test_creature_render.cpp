@@ -31,6 +31,9 @@
 #include "CWeather.h"
 #include "engine_world.h"
 #include "platform/sprite_layer.h"
+#include "platform/ui_layer.h"
+#include "platform/ui_pack.h"
+#include "render/map_screen.h"
 #include "render/world_zoom.h"
 #include "render_surfaces.h"
 
@@ -39,6 +42,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <memory>
@@ -1966,3 +1971,167 @@ TEST_CASE("map screen: a note gets its flag", "[mapscreen][data]")
     pPanel->AddControl(&info.base);
     CHECK(pPanel->GetControl(9) == NULL);
 }
+
+// The same on the map screen (render/map_screen.h), into the interface's layer.
+TEST_CASE("creature render: the map screen's rings are smooth beside a frame that did not change", "[render][mapscreen][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    AreaScope scope(world.pArea);
+    REQUIRE(scope.Ok());
+    CVidInf* const pVidInf = static_cast<CVidInf*>(scope.VidMode());
+    CRect rMap(20, 30, 220, 150);
+    const auto draw = [&] {
+        scope.Back(true, 0x00204060);
+        const render::map_screen::Marks marks;
+        REQUIRE(pVidInf->BKLock(rMap));
+        const CRect rClip(0, 0, rMap.Width(), rMap.Height());
+        pVidInf->BKRenderEllipse(CPoint(60, 40), CSize(9, 7), rClip, RGB(0, 255, 0));
+        pVidInf->BKRenderLine(10, 90, 150, 90, rClip, RGB(0, 255, 0));
+        pVidInf->BKUnlock();
+        return scope.Back();
+    };
+    const std::vector<DWORD> off = draw();
+
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "iwd2r-map-screen-test";
+    std::filesystem::create_directories(folder / "ui");
+    std::ofstream(folder / "ui" / "none.hdb") << "none";
+    REQUIRE(platform::ui_pack::SetFolder(folder.string()));
+    platform::ui_layer::Frame().Clear();
+    const std::vector<DWORD> on = draw();
+    CHECK(render::Active() == nullptr);
+    const int width = scope.Screen().right;
+    const int height = scope.Screen().bottom;
+    platform::text::Placement placement;
+    placement.frame = { 0, 0, width, height };
+    placement.sx = placement.sy = 2.0f;
+    placement.clip = { 0, 0, width * 2, height * 2 };
+    const std::vector<uint32_t> pixels(on.begin(), on.end());
+    const platform::text::Overlay* const over = platform::ui_layer::Frame().Compose(pixels.data(), width, height, width, { placement }, width * 2, height * 2);
+    REQUIRE(over != nullptr);
+    // Where the ring is about green: as the engine's, half a pixel off at most.
+    int left = width;
+    int right = 0;
+    double fineLeft = width;
+    double fineRight = 0;
+    size_t halves = 0;
+    for (int y = 60; y < 84; y++) {
+        for (int x = 0; x < width; x++) {
+            if ((on[static_cast<size_t>(y * width + x)] & 0xFFFFFF) == 0x00FF00) {
+                left = std::min(left, x);
+                right = std::max(right, x + 1);
+            }
+        }
+    }
+    for (int y = 120; y < 168; y++) {
+        for (int x = 0; x < width * 2; x++) {
+            const uint32_t p = over->pixels[static_cast<size_t>(y * width * 2 + x)];
+            const uint32_t g = p >> 8 & 0xFF;
+            halves += p != 0 && g > 0x60 && g < 0xE0;
+            if (p != 0 && g > 0xB0) {
+                fineLeft = std::min(fineLeft, x / 2.0);
+                fineRight = std::max(fineRight, (x + 1) / 2.0);
+            }
+        }
+    }
+    CHECK(std::abs(left - fineLeft) <= 0.5);
+    CHECK(std::abs(right - fineRight) <= 0.5);
+    CHECK(halves > 20);
+    CHECK(on == off);
+
+    platform::ui_pack::SetFolder("");
+    platform::ui_layer::Frame().Clear();
+    std::error_code ignored;
+    std::filesystem::remove_all(folder, ignored);
+}
+
+TEST_CASE("creature render: a spell's glow has finer pixels beside a frame that did not change", "[render][zoom][data]")
+{
+    namespace sprites = platform::sprites;
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CGameArea* pArea = world.pArea;
+    CInfinity* pInfinity = pArea->GetInfinity();
+    AreaScope scope(pArea);
+    REQUIRE(scope.Ok());
+    const CPoint pos = world.pCharacter->GetPos();
+    scope.CentreOn(pos);
+    CVidCell cell(CResRef("INVOCCG"), FALSE);
+    cell.FrameSet(20);
+    CPoint ptReference;
+    CSize size;
+    cell.GetCurrentCenterPoint(ptReference, FALSE);
+    cell.GetCurrentFrameSize(size, FALSE);
+    REQUIRE(size.cx > 20);
+    sprites::Layer& layer = sprites::WorldLayer();
+    const int factorBefore = layer.Factor();
+    layer.SetFactor(2);
+    // The glow, the brightest pixel and half see-through; mirrored too.
+    for (const DWORD dwBlend : { 0x200u, 0x8u, 0x2u, 0x210u }) {
+        INFO("flags " << dwBlend);
+        const auto draw = [&] {
+            scope.RenderArea(pArea);
+            CRect rFx(0, 0, size.cx, size.cy);
+            const DWORD dwFlags = dwBlend | CInfinity::FXPREP_COPYFROMBACK;
+            pInfinity->FXPrep(rFx, dwFlags, CVIDINF_SURFACE_BACK, pos, ptReference);
+            if (pInfinity->FXLock(rFx, dwFlags)) {
+                pInfinity->FXRender(&cell, ptReference.x, ptReference.y, dwFlags, 128);
+                pInfinity->FXUnlock(dwFlags, NULL, CPoint(0, 0));
+                pInfinity->FXBltFrom(CVIDINF_SURFACE_BACK, rFx, pos.x, pos.y, ptReference.x, ptReference.y, dwFlags);
+            }
+            return scope.Back();
+        };
+        sprites::SetEnabled(false);
+        const std::vector<DWORD> off = draw();
+        sprites::SetEnabled(true);
+        layer.BeginFrame();
+        const std::vector<DWORD> on = draw();
+        CHECK(on == off);
+        const int width = scope.Screen().right;
+        const int height = scope.Screen().bottom;
+        const CPoint at = scope.ToScreen(CRect(pos.x, pos.y, pos.x + 1, pos.y + 1)).TopLeft();
+        const RECT part = { std::max<LONG>(at.x - 20, 0), std::max<LONG>(at.y - 20, 0), std::min<LONG>(at.x + 20, width), std::min<LONG>(at.y + 20, height) };
+        const int across = (part.right - part.left) * 2;
+        std::vector<uint32_t> fine(static_cast<size_t>(across) * static_cast<size_t>(part.bottom - part.top) * 2);
+        const std::vector<uint32_t> frame(on.begin(), on.end());
+        layer.Picture(frame.data(), width, height, width, part, 2, fine.data(), across);
+        // Finer than the frame, and about as bright where it is.
+        size_t uneven = 0;
+        size_t near = 0;
+        size_t count = 0;
+        for (LONG y = part.top; y < part.bottom; y++) {
+            for (LONG x = part.left; x < part.right; x++) {
+                const uint32_t* const p = fine.data() + static_cast<size_t>(y - part.top) * 2 * static_cast<size_t>(across) + static_cast<size_t>(x - part.left) * 2;
+                const auto red = [](uint32_t rgb) { return static_cast<int>(rgb >> 16 & 0xFF); };
+                const int mean = (red(p[0]) + red(p[1]) + red(p[across]) + red(p[across + 1])) / 4;
+                count++;
+                uneven += p[0] != p[1] || p[0] != p[across];
+                near += std::abs(mean - red(frame[static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)])) <= 12;
+            }
+        }
+        CHECK(uneven * 2 > count);
+        CHECK(near * 10 > count * 8);
+    }
+    sprites::SetEnabled(false);
+    layer.BeginFrame();
+    layer.SetFactor(factorBefore);
+}
+
+// The control factory's panel 2 of GUIMAP (0x773BFE): every number from ten up
+// is a note's flag (0x773C0F). Without it the first note on the map screen
+// stopped the game (CUIControlButtonMapAreaMap::AddNote, "Invalid map note
+// control").

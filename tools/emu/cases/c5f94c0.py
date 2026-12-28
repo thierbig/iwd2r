@@ -1,8 +1,18 @@
 """0x5F94C0 CUIControlScrollbarCharacter5F9410::OnScrollDown, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 8 of the 13
+5 sets, found by the search in that module; they reach 9 of the 13
 basic blocks of the original.
-No set reaches the assertions at 0x5F94D3, 0x5F953F. No set reaches 0x5F950B.
+assert-nocharacter (chitin.m_pEngineCharacter: 0) fires the
+__LINE__ 19277 assert at 0x5F94D3.
+The other four missed blocks are unreachable by construction:
+0x5F94E8, 0x5F9554 are the dead `add esp, 0x10` tails behind the
+noreturn UtilAssert (0x780C00) calls; 0x5F950B is the second arm of
+min(top + 1, max - 11), dead because the enclosing guard
+(top < max - 11, CScreenCharacter.cpp OnScrollDown) already
+contradicts it; 0x5F953F is the UpdateScrollBar-inlined __LINE__
+19222 assert re-checking the same g_pBaldurChitin->m_pEngineCharacter
+the entry assert already proved non-NULL (UpdatePopupPanel between
+the reads cannot null it).
 """
 import world
 
@@ -25,6 +35,7 @@ SETS = {
         'chitin.m_pEngineCharacter.field_1852': 1,
         'chitin.m_pEngineCharacter.field_184E': 1,
     }},
+    'assert-nocharacter': {'seed': 0, 'set': {'chitin.m_pEngineCharacter': 0}},
 }
 
 

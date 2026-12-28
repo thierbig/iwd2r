@@ -3489,7 +3489,7 @@ void CScreenCreateChar::UpdateMemorizeDomainSpellsPanel(CUIPanel* pPanel, CGameS
         CUIControlButtonCharGenMemorizedDivineSpellSelection* pButton = static_cast<CUIControlButtonCharGenMemorizedDivineSpellSelection*>(pPanel->GetControl(nButtonID));
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
-        // __LINE__: 4863
+        // __LINE__: 4934
         UTIL_ASSERT(pButton != NULL);
 
         if (nIndex < nSpells) {
@@ -3957,7 +3957,7 @@ void CScreenCreateChar::SetTopHatedRace(INT nTopHatedRace)
 BYTE CScreenCreateChar::GetHatedRace(INT nIndex)
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
-    // __LINE__: 5877
+    // __LINE__: 5909
     UTIL_ASSERT(0 <= nIndex && nIndex < CSCREENCREATECHAR_NUM_HATEDRACES);
 
     return m_hatedRaces[nIndex];
@@ -7621,7 +7621,14 @@ void CUIControlScrollBarCharGenSkills::OnPageUp(DWORD nLines)
     UTIL_ASSERT(pCreateChar != NULL);
 
     INT nStep = min(nLines, SKILL_SLOTS - 1);
-    pCreateChar->m_nTopSkill = max(pCreateChar->m_nTopSkill - nStep, 0);
+
+    // NOTE: The exe zero-extends m_nTopSkill before the subtraction
+    // (0x61A46B xor eax,eax / mov ax,[esi+0x15DE]; max via 0x61A47F sets /
+    // 0x61A482 dec / 0x61A483 and), so a wrapped negative value (reachable
+    // through OnPageDown/OnScrollDown) stays large instead of clamping to
+    // 0 - same idiom as OnScrollUp 0x61A300.
+    pCreateChar->m_nTopSkill =
+        static_cast<SHORT>(max(static_cast<WORD>(pCreateChar->m_nTopSkill) - nStep, 0));
 
     InvalidateItems();
 
@@ -7635,7 +7642,8 @@ void CUIControlScrollBarCharGenSkills::OnPageDown(DWORD nLines)
     CScreenCreateChar* pCreateChar = g_pBaldurChitin->m_pEngineCreateChar;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
-    // __LINE__: 11362
+    // exe 0x61A4FE push 0x2C7E (assert id 11390); was copy-pasted from OnPageUp
+    // __LINE__: 11390
     UTIL_ASSERT(pCreateChar != NULL);
 
     INT nStep = min(nLines, SKILL_SLOTS - 1);
@@ -11278,7 +11286,14 @@ void CUIControlScrollBarCharGenFeats::OnPageUp(DWORD nLines)
     UTIL_ASSERT(pCreateChar != NULL);
 
     INT nStep = min(nLines, FEAT_SLOTS - 1);
-    pCreateChar->m_nTopFeat = max(pCreateChar->m_nTopFeat - nStep, 0);
+
+    // NOTE: The exe zero-extends m_nTopFeat before the subtract (0x622D6B
+    // xor eax,eax / mov ax,[esi+0x14ac], step masked at 0x622D72 and
+    // ecx,0xffff) and the sets/dec/and at 0x622D7A clamps only the 32-bit
+    // result at 0, so a negative member wraps (0xFFFF-9=0xFFF6) instead of
+    // clamping to 0 like max(SHORT-nStep,0) did.
+    pCreateChar->m_nTopFeat =
+        static_cast<SHORT>(max(static_cast<WORD>(pCreateChar->m_nTopFeat) - nStep, 0));
 
     InvalidateItems();
 

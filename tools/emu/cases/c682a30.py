@@ -1,8 +1,11 @@
 """0x682A30 CUIControlButtonStoreStoreSpell::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 25 of the 30
-basic blocks of the original.
-No set reaches the assertions at 0x682A65, 0x682B3C.
+7 sets; they reach 27 of the 30 basic blocks of the original.
+assert-store fires the pStore != NULL assert at 0x682A65 (line 12197),
+assert-ptext fires the GetControl(0x17) NULL assert at 0x682B3C (line 12216)
+- both EQUAL(assert).
+The three unreached blocks 0x682A7A / 0x682AB1 / 0x682B51 are the dead
+`add esp,0x10` tails behind the noreturn UtilAssert 0x780C00 calls.
 """
 import world
 
@@ -14,6 +17,13 @@ SETS = {
     'draw-2': {'seed': 1},
     'draw-3': {'seed': 6},
     'draw-4': {'seed': 9},
+    # pStore NULL -> assert at 0x682A65 (line 12197)
+    'assert-store': {'seed': 724, 'set': {'chitin.m_pEngineStore': 0}},
+    # panel id 5 passes, GetControl(0x17) NULL -> assert at 0x682B3C (line 12216)
+    'assert-ptext': {'seed': 724, 'set': {
+        'this.m_pPanel.m_nID': 5,
+        'this.m_pPanel.GetControl(0x17)': 0,
+    }},
 }
 
 
