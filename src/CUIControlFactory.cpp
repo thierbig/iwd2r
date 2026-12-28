@@ -639,6 +639,10 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
                 return new CUIControlTextDisplay(pPanel, reinterpret_cast<UI_CONTROL_TEXTDISPLAY*>(controlInfo), TRUE);
             case 4:
                 return new CUIControlScrollBar(pPanel, reinterpret_cast<UI_CONTROL_SCROLLBAR*>(controlInfo));
+            default:
+                // __FILE__: C:\Projects\Icewind2\src\Baldur\UIControlButtons.cpp
+                // __LINE__: 1452
+                UTIL_ASSERT(FALSE);
             }
             break;
         case 10:
@@ -2558,6 +2562,10 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
             case 10:
             case 11:
                 return new CUIControlButtonMapNoteFlagChoice(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
+            default:
+                // __FILE__: C:\Projects\Icewind2\src\Baldur\UIControlButtons.cpp
+                // __LINE__: 5026
+                UTIL_ASSERT(FALSE);
             }
             break;
         case 50:
@@ -3329,6 +3337,10 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
             }
             break;
         }
+    } else {
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\UIControlButtons.cpp
+        // __LINE__: 6310
+        UTIL_ASSERT(FALSE);
     }
 
     return NULL;
