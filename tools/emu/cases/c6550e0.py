@@ -1,9 +1,11 @@
 """0x6550E0 CScreenOptions::ResetPopupPanel, in a made-up world (tools/emu/world.py).
 
-15 sets; together they reach 14 of the 15 basic blocks of the original.
-Seven sets from the search (ids 3, 7, 9 and some outside the switch).
-Eight are written by hand, one panel id each:
-- 'id4', 'id50': ResetErrorPanel, like id 3.
+16 sets; together they reach 14 of the 15 basic blocks of the original.
+Seven sets from the search: ids 3, 6, 7, 9, one outside the switch, and
+id 7 with a panel whose own id is 48 (UpdateHelp then gets 48, not 7:
+the id is read from the panel, 0x65511F).  Nine are written by hand, one
+panel id each:
+- 'id4', 'id5', 'id50': ResetErrorPanel, like id 3.
 - 'id8', 'id10', 'id12': UpdateHelp with (40, 18042), (15, 18044) and
   (16, 18041); the search's sets had (33, 18038), (14, 18040), (28, 18043).
 - 'id13': nothing is done; the function returns at once.
@@ -36,6 +38,7 @@ SETS = {
     'draw-5': {'seed': 0, 'set': {'UpdateHelp#0.ret': 46}},
     'draw-6': {'seed': 0, 'set': {'this+0x30.GetPanel(0x7).m_nID': 48}},
     'id4': {'seed': 0, 'set': {'arg0': 4}},
+    'id5': {'seed': 0, 'set': {'arg0': 5}},
     'id50': {'seed': 0, 'set': {'arg0': 50}},
     'id8': {'seed': 0, 'set': {'arg0': 8}},
     'id10': {'seed': 0, 'set': {'arg0': 10}},
