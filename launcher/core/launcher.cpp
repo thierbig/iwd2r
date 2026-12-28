@@ -806,10 +806,11 @@ Result Launcher::FetchPack(const PackIndex& index, const std::vector<std::string
 {
     if (!HasPack())
         return { Code::NoUpdate, "The HD pack as a download comes with the first release." };
-    // Said before gigabytes are fetched for nothing: the game keeps these
-    // paths in 260 characters.
+    // Said before gigabytes are fetched for nothing: Windows and the game keep
+    // paths in 260 characters, and a file that is on its way has its hash for
+    // a name, "packs/new/creatures/<64 digits>.part".
     const std::optional<std::string> path = ToGamePath(PackFolder(true));
-    if (!path || path->size() >= 200)
+    if (!path || path->size() >= 175)
         return { Code::BadFolder, "The game can't use the HD pack in this folder; choose a shorter, simpler one for iwd2r: " + ToUtf8(m_root) };
     const std::optional<InstalledVersion> version = PlayedVersion();
     for (const std::string& id : parts) {

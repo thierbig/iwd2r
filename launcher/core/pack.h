@@ -146,7 +146,7 @@ public:
 private:
     struct Plan;
 
-    stdfs::path PartFolder(const PackPart& part) const { return m_folder / FromUtf8(part.folder); }
+    stdfs::path PartFolder(const PackPart& part) const { return (m_folder / FromUtf8(part.folder)).make_preferred(); }
     stdfs::path PartFile(const std::string& id) const { return m_folder / (id + ".json"); }
     stdfs::path NewFolder(const std::string& id) const { return m_folder / "new" / id; }
     stdfs::path NewFile(const std::string& id) const { return m_folder / "new" / (id + ".json"); }
