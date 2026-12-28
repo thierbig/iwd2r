@@ -2,7 +2,13 @@
 
 5 sets, found by the search in that module; they reach 16 of the 18
 basic blocks of the original.
-No set reaches 0x5D7947, 0x5D795B.
+0x5D7947 is dead in the original itself: the loop-head `cmp di,0x6` at
+0x5D7941 runs once with di==0 and always jumps to the body, the back edge
+0x5D797B re-enters the body directly, and the exit test lives in the tail
+(0x5D7977), so the ds:0x851878 arm has no entering edge.  0x5D795B is
+entered by fallthrough from the body's TB, so the block counter never
+counts it, but the call trace proves it runs: UpdateDemandCharacters fires
+at indices 0, 1 and 2, and draw-0 takes its equal arm at index 2.
 """
 import world
 

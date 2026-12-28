@@ -1,8 +1,8 @@
 """0x5EEBD0 CUIControlButtonCharacterCustomizeMenu::CUIControlButtonCharacterCustomizeMenu, in a made-up world (tools/emu/world.py).
 
-7 sets, found by the search in that module; they reach 13 of the 15
-basic blocks of the original.
-No set reaches the assertion at 0x5EEC25.
+8 sets; they reach 14 of the 15 basic blocks of the original.
+The last miss is the dead `add esp,0x10` tail 0x5EEC3B behind the
+noreturn UtilAssert 0x780C00.
 """
 import world
 
@@ -16,6 +16,11 @@ SETS = {
     'draw-4': {'seed': 23},
     'draw-5': {'seed': 3},
     'draw-6': {'seed': 4},
+    # m_pEngineCharacter null -> assert 0x5EEC25 (line 15039 = 0x3abf),
+    # EQUAL(assert).
+    'engine-null': {'seed': 1, 'set': {
+        'chitin.m_pEngineCharacter': 0,
+    }},
 }
 
 
