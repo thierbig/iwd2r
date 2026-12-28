@@ -4870,7 +4870,7 @@ void CUIControlTextDisplayConnection604E90::OnItemSelected(LONG lMarker)
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenConnection.cpp
     // __LINE__: 5291
-    UTIL_ASSERT(pConnection != NULL);
+    UTIL_ASSERT(pPanel != NULL);
 
     pConnection->m_nSessionIndex = lMarker;
 
