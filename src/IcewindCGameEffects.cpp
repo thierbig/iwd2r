@@ -1289,6 +1289,13 @@ BOOL IcewindCGameEffectRemoveEffectOfResource::ApplyEffect(CGameSprite* pSprite)
             std::transform(sSourceRes.begin(), sSourceRes.end(), sSourceRes.begin(), ::tolower);
 
             if (sRes.compare(sSourceRes) == 0) {
+                // DEVIATION: The original frees the effect HandleList is just
+                // resolving too, which is this one or the one that added it.
+                // HandleList takes that one out when it is done.
+                if (posCurrent == pList->GetPosCurrent()) {
+                    pEffect->m_done = TRUE;
+                    continue;
+                }
                 pList->RemoveAt(posCurrent);
                 if (pEffect != NULL) {
                     delete pEffect;
