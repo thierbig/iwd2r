@@ -2420,6 +2420,14 @@ TEST_CASE("Polymorph (0x4BB110) gives a goblin a wolf's shape", "[effects][check
     pArray->Delete(pWolf->GetId(), CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE);
     delete pWolf;
 
+    // A creature the game does not have: the effect is over, the shape stays.
+    std::unique_ptr<CGameEffect> pNothing = Decode(CGAMEEFFECT_POLYMORPH, 0, 0, pProbe->GetId());
+    pNothing->m_res = CResRef("NOSHAPE");
+    CHECK(pNothing->ApplyEffect(pGoblin) == TRUE);
+    CHECK(pNothing->m_done == TRUE);
+    CHECK(pGoblin->GetAnimation()->GetAnimationId() == 0x7B00);
+    ClearMessages();
+
     // Without a resource: the polymorph ends.
     std::unique_ptr<CGameEffect> pEnd = Decode(CGAMEEFFECT_POLYMORPH, 0, 0, pProbe->GetId());
     CHECK(pEnd->ApplyEffect(pGoblin) == TRUE);

@@ -354,6 +354,10 @@ void CGameObject::RemoveFromArea()
         if (m_posVertList != NULL) {
             m_pArea->RemoveObject(m_posVertList, m_listType, m_id);
             m_posVertList = NULL;
+        } else {
+            // DEVIATION: An object still queued for the area's lists leaves
+            // the queue (CGameArea::WithdrawObject).
+            m_pArea->WithdrawObject(m_id);
         }
 
         m_pArea = NULL;

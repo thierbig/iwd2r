@@ -35,6 +35,11 @@ Waivers, all listing-verified:
     0x16 / 0x1A / 0x5C / 6 / 0xA / 0xE).  Each side plants only its
     own offsets; the body reads and the cleared values are compared.
 
+5.  DEVIATION: with an area but no m_posVertList ours takes the object out
+    of the area's add queues (CGameArea::WithdrawObject, not in the exe).
+    Stubbed on our side and left out of the compared calls (inline_ok);
+    the fields end the same.
+
 Undriven: nothing reachable is left out -- the NULL-area early return,
 the NULL-vertList skip (skips the RemoveObject call AND the
 m_posVertList store on both sides, exe je 0x4C7F88 / ours je
@@ -61,6 +66,7 @@ CASE = {
     'extra': {
         'ro_orig': 0x477550,
         'ro_ours': ('map', '?RemoveObject@CGameArea@@QAEXPAU__POSITION@@EH@Z'),
+        'wo_ours': ('map', '?WithdrawObject@CGameArea@@QAEXH@Z'),
     },
 }
 
@@ -116,6 +122,11 @@ def build(side, inp, pe, addrs, ctx):
                 # byte both sides), id -- all compare for real
                 'arg_masks': [None, None, None, None],
                 'default': {'ret': 0}})
+    if side == 'ours':
+        m.add_stub({'name': 'CGameArea::WithdrawObject', 'kind': 'code',
+                    'addr': addrs['wo_ours'], 'conv': 'thiscall',
+                    'nargs': 1, 'pop': 4, 'inline_ok': True,
+                    'default': {'ret': 0}})
 
     return m
 

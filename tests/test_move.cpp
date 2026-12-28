@@ -434,6 +434,64 @@ TEST_CASE("move: HandleFollowPath adds the follow to the actions of moving follo
     CHECK(party[2]->m_pPathTemp.GetCount() == 1);
 }
 
+TEST_CASE("move: an object that leaves an area before its lists are sorted is not queued twice", "[move][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<CGameSprite*> party = NewGameWithParty(2);
+    if (party.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pSprite = party[1];
+    CGameArea* pArea = pSprite->GetArea();
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+    const CPoint at = pSprite->GetPos();
+    const auto count = [&](CTypedPtrList<CPtrList, int*>& list) {
+        int n = 0;
+        for (POSITION pos = list.GetHeadPosition(); pos != NULL;) {
+            n += static_cast<LONG>(reinterpret_cast<INT_PTR>(list.GetNext(pos))) == pSprite->GetId();
+        }
+        return n;
+    };
+    REQUIRE(count(pArea->m_lVertSort) == 1);
+    const INT nObjects = pArea->m_lVertSort.GetCount();
+
+    // Out and in again, twice before the next sort.
+    pSprite->RemoveFromArea();
+    pSprite->AddToArea(pArea, at, 0, CGameObject::LIST_FRONT);
+    pSprite->RemoveFromArea();
+    CHECK(count(pArea->m_lVertSortAdd) == 0);
+    pSprite->AddToArea(pArea, at, 0, CGameObject::LIST_FRONT);
+    pArea->SortLists();
+    CHECK(count(pArea->m_lVertSort) == 1);
+    CHECK(pArea->m_lVertSort.GetCount() == nObjects);
+
+    // The same with the back list between.
+    pSprite->RemoveFromArea();
+    pSprite->AddToArea(pArea, at, 0, CGameObject::LIST_BACK);
+    pSprite->RemoveFromArea();
+    pSprite->AddToArea(pArea, at, 0, CGameObject::LIST_FRONT);
+    pArea->SortLists();
+    CHECK(count(pArea->m_lVertSort) == 1);
+    CHECK(count(pArea->m_lVertSortBack) == 0);
+
+    // Queued and gone: the next sort does not list it.
+    pSprite->RemoveFromArea();
+    pSprite->AddToArea(pArea, at, 0, CGameObject::LIST_FRONT);
+    pSprite->RemoveFromArea();
+    pArea->SortLists();
+    CHECK(count(pArea->m_lVertSort) == 0);
+    pSprite->AddToArea(pArea, at, 0, CGameObject::LIST_FRONT);
+    pArea->SortLists();
+    CHECK(count(pArea->m_lVertSort) == 1);
+}
+
 TEST_CASE("move: a sprite walks to a reachable point through the search thread", "[move][data]")
 {
     if (DataDir() == nullptr) {
