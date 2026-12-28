@@ -67,6 +67,13 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
         }
     } else if (pPanel->m_pManager->m_cResRef == "GUIMOVIE") {
         switch (pPanel->m_nID) {
+        case 0:
+            // 0x76D727
+            switch (controlInfo->nID) {
+            case 14:
+                return new CUIControlButtonAI(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
+            }
+            break;
         case 1:
             // 0x76D661
             switch (controlInfo->nID) {
