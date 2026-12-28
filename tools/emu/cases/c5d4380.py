@@ -2,7 +2,9 @@
 
 6 sets, found by the search in that module; they reach 19 of the 20
 basic blocks of the original.
-Every block is reached.
+0x5D4434 (add esp,0x10) is dead: it follows the noreturn UtilAssert call
+0x780C00 at 0x5D442F (line 1232), and the jne 0x5D441D skips the whole
+block when StartText succeeds, so no input can reach it.
 """
 import world
 
