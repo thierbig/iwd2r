@@ -390,8 +390,14 @@ Result ReadPackList(const std::string& text, const PackPart& part, PackList& lis
     return list.files.empty() ? unclear : Result();
 }
 
-// What a part lacks.
+// What a part lacks. "needs" points into "list", so it can't be copied: with
+// Microsoft's library a growing vector would otherwise do that.
 struct HdPack::Plan {
+    Plan() = default;
+    Plan(Plan&&) = default;
+    Plan(const Plan&) = delete;
+    Plan& operator=(const Plan&) = delete;
+
     PackPart part;
     PackList list;
     std::vector<const PackFile*> needs; // not as they should be in the part's folder
@@ -720,7 +726,6 @@ Result HdPack::Fetch(const PackSource& source, const PackIndex& index, const std
         if (const Result result = GetList(source, part, job, list); !result.Good())
             return result;
         Plan plan = MakePlan(part, list);
-        // needs points into the plan's own list, so it must not be copied.
         if (plan.needs.empty() && plan.asListed)
             continue;
         const std::optional<InstalledPart> waiting = ReadInstalled(NewFile(part.id), part.id);
