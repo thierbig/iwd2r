@@ -1,8 +1,19 @@
 """0x61E2D0 CUIControlButtonCharGenHairSkinColor::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 20 of the 22
+7 sets, found by the search in that module; they reach 21 of the 22
 basic blocks of the original.
-No set reaches 0x61E32E.
+
+draw-6 pins this.m_nID to 5 so the exe switch arm 0x61e32e
+(pCreateChar->m_nRange = CVIDPALETTE_RANGE_MINOR_CLOTH, store 1 at
+[esi+0x56e]) runs -- the arm no plain seed reaches (seeds carry
+m_nID 2..4). The exe jump table at 0x61e420 decodes to
+m_nID 2->0x61e313 (store 6 HAIR), 3->0x61e31c (3 SKIN),
+4->0x61e325 (2 MAIN_CLOTH), 5->0x61e32e (1 MINOR_CLOTH), exactly
+ours' case 2/3/4/5 with the same constants. The 22nd block,
+0x61e34d, is the dead add esp,0x10 behind the noreturn UtilAssert
+0x780c00 (assert block 0x61e337 itself reached by seeds with
+m_nID outside 2..5 -> EQUAL(assert), push 0x375c = 14172 matches
+ours' comment), structurally dark.
 """
 import world
 
@@ -23,6 +34,7 @@ SETS = {
         'SummonPopup#0.ret': 3,
         'chitin.m_pEngineCreateChar.m_nGameSprite': 2,
     }},
+    'draw-6': {'seed': 8, 'set': {'this.m_nID': 5, 'GetShare#0.ret': 4}},
 }
 
 
