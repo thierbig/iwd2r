@@ -38,6 +38,22 @@ stub-ret flip GetResObject NULL on part 1 (EMPTY arm) / block on
 part 2 (assign arm), which also compares bWarning TRUE vs the part-2
 constant FALSE through arg_masks (ct-missing).
 
+Second read (Task 259): the listing (0x7ACE50..0x7AD0E6) against
+src/CVidCell.cpp:34, CVidCell::SetResRef (0x58FC70) and the CResHelper
+body, same -- base ctor on this+4, both helper records built as CResRef()
+/ pRes=NULL / cResRef="" / bLoading=0, the derived vtable store at
+0x7ACEE7 between the helper init and SetResRef, part 1 GetResObject(ref,
+1000, TRUE), part 2 (ref, 1100, FALSE), bLoading=1 + Request in the
+assign arm of each part, the tail store pRes->m_bCacheHeader (+0x7E) =
+(m_header.cResRef == ""), then 0xD6 = bDoubleSize, 0xC8 = 1, words 0xC4 /
+0xC6 = 0, 0xCC = 0, 0xD0 = 0, byte 0xD4 = 1, eax = this.  Corrections to
+the text above: the GetResObject bWarning slot was masked to 0 on both
+sides, so "compares bWarning TRUE vs the part-2 constant FALSE" was not
+true; it compares now, as does the low word of nType.  ct-no-header is the
+tail arm the three older sets missed (cell found, header not: the cache
+flag gets the TRUE result over the 0x77 sentinel; bDoubleSize = 2 passes
+through); ct-fresh reads 0 there (header found, ref not empty).
+
 cNewResRef is a BY-VALUE CResRef: VC6 pushes the 8 POD bytes as two
 consecutive dwords (exe reads them back from its frame at
 [esp+0x34]/[esp+0x38]; ret 0xC = 2 ref dwords + BOOL).  Machine has
@@ -207,7 +223,7 @@ def build(side, inp, pe, addrs, ctx):
     for spec in ({'name': 'CDimm::GetResObject', 'kind': 'code',
                   'addr': EXE_GETRES, 'conv': 'thiscall',
                   'nargs': 3, 'pop': 12,
-                  'arg_masks': [0, None, None, 0],
+                  'arg_masks': [0, None, 0xFFFF, None],
                   'default': {'ret': 0}, 'rets': getres},
                  {'name': 'CRes::Request', 'kind': 'code',
                   'addr': EXE_REQUEST, 'conv': 'thiscall',
@@ -230,7 +246,7 @@ def build(side, inp, pe, addrs, ctx):
         for spec in ({'name': 'CDimm::GetResObject', 'kind': 'code',
                       'addr': addrs['getres_ours'], 'conv': 'thiscall',
                       'nargs': 3, 'pop': 12,
-                      'arg_masks': [0, None, None, 0],
+                      'arg_masks': [0, None, 0xFFFF, None],
                       'default': {'ret': 0}, 'rets': getres},
                      {'name': 'CRes::Request', 'kind': 'code',
                       'addr': addrs['req_ours'], 'conv': 'thiscall',
@@ -277,6 +293,8 @@ SET_LIST = (
     # pRes==NULL skips the cache; one call per branch
     ('ct-missing', _s(cnew='NEWREF', ds=1,
                       getres=('0', 'b'), req=(1,))),
+    ('ct-no-header', _s(cnew='HASCELL', ds=2,
+                        getres=('a', '0'), req=(1,))),
 )
 
 SETS = dict(SET_LIST)
