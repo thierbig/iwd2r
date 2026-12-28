@@ -1,6 +1,6 @@
 """0x5DA490 CScreenCharacter::UpdateHatedRacePanel, in a made-up world (tools/emu/world.py).
 
-9 sets: 4 found by the search in that module, 5 hand-steered; they reach
+10 sets: 4 found by the search in that module, 6 hand-steered; they reach
 39 of the 46 basic blocks of the original.
 Hand-steered through pure lookups (CUIManager::GetPanel and
 CUIPanel::GetControl are both PURE in world.py - their answers are pinned
@@ -25,9 +25,17 @@ the epilogue (world.py models that as the orig-side NULL-receiver stub kill;
 ours faults identically in a real process - only the emulator's mapped low
 memory lets ours' stub survive to its own assert). Unreachable behind a null
 game by construction, in exe and ours alike.
-The remaining misses are dead: 0x5DA512/0x5DA546/0x5DA60D/0x5DA634/
-0x5DA65D/0x5DA6B5 are the `add esp,0x10` tails after `call 0x780c00`
-(UtilAssert does not return).
+`toprace-oob` pins `this.m_nTopHatedRace: 200`: the exe INLINES
+GetHatedRace (out-of-line in ours, "NOTE: Uninline"), so its bounds
+assert `0 <= m_nTopHatedRace+nSlot < 0x10` (block 0x5DA4FC, je-target at
+0x5da4f5, UtilAssert id 0x298f = line 10639 at 0x5da50d) lives inside
+this function and only runs for an out-of-range index - every seed's
+m_nTopHatedRace sits in range, so the search never found it. Pinned out
+of range both sides assert on the first loop pass (`terminated:
+orig assert() ours assert()`), EQUAL(assert).
+The remaining misses are dead or undrivable: 0x5DA512/0x5DA546/0x5DA60D/
+0x5DA634/0x5DA65D/0x5DA6B5 are the `add esp,0x10` tails after
+`call 0x780c00` (UtilAssert does not return).
 """
 import world
 
@@ -61,6 +69,13 @@ SETS = {
     # derive from the same global, so a null game faults at 0x5da5b7 first.
     'engine-null': {'seed': 1, 'set': {
         'chitin.m_pEngineCharacter': 0,
+    }},
+    # m_nTopHatedRace pinned out of [0,0x10) -> the exe's inlined GetHatedRace
+    # bounds assert (block 0x5DA4FC, id 0x298f = line 10639) fires on the
+    # first loop pass; ours asserts inside the out-of-line GetHatedRace
+    # (same file/line), so the sides still agree.
+    'toprace-oob': {'seed': 1, 'set': {
+        'this.m_nTopHatedRace': 200,
     }},
 }
 
