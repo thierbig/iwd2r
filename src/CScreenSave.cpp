@@ -847,6 +847,10 @@ void CScreenSave::StopSave()
 // 0x65BA80
 void CScreenSave::FreeGameSlots()
 {
+    // DEVIATION: the original takes no lock and may free the saves' pictures
+    // while the main thread draws them (0x65C850, 0x65CAB0).
+    CSingleLock renderLock(&(m_cUIManager.field_36), TRUE);
+
     for (INT nSlot = 0; nSlot < m_nNumGameSlots; nSlot++) {
         if (m_aGameSlots[nSlot]->m_cResScreenShot.m_pData != 0) {
             free(m_aGameSlots[nSlot]->m_cResScreenShot.m_pData);

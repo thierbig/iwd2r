@@ -15,7 +15,9 @@
 #include "CGameEffect.h"
 #include "CGameSprite.h"
 #include "CInfGame.h"
+#include "CScreenLoad.h"
 #include "CScreenMap.h"
+#include "CScreenSave.h"
 #include "CScreenStore.h"
 #include "CStore.h"
 #include "CUIControlBase.h"
@@ -266,4 +268,34 @@ TEST_CASE("walks: the store's lines are not made anew while they are drawn", "[w
     delete pScreen->m_pStore;
     pScreen->m_pStore = pOldStore;
     pScreen->m_pBag = pOldBag;
+}
+
+template <class Screen, class Slot>
+static void CheckSlotsAreFreedUnderTheLock(Screen* pScreen)
+{
+    REQUIRE(pScreen->m_nNumGameSlots == 0);
+    pScreen->m_aGameSlots.SetSize(1);
+    pScreen->m_aGameSlots[0] = new Slot();
+    pScreen->m_nNumGameSlots = 1;
+
+    std::atomic<bool> bDone { false };
+    CSingleLock lock(&(pScreen->GetManager()->field_36), TRUE);
+    std::thread game([&] {
+        pScreen->FreeGameSlots();
+        bDone = true;
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK_FALSE(bDone);
+    CHECK(pScreen->m_nNumGameSlots == 1);
+    lock.Unlock();
+    game.join();
+    CHECK(pScreen->m_nNumGameSlots == 0);
+    pScreen->m_aGameSlots.SetSize(0);
+}
+
+TEST_CASE("walks: the saves' pictures are not freed while they are drawn", "[walks][data]")
+{
+    REQUIRE_ENGINE();
+    CheckSlotsAreFreedUnderTheLock<CScreenLoad, CScreenLoadGameSlot>(g_pBaldurChitin->m_pEngineLoad);
+    CheckSlotsAreFreedUnderTheLock<CScreenSave, CScreenSaveGameSlot>(g_pBaldurChitin->m_pEngineSave);
 }
