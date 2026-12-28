@@ -931,17 +931,17 @@ void CSpawn::Read(CMemINISection* pSection)
             mSearchRegion[index] = iwd2r_atol(Regions[index]);
         }
 
-        switch (count) {
-        case 4:
+        // exe 0x76a14e-0x76a16e: if/else tree, not a 3-case switch —
+        // 0x76a151 jne 0x76a15a falls into an else arm that only checks
+        // 0x76a15a cmp ebp,0x2 / 0x76a15d jl, so any count >= 2 that is not
+        // exactly 4 also gets SPAWN_SEARCH_RADIUS (count >= 5 included).
+        if (count == 4) {
             SpawnFlags |= SPAWN_SEARCH_REGION;
-            break;
-        case 3:
+        } else if (count >= 2) {
+            if (count == 2) {
+                mSearchRegion[3] = 1;
+            }
             SpawnFlags |= SPAWN_SEARCH_RADIUS;
-            break;
-        case 2:
-            mSearchRegion[3] = 1;
-            SpawnFlags |= SPAWN_SEARCH_RADIUS;
-            break;
         }
     }
 
@@ -1101,6 +1101,15 @@ void CSpawn::Read(CMemINISection* pSection)
             if (sValue[pos] != '0' && sValue[pos] != 'o') {
                 timeOfDay |= 1 << bit;
             }
+            // exe 0x76a842 inc ecx runs every iteration — both the '0'/'o'
+            // skip (0x76a833/0x76a837 je 0x76a842) and the set-bit path
+            // converge there, so bit advances even when no bit is set.
+            // The exe's own index cursor ascends instead (0x76a843 inc edx,
+            // 0x76a844 jns — walks past the string end until the 2^31 sign
+            // wrap, undefined behavior in the shipping binary); we keep the
+            // intended descending cursor and copy only the unconditional
+            // bit advance. mTimeOfDay has no reader in either binary.
+            bit++;
         }
 
         mTimeOfDay = timeOfDay;
