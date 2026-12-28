@@ -1,8 +1,12 @@
 """0x608AD0 CScreenCreateChar::ResetPopupPanel, in a made-up world (tools/emu/world.py).
 
-25 sets, found by the search in that module; they reach 53 of the 55
-basic blocks of the original.
-No set reaches 0x608CE4 (CScreenCreateChar::ResetBiographyPanel), 0x608CF1.
+26 sets, found by the search in that module plus one planted here; they
+reach 55 of the 55 basic blocks of the original. bio-51 pins arg0 = 51
+so the switch's ResetBiographyPanel arm 0x608CE4 runs (exe dt[18] maps
+popup id 51 -> 0x608CE4 -> call 0x609170 = ours' ResetBiographyPanel,
+src/CScreenCreateChar.cpp:1280; 0x608CF1 is its pop edi, a TB start
+after the call returns). The search's 25 sets covered every used popup
+id 1..21 and 52..55 but skipped 51.
 """
 import world
 
@@ -34,6 +38,7 @@ SETS = {
     'draw-22': {'seed': 7, 'set': {'arg0': 12}},
     'draw-23': {'seed': 2, 'set': {'arg0': 55}},
     'draw-24': {'seed': 10, 'set': {'arg0': 17}},
+    'bio-51': {'seed': 24, 'set': {'arg0': 51}},
 }
 
 
