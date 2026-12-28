@@ -749,6 +749,7 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
             case 17:
                 return new CUIControlButtonAction(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
             }
+            break;
         case 4:
             switch (controlInfo->nID) {
             case 0:
