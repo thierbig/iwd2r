@@ -1082,7 +1082,7 @@ TEST_CASE("a spell that ends its own effects ends them all while the list is wal
     CGameSprite* pSprite = MakeSprite();
     CGameEffectList& list = pSprite->m_timedEffectList;
     const auto add = [&list](WORD effectID, const char* source) {
-        CGameEffect* pEffect = Make(effectID, 0, 1, 1);
+        CGameEffect* pEffect = Make(effectID, 0, 1, 2); // lasts: a permanent one is done at once
         pEffect->m_sourceRes = CResRef(source);
         list.AddTail(pEffect);
         return pEffect;
