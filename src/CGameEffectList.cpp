@@ -38,6 +38,12 @@ BOOL CGameEffectList::sub_4C0830(CGameEffect* pEffect)
         POSITION posOld = pos;
         CGameEffect* pNode = GetNext(pos);
         if (pEffect->sub_4A4FC0(pNode, FALSE)) {
+            // DEVIATION: The original leaves HandleList's next position on
+            // the node freed here (a hit that uses up the stoneskin behind
+            // it, a Restoration before what it cures) and reads on from it.
+            if (posOld == m_posNext) {
+                m_posNext = pos;
+            }
             RemoveAt(posOld);
             delete pNode;
             return TRUE;
@@ -87,6 +93,12 @@ void CGameEffectList::RemoveAllOfType(CGameSprite* pSprite, WORD effectID, POSIT
                 // holds it, 0x4C0946) and deletes this effect while its node
                 // stays in the list: memory corruption, bounded here (ruling
                 // P4-10) by removing this node.
+                // DEVIATION: HandleList's next position moves on with it: the
+                // refresh at the end only runs when a node before the one to
+                // leave was seen, so not for the list's first effect.
+                if (posOld == m_posNext) {
+                    m_posNext = pos;
+                }
                 RemoveAt(posOld);
                 pEffect->OnRemove(pSprite);
                 delete pEffect;
