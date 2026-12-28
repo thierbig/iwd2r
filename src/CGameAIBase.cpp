@@ -3174,6 +3174,12 @@ SHORT CGameAIBase::MoveViewPoint()
 {
     CPoint dest(m_curAction.m_dest);
 
+    // DEVIATION: the exe reads the area unchecked (0x45F5D7); a party member
+    // that was blown apart has none.
+    if (GetArea() == NULL) {
+        return ACTION_DONE;
+    }
+
     CRect viewPort(GetArea()->GetInfinity()->GetClearView());
     // exe halves with a bare arithmetic shift (0x45f604 sub edx,eax;
     // 0x45f60c sar edx,1 for Width, 0x45f60a sub eax,ecx; 0x45f60e
@@ -3211,6 +3217,12 @@ SHORT CGameAIBase::MoveViewObject(CGameObject* target)
     }
 
     CPoint dest(target->GetPos());
+
+    // DEVIATION: the exe reads the area unchecked (0x45F682), as in
+    // MoveViewPoint.
+    if (GetArea() == NULL) {
+        return ACTION_DONE;
+    }
 
     CRect viewPort(GetArea()->GetInfinity()->GetClearView());
     // exe halves with a bare arithmetic shift (0x45f6a4 sub eax,ecx;
@@ -6893,6 +6905,12 @@ SHORT CGameAIBase::StartCutScene()
 // 0x4637B0
 SHORT CGameAIBase::ClearAllActions()
 {
+    // DEVIATION: the exe reads the area unchecked (0x4637CE); a party member
+    // that was blown apart has none.
+    if (m_pArea == NULL) {
+        return ACTION_DONE;
+    }
+
     POSITION pos = m_pArea->m_lVertSort.GetTailPosition();
     while (pos != NULL) {
         LONG nObjectId = static_cast<LONG>(reinterpret_cast<INT_PTR>(m_pArea->m_lVertSort.GetPrev(pos)));
