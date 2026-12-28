@@ -14109,6 +14109,15 @@ BOOL CGameEffectPolymorph::ApplyEffect(CGameSprite* pSprite)
     creatureData.SetResRef(m_res, TRUE, TRUE);
 
     LONG nSize = creatureData.GetDataSize();
+
+    // DEVIATION: Without the creature's file there is no shape to take: the
+    // effect is over, as CGameEffectReplaceSelf has it. The original makes a
+    // creature of nothing and stops the game (Unmarshal's assertion).
+    if (nSize == 0) {
+        m_done = TRUE;
+        return TRUE;
+    }
+
     CGameSprite* pShape = new CGameSprite(creatureData.GetData(),
         nSize,
         0,
