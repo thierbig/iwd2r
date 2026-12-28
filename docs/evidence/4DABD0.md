@@ -226,10 +226,6 @@ undefined4 CUIControlEditMultiLine::OnLButtonDown(int param_1,int param_2)
 
 Ported (was a TODO stub), from the disassembly (0x4DABD0-0x4DB05E). Outside the text area with the focus: a pending edit (field_872) restores the saved text and reflows, the capture goes and the selection ends. Inside: takes the mouse capture (CUIManager::MOUSELBUTTON, 0x84C89C), finds the clicked line (the visible line under the cursor, at most the last), walks the lines to it and the characters to the click's x with the font's string lengths (with the double-byte steps), and puts the cursor there (the line's end right of its text); the selection's end follows and, without Shift, its start too; field_888 starts the drag. NOTEs in the code: the original adds the find's result before checking for -1, so a line search past the last break stays put; the column loop compares the column with the whole text's length.
 
-11 sets, found by the search in that module; they reach 84 of the 87
-basic blocks of the original.
-No set reaches 0x4DADE8, 0x4DAF33, 0x4DAFEB. The callees are stand-ins that record their
-receiver and arguments; what the function writes is compared byte by byte.
 
 ## Emulation
 
@@ -246,3 +242,16 @@ receiver and arguments; what the function writes is compared byte by byte.
 - `draw-10`: EQUAL
 
 Case module: tools/emu/cases/c4dabd0.py
+
+12 sets, found by the search in that module; they reach all 87
+basic blocks of the original.
+draw-11 drives the DBCS lead-byte arm 0x4DAF33 (0x4DADE8 and 0x4DAFEB,
+the two no-shift selection tails, are reached by the generated sets):
+chitin.field_1A0=1 makes the exe read m_sText[nStart+nColumn-1] and call
+IsDBCSLeadByte; pinning 'IsDBCSLeadByte#0': 1 makes the first call
+(iteration 1, the byte before the text) return nonzero so 4daf2f's je is
+not taken and 4daf33 `inc ebx` runs -- the trace shows nColumn=2 after
+iteration 1 on both sides (Mid(...,0x2)), identical records and changed
+members this+0x86a/0x888/0x88a/0x88e, both then calling
+CUtil::IsDBCSTrailByte("annbn", 7). The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
