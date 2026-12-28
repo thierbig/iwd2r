@@ -270,6 +270,10 @@ Two things differ from IEex. A number given out never makes a score lower than 1
 
 `Cheat Keys` (default on). With the console enabled (`Cheats=1` in `[Game Options]`), the engine's Ctrl cheat keys work from the start of a game, without typing `CtrlAltDelete:EnableCheatKeys()` first. Without `Cheats=1` nothing changes.
 
+### Lua in the console
+
+A line typed into the console (`Cheats=1` in `[Game Options]`, Ctrl+Tab) that is no `CtrlAltDelete:` cheat is run as Lua, as in IWD2EE, for example `IEex_DisplayString("hello")`. An error is shown in the message window. Without IWD2EE the answer stays "Nice try cheater!".
+
 ### The IEex Options menu
 
 A button on the options screen of a running game opens IWD2EE's own menu. Its switches are kept where IWD2EE keeps them, in icewind2.ini's section `[IEex Options]`, and count as soon as Done is pressed. A row whose text the install does not have is not shown, and its switch is off.

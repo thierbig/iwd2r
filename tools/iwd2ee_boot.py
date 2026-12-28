@@ -26,7 +26,8 @@ EXDAMAGE, and the engine's state dump must show the hit points gone (the
 damage less the victim's crushing resistance).
 
 Last, the inventory, the record, the spells, the map and the journal are
-opened: IEex's Lua answers there too, above all who may use which item.
+opened: IEex's Lua answers there too, above all who may use which item. A
+line typed into the console must have run as Lua.
 
 --windows runs the Windows build (preset windows-msvc-x64-iwd2ee, built by
 `play.py --iwd2ee`) through `play.py --headless`, on that tool's copy of the
@@ -82,6 +83,13 @@ key J
 wait 60
 key G
 wait 60
+key CTRL+TAB
+wait 15
+type typed_line="Console"
+key RETURN
+wait 15
+key CTRL+TAB
+wait 15
 checkpoint screens
 quit
 """
@@ -160,6 +168,11 @@ def start_windows(name, args, view, script, env, out, log_path):
     with open(log_path, 'w') as log:
         return subprocess.run(cmd, cwd=saves.ROOT, stdout=log,
                               stderr=subprocess.STDOUT).returncode
+
+
+# What the line typed into the console left behind (the console needs CHEATS).
+TYPED = '@async tostring(typed_line)'
+CHEATS = 'Game Options/Cheats=1'
 
 
 def start(name, args, root, scenario, evals, extra=None):
@@ -249,7 +262,8 @@ def run(name, args, root):
     out, lines, code = start(
         name, args, root, SCENARIO,
         ['loaded_settled ' + e for e in
-         list(want) + args.eval + [RESISTANCE, HIT]])
+         list(want) + args.eval + [RESISTANCE, HIT]] + ['screens ' + TYPED],
+        {'IWD2R_INI_OVERRIDE': ';'.join(saves.OVERRIDES + [CHEATS])})
     gaps_path = os.path.join(out, 'gaps.jsonl')
     wrong = []
     if code != 0:
@@ -268,6 +282,7 @@ def run(name, args, root):
     for answer in answers:
         if any(answer.startswith(e + ' ') for e in args.eval):
             print('        ' + answer)
+    still = False
     if args.opcodes != 'none':
         # Read from the engine's own state dumps, not through the Lua.
         try:
@@ -284,12 +299,17 @@ def run(name, args, root):
             if args.all and not called and not any(taken):
                 # A save made in a dialogue opens in it: effects wait.
                 print('        (not applied yet: the game stands still)')
+                still = True
             elif [t for t in zip(taken, before) if t[0]] not in [
                     [(min(DAMAGE - resisted, hp - floor), hp)]
                     for hp in before for floor in (0, 1)]:
                 wrong.append('EXDAMAGE took the wrong hit points')
         except (OSError, ValueError, IndexError, KeyError) as e:
             wrong.append('EXDAMAGE: no hit points to compare (%s)' % e)
+    # A dialogue leaves no room for the console.
+    if (not still
+            and 'iwd2ee-eval: screens: %s = Console' % TYPED not in lines):
+        wrong.append('the line typed into the console did not run as Lua')
     counts = {}
     try:
         with open(gaps_path) as f:
