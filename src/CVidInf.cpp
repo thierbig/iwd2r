@@ -924,7 +924,7 @@ BOOL CVidInf::FXPrep(CRect& rFXRect, DWORD dwFlags, const CPoint& ptPos, const C
     }
 
     // __FILE__: C:\Projects\Icewind2\src\chitin\ChVideo.cpp
-    // __LINE__: 7486
+    // __LINE__: 7496 (exe 0x79c81c push 0x1d48)
     UTIL_ASSERT(!((dwFlags & CVIDCELL_FXPREP_COPYFROMBACK) && (dwFlags & CVIDCELL_FXPREP_CLEARFILL)));
 
     DDBLTFX fx;
