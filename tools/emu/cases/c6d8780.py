@@ -121,8 +121,11 @@ def build(side, inp, pe, addrs, ctx):
     pin['u8s'] = {'m_extendDirectionTest': inp.get('ext', 0),
                   'm_weaponCode': inp.get('wc', 0),
                   'm_armorCode': ord('1')}
+    # cancel_obj must go to the KEYWORD: positionally it would land in the
+    # dead cancel_member parameter and the +0xA8 pRes plant would write 0,
+    # making every cancel_live set vacuous (guards read 0, tail never calls).
     ef.plant_cells(m, side, ctx, pin, a, fake_cell, _CANCEL_CELLS,
-                   cancel_obj)
+                   cancel_obj=cancel_obj)
     ef.add_common_stubs(m, side, addrs, inp)
     return m
 
