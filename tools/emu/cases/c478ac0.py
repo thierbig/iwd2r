@@ -11,7 +11,7 @@ SetChannel(1, this) / SetVolume / Play(FALSE) when cResRef != "".
 Then the TRUE_DAWNDUSK PlaySong(1, 6) gate and the
 (m_cInfinity.m_areaType & 2) CInfinity::SetDusk hand-off
 (exe 0x478ac0-0x4790c4).  Ours at CGameArea::SetDusk
-(src/CGameArea.cpp:6415), same shape.
+(src/CGameArea.cpp:6463), same shape.
 
 exe listing (entry 0x478ac0, thiscall, two stack args n/movie, void
 return); ours same.  Deltas and waivers:
