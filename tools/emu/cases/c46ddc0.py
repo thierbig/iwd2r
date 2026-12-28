@@ -416,6 +416,12 @@ SETS = {
     'nearest1-two-unsorted': dict(
         n=2, objs=[dict(pos=(5200, 0)), dict(pos=(5050, 0))],
         nnearest=1, sq=((0, 's1'), (0, 's2'))),
+    # Second object FARTHER than the first: insert lands on the sentinel
+    # slot i == nNearest (size-0 memmove, ids[nn] filled), so the tail does
+    # NOT decrement and the (nNearest + 1)-th (farther) object is returned.
+    'nearest1-farther-second': dict(
+        n=2, objs=[dict(pos=(5100, 0)), dict(pos=(5300, 0))],
+        nnearest=1, sq=((0, 's1'), (0, 's2'))),
     'nearest1-one-found': dict(n=1, nnearest=1, sq=((0, 's1'),)),
     'nearest2-three-unsorted': dict(
         n=3, objs=[dict(pos=(5300, 0)), dict(pos=(5100, 0)),
