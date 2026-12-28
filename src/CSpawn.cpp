@@ -1212,7 +1212,7 @@ void CSpawn::Read(CMemINISection* pSection)
     }
 
     // NOTE: Uninline.
-    if (GetINIKey(pSection, CanSeeKey, sValue)) {
+    if (GetINIKey(pSection, ViewPortKey, sValue)) {
         SpawnFlags |= SPAWN_CHECK_VIEW_PORT;
     }
 
