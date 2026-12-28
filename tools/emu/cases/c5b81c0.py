@@ -443,6 +443,75 @@ SETS = {
         'GetDeny#0.out2.m_equipment.m_items[6].GetFlagsFile()': 4,
         'chitin.cNetwork.m_nServiceProvider': 0,
     }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*', 'GetDeny#0.out2.0x4ed4': 'void*'}},
+    # Type-OnList call with a pinned item type (GetItemType() 7, receiver
+    # m_derivedStats+0x274, after the name list returned 0): the type hit arm
+    # 0x5b8e92 itself is NOT reachable through sets - both OnList callees
+    # (CImmunitiesItemEquipList 0x4e7460 name, CImmunitiesItemTypeEquipList
+    # 0x4e7590 type) share the short-name stub tag OnList#0 (world.py answer()
+    # tags by short name, next() counts per full name), and the exe calls the
+    # name list first (5b8a21, its hit bails 5b8a48 before the type call
+    # 5b8e89), so no set can give the type list a ret different from the name
+    # list's. 'OnList#1.ret' would be a dead key; ours src/CInfGame.cpp:14954
+    # verified arm-for-arm identical (store strError, guarded delete, bDone).
+    'draw-75': {'seed': 0, 'set': {
+        'arg1': 6,
+        'GetNotUsableBy#0.ret': 0,
+        'ShouldCheckItemRequirements#0.ret': 0,
+        'IsItemExclusive#0.ret': 0,
+        'OnList#0.ret': 0,
+        'GetShare#0.ret': 0,
+        'GetDeny#0.ret': 0,
+        'CheckItemUsable#0.ret': 1,
+        'GetAbilityCount#0.ret': 1,
+        'GetShare#0.out2.m_equipment.m_items[42]': 0,
+        'arg2.0x0.GetItemType()': 7,
+        'arg2.0x0.GetFlagsFile()': 4,
+        'IsUsableByAlignment#0.ret': 1,
+        'GetAbility#0.ret.0x0': 1,
+        'GetShare#0.out2.m_equipment.m_items[6].GetFlagsFile()': 4,
+        'GetDeny#0.out2.m_equipment.m_items[6].GetFlagsFile()': 4,
+        'chitin.cNetwork.m_nServiceProvider': 0,
+    }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*', 'GetDeny#0.out2.0x4ed4': 'void*'}},
+    # BG2-leftover error arms 0x5b8f9c/0x5b8fcb/0x5b8ffa: exe compares the temp
+    # CString(sprite->m_scriptName) against MINSC/ALORA/EDWIN via _mbsicmp
+    # (0x7e8182, 0 on match) and pSlots[nSlotNum]->cResRef against MISC84/88/89
+    # via CResRef::operator==(char*) 0x78abb0 (TRUE on match) -> errorCode
+    # 10218/10219/10222, bResult=FALSE, bail. draw-23/33 missed these because
+    # pSlots[21] was NULL (test esi -> skip). Plant the old item with the
+    # matching resref. The bytes pin targets m_items[30], not m_items[21]:
+    # the ref-plant at m_items[21] POINTS AT cell 30, and cmp2 reads
+    # [esi+0xc] through that pointer (5b8f8d lea ecx,[esi+0xc]), so the
+    # CResRef bytes must sit in the pointed-to cell.
+    'draw-76': {'seed': 0, 'set': {
+        'arg1': 21,
+        'arg2.0x0': 0,
+        'GetShare#0.ret': 0,
+        'GetShare#0.out2.m_equipment.m_items[42]': 0,
+        'GetShare#0.out2.m_scriptName.0x0': 1397639501,
+        'GetShare#0.out2.m_scriptName.0x4': 67,
+        'GetShare#0.out2.m_equipment.m_items[21]': '&GetShare#0.out2.m_equipment.m_items[30]:CItem',
+        'GetShare#0.out2.m_equipment.m_items[30].cResRef': b'MISC84',
+    }, 'fix': {}},
+    'draw-77': {'seed': 0, 'set': {
+        'arg1': 21,
+        'arg2.0x0': 0,
+        'GetShare#0.ret': 0,
+        'GetShare#0.out2.m_equipment.m_items[42]': 0,
+        'GetShare#0.out2.m_scriptName.0x0': 1380928577,
+        'GetShare#0.out2.m_scriptName.0x4': 65,
+        'GetShare#0.out2.m_equipment.m_items[21]': '&GetShare#0.out2.m_equipment.m_items[30]:CItem',
+        'GetShare#0.out2.m_equipment.m_items[30].cResRef': b'MISC88',
+    }, 'fix': {}},
+    'draw-78': {'seed': 0, 'set': {
+        'arg1': 21,
+        'arg2.0x0': 0,
+        'GetShare#0.ret': 0,
+        'GetShare#0.out2.m_equipment.m_items[42]': 0,
+        'GetShare#0.out2.m_scriptName.0x0': 1230455877,
+        'GetShare#0.out2.m_scriptName.0x4': 78,
+        'GetShare#0.out2.m_equipment.m_items[21]': '&GetShare#0.out2.m_equipment.m_items[30]:CItem',
+        'GetShare#0.out2.m_equipment.m_items[30].cResRef': b'MISC89',
+    }, 'fix': {}},
 }
 
 
