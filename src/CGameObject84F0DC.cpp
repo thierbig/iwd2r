@@ -48,8 +48,8 @@ CGameObject84F0DC::CGameObject84F0DC(const CProjectileAreaExplosion& explosion1,
     // The exe counts the pieces only (0x56E541), so when the first ones are over
     // before the explosion is, the last of them deletes the points it goes on
     // adding to.
-    if (m_explosion3.m_pPoints != NULL) {
-        m_explosion3.m_pPoints->m_nRefCount++;
+    if (explosion3.m_pPoints != NULL) {
+        explosion3.m_pPoints->m_nRefCount++;
     }
 
     m_animation.SequenceSet(0);
