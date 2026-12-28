@@ -362,14 +362,12 @@ BOOL CUIControlButton::Render(BOOL bForce)
             }
         }
 
-        // exe 0x4D5319: the compiler reuses one stack slot ([esp+0x70])
-        // across the whole call — seeded once with the raw GetFontHeight()
-        // result (0x4D5303) before this loop and rewritten by the
-        // right-aligned inset arm below (0x4D5549). The centre arm also
-        // rewrites it with d8 every line (0x4D559B) but always reads it
-        // after that same-line write, so only the right-aligned arm's
-        // carry across lines is observable.
-        int nXSlot = nFontHeight;
+        // NOTE: exe reuses one stack slot ([esp+0x70]) across this call —
+        // seeded with the raw GetFontHeight() result at 0x4D5319, stored by
+        // the right-aligned arm every line (0x4D54D6), the inset arm
+        // (0x4D5549) and the centre arm (0x4D559B). Every store is read
+        // back only by the same line's own arm (0x4D54FF, 0x4D555D), so
+        // nothing is carried: the 0x4D5319 seed is a dead store.
         for (int nLine = 0; nLine < cText.GetCount(); nLine++) {
             int x;
             if ((m_nTextFlags & 0x10) != 0) {
@@ -386,18 +384,21 @@ BOOL CUIControlButton::Render(BOOL bForce)
                 if ((m_nTextFlags & 0x1) != 0) {
                     x = pt.x + dword_8AB9B4 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1);
                 } else if ((m_nTextFlags & 0x2) != 0) {
-                    // exe 0x4D54AF-0x4D5585: ask the width once for the
-                    // condition (0x4D54DA); both the condition (0x4D54F2,
-                    // 0x4D550F) and the wide-text arm's x (0x4D5531) use the
-                    // carried slot value nXSlot, NOT this line's width; the
-                    // inset arm overwrites the slot with m_bDoubleSize first
-                    // (0x4D5549) and only then re-asks (0x4D5558).
+                    // exe 0x4D5411+0x4D54AF-0x4D5585: the loop head loads d8
+                    // (WORD ds:0x8ab9b4) into cx every line (0x4D5411) and the
+                    // arm entry stores it sign-extended into [esp+0x70]
+                    // (0x4D54D6) BEFORE the width ask (0x4D54DA). The
+                    // condition (0x4D54F2, 0x4D550F) and the wide-text arm's
+                    // x (0x4D5531, 0x4D5536) therefore use mult*d8, not this
+                    // line's width. The inset arm re-asks (0x4D5558) and uses
+                    // a fresh d8 (0x4D5561); its slot store of m_bDoubleSize
+                    // (0x4D5549) feeds only its own mult re-derivation
+                    // (0x4D555D), same value as the leading nMult here.
                     int nMult = m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1;
                     int nWidth = m_cVidFont.GetStringLength(cText[nLine], TRUE);
-                    if (nXSlot * nMult > m_size.cx - nXSlot * nMult - nWidth) {
-                        x = pt.x + nXSlot * nMult;
+                    if (dword_8AB9B4 * nMult > m_size.cx - dword_8AB9B4 * nMult - nWidth) {
+                        x = pt.x + dword_8AB9B4 * nMult;
                     } else {
-                        nXSlot = m_pPanel->m_pManager->m_bDoubleSize;
                         x = pt.x + m_size.cx - dword_8AB9B4 * nMult
                             - m_cVidFont.GetStringLength(cText[nLine], TRUE);
                     }
