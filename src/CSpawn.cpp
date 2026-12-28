@@ -931,17 +931,17 @@ void CSpawn::Read(CMemINISection* pSection)
             mSearchRegion[index] = iwd2r_atol(Regions[index]);
         }
 
-        switch (count) {
-        case 4:
+        // exe 0x76a14e-0x76a16e: if/else tree, not a 3-case switch —
+        // 0x76a151 jne 0x76a15a falls into an else arm that only checks
+        // 0x76a15a cmp ebp,0x2 / 0x76a15d jl, so any count >= 2 that is not
+        // exactly 4 also gets SPAWN_SEARCH_RADIUS (count >= 5 included).
+        if (count == 4) {
             SpawnFlags |= SPAWN_SEARCH_REGION;
-            break;
-        case 3:
+        } else if (count >= 2) {
+            if (count == 2) {
+                mSearchRegion[3] = 1;
+            }
             SpawnFlags |= SPAWN_SEARCH_RADIUS;
-            break;
-        case 2:
-            mSearchRegion[3] = 1;
-            SpawnFlags |= SPAWN_SEARCH_RADIUS;
-            break;
         }
     }
 
