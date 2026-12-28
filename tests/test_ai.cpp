@@ -1134,6 +1134,23 @@ TEST_CASE("ai: Dialogue with the whole party dead fails the action", "[ai][data]
     ClearMessages();
 }
 
+TEST_CASE("ai: an object without an area leaves the area's actions alone", "[ai][data]")
+{
+    // A party member that was blown apart has no area. The original reads it
+    // unchecked in all three (0x4637CE, 0x45F5D7, 0x45F682).
+    REQUIRE_ENGINE();
+    ClearMessages();
+    CGameAIBase* pCaller = AddAIObject();
+    CGameSprite* pTarget = MakeSprite();
+    pCaller->m_pArea = NULL;
+
+    CHECK(pCaller->ClearAllActions() == CGameAIBase::ACTION_DONE);
+    CHECK(pCaller->MoveViewPoint() == CGameAIBase::ACTION_DONE);
+    CHECK(pCaller->MoveViewObject(pTarget) == CGameAIBase::ACTION_DONE);
+    CHECK(g_pBaldurChitin->m_cMessageHandler.m_messageList.GetCount() == 0);
+    ClearMessages();
+}
+
 TEST_CASE("ai: ExecuteAction changes allegiance and general, ChangeClass changes nothing", "[ai][data]")
 {
     REQUIRE_ENGINE();
