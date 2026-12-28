@@ -1936,3 +1936,82 @@ TEST_CASE("creature render: the circles are smooth beside a frame that did not c
     CHECK(shown);
     CHECK(halves > 50);
 }
+
+TEST_CASE("creature render: a spell's glow has finer pixels beside a frame that did not change", "[render][zoom][data]")
+{
+    namespace sprites = platform::sprites;
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CGameArea* pArea = world.pArea;
+    CInfinity* pInfinity = pArea->GetInfinity();
+    AreaScope scope(pArea);
+    REQUIRE(scope.Ok());
+    const CPoint pos = world.pCharacter->GetPos();
+    scope.CentreOn(pos);
+    CVidCell cell(CResRef("INVOCCG"), FALSE);
+    cell.FrameSet(20);
+    CPoint ptReference;
+    CSize size;
+    cell.GetCurrentCenterPoint(ptReference, FALSE);
+    cell.GetCurrentFrameSize(size, FALSE);
+    REQUIRE(size.cx > 20);
+    sprites::Layer& layer = sprites::WorldLayer();
+    const int factorBefore = layer.Factor();
+    layer.SetFactor(2);
+    // The glow, the brightest pixel and half see-through; mirrored too.
+    for (const DWORD dwBlend : { 0x200u, 0x8u, 0x2u, 0x210u }) {
+        INFO("flags " << dwBlend);
+        const auto draw = [&] {
+            scope.RenderArea(pArea);
+            CRect rFx(0, 0, size.cx, size.cy);
+            const DWORD dwFlags = dwBlend | CInfinity::FXPREP_COPYFROMBACK;
+            pInfinity->FXPrep(rFx, dwFlags, CVIDINF_SURFACE_BACK, pos, ptReference);
+            if (pInfinity->FXLock(rFx, dwFlags)) {
+                pInfinity->FXRender(&cell, ptReference.x, ptReference.y, dwFlags, 128);
+                pInfinity->FXUnlock(dwFlags, NULL, CPoint(0, 0));
+                pInfinity->FXBltFrom(CVIDINF_SURFACE_BACK, rFx, pos.x, pos.y, ptReference.x, ptReference.y, dwFlags);
+            }
+            return scope.Back();
+        };
+        sprites::SetEnabled(false);
+        const std::vector<DWORD> off = draw();
+        sprites::SetEnabled(true);
+        layer.BeginFrame();
+        const std::vector<DWORD> on = draw();
+        CHECK(on == off);
+        const int width = scope.Screen().right;
+        const int height = scope.Screen().bottom;
+        const CPoint at = scope.ToScreen(CRect(pos.x, pos.y, pos.x + 1, pos.y + 1)).TopLeft();
+        const RECT part = { std::max<LONG>(at.x - 20, 0), std::max<LONG>(at.y - 20, 0), std::min<LONG>(at.x + 20, width), std::min<LONG>(at.y + 20, height) };
+        const int across = (part.right - part.left) * 2;
+        std::vector<uint32_t> fine(static_cast<size_t>(across) * static_cast<size_t>(part.bottom - part.top) * 2);
+        const std::vector<uint32_t> frame(on.begin(), on.end());
+        layer.Picture(frame.data(), width, height, width, part, 2, fine.data(), across);
+        // Finer than the frame, and about as bright where it is.
+        size_t uneven = 0;
+        size_t near = 0;
+        size_t count = 0;
+        for (LONG y = part.top; y < part.bottom; y++) {
+            for (LONG x = part.left; x < part.right; x++) {
+                const uint32_t* const p = fine.data() + static_cast<size_t>(y - part.top) * 2 * static_cast<size_t>(across) + static_cast<size_t>(x - part.left) * 2;
+                const auto red = [](uint32_t rgb) { return static_cast<int>(rgb >> 16 & 0xFF); };
+                const int mean = (red(p[0]) + red(p[1]) + red(p[across]) + red(p[across + 1])) / 4;
+                count++;
+                uneven += p[0] != p[1] || p[0] != p[across];
+                near += std::abs(mean - red(frame[static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)])) <= 12;
+            }
+        }
+        CHECK(uneven * 2 > count);
+        CHECK(near * 10 > count * 8);
+    }
+    sprites::SetEnabled(false);
+    layer.BeginFrame();
+    layer.SetFactor(factorBefore);
+}

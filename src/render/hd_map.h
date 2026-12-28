@@ -15,6 +15,8 @@ namespace render::hd_map {
 // The next CInfinity::Render is drawn over by the one after it: it notes no
 // tile.
 void SkipPass();
+// Whether this pass is that one.
+bool Skipped();
 // CInfinity::Render starts a frame.
 void BeginFrame();
 // CInfTileSet::Render put a tile with its corner at (x, y) of nSurface, seen

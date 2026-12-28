@@ -2755,6 +2755,15 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
             y += rViewPort.top;
 
             WED_TILEDATA* pTileData = pResWED->GetTileData(0, nTileX, nTileY);
+            // DEVIATION: The second of a frame's two passes covers the whole
+            // view, and a tile without water is one opaque copy in it: the
+            // first pass leaves those out.
+            if (render::hd_map::Skipped()
+                && !g_pChitin->cVideo.Is3dAccelerated()
+                && (pTileData == NULL || (pTileData->bFlags & 0x1E) == 0)) {
+                continue;
+            }
+
             if (pTileData != NULL) {
                 dwRenderFlag &= ~0x3;
                 if ((pTileData->bFlags & 0x1E) != 0) {

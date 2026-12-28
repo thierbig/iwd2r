@@ -31,6 +31,8 @@ namespace {
     std::optional<uint32_t> g_tint;
     // Whether any cell was noted, a blank one too.
     bool g_noted = false;
+    // Whether one of them is not in the pack.
+    bool g_missing = false;
 
     // Buffers of the last Capture, for the next.
     std::vector<uint32_t> g_before;
@@ -57,49 +59,75 @@ namespace {
 
     bool Note(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const DWORD* rgbPalette)
     {
-        // The glow and the brightest-pixel blends (0x200, 0x8) and doubled
-        // frames are left to the smoothing.
-        if (cell.m_pFrame == NULL || cell.m_bDoubleSize || g_pChitin->cVideo.m_nBpp != 32
-            || (dwFlags & CVIDCELL_BRIGHTEST) != 0 || ((dwFlags & 0x200) != 0 && CVidCell::TRANSLUCENT_BLTS_ON)) {
+        // Doubled frames are left to the smoothing.
+        if (cell.m_pFrame == NULL || cell.m_bDoubleSize || g_pChitin->cVideo.m_nBpp != 32) {
             return false;
         }
         CResCell* const pRes = cell.pRes;
-        const std::shared_ptr<const pack::File> file = pack::Open(std::string(cell.GetResRef().GetResRefStr()));
-        if (file == nullptr || pRes->m_pFrames == NULL) {
+        const FRAMEENTRY& own = *cell.m_pFrame;
+        if (pRes->m_pFrames == NULL) {
             return false;
         }
-        const pack::Frame* const frame = file->Find(static_cast<size_t>(cell.m_pFrame - pRes->m_pFrames));
-        if (frame == nullptr || frame->width1 != cell.m_pFrame->nWidth || frame->height1 != cell.m_pFrame->nHeight
-            || frame->centerX1 != cell.m_pFrame->nCenterX || frame->centerY1 != cell.m_pFrame->nCenterY) {
-            return false;
-        }
-        if (frame->width1 == 0 || frame->height1 == 0) {
+        if (own.nWidth == 0 || own.nHeight == 0) {
             return true;
+        }
+        const std::shared_ptr<const pack::File> file = pack::Open(std::string(cell.GetResRef().GetResRefStr()));
+        const pack::Frame* frame = file == nullptr ? nullptr : file->Find(static_cast<size_t>(cell.m_pFrame - pRes->m_pFrames));
+        if (frame != nullptr
+            && (frame->width1 != own.nWidth || frame->height1 != own.nHeight || frame->centerX1 != own.nCenterX || frame->centerY1 != own.nCenterY)) {
+            frame = nullptr;
         }
 
         pack::Cell c;
         c.x = x;
         c.y = y;
-        c.frame = *frame;
-        c.pixels = pack::Decoded(*file, *frame);
+        if (frame != nullptr) {
+            c.frame = *frame;
+            c.pixels = pack::Decoded(*file, *frame);
+        }
+        if (c.pixels != nullptr) {
+            c.scale = file->Scale();
+            c.mixed = file->Mixed();
+            c.packTransparent = file->Transparent();
+            c.image = file->Id() << 32 | frame->offset;
+        } else {
+            c.frame = {};
+            c.frame.width1 = own.nWidth;
+            c.frame.height1 = own.nHeight;
+            c.frame.centerX1 = own.nCenterX;
+            c.frame.centerY1 = own.nCenterY;
+            g_missing = true;
+        }
         const BYTE* const pData = pRes->GetFrameData(cell.m_pFrame, FALSE);
-        if (c.pixels == nullptr || pData == NULL) {
+        if (pData == NULL) {
             return false;
         }
-        c.scale = file->Scale();
-        c.mixed = file->Mixed();
-        c.packTransparent = file->Transparent();
         const BAMHEADER* const pHeader = pRes->m_bCacheHeader ? pRes->m_pBamHeaderCopy : pRes->m_pBamHeader;
+        const bool compressed = pRes->GetCompressed(cell.m_pFrame, FALSE) != FALSE;
         c.transparent = pHeader->nTransparentColor;
-        c.original = Indices(pData, pRes->GetCompressed(cell.m_pFrame, FALSE) != FALSE,
-            static_cast<size_t>(frame->width1) * static_cast<size_t>(frame->height1), c.transparent);
-        c.palette.assign(rgbPalette, rgbPalette + 256);
+        c.original = Indices(pData, compressed, static_cast<size_t>(own.nWidth) * static_cast<size_t>(own.nHeight), c.transparent);
         c.key = static_cast<uint32_t>(g_pChitin->GetCurrentVideoMode()->field_24);
-        if ((dwFlags & CVIDIMG_TRANSLUCENT) != 0) {
+        // In the order of CVidCell::Render.
+        if ((dwFlags & 0x200) != 0 && CVidCell::TRANSLUCENT_BLTS_ON) {
+            c.blend = pack::Blend::Glow;
+            // CVidCell::sub_7D1190 has a palette of its own.
+            DWORD rgbOwn[256];
+            cell.m_cPalette.Realize(rgbOwn, 32, dwFlags, &cell.m_paletteAffects, 255);
+            if (!cell.m_bShadowOn) {
+                rgbOwn[CVidPalette::SHADOW_ENTRY] = g_pChitin->GetCurrentVideoMode()->field_24;
+            }
+            c.palette.assign(rgbOwn, rgbOwn + 256);
+        } else if ((dwFlags & CVIDIMG_TRANSLUCENT) != 0) {
             c.blend = pack::Blend::Translucent;
             c.trans = nTransVal;
+        } else if ((dwFlags & CVIDCELL_BRIGHTEST) != 0) {
+            c.blend = pack::Blend::Brightest;
+            c.skipDark = compressed;
         } else if ((dwFlags & 0x4) != 0 && CVidCell::TRANSLUCENT_SHADOWS_ON && cell.m_bShadowOn) {
             c.blend = pack::Blend::ClearShadow;
+        }
+        if (c.palette.empty()) {
+            c.palette.assign(rgbPalette, rgbPalette + 256);
         }
         g_cells.push_back(std::move(c));
         return true;
@@ -114,7 +142,8 @@ void StartCreature()
     }
     g_cells.clear();
     g_noted = false;
-    g_open = pack::HasFolder();
+    g_missing = false;
+    g_open = true;
     g_tint.reset();
 }
 
@@ -149,10 +178,20 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
     IDirectDrawSurface* const pBack = pSurfaces[CVIDINF_SURFACE_BACK];
 
     m_cells.swap(g_cells);
-    m_noted = g_noted;
+    m_glow = platform::glow::Needed(m_cells);
+    // Nothing but dots and polygons.
+    m_soft = g_open && !g_noted && !g_tint;
+    m_noted = g_noted && (m_glow || !g_missing);
+    if (!m_noted) {
+        m_cells.clear();
+    }
     g_cells.clear();
     g_noted = false;
     g_open = false;
+    if ((m_glow || m_soft) && platform::sprites::Direct()) {
+        // Their finer pixels average to what the engine drew.
+        return;
+    }
     m_size = size;
     m_mirrorX = (dwFlags & 0x10) != 0;
     m_mirrorY = (dwFlags & 0x20) != 0;
@@ -208,6 +247,13 @@ void Capture::Finish()
         return;
     }
     const std::vector<uint32_t>& before32 = m_before;
+    if (m_glow || m_soft) {
+        const times::Scope timed(times::Part::Layer);
+        if (!m_glow || !PaintGlow(before32, after32)) {
+            platform::sprites::WorldLayer().AddChange(m_width, m_height, m_rect, before32, after32);
+        }
+        return;
+    }
     const bool direct = platform::sprites::Direct();
     const bool painted = Paint(before32, &after32);
     pack::Count(painted);
@@ -273,6 +319,30 @@ bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* 
     } else {
         layer.AddPainted(m_width, m_height, m_rect, before, *after, g_visible, *coarse, *fine);
     }
+    return true;
+}
+
+// The cells of an effect over what is there; false to smooth what they changed.
+bool Capture::PaintGlow(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after)
+{
+    platform::sprites::Layer& layer = platform::sprites::WorldLayer();
+    const int w = m_rect.right - m_rect.left;
+    const int h = m_rect.bottom - m_rect.top;
+    const platform::glow::View view = { m_mirrorX ? m_size.cx - (m_rect.right - m_left) : m_rect.left - m_left,
+        m_mirrorY ? m_size.cy - (m_rect.bottom - m_top) : m_rect.top - m_top, w, h, m_mirrorX, m_mirrorY };
+    const std::vector<uint32_t> made = platform::glow::Coarse(m_cells, view, before);
+    std::vector<pack::Paint> coarse(made.size());
+    for (size_t i = 0; i < made.size(); i++) {
+        const auto part = [&made, i](int shift) { return static_cast<uint16_t>((made[i] >> shift & 0xFF) << 8); };
+        if (((made[i] ^ before[i]) & 0x00FFFFFF) != 0) {
+            coarse[i] = { 0, part(16), part(8), part(0) };
+        }
+    }
+    const std::vector<uint8_t> visible = pack::Visible(coarse, before, after, w, h);
+    if (visible.empty()) {
+        return false;
+    }
+    layer.AddGlow(m_width, m_height, m_rect, before, after, visible, platform::glow::Pictures(m_cells, view, layer.Factor()));
     return true;
 }
 

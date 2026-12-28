@@ -172,6 +172,17 @@ namespace {
             Put(p, first, under);
             return;
         }
+        if (under == 0 && first.kind == Ink::Colour && (second.kind == Ink::Colour || share == 0)) {
+            // Nearly every pixel of a creature.
+            const uint32_t ofFirst = cover * (15 - share);
+            const uint32_t ofSecond = cover * share;
+            const uint32_t left = 225 - ofFirst - ofSecond;
+            p->keep = static_cast<uint16_t>(p->keep * left / 225);
+            p->r = static_cast<uint16_t>((p->r * left + first.r * ofFirst + second.r * ofSecond) / 225);
+            p->g = static_cast<uint16_t>((p->g * left + first.g * ofFirst + second.g * ofSecond) / 225);
+            p->b = static_cast<uint16_t>((p->b * left + first.b * ofFirst + second.b * ofSecond) / 225);
+            return;
+        }
         Paint a = *p;
         Paint b = *p;
         Put(&a, first, under);
@@ -693,7 +704,11 @@ RECT Reach(const std::vector<Cell>& cells)
         const auto down = [scale](int v) { return v >= 0 ? v / scale : -((-v + scale - 1) / scale); };
         const int l = c.x * scale - c.frame.centerX;
         const int t = c.y * scale - c.frame.centerY;
-        const RECT one = { down(l), down(t), down(l + c.frame.width + scale - 1), down(t + c.frame.height + scale - 1) };
+        RECT one = { down(l), down(t), down(l + c.frame.width + scale - 1), down(t + c.frame.height + scale - 1) };
+        if (c.pixels == nullptr) {
+            // The game's own frame, with a soft edge around it.
+            one = { c.x - c.frame.centerX1 - 1, c.y - c.frame.centerY1 - 1, c.x - c.frame.centerX1 + c.frame.width1 + 1, c.y - c.frame.centerY1 + c.frame.height1 + 1 };
+        }
         r = !any ? one : RECT { std::min(r.left, one.left), std::min(r.top, one.top), std::max(r.right, one.right), std::max(r.bottom, one.bottom) };
         any = true;
     }
