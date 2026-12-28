@@ -2035,8 +2035,12 @@ BOOL CInfinity::FXRenderClippingPolys(INT nPosX, INT nPosY, INT nPosZ, const CPo
     aPolys[3] = 0xFFFFFFFF;
     aPolys[4] = 0xFFFFFFFF;
 
-    INT nLeft = rGCBounds.left / 640;
-    INT nTop = rGCBounds.top / 480;
+    // DEVIATION: Never before the first section. The original divides the
+    // rectangle as it is (0x5CE4C3): one that begins a whole section above or
+    // left of the map, as a tall spell effect on a creature at the edge has,
+    // makes it read in front of the table.
+    INT nLeft = max(rGCBounds.left, 0) / 640;
+    INT nTop = max(rGCBounds.top, 0) / 480;
     INT nRight = rGCBounds.right / 640;
     INT nBottom = rGCBounds.bottom / 480;
 
