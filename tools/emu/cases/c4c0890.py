@@ -1,7 +1,8 @@
 """0x4C0890 CGameEffectList::ModifyAllOfType, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 8 of the 9
-basic blocks of the original.
+3 sets; they reach all 9 basic blocks of the original.  'empty' pins the
+list head NULL (this.0x4, found by the run's own fix pass) for the
+empty-list return 0x4c08d1; the drawn sets never leave the list empty.
 """
 import world
 
@@ -10,6 +11,7 @@ CASE = world.case(0x4C0890, 73, 'CGameEffectList', 'CGameEffectList::ModifyAllOf
 SETS = {
     'draw-0': {'seed': 3},
     'draw-3': {'seed': 4},
+    'empty': {'seed': 0, 'set': {'this.0x4': 0}},
 }
 
 
