@@ -23,22 +23,49 @@ store_this and rets 1 -- both sides call the same slot with the same
 push shape).  Blt8To16/24/32, CRes::Release and CUtil::UtilAssert are
 kind-func stubs on the real callee addresses (ours arrives through the
 0x40229d/0x41fdcf/0x41c22e/0x4090ac thunks; thunk hops are
-transparent).  All blit args masked: &pt is a stack-local address whose
-frame layout differs between compilers; UtilAssert args fully masked
-because __LINE__/__FILE__ are compile artifacts (exe 0x8f1/0x913 vs
-ours 1048) and the strings live in per-image data -- the call presence
-plus count is the contract (row-7 arg_masks pattern).
+transparent).  UtilAssert args fully masked because __LINE__/__FILE__
+are compile artifacts (exe 0x8f1/0x913 vs ours 1048) and the strings
+live in per-image data -- the call presence plus count is the contract
+(row-7 arg_masks pattern).
 
-Known coverage limit: the point arithmetic nRefPtX-nCenterX is
-invisible through opaque blit stubs (pt is a stack local; stack writes
-are excluded from the kept write-seq and &pt is masked) -- the
-center-offset correctness is pinned by the paired disassembly decode
-(both sides movsx word [frame+4]/[frame+6]).
+Second read (Task 259): the whole listing 0x7AF060-0x7AF1B0 against
+src/CVidCell.cpp:1055, same -- bDemanded is the caller's dword in EBX
+(0x7AF064, pushed whole to GetFrame 0x7AF077, tested as a byte
+0x7AF173), GetFrame comes BEFORE the pRes check, nRefPtX/Y re-read from
+their slots after it (0x7AF0BD/0x7AF0C8), the centre shorts
+sign-extended (movsx 0x7AF0C2/0x7AF0D6), pt = (nRefPtX-nCenterX,
+nRefPtY-nCenterY) at S-8/S-4 handed as &S-8 (lea 0x7AF137/0x7AF110),
+argument order (pSurface, lPitch, pt, rClip, dwFlags, ptSource[, 0]),
+m_pFrame zeroed before the optional Release (0x7AF175/0x7AF187), the
+receiver of Release is pRes (0x7AF181), bResult in EDI/EAX whole.
+
+CASE DEFECT (Task 259): the fetch stub planted m_pFrame but returned 0
+(store_this hands back spec['ret'], the stub only had 'default'), so
+'fetchok' left by the FALSE door 0x7AF07D and the GetFrame-success edge
+(jne 0x7AF087 taken) + everything after it with a freshly fetched frame
+was never driven.  Now 'ret': 1; fetchok runs GetFrame -> blit ->
+m_pFrame = NULL.  Second defect: every blit argument was masked, so
+the point arithmetic was invisible ("known coverage limit" of the old
+note).  Now the three reference arguments are compared by POINTEE
+(arg_dwords: &pt two dwords, &rClip four, &ptSource two) and the plain
+ones unmasked (this, pSurface, lPitch, dwFlags, Blt8To32's trailing
+nTransVal = 0); GetFrame's BOOLEAN is compared at byte width and
+Release's receiver in full.  Mutation proof: a centre short off by one
+on our side alone -> 15 DIFF (every set that reaches a blit), the 10
+early-return/assert sets stay EQUAL.
 
 Sets cover: bpp 16/24/32 dispatch, bad bpp -> assert no blit,
 bDemanded=0 -> Release runs, pRes NULL -> GARBAGE assert with m_pFrame
 left set, GetFrame fail -> bare FALSE, GetFrame fetch -> proceeds to
-blit, blit failure -> assert + FALSE.
+blit, blit failure -> assert + FALSE; plus pt with negative ref points
+and centres, centre shorts -32768/32767, int wrap (0x7FFFFFFF - -1),
+bDemanded dword 0x100 (byte 0 -> Release) and 0x1FF, fetch followed by
+pRes-NULL assert / bad bpp / failed blit, blit return 0x12345 and -1
+passed through whole.
+
+Not tested (second read): GetFrame returning TRUE without planting a
+frame (both read [NULL+4]: UB both sides, not copied); the blit
+callees' own bodies (their own cases).
 """
 
 from struct import pack
@@ -82,6 +109,8 @@ _EXE_OFFS = {
 
 _SETS_BASE = {
     'nrx': 200, 'nry': 150,      # ref point passed by value
+    'cx': 0x1122, 'cy': 0x3344,  # FRAMEENTRY centre shorts (signed) at +4/+6
+    'sx': 7, 'sy': 9,            # ptSource (const CPoint&)
     'pitch': 1280,               # lPitch
     'flags': 0,                  # dwFlags
     'dem': 1,                    # bDemanded
@@ -102,6 +131,34 @@ SETS = {
     'fetchfail': {**_SETS_BASE, 'frame': 0, 'gfetch': 0},
     'fetchok': {**_SETS_BASE, 'frame': 0, 'gfetch': 1},
     'blitfail': {**_SETS_BASE, 'blit': 0},
+    # Second read (Task 259): the blit's VALUE arguments are compared now
+    # (arg_dwords on &pt / &rClip / &ptSource, the rest unmasked), and
+    # GetFrame's BOOLEAN at byte width, Release's receiver, Blt8To32's
+    # trailing nTransVal.
+    'pt-neg': {**_SETS_BASE, 'nrx': -2000, 'nry': -150, 'cx': -0x1122,
+               'cy': -0x3344, 'sx': -7, 'sy': -9},
+    'pt-min': {**_SETS_BASE, 'bpp': 24, 'nrx': 0, 'nry': 0, 'cx': -32768,
+               'cy': 32767},
+    'pt-wrap': {**_SETS_BASE, 'bpp': 32, 'nrx': 0x7FFFFFFF,
+                'nry': -2147483648, 'cx': -1, 'cy': 1},
+    'dem-byte0': {**_SETS_BASE, 'dem': 0x100},     # low byte 0 -> Release runs
+    'dem-hi': {**_SETS_BASE, 'bpp': 24, 'dem': 0x1FF},   # byte 1, garbage above
+    'fetch-garbage': {**_SETS_BASE, 'frame': 0, 'gfetch': 1, 'pres': 0},
+    'fetchfail-garbage': {**_SETS_BASE, 'frame': 0, 'gfetch': 0, 'pres': 0},
+    'blitfail-released': {**_SETS_BASE, 'bpp': 32, 'blit': 0, 'dem': 0},
+    'badbpp-released': {**_SETS_BASE, 'bpp': 8, 'dem': 0},
+    'fetch-dem-byte0': {**_SETS_BASE, 'frame': 0, 'dem': 0x100},
+    'fetch-dem-hi': {**_SETS_BASE, 'frame': 0, 'dem': 0x1FF},
+    'blit-wide': {**_SETS_BASE, 'bpp': 32, 'blit': 0x12345},
+    'blit-neg': {**_SETS_BASE, 'blit': -1},
+    # The GetFrame-success door (old 'fetchok' never took it, see the
+    # fetch stub): fetch then blit 24 / 32, fetch then bad bpp, fetch then
+    # failed blit with Release before the assert.
+    'fetch-b24': {**_SETS_BASE, 'frame': 0, 'bpp': 24, 'dem': 0,
+                  'nrx': -5, 'cx': 7},
+    'fetch-b32': {**_SETS_BASE, 'frame': 0, 'bpp': 32, 'blit': 0,
+                  'dem': 0},
+    'fetch-bad': {**_SETS_BASE, 'frame': 0, 'bpp': 8},
 }
 
 
@@ -144,7 +201,7 @@ def build(side, inp, pe, addrs, ctx):
     # Release is stubbed).  Deterministic bump => same addresses both
     # sides.
     frame = blk_alloc(0x10)
-    m.uc.mem_write(frame + 4, pack('<hh', 0x1122, 0x3344))
+    m.uc.mem_write(frame + 4, pack('<hh', inp['cx'], inp['cy']))
     pres = blk_alloc(0x10)
     m.uc.mem_write(this + off['pRes'], pack('<I', pres if inp['pres'] else 0))
     m.uc.mem_write(this + off['m_pFrame'], pack('<I', frame if inp['frame'] else 0))
@@ -162,7 +219,7 @@ def build(side, inp, pe, addrs, ctx):
     rect = blk_alloc(0x10)
     m.uc.mem_write(rect, pack('<4i', 0, 0, 100, 80))
     ptsrc = blk_alloc(8)
-    m.uc.mem_write(ptsrc, pack('<2i', 7, 9))
+    m.uc.mem_write(ptsrc, pack('<2i', inp['sx'], inp['sy']))
     vals = {}
     for nm, v in (('pitch', inp['pitch']), ('nrx', inp['nrx']),
                   ('nry', inp['nry']), ('dem', inp['dem']),
@@ -181,40 +238,51 @@ def build(side, inp, pe, addrs, ctx):
         ('ptSource', ptsrc, 8, 'ref'),
     ]
 
-    # GetFrame code stubs (behind the fake vtable slot).
+    # GetFrame code stubs (behind the fake vtable slot).  The BOOLEAN
+    # argument is compared at BYTE width (exe 0x7AF077 push ebx pushes the
+    # raw dword of the caller's slot, ours zero-extends the byte): the
+    # value handed to GetFrame is bDemanded itself, on both sides.
     m.add_stub({
         'name': 'CVidCell::GetFrame fail', 'kind': 'code',
         'addr': STUB_PAGE + 0x100, 'conv': 'thiscall', 'nargs': 1,
-        'pop': 4, 'arg_masks': [0, 0],
+        'pop': 4, 'arg_masks': [0, 0xFF],
         'default': {'ret': 0},
     })
     m.add_stub({
         'name': 'CVidCell::GetFrame fetch', 'kind': 'code',
         'addr': STUB_PAGE + 0x140, 'conv': 'thiscall', 'nargs': 1,
-        'pop': 4, 'arg_masks': [0, 0],
+        'pop': 4, 'arg_masks': [0, 0xFF],
         'action': 'store_this',
         'stores': [(off['m_pFrame'], 4, frame)],
+        # store_this hands back spec['ret'] (not 'default'): without it
+        # the stub returned 0, so the old 'fetchok' set left by the
+        # FALSE door and never reached the blit (case defect, Task 259).
+        'ret': 1,
         'default': {'ret': 1},
     })
 
-    # Blt8To16/24/32: call presence + order + return is the contract;
-    # every arg masked (&pt stack-local frame layout differs, the rest
-    # is fixture traffic).
+    # Blt8To16/24/32: every argument compared.  The three reference
+    # arguments go by their POINTEE (arg_dwords): &pt by its two dwords
+    # (nRefPtX/Y minus the sign-extended centre shorts), &rClip by its
+    # four, &ptSource by its two; this/pSurface/lPitch/dwFlags and
+    # Blt8To32's trailing nTransVal are plain values.
     for key, nargs, pop in (('blit16', 6, 24), ('blit24', 6, 24),
                             ('blit32', 7, 28)):
         m.add_stub({
             'name': f'CVidCell::{key[4:]}', 'kind': 'func',
             'addr': addrs[key + '_' + side], 'conv': 'thiscall',
-            'nargs': nargs, 'pop': pop, 'arg_masks': [0] * (nargs + 1),
+            'nargs': nargs, 'pop': pop, 'arg_masks': [None] * (nargs + 1),
+            'arg_dwords': {3: [0, 4], 4: [0, 4, 8, 12], 6: [0, 4]},
             'default': {'ret': inp['blit']},
         })
 
     # CRes::Release: direct non-virtual call with pRes in ECX both
-    # sides (exe 0x77F820 / ours 0x6e86c0 via 0x4090ac thunk).
+    # sides (exe 0x77F820 / ours 0x6e86c0 via 0x4090ac thunk); the
+    # receiver is compared (it must be pRes, not this).
     m.add_stub({
         'name': 'CResCell::Release', 'kind': 'func',
         'addr': addrs['release_' + side], 'conv': 'thiscall',
-        'nargs': 0, 'pop': 0, 'arg_masks': [0],
+        'nargs': 0, 'pop': 0, 'arg_masks': [None],
         'default': {'ret': 1},
     })
 
