@@ -116,10 +116,6 @@ void CUIControlButtonCharacterAppearanceLeft::OnLButtonClick(void)
 
 ## Notes
 
-5 sets, found by the search in that module; they reach 31 of the 34
-basic blocks of the original.
-No set reaches the assertion at 0x5EEF2B. No set reaches 0x5EEFE8. The callees are stand-ins that record their
-receiver and arguments; what the function writes is compared byte by byte.
 
 ## Emulation
 
@@ -130,3 +126,13 @@ receiver and arguments; what the function writes is compared byte by byte.
 - `draw-4`: EQUAL
 
 Case module: tools/emu/cases/c5eeef0.py
+
+6 sets, found by the search in that module; they reach 32 of the 34
+basic blocks of the original.
+'chitin-null' plants m_pEngineCharacter = 0 and fires the line-15211
+assertion body 0x5eef2b.  The two misses are dead tails behind the
+noreturn UtilAssert 0x780c00: 0x5eef40 (add esp,0x10 after the
+pGame/pCharacter assert) and 0x5eefe8 (the tail after the
+default-arm assert 0x5eefe3, reached via draw-1; the tail pops and
+returns, which UtilAssert never lets happen). The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
