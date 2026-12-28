@@ -1,8 +1,10 @@
 """0x683080 CUIControlButtonStoreRentRoomRoomSelect::CUIControlButtonStoreRentRoomRoomSelect, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 12 of the 15
+7 sets, found by the search in that module; they reach 14 of the 15
 basic blocks of the original.
-No set reaches 0x683127, 0x68312E.
+'id-5' / 'id-6' pin m_nID so the 0x37D7 / 0x37D8 jump-table arms run
+(0x683127 / 0x68312E; the exe Fetches 14295 "Merchant" / 14296 "Noble").
+Still unreachable: 0x683152, dead add-esp tail behind the noreturn assert.
 """
 import world
 
@@ -14,6 +16,8 @@ SETS = {
     'draw-2': {'seed': 515},
     'draw-3': {'seed': 25, 'set': {'Fetch#0.ret': 1, 'CSound#0.ret': 4294967291, 'SetText#0.ret': 4}},
     'draw-4': {'seed': 25, 'set': {'~CSound#0.ret': 7}},
+    'id-5': {'seed': 0, 'set': {'this.m_nID': 5}},
+    'id-6': {'seed': 0, 'set': {'this.m_nID': 6}},
 }
 
 

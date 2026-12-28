@@ -1,11 +1,13 @@
 """0x6813C0 CUIControlButtonStoreStoreItem::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 16 of the 20
+6 sets, found by the search in that module; they reach 17 of the 20
 basic blocks of the original.
-No set reaches the assertion at 0x6813D9. No set reaches the dead
-assert tails 0x6813EE/0x68145A. 0x6814AE (the deselect fixups of the
-inlined SelectStoreItem) stays unexecuted in the emulator -- see the
-'select' set below for how far the steering gets and what stops it.
+'no-store' pins m_pEngineStore to 0 so the pStore assertion at
+0x6813D9 fires on both sides (EQUAL(assert)).
+Still unreachable: the dead assert tails 0x6813EE/0x68145A, and
+0x6814AE (the deselect fixups of the inlined SelectStoreItem) --
+see the 'select' set below for how far the steering gets and what
+stops it.
 """
 import world
 
@@ -38,6 +40,7 @@ SETS = {
         'chitin.m_pEngineStore.m_lStoreItems.n0.data.m_nSingleValue': 777,
         'chitin.m_pEngineStore.m_lStoreItems.n0.data.m_nCount': 5,
     }},
+    'no-store': {'seed': 0, 'set': {'chitin.m_pEngineStore': 0}},
 }
 
 

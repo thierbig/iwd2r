@@ -1,8 +1,11 @@
 """0x67DA90 CScreenStore::GetPanelButtonToolTip, in a made-up world (tools/emu/world.py).
 
-10 sets, found by the search in that module; they reach 19 of the 22
-basic blocks of the original.
-No set reaches 0x67DAED.
+10 sets, found by the search in that module; they reach 20 of the 22
+basic blocks of the original.  The case 5 arm ("Healing" 12138,
+0x67DAED) runs whenever a draw seed plants
+m_adwButtonPanelId[nButtonIndex] == 5 behind a non-empty m_cResStore.
+Still unreached: 0x67DAB8 and 0x67DB39, the dead add esp,0x10 tails
+behind the noreturn UtilAssert 0x780C00.
 """
 import world
 

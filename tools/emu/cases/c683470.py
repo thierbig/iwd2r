@@ -1,9 +1,11 @@
 """0x683470 CUIControlButtonStoreRentRoomRoomPicture::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-7 sets, found by the search in that module; they reach 12 of the 16
+8 sets, found by the search in that module; they reach 13 of the 16
 basic blocks of the original.
-No set reaches the assertion at 0x683483. No set reaches 0x68351C
-(CScreenStore::UpdateMainPanel), 0x68352E.
+'no-store' pins m_pEngineStore to 0 so the pStore assertion at
+0x683483 fires on both sides (EQUAL(assert)).
+Still unreachable: 0x683498, 0x68351C, 0x68352E, dead add-esp tails
+behind the noreturn asserts.
 """
 import world
 
@@ -17,6 +19,7 @@ SETS = {
     'draw-4': {'seed': 0},
     'draw-5': {'seed': 5},
     'draw-6': {'seed': 7},
+    'no-store': {'seed': 0, 'set': {'chitin.m_pEngineStore': 0}},
 }
 
 
