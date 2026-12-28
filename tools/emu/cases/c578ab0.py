@@ -7,8 +7,8 @@ Vanilla (exe disasm /tmp/task97/578ab0.asm): SEH frame; time-stop gate
 (0x5C); other caster = bare skip to epilogue (NO FrameAdvance, empty
 call log is the detector).  FrameAdvance `call [edx]` on m_animation
 (0x192) slot 0; cell check x/16 (cdq/and 0xf/sar 4 round-to-zero) and
-y/3 (0x2AAAAAAB) over m_pos(6) vs m_targetPos(0xC8); equal -> OnArrival
-`call [edx+0x70]`.  Distance dist = ((ty-py)^2<<4)/9 (0x38E38E39) +
+y/12 (0x2AAAAAAB >> 32 >> 1, 0x578B26/0x578B3B) over m_pos(6) vs
+m_targetPos(0xC8); equal -> OnArrival `call [edx+0x70]`.  Distance dist = ((ty-py)^2<<4)/9 (0x38E38E39) +
 (tx-px)^2 vs step = (short)m_speed(0x70)+1 squared; dist <= step^2 ->
 OnArrival.  m_nStartDistance(0x170) == 0 -> OnArrival.  Lifetime
 word 0x29E: decrement stored UNCONDITIONALLY (0 wraps to 0xFFFF) then
@@ -40,8 +40,8 @@ op-new 0x7FC95B(0xCA), ctor 0x51AE40(colour=[esi+0x9A], type
 [0x84d600]=1, puffs [0x84d5f0]=25), AddToArea vcall [SP vt+8]
 (m_pArea, &m_pos, posZ, listType [0x84c50c]=0); SetCoordinates
 0x7AA5E0(&m_sound(0xEE), x=[esi+6], y=[esi+0xA], z=[esi+0xE]).
-Ours (src/CProjectile.cpp CProjectileSingleTarget::AIUpdate): same arm
-set; ours reads pobj's area via native CGameObject::GetArea and posZ
+Ours (src/CProjectileSingleTarget.cpp CProjectileSingleTarget::AIUpdate,
+read again instruction by instruction 2026-12-28): same arm set; ours reads pobj's area via native CGameObject::GetArea and posZ
 directly at its own CGameObject offsets -- dual-planted below.
 
 Interception (fake vtables, NOT code patches -- patching the exe's
@@ -90,13 +90,25 @@ detector if ours ever resolves the shadow wrong.
 
 SETS cover: full walk with sparkle; time-stop other-caster (empty
 log); time-stop own-caster; same-cell arrivals (positive and
-negative coords); distance arrival; start-distance 0; lifetime 0
-(RemoveSelf + 0xFFFF wrap store); INVALID target (UBTP from
-m_targetPos, no array calls); GetShare miss (RemoveSelf, NO
-ReleaseShare); area mismatch (RemoveSelf + ReleaseShare, NO GetPos);
-interp cross-negative; interp negative start height; track with
-non-sprite object type; deny retry (SHARED then SUCCESS); deny
-immediate; deny skip (posZ == payload); sparkle off.
+negative coords); distance arrival (dist 73 <= step^2), the equal
+edge (dist == step^2: jg 0x578BA0 not taken -> OnArrival) and one
+step^2 over (walk goes on); start-distance 0; lifetime 0 (RemoveSelf
++ 0xFFFF wrap store); INVALID target (UBTP from m_targetPos, no array
+calls); GetShare miss (RemoveSelf, NO ReleaseShare); area mismatch
+(RemoveSelf + ReleaseShare, NO GetPos); interp cross-negative; interp
+negative start height; track with non-sprite object type; deny retry
+(SHARED then SUCCESS); deny immediate; deny fails outright (rc 2: no
+CFX, no ReleaseDeny); deny skip (posZ == payload); sparkle off.
+
+HISTORY (task 259): until 2026-12-28 the table's base point was
+(0,0) -> target (9,3), with the note claiming "cells differ (y arm)".
+3/12 == 0 is the SAME cell, so every walk set ended after FrameAdvance
+with OnArrival (2 calls, icount 62/76 -- the same-cell record); no
+arm behind the cell check had ever run under emulation, and
+'dist-arrive' (0,0)->(3,6) arrived through the cell check too.  The
+base point is now (32,21) -> (41,24): x cells equal, y cells 1 and 2,
+the same distance 97, so every set's call count above was re-read
+from the verbose log (walk 9, deny 13/14, sparkle off 6).
 """
 
 import struct
@@ -344,6 +356,9 @@ def build(side, inp, pe, addrs, ctx):
         # SHARED (4) then SUCCESS (0); the out slot gets pobj both times
         deny['rets'] = [4, 0]
         deny['rets_writes'] = [[(2, [pobj])], [(2, [pobj])]]
+    elif inp.get('deny_fail'):
+        # neither SHARED (4) nor SUCCESS (0): out slot untouched
+        deny['default'] = {'ret': 2}
     else:
         deny['default'] = {'writes': [(2, [pobj])], 'ret': 0}
     m.add_stub(deny)
@@ -384,14 +399,19 @@ def build(side, inp, pe, addrs, ctx):
     return m
 
 
-W = dict(mid=0xBEEF, target=0x1234, px=0, py=0, posZ=50, tx=9, ty=3,
+W = dict(mid=0xBEEF, target=0x1234, px=32, py=21, posZ=50, tx=41, ty=24,
          speed=6, startH=10, curH=5, startD=50, lifetime=100, colour=3,
          track=0, sparkle=1, tstop=0, tcast=0, cx=700, cy=480, tposZ=25,
-         share_miss=False, deny_retry=False, objtype=0x31, area_same=True)
+         share_miss=False, deny_retry=False, deny_fail=False, objtype=0x31,
+         area_same=True)
 
 SETS = {
-    # dist 97 > (6+1)^2, cells differ (y arm), startD 50, lifetime 100:
-    # interp (10*97)/50 = 19, delta 14 -> posZ 64; sparkle on
+    # dist 97 > (6+1)^2, startD 50, lifetime 100: interp (10*97)/50 = 19,
+    # delta 14 -> posZ 64; sparkle on.  The cells MUST differ or the walk
+    # ends after FrameAdvance: x cells 32/16 == 41/16, y cells 21/12 = 1
+    # and 24/12 = 2 (y arm).  The first version of this table used
+    # (0,0)->(9,3): 3/12 == 0 is the SAME cell, so every walk set arrived
+    # at once and no arm behind the cell check ever ran.
     'full-walk-sparkle': dict(W),
     # time-stop held by another caster: NOTHING runs (empty call log)
     'tstop-other-caster': dict(W, tstop=1, tcast=0x999),
@@ -401,8 +421,13 @@ SETS = {
     'same-cell-arrive': dict(W, px=32, py=6, tx=40, ty=7),
     # negative coords through the round-to-zero cell math -> OnArrival
     'same-cell-neg': dict(W, px=-17, py=-3, tx=-16, ty=-3),
-    # dist 73 <= 21^2 -> OnArrival via the distance arm
-    'dist-arrive': dict(W, px=0, py=0, tx=3, ty=6, speed=20),
+    # dist 73 <= 21^2 -> OnArrival via the distance arm (y cells 1 and 2)
+    'dist-arrive': dict(W, px=32, py=21, tx=35, ty=27, speed=20),
+    # dist == step^2 exactly (x cell differs, 0^2*16/9 + 16^2 == (15+1)^2):
+    # the jg at 0x578BA0 is not taken -> OnArrival via the distance arm
+    'dist-eq-arrive': dict(W, tx=16, ty=0, speed=15),
+    # dist one step^2 over (256 > 15^2): the walk goes on (interp arm)
+    'dist-over-walk': dict(W, tx=16, ty=0, speed=14),
     # start distance 0 -> OnArrival via the start-distance arm
     'startdist-0-arrive': dict(W, startD=0),
     # lifetime 0: 0-1 wraps to 0xFFFF in the member, RemoveSelf fires
@@ -426,6 +451,9 @@ SETS = {
     'deny-retry': dict(W, track=1, deny_retry=True),
     # GetDeny succeeds first try
     'deny-once': dict(W, track=1),
+    # GetDeny fails outright (rc 2, no retry): NO CFX, NO ReleaseDeny,
+    # straight to the tail (ReleaseShare + UBTP + sparkle + SetCoordinates)
+    'deny-fail': dict(W, track=1, deny_fail=True),
     # posZ already equals the payload (10): the je skips the step stores
     'deny-skip': dict(W, track=1, posZ=10),
     # sparkle off: no new/ctor/AddToArea; SetCoordinates still runs
