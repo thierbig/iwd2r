@@ -1,8 +1,15 @@
 """0x5D4650 CScreenChapter::StartText, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 19 of the 23
+7 sets, found by the search in that module; they reach 20 of the 23
 basic blocks of the original.
-No set reaches the assertion at 0x5D466A.
+'pgame-null' fires the pGame assertion at 0x5d466a (chitin's
+m_pObjectGame planted to 0; ours takes the out-of-line GetObjectGame,
+which reads the same member, and fires its UTIL_ASSERT at line 1406).
+The three remaining misses are the add esp,0x10 tails just after the
+three UtilAssert calls 0x780c00 (0x5d467f behind the pGame assert,
+0x5d4725 behind m_pTextList==NULL line 1440, 0x5d475d behind
+m_pTextList!=NULL line 1443): UtilAssert never returns, so no input
+reaches them.
 """
 import world
 
@@ -28,6 +35,7 @@ SETS = {
         'chitin.m_pObjectGame.m_nCharacters': 0,
         'GetChapterText#0.ret.0xc': 1,
     }},
+    'pgame-null': {'seed': 3, 'set': {'chitin.m_pObjectGame': 0}},
 }
 
 

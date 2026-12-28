@@ -1,8 +1,15 @@
 """0x5D4190 CScreenChapter::OnDoneButtonClick, in a made-up world (tools/emu/world.py).
 
-8 sets, found by the search in that module; they reach 35 of the 39
-basic blocks of the original.
-No set reaches the assertion at 0x5D41A6. No set reaches 0x5D4253, 0x5D4356.
+11 sets; they reach 37 of the 39 basic blocks of the original.
+- engine-null: chitin.m_pObjectGame = 0 fires the UTIL_ASSERT(pGame != NULL)
+  block 0x5d41a6 (line 1086).
+- state-4-text-null / state-4-text-live: m_nEngineState = 4 drives the
+  inlined StopText copy, m_pTextList = 0 adds its skip arm and the shared
+  SelectEngine tail 0x5d4253.
+0x5d41bb is the dead add-esp,0x10 tail behind the noreturn UtilAssert
+0x780c00 of the 1086 assertion -- unreachable.
+0x5d4356 is the failed-new arm (operator new returns NULL, AddMessage(NULL,
+FALSE) + Sleep(25) still run); ours' throwing new cannot produce it.
 """
 import world
 
@@ -17,6 +24,9 @@ SETS = {
     'draw-5': {'seed': 2, 'set': {'this.m_nEngineState': 3}},
     'draw-6': {'seed': 10},
     'draw-7': {'seed': 12},
+    'engine-null': {'seed': 3, 'set': {'chitin.m_pObjectGame': 0}},
+    'state-4-text-null': {'seed': 3, 'set': {'this.m_nEngineState': 4, 'this.m_pTextList': 0}},
+    'state-4-text-live': {'seed': 3, 'set': {'this.m_nEngineState': 4}},
 }
 
 

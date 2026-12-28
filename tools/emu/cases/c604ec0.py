@@ -1,8 +1,15 @@
 """0x604EC0 CUIControlTextDisplayConnection604E90::OnItemSelected, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 8 of the 12
-basic blocks of the original.
-No set reaches the assertions at 0x604ED4, 0x604F09.
+7 sets; they reach 10 of the 12 basic blocks of the original.
+- guid-true: GetSessionGUID#0.ret=1 opens the TRUE arm 0x604f3d (the 16-byte
+  m_sessionGuid copy to pConnection+0x47a).
+- panel-null: GetPanel(0x5) = 0 fires the UTIL_ASSERT(pPanel != NULL) block
+  0x604f09 (line 5291). Without the pPanel fix ours crashed there
+  (UC_ERR_READ_UNMAPPED reading pPanel->m_nID); the exe asserts instead.
+- engine-null: m_pEngineConnection = 0 fires UTIL_ASSERT(pConnection != NULL)
+  block 0x604ed4 (line 8876).
+0x604ee9/0x604f1e are the dead add-esp tails behind the noreturn UtilAssert
+0x780c00 calls of the two assertions -- unreachable.
 """
 import world
 
@@ -13,6 +20,9 @@ SETS = {
     'draw-1': {'seed': 1},
     'draw-2': {'seed': 2},
     'draw-3': {'seed': 3},
+    'guid-true': {'seed': 0, 'set': {'GetSessionGUID#0.ret': 1}},
+    'panel-null': {'seed': 0, 'set': {'chitin.m_pEngineConnection+0x30.GetPanel(0x5)': 0}},
+    'engine-null': {'seed': 0, 'set': {'chitin.m_pEngineConnection': 0}},
 }
 
 
