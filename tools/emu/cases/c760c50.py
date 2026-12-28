@@ -1,7 +1,15 @@
 """0x760C50 CGameSprite::RunAwayFromNoLeaveArea, in a made-up world (tools/emu/world.py).
 
-21 sets, found by the search in that module; they reach 144 of the 162
-basic blocks of the original.
+22 sets, found by the search in that module; they reach 145 of the 162
+basic blocks of the original. Missed, all classified:
+760d0c/760d54 failed-new arms of the two duration-path messages (the new
+stub never returns NULL); 760eea/760f1c/760fde/761057/76113e/7611b9 the six
+idiv-by-constant-200 divide-by-zero guard arms (dead: 200 != 0);
+760ef6/760f28/761032/761063/761193/7611c5 fallthrough joins after
+rand/idiv, entered mid-TB from covered predecessors (TB-start hook
+artifact); 761087 the rand()%2 sign-correction arm (dead in BOTH binaries:
+rand() >= 0, so and 0x80000001 is never negative); 761318/76134e dead
+add-esp tails behind the noreturn UtilAssert 0x780c00 calls.
 """
 import world
 
@@ -115,6 +123,19 @@ SETS = {
         'this.m_pos.0': 5103,
         'this.m_pos.4': 1,
     }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
+    # Too-close %15==0 arm with m_curDest.y >= nAreaY: drives the exe
+    # y-clamp body 760e65 (counter stored 15, 2*32767-32767=32767 >= any
+    # nAreaY value lane; specificID 20 keeps the old-counter 14 <= 20 check
+    # out of the duration branch).
+    'draw-21': {'seed': 675, 'set': {
+        'arg0.m_pArea': '&this.m_pArea:CGameArea',
+        'this.m_curAction.m_specificID': 20,
+        'this.field_5614': 14,
+        'this.m_pos.0': 4294967139,
+        'arg0.m_pos.0': 4294967139,
+        'this.m_pos.4': 32767,
+        'arg0.m_pos.4': 32767,
+    }, 'fix': {}},
 }
 
 
