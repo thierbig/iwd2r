@@ -1265,8 +1265,10 @@ ACTIONS = [
          call=do(1, 'Dialogue(Player1)'), wait=30,
          expect={'m_curAction.m_actionID': '=0'}, after=clear(1)),
     dict(fn='MEHIDDEN', what='a hidden creature does nothing', on=1,
-         before=['IEex_WriteDword(%s + 0x740, 0x2000)' % cre(1)],
-         call=do(1, 'MoveToPoint([300.400])'), wait=20,
+         # The mark is set with the order: without a duel IEex takes it off again
+         # when it next goes through the creature's effects (IEex_DuelHide).
+         call='(function() IEex_WriteDword(%s + 0x740, 0x2000) return %s end)()' % (
+             cre(1), do(1, 'MoveToPoint([300.400])')), wait=20,
          expect={'m_pos.x': 0, 'm_pos.y': 0},
          after=['IEex_WriteDword(%s + 0x740, 0)' % cre(1)]),
     dict(fn='METELATO', what='a jump gives nobody an opening', on=1,
