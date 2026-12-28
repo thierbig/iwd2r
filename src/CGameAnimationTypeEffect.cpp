@@ -24,12 +24,6 @@ CGameAnimationTypeEffect::CGameAnimationTypeEffect(USHORT animationID, BYTE* col
     switch (animationID & 0xF00) {
     case 0x000:
         m_g1VidCell.SetResRef(CResRef("SPFLAMES"), FALSE, TRUE, TRUE);
-        // 0x6a2223: mov WORD PTR [edi+0x5e2],bx (bx=0) before SequenceSet(0)
-        // 0x6a222a -- the zero-store is load-bearing: the ctor tail calls
-        // ChangeDirection(facing), whose 0x000 arm reads m_currentBamSequence
-        // (SequenceSet(9*seq +- dir)); with no initializer the member carried
-        // fresh-heap garbage on SPFLAMES-family effects.
-        m_currentBamSequence = 0;
         m_g1VidCell.SequenceSet(0);
         m_g1VidCell.FrameSet(0);
         m_currentVidCellShadow = NULL;
