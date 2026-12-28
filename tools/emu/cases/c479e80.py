@@ -286,6 +286,13 @@ SETS = {
     # fix(CGameArea::PlaySong 0x479E80)).
     'flags-pre-store': {**_SETS_BASE, 'slot': 5, 'cur': 3, 'flags': 1,
                         'song': 7},
+    # RESTART CONJUNCTION pin: the arm check (0x479f51 cmp bl,0xff /
+    # 0x479f56 cmp [esp+0x1c],1) needs song 0xFF AND flags 1 TOGETHER.
+    # 'restart' has both; 'generic-neg1' has song-only; this set has
+    # flags-only (cur != 3 so the pre-store never touches flags) ->
+    # generic arm, StartSong4(7, 0x111, 0x222, 1) -- catches an
+    # ours-bug that restarts on flags == 1 alone.
+    'generic-flags1': {**_SETS_BASE, 'slot': 5, 'flags': 1, 'song': 7},
     # Generic 4-arg arm: bsom gate skipped (slot 6), hosting off ->
     # StartSong4(9, 0x111, 0x222, 0x2A), no new/AddMessage.
     'generic-4': {**_SETS_BASE, 'slot': 6, 'bsom': 0, 'flags': 0x2A,
