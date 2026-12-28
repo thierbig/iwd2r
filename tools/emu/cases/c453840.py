@@ -229,6 +229,12 @@ CASE = {
         'seentgt_ours': ('map', '?SeeTarget@CGameAIBase@@QAEHPAVCGameObject@@H@Z'),
         's4530f0_orig': 0x4530F0,
         's4530f0_ours': ('map', '?sub_4530F0@CGameAIBase@@QAEXABVCAIObjectType@@@Z'),
+        's45b6e0_orig': 0x45B6E0,
+        's45b6e0_ours': ('map', '?sub_45B6E0@CGameAIBase@@QAEXABVCAIObjectType@@@Z'),
+        # CAIObjectType::NOONE: the exe's literal 0x8C7708 (const, file
+        # image) vs ours' runtime-constructed class static -> per-side
+        # sentinel, so the address the function pushes compares by name.
+        'noone_ours': ('map', '?NOONE@CAIObjectType@@2V1@B'),
         'sndact_orig': 0x4C9670,
         'sndact_ours': ('map', '?IsActive@CGameSound@@QAEHXZ'),
         'spact_orig': 0x45B760,
@@ -918,6 +924,15 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CGameAIBase::sub_4530F0', 'kind': 'code',
                 'addr': addrs['s4530f0_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'default': {'ret': 0}})
+    # sub_45B6E0(this, const CAIObjectType&): the spell-target slot
+    # (field_3BA), own case c45b6e0.  Stubbed because a cause that resolves
+    # to nothing passes CAIObjectType::NOONE and ours' static is only
+    # constructed by our initialisers, which the emu never runs (its
+    # CString members read unmapped in ours' real operator=).
+    m.add_stub({'name': 'CGameAIBase::sub_45B6E0', 'kind': 'code',
+                'addr': addrs['s45b6e0_' + side], 'conv': 'thiscall',
+                'nargs': 1, 'pop': 4, 'default': {'ret': 0}})
+    m.sents['NOONE'] = 0x8C7708 if side == 'orig' else addrs['noone_ours']
     # IsActive dispatch callees, all thiscall nargs=0 pop=0 (Task 216:
     # the receiver is never counted).  inp['act'] picks exactly one of
     # the three per set -- the object type byte decides the branch.
@@ -1351,4 +1366,55 @@ SETS = {
     # Boundary: zero-seat roster and empty overflow -- the loop skips
     # and the scan exhausts without a single GetShare.
     'ip-noinstance-empty-false': dict(W, trig=0x4043, inst=-1, num=0),
+    # Task-260 read (every dispatch id ticked exe <-> ours): arms that
+    # had no set and that the planted stubs already reach.
+    # MYAREA prefix on the three Global compares: the single string is
+    # cut after "MYAREA" and looked up in the caller's area list
+    # (('area:AR1000', 'TIMER') = 50000; a missing name reads 0).
+    'myarea-eq-true': dict(W, trig=0x400F, text='MYAREATIMER',
+                           area='AR1000', spec=50000),
+    'myarea-eq-false': dict(W, trig=0x400F, text='MYAREATIMER',
+                            area='AR1000', spec=50001),
+    'myarea-gt-true': dict(W, trig=0x4034, text='MYAREATIMER',
+                           area='AR1000', spec=49999),
+    'myarea-gt-at-eq-false': dict(W, trig=0x4034, text='MYAREATIMER',
+                                  area='AR1000', spec=50000),
+    'myarea-lt-true': dict(W, trig=0x4035, text='MYAREATIMER',
+                           area='AR1000', spec=50001),
+    'myarea-lt-miss-zero-false': dict(W, trig=0x4035, text='MYAREAMISSING',
+                                      area='AR1000', spec=0),
+    'myarea-notexp-false': dict(W, trig=0x4041, text='TIMER',
+                                text2='MYAREA', area='AR1000'),
+    'myarea-started-true': dict(W, trig=0x40E3, text='TIMER',
+                                text2='MYAREA', area='AR1000'),
+    'locals-gt-at-eq-false': dict(W, trig=0x4034, text='LOCALSDOOR', spec=6),
+    'locals-lt-true': dict(W, trig=0x4035, text='LOCALSDOOR', spec=7),
+    'locals-lt-notsprite-false': dict(W, trig=0x4035, text='LOCALSDOOR',
+                                      spec=7, sprite=0),
+    'locals-started-true': dict(W, trig=0x40E3, text='DOOR', text2='LOCALS'),
+    # Object arms 0x40E1/0x40F4/0x40F5: the cause resolves through the
+    # sub_40CCA0 stub (found=0 -> NULL -> NOONE / FALSE).
+    'last-marked-true': dict(W, trig=0x40E1),
+    'last-marked-nocause': dict(W, trig=0x40E1, found=0),
+    'spell-target-true': dict(W, trig=0x40F4),
+    'spell-target-nocause': dict(W, trig=0x40F4, found=0),
+    'path-critical-false': dict(W, trig=0x40F5),
+    'path-critical-nocause-false': dict(W, trig=0x40F5, found=0),
+    # 0x40F6 AnyPCSeesEnemy / 0x40F7 PCInStore: two seats, the roster
+    # loop re-reads the seat count every round.
+    'any-pc-sees-enemy-true': dict(W, trig=0x40F6, num=2,
+                                   pids=(0x2222, 0x3333), seen=1),
+    'any-pc-sees-enemy-none': dict(W, trig=0x40F6, num=2,
+                                   pids=(0x2222, 0x3333), seen=0),
+    'any-pc-sees-enemy-notarget': dict(W, trig=0x40F6, num=2,
+                                       pids=(0x2222, 0x3333),
+                                       found=0, seen=1),
+    'any-pc-sees-enemy-retry': dict(W, trig=0x40F6, num=2,
+                                    pids=(0x2222, 0x3333),
+                                    gsr=[4, 5, 0], seen=1),
+    'any-pc-sees-enemy-empty-false': dict(W, trig=0x40F6, num=0),
+    'pc-in-store-none-false': dict(W, trig=0x40F7, num=2,
+                                   pids=(0x2222, 0x3333)),
+    'pc-in-store-empty-false': dict(W, trig=0x40F7, num=0),
+    'always-false-4030': dict(W, trig=0x4030),
 }
