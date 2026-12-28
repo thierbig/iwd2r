@@ -51,10 +51,6 @@ void CUIControlButtonCharacterCustomizeMenu::OnLButtonClick(void)
 
 ## Notes
 
-6 sets, found by the search in that module; they reach 11 of the 13
-basic blocks of the original.
-No set reaches the assertion at 0x5EEDB3. The callees are stand-ins that record their
-receiver and arguments; what the function writes is compared byte by byte.
 
 ## Emulation
 
@@ -66,3 +62,11 @@ receiver and arguments; what the function writes is compared byte by byte.
 - `draw-5`: EQUAL
 
 Case module: tools/emu/cases/c5eeda0.py
+
+7 sets; the six search draws reach 11 of the 13 basic blocks of the
+original.
+'pchar-null' plants chitin.m_pEngineCharacter = 0 and drives the
+pCharacter-null assert at 0x5EEDB3 (both sides terminate in assert());
+the last miss is the dead `add esp,0x10` tail 0x5EEDC8 behind the
+noreturn UtilAssert 0x780C00. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
