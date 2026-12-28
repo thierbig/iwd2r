@@ -1,8 +1,11 @@
 """0x699E40 CScreenWorldMap::EngineDeactivated, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 12 of the 13
-basic blocks of the original.
-No set reaches 0x699ECC.
+4 sets; they reach all 13 basic blocks of the original.
+0x699ECC is the je target behind the inlined KillCapture null-check on
+m_pFocusedControl (CUIManager's first member, this+0x44): with a focused
+control the block only runs as mid-TB fallthrough (never counts).
+focus-null pins it NULL so the je is taken and the
+m_pFocusedControl->KillFocus() virtual call is skipped on both sides.
 """
 import world
 
@@ -27,6 +30,9 @@ SETS = {
         'chitin.cNetwork.m_bIsHost': 1,
         'chitin.m_pEngineWorld.m_bPaused': 0,
     }},
+    # 0x699ECC: je 0x699e3f target behind the inlined KillCapture check
+    # mov eax,[esi+0x44]; test eax,eax; je 699ecc on m_pFocusedControl.
+    'focus-null': {'seed': 0, 'set': {'this.m_cUIManager.m_pFocusedControl': 0}},
 }
 
 

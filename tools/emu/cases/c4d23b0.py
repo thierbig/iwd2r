@@ -1,8 +1,11 @@
 """0x4D23B0 CUIControlBase::CUIControlBase, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 10 of the 12
+5 sets, found by the search in that module; they reach 11 of the 12
 basic blocks of the original.
-No set reaches the assertion at 0x4D23EF.
+'control-null' passes controlInfo = NULL so the assertion at
+0x4D23EF (ChUI.cpp line 104) fires on both sides.  The last
+unreached block is the dead add esp,0x10 tail 0x4D2401 behind the
+noreturn UtilAssert 0x780C00, undrivable.
 """
 import world
 
@@ -13,6 +16,7 @@ SETS = {
     'draw-1': {'seed': 1},
     'draw-2': {'seed': 0},
     'draw-3': {'seed': 2},
+    'control-null': {'seed': 8, 'set': {'arg1': 0}},
 }
 
 
