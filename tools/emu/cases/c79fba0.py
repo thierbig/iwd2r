@@ -25,8 +25,11 @@ exe (VC6, iwd2.exe 0x79FBA0, 268 instrs):
   - GetTintColor 0x7ACD40 on pPointerVidCell+4 (receiver compared), SetTintColor
     0x7ACD60 on the local (receiver masked, tint arg compared)
   - GetCurrentFrameSize 0x7AD800 / GetCurrentCenterPoint 0x7AD520 on pPointerVidCell
-    (out-params never written -> zero stack -> size=point=(0,0) both sides, so the
-    clamps reduce to max(...-7, 9) = 9 deterministically)
+    (store_point stubs write the scripted (x, y) pair THROUGH each side's own
+    out-pointer; the stack lane is dropped from the compared writes, so the values
+    can only surface through the compared downstream reads — the two clamps, the
+    y gate, and the per-iteration x gate.  Default scripts are (0, 0), so plain
+    sets still see size=point=(0,0) and the clamps reduce to max(...-7, 9) = 9.)
   - loop: FrameSet 0x7ADFF0(nDigit) then Render 0x7AEAD0(nSurface, pt.x, pt.y,
     &rClip, 0, 0, m_dwCursorRenderFlags, -1) on the local, pt.x -= 5 per iteration;
     the exe checks the x bound at the loop head and carries nCurr in esi (body iff
@@ -36,7 +39,36 @@ exe (VC6, iwd2.exe 0x79FBA0, 268 instrs):
 No stub ret drives control flow here (the only ret-consuming branch is the guard
 Render bResult, whose zero side leads to the assert lane that differs in fatality);
 flow sensitivity is proven by the nNumber series 0/5/25/105/1000 flipping the
-compared Render call count (0/1/2/2/3 with the default x budget).
+compared Render call count.  With the default x budget that series is 0/1/2/2/2
+draws, not monotone in nNumber: pt.x starts at 9 + 137 = 146 and the x gate needs
+>= 137, so draws cost 5 each and stop after two (141 -> 136 < 137) — nn-25/105/1000
+all show the same 13/13 call records, differing only in FrameSet digits.
+
+Deeper arms driven by the steer sets (all verified in the verbose records):
+  - clamp-big: GetCurrentFrameSize=(30,20)/GetCurrentCenterPoint=(3,2) so both
+    clamp `jg`s (exe 0x79fe99, 0x79feba) are TAKEN — those targets are entered
+    only by fallthrough in every plain set — and the loop Render lands at
+    pt=(157, 75) = (max(20,9)+137, max(11,9)+64), matching exe and ours.
+  - ptcenter-neg-y: center (0,-100) -> pt.y = max(107,9)+64 = 157 < y+100 = 164,
+    the ONCE-only y gate (exe 0x79fecf jl 0x79ff6b) is FALSE both sides: zero
+    draws (9/9 calls), the loop never runs.
+  - ptcenter-neg-x: center (-100,0) -> pt.x = max(107,9)+137 = 230 < x+100 = 237,
+    y gate passes but the loop-head x gate (exe 0x79fee4 jl) exits on iteration
+    one: zero draws, the gate itself ran (icount 123 > neg-y's 118).
+  - ygate-signed: y=-1000 with center (0,-1100) -> pt.y = -991 vs y-ptCenter.y =
+    100; the gate compare is SIGNED (jl) — an unsigned jb would read -991 huge
+    and draw — zero draws pins the signedness on both sides.
+
+Arithmetically dead, not driven: the body guard `rem > 0 || quot > 0` (exe
+0x79ff4e jnz / 0x79ff52 test+jnz) can never be FALSE inside the loop — at the
+head nCurr > 0 means nCurr is 1..9 (rem > 0) or >= 10 (quot > 0).  Both sides
+compile it; neither can reach the skip arm.  Not a stub artifact.
+
+Not compared (structural): the exe's inlined SetResRef two-stage resref cache
+block (zero-call lane, see above); the assert lanes (exe UtilAssert 0x780C00
+dormant behind the stubbed bResult=1, ours' UTIL_ASSERT fatal — the bResult=0
+side is not steerable without diverging fatality); and the stack lane itself,
+which run_case drops from the compared writes on both sides equally.
 """
 
 import struct
@@ -91,6 +123,21 @@ SET_LIST = [
     ('xy-neg', {'x': -40, 'y': -7}),
     ('clip-alt', {'rect': (10, 20, 300, 200)}),
     ('tint-flip', {'gt': 0x5A5A5A5A}),
+    # clamp floors NOT applied: 30-3-7 = 20 > 9 and 20-2-7 = 11 > 9 flip both
+    # clamp `jg`s taken (exe 0x79fe99 -> 0x79fea0, 0x79feba -> 0x79fec1 --
+    # targets every plain set enters only by fallthrough), pt = (157, 75)
+    ('clamp-big', {'gcx': 3, 'gcy': 2, 'gfx': 30, 'gfy': 20}),
+    # y gate FALSE: pt.y = max(0+100-7, 9) + 64 = 157 < y - ptCenter.y = 164
+    # (exe 0x79fecf jl TAKEN, ours' `if (pt.y >= ...)` false) -> loop skipped
+    ('ptcenter-neg-y', {'gcy': -100}),
+    # loop-head x exit on the FIRST iteration: pt.x = max(0+100-7, 9) + 137
+    # = 230 < x - ptCenter.x = 237 (exe 0x79fee4 jl taken) -> zero draws, but
+    # the gate itself runs; y gate passes (73 >= 64)
+    ('ptcenter-neg-x', {'gcx': -100}),
+    # jl SIGNEDNESS pin at the y gate: pt.y = 9 - 1000 = -991 vs
+    # y - ptCenter.y = -1000 + 1100 = 100 -- signed less (skip); a `jb` would
+    # read 0xfffffc21 < 100 as false and draw
+    ('ygate-signed', {'y': -1000, 'gcy': -1100}),
 ]
 SETS = dict(SET_LIST)
 
@@ -198,12 +245,22 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CVidImage::SetTintColor', 'addr': a('settint'),
                 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
                 'arg_masks': [0, None], 'default': {'ret': 0}})
+    # store_point writes the scripted (x, y) pair THROUGH the out-pointer
+    # (stack_args[0], each side's own stack slot): the stack lane is dropped
+    # from the compared writes, so the only place the values can surface is
+    # the real downstream reads -- the two clamps and the two gates -- which
+    # is exactly the lane worth steering.  ret stays 0 so the call records
+    # are byte-identical to the old plain-ret stubs (EAX never read here).
     m.add_stub({'name': 'CVidCell::GetCurrentFrameSize', 'addr': a('getframesize'),
                 'conv': 'thiscall', 'nargs': 2, 'pop': 8,
-                'arg_masks': [None, 0, None], 'default': {'ret': 0}})
+                'action': 'store_point', 'k': 0,
+                'x': inp.get('gfx', 0), 'y': inp.get('gfy', 0),
+                'ret': 0, 'arg_masks': [None, 0, None]})
     m.add_stub({'name': 'CVidCell::GetCurrentCenterPoint', 'addr': a('getcenter'),
                 'conv': 'thiscall', 'nargs': 2, 'pop': 8,
-                'arg_masks': [None, 0, None], 'default': {'ret': 0}})
+                'action': 'store_point', 'k': 0,
+                'x': inp.get('gcx', 0), 'y': inp.get('gcy', 0),
+                'ret': 0, 'arg_masks': [None, 0, None]})
     m.add_stub({'name': 'CVidCell::FrameSet', 'addr': a('frameset'),
                 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
                 'arg_masks': [0, 0xFFFF], 'default': {'ret': 0}})
