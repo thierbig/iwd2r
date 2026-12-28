@@ -1,7 +1,17 @@
 """0x738E70 CGameSprite::AttackReevaluate, in a made-up world (tools/emu/world.py).
 
-21 sets, found by the search in that module; they reach 195 of the 208
-basic blocks of the original.
+22 sets, found by the search in that module; they reach 196 of the 208
+basic blocks of the original (draw-21 drives the m_attackFrame -2 -> -1
+reset at 0x739A29; the 12 still-missed blocks are benign: 5 failed-new
+arms (0x7391E7/739352/7394A2/739617/739A09), 1 dead add esp,0x10 behind
+noreturn UtilAssert 0x780C00 at 0x738F65 + 2 more behind the personalSpace
+asserts (0x73990C/73993E) + 1 behind the song-fetch assert (0x739862),
+2 provably-dead defensive re-checks of fields the 0x826 entry assert
+already proved non-NULL (0x73984C id 0x820, 0x739928 id 0x82D), and the
+battle-music match arm 0x7398D2 (bMusic=FALSE) - verified equal by read:
+the exe compares the animation resref against "MGEN"/"MKG1"/"MKG2"/"MKG3"
+(bytes at 0x8AA828/20/18/10, byte-checked == ours' strcmp literals);
+steering it needs a real animation type with one of those resrefs).
 """
 import world
 
@@ -44,6 +54,11 @@ SETS = {
     }},
     'draw-19': {'seed': 35},
     'draw-20': {'seed': 35, 'set': {'CGameSprite->GetPos#2.ret': 1}},
+    'draw-21': {'seed': 35, 'set': {
+        'GetAbility#0.ret.0x24': 3,
+        'this.m_attackFrame': 65534,
+        'this.m_curAction.m_actionID': 105,
+    }},
 }
 
 
