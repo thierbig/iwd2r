@@ -1,8 +1,18 @@
 """0x63A480 CScreenKeymaps::OnErrorButtonClick, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 29 of the 31
-basic blocks of the original.
-No set reaches the assertion at 0x63A536.
+7 sets; they reach 30 of the 31 basic blocks of the original. The
+assert-1784 set drives the inner-default UTIL_ASSERT(FALSE) at 0x63A536
+(m_dwErrorTextId 33480, nButton 2, __LINE__ 1784); the one remaining miss
+is the dead add esp,0x10 tail 0x63A54B behind that noreturn UtilAssert
+0x780c00.
+
+Search rounds that plant m_nConflictKey = 0 DIFF on the table's -1 rows
+(0, 9, 10, 25, 26, 43, 44 of dword_8B3FE0): the original reads the bytes
+in front of both arrays for them ([this+0x483] = m_pKeymap[-1] is
+m_nPage's third byte, [this+0x5f7] = m_pKeymapFlags[-1]) and clears
+those slots on a match, ours skips empty rows (see the iwd2r comment in
+CScreenKeymaps.cpp). In-game dead either way: the key byte it matches is
+always 0 while a real conflict has a nonzero key.
 """
 import world
 
@@ -404,6 +414,12 @@ SETS = {
         'this.m_pKeymap[57]': 68,
         'this.m_pKeymap[58]': 65,
         'this.m_pKeymap[59]': 65,
+    }},
+    # m_dwErrorTextId 33480 with nButton 2 hits the inner default:
+    # UTIL_ASSERT(FALSE) at 0x63A536 (__LINE__ 1784) on both sides.
+    'assert-1784': {'seed': 7, 'set': {
+        'this.m_dwErrorTextId': 33480,
+        'arg0': 2,
     }},
 }
 
