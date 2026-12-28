@@ -7757,7 +7757,7 @@ void CUIControlPortraitInventory::OnLButtonClick(CPoint pt)
         pInventory->EndSwap();
         field_666 = 1;
     } else {
-        CUIControlPortraitGeneral::OnLButtonClick(pt);
+        CUIControlPortraitGeneral::OnLButtonClick(CPoint(m_nID));
         field_666 = 0;
     }
 }
