@@ -446,6 +446,7 @@ TEST_CASE("Effects over the finer pixels are those of the first versions", "[ble
         const int drawings = dice.Between(1, 12);
         std::vector<std::vector<uint32_t>> frames { frame };
         for (int d = 0; d < drawings; d++) {
+            frames.push_back(frame);
             // Something else is drawn that brings back older colours.
             if (dice.Often(40)) {
                 const std::vector<uint32_t>& old = frames[dice(static_cast<uint32_t>(frames.size()))];
@@ -453,7 +454,6 @@ TEST_CASE("Effects over the finer pixels are those of the first versions", "[ble
                 for (size_t i = 0; i < frame.size(); i++)
                     frame[i] = dice.Often(part) ? old[i] : frame[i];
             }
-            frames.push_back(frame);
             RECT rect {};
             rect.left = dice.Between(0, w - 1);
             rect.top = dice.Between(0, h - 1);
@@ -498,4 +498,27 @@ TEST_CASE("Effects over the finer pixels are those of the first versions", "[ble
         }
     }
     CHECK(compared > 10000000);
+}
+
+TEST_CASE("The dark of a glow over a pixel whose finer ones are of another colour", "[blend][sprites]")
+{
+    // A drawing leaves red with its finer pixels, something else makes the
+    // pixel blue, the black of a glow comes over it, and red comes back.
+    const std::vector<uint32_t> grey { 0x00404040 };
+    const std::vector<uint32_t> red { 0x00C00000 };
+    const std::vector<uint32_t> blue { 0x000000C0 };
+    glow::Picture p;
+    p.width = p.height = 2;
+    p.blend = pack::Blend::Glow;
+    p.pixels = std::make_shared<const std::vector<uint32_t>>(4, 0xFF000000u);
+    Layer layer(2);
+    FirstLayer first(2, 1, 1);
+    layer.BeginFrame();
+    layer.AddChange(1, 1, { 0, 0, 1, 1 }, grey, red);
+    first.AddChange({ 0, 0, 1, 1 }, grey, red);
+    layer.AddGlow(1, 1, { 0, 0, 1, 1 }, blue, blue, { 1 }, { p });
+    first.AddGlow({ 0, 0, 1, 1 }, blue, blue, { 1 }, { p });
+    std::vector<uint32_t> out(4);
+    layer.Picture(red.data(), 1, 1, 1, { 0, 0, 1, 1 }, 2, out.data(), 2);
+    CHECK(out == first.Picture(red));
 }
