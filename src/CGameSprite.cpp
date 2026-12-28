@@ -2991,7 +2991,7 @@ BOOLEAN CGameSprite::CompressTime(DWORD deltaTime)
             nWant = SEQ_READY;
         }
         // __FILE__: .\Include\ObjAnimation.h
-        // __LINE__: 2365
+        // __LINE__: 2103
         UTIL_ASSERT(m_animation.m_animation != NULL);
         if (m_nSequence != nWant || m_animation.IsEndOfSequence()) {
             SetSequence(nWant);
@@ -3034,7 +3034,7 @@ BOOLEAN CGameSprite::CompressTime(DWORD deltaTime)
             switch (m_listType) {
             case CGAMEOBJECT_LIST_FRONT:
                 // __FILE__: .\Include\ObjAnimation.h
-                // __LINE__: 951
+                // __LINE__: 2093
                 UTIL_ASSERT(m_animation.m_animation != NULL);
                 m_pArea->m_search.AddObject(
                     CPoint(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX,
@@ -3050,7 +3050,7 @@ BOOLEAN CGameSprite::CompressTime(DWORD deltaTime)
             case CGAMEOBJECT_LIST_BACK:
                 if ((m_derivedStats.m_generalState & STATE_SLEEPING) != 0) {
                     // __FILE__: .\Include\ObjAnimation.h
-                    // __LINE__: 951
+                    // __LINE__: 2093
                     UTIL_ASSERT(m_animation.m_animation != NULL);
                     m_pArea->m_search.AddObject(
                         CPoint(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX,
@@ -3081,7 +3081,7 @@ BOOLEAN CGameSprite::CompressTime(DWORD deltaTime)
                 // NOTE: Uninline.
                 m_pArea->RemoveFromMarkers(m_id);
                 // __FILE__: .\Include\ObjAnimation.h
-                // __LINE__: 951
+                // __LINE__: 2093
                 UTIL_ASSERT(m_animation.m_animation != NULL);
                 m_pArea->m_search.RemoveObject(
                     CPoint(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX,
@@ -3098,7 +3098,7 @@ BOOLEAN CGameSprite::CompressTime(DWORD deltaTime)
                     // NOTE: Uninline.
                     m_pArea->RemoveFromMarkers(m_id);
                     // __FILE__: .\Include\ObjAnimation.h
-                    // __LINE__: 951
+                    // __LINE__: 2093
                     UTIL_ASSERT(m_animation.m_animation != NULL);
                     m_pArea->m_search.RemoveObject(
                         CPoint(m_pos.x / CPathSearch::GRID_SQUARE_SIZEX,
@@ -3239,7 +3239,7 @@ BOOLEAN CGameSprite::CompressTime(DWORD deltaTime)
         delete[] offsets;
 
         // __FILE__: .\Include\ObjAnimation.h
-        // __LINE__: 951
+        // __LINE__: 2093
         UTIL_ASSERT(m_animation.m_animation != NULL);
         BYTE nPersonalSpace = m_animation.GetPersonalSpace();
         CPoint nearest = m_pArea->m_search.GetNearestOpenSquare(
