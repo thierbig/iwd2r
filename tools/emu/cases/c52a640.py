@@ -58,6 +58,25 @@ Waivers:
   - GetShare/ReleaseShare flag args masked 0xFF (BYTE read from each
     side's own image; planted 1 at THREAD_ASYNCH both sides).  &pObj is
     a stack local ('STACK*' both sides) on both sides.
+
+Second read (Task 259, whole listing 0x52A640-0x52ACB8 against the
+source, stack slots named): same in every arm -- both switch byte maps
+(0x52ACD0 types -> 0/0/1/2/0/3/0/4, 0x52AD44 directions -> 00 00 11 11
+.. 77 77) and jump tables, door WORDs zero-extended, m_nDirection sign
+extended then `ja 0xF`, `sar ecx,1` on bottom, 16-bit `imul` squares,
+(a*b)/(a+b) by idiv, CRT sqrt + ftol, `shl ...,1` on right, the four
+apply blocks, ReleaseShare tail.  New sets decide what the 30 left
+open: odd and negative-odd bottom (sar), 16-bit wrap of the squares
+(positive product), right*2 carry out of bit 31, and the two noreturn
+asserts (direction default, NULL animation type).  NOT decidable here:
+a negative product (both squares wrapped, e.g. 200x200) -- the exe's
+CRT sqrt takes its domain path (0x7E80AE -> 0x7EED17 -> raise -> the
+CRT signal machinery -> __getptd -> TlsGetValue through IAT 0x847284),
+and the emulator supplies no TLS imports, so the side errors; in the
+game every m_rEllipse is a compile-time literal (right/bottom <= 64),
+so the squares never wrap in play.
+  - UtilAssert is a noreturn stub with all four args masked (line,
+    file, expression differ by build); both sides must stop there.
 """
 
 import struct
@@ -89,6 +108,7 @@ CASE = {
         'suc_ours': ('map', '?SUCCESS@CGameObjectArray@@2EB'),
         'ta_orig': 0x851873,
         'ta_ours': ('map', '?THREAD_ASYNCH@CGameObjectArray@@2EB'),
+        'ua_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z'),
     },
     'returns': 'void',
 }
@@ -101,6 +121,7 @@ EXE_DOOR_X = 0x650
 EXE_DOOR_Y = 0x652
 EXE_TRIGGER_POS = 0x616
 TYPE_SPRITE = 0x31
+EXE_UA = 0x780C00             # CUtil::UtilAssert
 
 OBJ_SZ = 0x5400             # exe sprite extent 0x5380+2; covers 0x89E too
 
@@ -165,7 +186,7 @@ def build(side, inp, pe, addrs, ctx):
 
     # arguments
     typ = inp.get('type', 0x31)
-    launch = 1 if inp.get('launch', False) else 0
+    launch = int(inp.get('launch', 0))   # BOOLEAN byte: any value
     uc.mem_write(nidb, struct.pack('<i', inp.get('id', 0x1234)))
     uc.mem_write(ptb, struct.pack('<ii', inp.get('ptx', 10),
                                   inp.get('pty', 20)))
@@ -200,14 +221,15 @@ def build(side, inp, pe, addrs, ctx):
     uc.mem_write(rect, struct.pack('<iiii', rl, rt, rr, rb))
     if typ == TYPE_SPRITE and launch:
         d = inp.get('dir', 0)
-        assert 0 <= d <= 15, 'exe/ours default-arm assert excluded'
-        uc.mem_write(obj + off_dir, struct.pack('<h', d))
+        # any SHORT: outside 0..15 both sides take the default assert
+        uc.mem_write(obj + off_dir, struct.pack('<h', (d + 0x8000) % 0x10000 - 0x8000))
         # exe: m_animation pointer at +0x50F0 -> anim object;
         # ours: embedded CGameAnimation's m_animation ptr at off_anim+4.
+        animp = 0 if inp.get('animnull', False) else anim
         if side == 'orig':
-            uc.mem_write(obj + off_anim, struct.pack('<I', anim))
+            uc.mem_write(obj + off_anim, struct.pack('<I', animp))
         else:
-            uc.mem_write(obj + off_anim + 4, struct.pack('<I', anim))
+            uc.mem_write(obj + off_anim + 4, struct.pack('<I', animp))
         uc.mem_write(anim, struct.pack('<I', animvt))
         uc.mem_write(animvt + 0x54, struct.pack('<I', STUB_PAGE + VT_ELL))
 
@@ -237,6 +259,13 @@ def build(side, inp, pe, addrs, ctx):
                 'kind': 'code', 'addr': STUB_PAGE + VT_ELL,
                 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                 'default': {'ret': rect}, 'inline_ok': True})
+    # default-direction / NULL animation-type asserts: noreturn, args
+    # (line, file, expression) differ by build and are masked.
+    m.add_stub({'name': 'CUtil::UtilAssert', 'kind': 'code',
+                'addr': EXE_UA if side != 'ours' else addrs['ua_ours'],
+                'conv': 'cdecl', 'nargs': 4, 'pop': 0,
+                'arg_masks': [0, 0, 0, 0], 'default': {'ret': 0},
+                'noreturn': True})
     return m
 
 
@@ -262,4 +291,39 @@ SETS = {
     # diagonal with values that round/truncate differently than 40/64
     'dir-03-diag-odd': dict(type=0x31, launch=1, dir=3, pos=(-7, 9),
                             rect=(0, 0, 30, 50)),
+    # second read: sar on an odd and a negative-odd bottom
+    'dir-00-bottom-odd': dict(type=0x31, launch=1, dir=0, pos=(100, 200),
+                              rect=(0, 0, 40, 7)),
+    'dir-01-bottom-neg-odd': dict(type=0x31, launch=1, dir=1,
+                                  pos=(100, 200), rect=(0, 0, 40, -7)),
+    'dir-08-bottom-neg': dict(type=0x31, launch=1, dir=8, pos=(100, 200),
+                              rect=(0, 0, 40, -7)),
+    # second read: right*right wraps in 16 bits (200*200 = -25536 as SHORT)
+    'dir-02-wrap-positive': dict(type=0x31, launch=1, dir=2, pos=(100, 200),
+                                 rect=(0, 0, 200, 100)),
+    'dir-10-wrap-positive': dict(type=0x31, launch=1, dir=10, pos=(100, 200),
+                                 rect=(0, 0, 200, 100)),
+    # second read: right*2 carries out of bit 31 (shl ecx,1)
+    'dir-04-right-shl-carry': dict(type=0x31, launch=1, dir=4,
+                                   pos=(100, 200), rect=(0, 0, 0x40000000, 64)),
+    'dir-12-right-shl-carry': dict(type=0x31, launch=1, dir=12,
+                                   pos=(100, 200), rect=(0, 0, 0x40000000, 64)),
+    # second read: the two noreturn asserts
+    'dir-neg-assert': dict(type=0x31, launch=1, dir=-1, pos=(100, 200)),
+    'dir-16-assert': dict(type=0x31, launch=1, dir=16, pos=(100, 200)),
+    'dir-00-anim-null-assert': dict(type=0x31, launch=1, dir=0,
+                                    pos=(100, 200), animnull=True),
+    # second read: the apply blocks carry out of LONG range
+    'dir-02-pos-overflow': dict(type=0x31, launch=1, dir=2,
+                                pos=(0x7FFFFFF0, 0x7FFFFFF0)),
+    'dir-04-pos-overflow': dict(type=0x31, launch=1, dir=4,
+                                pos=(0x7FFFFFF0, 0x7FFFFFF0)),
+    'dir-08-pos-overflow': dict(type=0x31, launch=1, dir=8,
+                                pos=(100, -0x7FFFFFF9)),
+    # second read: bLaunchOffset is tested as a byte (any non-zero is true)
+    'launch-byte-0x80': dict(type=0x31, launch=0x80, dir=13, pos=(100, 200)),
+    'launch-byte-0x100-truncated': dict(type=0x31, launch=0x100, dir=13,
+                                        pos=(100, 200)),
+    'dir-03-anim-null-assert': dict(type=0x31, launch=1, dir=3,
+                                    pos=(100, 200), animnull=True),
 }
