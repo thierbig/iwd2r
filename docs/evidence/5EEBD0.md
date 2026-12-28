@@ -72,10 +72,6 @@ void CUIControlButtonCharacterCustomizeMenu::CUIControlButtonCharacterCustomizeM
 
 ## Notes
 
-7 sets, found by the search in that module; they reach 13 of the 15
-basic blocks of the original.
-No set reaches the assertion at 0x5EEC25. The callees are stand-ins that record their
-receiver and arguments; what the function writes is compared byte by byte.
 
 ## Emulation
 
@@ -88,3 +84,8 @@ receiver and arguments; what the function writes is compared byte by byte.
 - `draw-6`: EQUAL
 
 Case module: tools/emu/cases/c5eebd0.py
+
+8 sets; they reach 14 of the 15 basic blocks of the original.
+The last miss is the dead `add esp,0x10` tail 0x5EEC3B behind the
+noreturn UtilAssert 0x780C00. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
