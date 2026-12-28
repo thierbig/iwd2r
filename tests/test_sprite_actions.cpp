@@ -5168,6 +5168,7 @@ TEST_CASE("game: the portraits after a leaving party member move up", "[ai][data
         SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
     }
     CGameSprite* pFirst = NewGameInStartArea(bytes);
+    pFirst->m_bGlobal = TRUE;
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     LONG ids[4] = { pFirst->GetId() };
     for (INT n = 1; n < 4; n++) {
@@ -5182,6 +5183,7 @@ TEST_CASE("game: the portraits after a leaving party member move up", "[ai][data
             CPoint(-1, -1),
             0);
         pMember->m_pArea = pFirst->m_pArea;
+        pMember->m_bGlobal = TRUE;
         ids[n] = pMember->GetId();
         REQUIRE(pGame->AddCharacterToParty(ids[n], -1) == TRUE);
     }
@@ -5197,6 +5199,18 @@ TEST_CASE("game: the portraits after a leaving party member move up", "[ai][data
     CHECK(pGame->m_characterPortraits[1] == ids[2]);
     CHECK(pGame->m_characterPortraits[2] == ids[3]);
     CHECK(pGame->m_characterPortraits[3] == -1);
+
+    // The character array keeps the leaver's empty slot, the saved table does
+    // not: the record that names the area on view is counted in the table.
+    pGame->m_visibleArea = pFirst->m_pArea->m_id;
+    BYTE* pSaved = NULL;
+    DWORD nSaved = 0;
+    pGame->Marshal(&pSaved, &nSaved, FALSE);
+    REQUIRE(pSaved != NULL);
+    const CSavedGameHeader* pHeader = reinterpret_cast<const CSavedGameHeader*>(pSaved + 8);
+    CHECK(pHeader->m_partyCreatureTableCount == 3);
+    CHECK(pHeader->m_nPCAreaViewed == 2);
+    delete[] pSaved;
 
     // The leader.
     REQUIRE(pGame->RemoveCharacterFromParty(ids[0], bOverflow) == TRUE);

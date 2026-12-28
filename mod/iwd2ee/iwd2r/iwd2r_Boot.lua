@@ -139,6 +139,17 @@ function iwd2r_RollDie(sides)
 	return math.random(sides)
 end
 
+-- A console line that is no cheat (IEex_Core_Patch.lua:494). What goes wrong
+-- is shown in the message window, as in IEex.
+function iwd2r_ConsoleLine(address)
+	local chunk, message = loadstring(IEex_ReadString(address))
+	if chunk then
+		xpcall(chunk, IEex_Extern_ConsoleErrorFunc)
+	else
+		IEex_Extern_ConsoleErrorFunc(message)
+	end
+end
+
 function iwd2r_NewAnimation(animation)
 	return ex_replacement_animations[animation] or animation
 end

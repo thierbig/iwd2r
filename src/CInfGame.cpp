@@ -2230,7 +2230,12 @@ void CInfGame::Marshal(BYTE** pGame, DWORD* nGame, BOOLEAN bProgressBarInPlace)
                 *nGame += partyCreatures[cnt3].m_creatureSize;
 
                 if (pSprite->GetArea() == m_gameAreas[m_visibleArea]) {
-                    nVisibleAreaCharacter = nCharacterSlot;
+                    // DEVIATION: the exe stores the character's slot (0x5A3230). A
+                    // character who left the party leaves an empty slot, the saved
+                    // table has none: the slot then names no record, and the
+                    // loaded game shows the master area, unexplored, in place of
+                    // the area the party stands in.
+                    nVisibleAreaCharacter = cnt3;
                 }
 
                 m_cObjectArray.ReleaseShare(m_characters[nCharacterSlot],
@@ -2947,6 +2952,12 @@ void CInfGame::Unmarshal(BYTE* pGame, LONG nGame, BOOLEAN bProgressBarInPlace)
     DWORD nCreatureOffset21 = 0;
     DWORD nCreatureOffset22 = 0;
     DWORD nCharacter = 0;
+    // DEVIATION: a save written by the exe after a character left the party may
+    // name a record that is not there (see Marshal); the last one stands in.
+    DWORD nViewedCharacter = pHeader->m_nPCAreaViewed;
+    if (nViewedCharacter >= pHeader->m_partyCreatureTableCount && pHeader->m_partyCreatureTableCount > 0) {
+        nViewedCharacter = pHeader->m_partyCreatureTableCount - 1;
+    }
     while (nCharacter < pHeader->m_partyCreatureTableCount) {
         if (nVersion == 20) {
             sub_5A79E0(pGame + pHeader->m_partyCreatureTableOffset + nCreatureOffset20, pCreature20);
@@ -3062,7 +3073,7 @@ void CInfGame::Unmarshal(BYTE* pGame, LONG nGame, BOOLEAN bProgressBarInPlace)
         nCreatureOffset21 += 0x220;
         nCreatureOffset22 += sizeof(CSavedGamePartyCreature);
 
-        if (nCharacter++ == pHeader->m_nPCAreaViewed && pSprite->GetArea() != NULL) {
+        if (nCharacter++ == nViewedCharacter && pSprite->GetArea() != NULL) {
             m_visibleArea = pSprite->GetArea()->m_id;
         }
 

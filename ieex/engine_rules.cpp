@@ -847,6 +847,25 @@ void OnFeatsTaken(CGameSprite* pSprite, CCreatureFileHeader* pOldBaseStats, CDer
     });
 }
 
+bool RunConsoleLine(const CString& sLine)
+{
+    Runtime* rt = EngineRuntime();
+    if (rt == nullptr || !RulesOn()) {
+        return false;
+    }
+    Addr line = 0;
+    Call(kAsync, "iwd2r_ConsoleLine", [&](Runtime& r, std::vector<Addr>& a) {
+        const std::size_t size = static_cast<std::size_t>(sLine.GetLength()) + 1;
+        line = r.vas().alloc(size, RegionKind::Heap, "the console's line");
+        r.vas().write_bytes(line, static_cast<LPCSTR>(sLine), size);
+        a.push_back(line);
+    });
+    if (line != 0) {
+        rt->vas().free(line);
+    }
+    return true;
+}
+
 // -- items
 
 bool CheckItemUsable(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL* pUsable)

@@ -781,6 +781,40 @@ TEST_CASE("combat: Hit draws the d20 and the confirmation d20 of a threat", "[co
     CHECK(hits > 0);
     CHECK(hits < 200);
 
+    // The attack roll line of a character whose attack bonus is below zero.
+    {
+        CGameOptions* pOptions = g_pBaldurChitin->GetObjectGame()->GetOptions();
+        const DWORD nEffectTextLevel = pOptions->m_nEffectTextLevel;
+        const SHORT nThac0 = pCharacter->GetDerivedStats()->m_nTHAC0;
+        pOptions->m_nEffectTextLevel |= 0x1;
+        const auto rollLine = [&](SHORT nBonusNow) {
+            pCharacter->GetDerivedStats()->m_nTHAC0 = nBonusNow;
+            ClearMessages();
+            BOOL bCritical = FALSE;
+            srand(Seed(3));
+            pCharacter->Hit(pGoblin, pWeapon, 0, &bCritical, FALSE, 1);
+            std::string text;
+            CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
+            POSITION pos = handler.m_messageList.GetHeadPosition();
+            while (pos != NULL) {
+                auto* pMessage = dynamic_cast<CMessageDisplayText*>(handler.m_messageList.GetNext(pos));
+                if (pMessage != NULL) {
+                    text += static_cast<LPCSTR>(pMessage->m_text);
+                }
+            }
+            return text;
+        };
+        const std::string sPlus = rollLine(40);
+        const std::string sMinus = rollLine(-40);
+        INFO(sPlus << " / " << sMinus);
+        CHECK(sPlus.find(" + ") != std::string::npos);
+        CHECK(sMinus.find(" - ") != std::string::npos);
+        CHECK(sMinus.find("655") == std::string::npos);
+        pCharacter->GetDerivedStats()->m_nTHAC0 = nThac0;
+        pOptions->m_nEffectTextLevel = nEffectTextLevel;
+        ClearMessages();
+    }
+
     // A blinking target avoids the attack on rand() % 100 < 50, and the
     // feedback (63, strref 18353) is the target's (0x73B947 `mov ecx,ebx`).
     CGameOptions* pOptions = g_pBaldurChitin->GetObjectGame()->GetOptions();
