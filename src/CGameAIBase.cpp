@@ -2561,7 +2561,7 @@ void CGameAIBase::ProcessPendingTriggers()
     ApplyTriggers();
 
     if (m_overrideScript != NULL) {
-        pResponse = m_overrideScript->Find(m_pendingTriggers, this);
+        pResponse = m_overrideScript->FindKeeping(m_pendingTriggers, this);
     }
 
     if ((!g_pBaldurChitin->GetObjectGame()->m_bPartyAI
@@ -2616,7 +2616,7 @@ void CGameAIBase::ProcessPendingTriggers()
 
     if (bContinue && bNotCharmed) {
         // DEVIATION: the original takes the five pointers before it reads the
-        // first; one that a script's instant action replaced (CAIScript::Find)
+        // first; one that a script's instant action replaced (CAIScript::FindKeeping)
         // is freed by its turn.
         CAIScript* CGameAIBase::*const scripts[5] = {
             &CGameAIBase::m_special1Script,
@@ -2636,7 +2636,7 @@ void CGameAIBase::ProcessPendingTriggers()
 
             CAIScript* pScript = this->*scripts[index];
             if (pScript != NULL && pScript->m_caList.GetCount() != 0) {
-                pResponse = pScript->Find(m_pendingTriggers, this);
+                pResponse = pScript->FindKeeping(m_pendingTriggers, this);
                 if (pResponse != NULL) {
                     response.Add(*pResponse);
                     bEndsInContinue = pResponse->InListEnd(CAIAction::CONTINUE);
@@ -2659,7 +2659,7 @@ void CGameAIBase::ProcessPendingTriggers()
 
         nScriptLevel = 6;
         if (m_movementScript != NULL && m_movementScript->m_caList.GetCount() != 0) {
-            pResponse = m_movementScript->Find(m_pendingTriggers, this);
+            pResponse = m_movementScript->FindKeeping(m_pendingTriggers, this);
             if (pResponse != NULL) {
                 response.Add(*pResponse);
                 pResponse->InListEnd(CAIAction::CONTINUE);

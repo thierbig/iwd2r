@@ -1,5 +1,7 @@
 #include "CAIScript.h"
 
+#include <atomic>
+
 #include "CAIAction.h"
 #include "CAIConditionResponse.h"
 #include "CAITrigger.h"
@@ -96,14 +98,32 @@ struct Reading {
 
 thread_local Reading* Reading::s_pInnermost = NULL;
 
+// How many scripts are being read, on any thread: none, and Discard need not
+// look at the thread's own list.
+std::atomic<int> g_nReading { 0 };
+
+}
+
+CAIResponse* CAIScript::FindKeeping(CTypedPtrList<CPtrList, CAITrigger*>& triggerList, CGameAIBase* caller)
+{
+    g_nReading++;
+    CAIResponse* pResponse;
+    {
+        Reading reading(this);
+        pResponse = Find(triggerList, caller);
+    }
+    g_nReading--;
+    return pResponse;
 }
 
 void CAIScript::Discard(CAIScript* pScript)
 {
-    for (Reading* pReading = Reading::s_pInnermost; pReading != NULL; pReading = pReading->m_pOuter) {
-        if (pReading->m_pScript == pScript) {
-            pReading->m_bDiscarded = true;
-            return;
+    if (g_nReading.load(std::memory_order_relaxed) != 0) {
+        for (Reading* pReading = Reading::s_pInnermost; pReading != NULL; pReading = pReading->m_pOuter) {
+            if (pReading->m_pScript == pScript) {
+                pReading->m_bDiscarded = true;
+                return;
+            }
         }
     }
 
@@ -113,7 +133,6 @@ void CAIScript::Discard(CAIScript* pScript)
 // 0x40EBA0
 CAIResponse* CAIScript::Find(CTypedPtrList<CPtrList, CAITrigger*>& triggerList, CGameAIBase* caller)
 {
-    Reading reading(this);
     SHORT responseSetNum = 0;
     CAIResponse* response = new CAIResponse();
 

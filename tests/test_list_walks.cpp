@@ -109,7 +109,7 @@ TEST_CASE("walks: a script whose instant action takes the script away is read to
     pSprite->SetScript(nLevel, pScript);
     pSprite->m_timedEffectList.AddTail(MakeSetScript(nLevel));
 
-    CAIResponse* pResponse = pScript->Find(triggers, pSprite);
+    CAIResponse* pResponse = pScript->FindKeeping(triggers, pSprite);
     CHECK(pSprite->m_combatScript != pScript);
     CHECK(pSprite->m_combatScript->m_caList.IsEmpty());
     REQUIRE(pResponse != NULL);
