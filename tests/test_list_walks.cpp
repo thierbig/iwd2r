@@ -223,3 +223,47 @@ TEST_CASE("walks: a map note's flag is not taken from the panel while it is draw
     game.join();
     CHECK(panel.GetControl(4711) == NULL);
 }
+
+TEST_CASE("walks: the store's lines are not made anew while they are drawn", "[walks][data]")
+{
+    REQUIRE_ENGINE();
+    CScreenStore* pScreen = g_pBaldurChitin->m_pEngineStore;
+    CStore* pOldStore = pScreen->m_pStore;
+    CStore* pOldBag = pScreen->m_pBag;
+    pScreen->m_pStore = new CStore();
+    pScreen->m_pBag = new CStore();
+
+    void (*const steps[])(CScreenStore*) = {
+        [](CScreenStore* p) { p->UpdateGroupItems(); },
+        [](CScreenStore* p) { p->UpdateStoreItems(); },
+        [](CScreenStore* p) { p->DestroyGroupItems(FALSE); },
+        [](CScreenStore* p) { p->DestroyStoreItems(FALSE); },
+    };
+    for (auto step : steps) {
+        pScreen->m_lGroupItems.AddTail(new CScreenStoreItem());
+        pScreen->m_lStoreItems.AddTail(new CScreenStoreItem());
+        const INT nLines = pScreen->m_lGroupItems.GetCount() + pScreen->m_lStoreItems.GetCount();
+
+        // The main thread draws under the manager's lock, a click on a
+        // portrait or a bag comes on the game thread.
+        std::atomic<bool> bDone { false };
+        CSingleLock lock(&(pScreen->GetManager()->field_36), TRUE);
+        std::thread game([&] {
+            step(pScreen);
+            bDone = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK_FALSE(bDone);
+        CHECK(pScreen->m_lGroupItems.GetCount() + pScreen->m_lStoreItems.GetCount() == nLines);
+        lock.Unlock();
+        game.join();
+        CHECK(pScreen->m_lGroupItems.GetCount() + pScreen->m_lStoreItems.GetCount() < nLines);
+    }
+
+    pScreen->DestroyGroupItems(FALSE);
+    pScreen->DestroyStoreItems(FALSE);
+    delete pScreen->m_pBag;
+    delete pScreen->m_pStore;
+    pScreen->m_pStore = pOldStore;
+    pScreen->m_pBag = pOldBag;
+}
