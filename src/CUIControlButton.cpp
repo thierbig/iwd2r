@@ -346,7 +346,7 @@ BOOL CUIControlButton::Render(BOOL bForce)
             if ((m_nTextFlags & 0x4) != 0) {
                 pt.y += field_65C;
             } else if ((m_nTextFlags & 0x8) != 0) {
-                pt.y += field_65C - nFontHeight + cText.GetCount();
+                pt.y += field_65C - m_nTextLines * nFontHeight;
             } else {
                 pt.y += field_65C - nFontHeight * cText.GetCount() / 2;
             }
