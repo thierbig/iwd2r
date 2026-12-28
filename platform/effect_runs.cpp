@@ -1,7 +1,9 @@
 #include "platform/effect_runs.h"
 
 #include <array>
+#include <atomic>
 #include <cstdio>
+#include <map>
 #include <mutex>
 #include <set>
 #include <utility>
@@ -16,6 +18,11 @@ namespace {
     thread_local std::array<unsigned, kRemembered> t_asked;
     thread_local size_t t_count = 0;
 
+    std::atomic<bool> g_anyStopped { false };
+    std::mutex g_mutex;
+    // The game time each creature was last stopped at.
+    std::map<long, unsigned long> g_stopped;
+    std::set<std::pair<long, std::string>> g_reported;
 }
 
 void Asked(unsigned opcode)
@@ -38,12 +45,22 @@ std::string StoppedLine(long id, const std::string& name)
     return line;
 }
 
-bool ReportStopped(long id, const std::string& name)
+int Limit(long id, unsigned long gameTime)
 {
-    static std::mutex mutex;
-    static std::set<std::pair<long, std::string>> reported;
-    std::lock_guard<std::mutex> lock(mutex);
-    if (!reported.insert({ id, name }).second) {
+    if (!g_anyStopped) {
+        return kMaxRuns;
+    }
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const auto it = g_stopped.find(id);
+    return it != g_stopped.end() && it->second == gameTime ? kMaxRunsAgain : kMaxRuns;
+}
+
+bool Stopped(long id, unsigned long gameTime, const std::string& name)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_stopped[id] = gameTime;
+    g_anyStopped = true;
+    if (!g_reported.insert({ id, name }).second) {
         return false;
     }
     std::fprintf(stderr, "%s\n", StoppedLine(id, name).c_str());

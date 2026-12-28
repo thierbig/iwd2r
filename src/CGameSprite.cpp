@@ -17250,6 +17250,8 @@ BOOL CGameSprite::ProcessEffectList()
     }
 
     INT nRuns = 0;
+    const ULONG nTime = g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime;
+    const INT nMaxRuns = platform::effect_runs::Limit(m_id, nTime);
     while (1) {
         m_bAllowEffectListCall = FALSE;
 
@@ -17799,8 +17801,8 @@ BOOL CGameSprite::ProcessEffectList()
         // effect that adds one asks (AddEffect 0x733050): two IWD2EE rings that
         // take turns removing each other's effects never end, and the game hangs.
         // The rest waits for the next tick's run.
-        if (++nRuns >= platform::effect_runs::kMaxRuns && field_72A2 > 0) {
-            platform::effect_runs::ReportStopped(m_id, static_cast<LPCSTR>(GetName()));
+        if (++nRuns >= nMaxRuns && field_72A2 > 0) {
+            platform::effect_runs::Stopped(m_id, nTime, static_cast<LPCSTR>(GetName()));
             field_72A2 = 0;
             field_562C = 1;
         }

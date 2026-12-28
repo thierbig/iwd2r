@@ -23,8 +23,14 @@ TEST_CASE("a stopped effect list is reported once per creature, with the opcodes
     CHECK(first == "iwd2r: the effects of Tomain (5) keep adding each other, stopped after 50 runs; opcodes 142 288");
     CHECK(second == "iwd2r: the effects of a creature (6) keep adding each other, stopped after 50 runs; opcodes");
 
-    CHECK(ReportStopped(5, "Tomain"));
-    CHECK_FALSE(ReportStopped(5, "Tomain"));
-    CHECK(ReportStopped(6, "Tomain"));
-    CHECK(ReportStopped(5, "Dhelleon"));
+    CHECK(Limit(5, 1000) == kMaxRuns);
+    CHECK(Stopped(5, 1000, "Tomain"));
+    CHECK_FALSE(Stopped(5, 1000, "Tomain"));
+    CHECK(Stopped(6, 1000, "Tomain"));
+    CHECK(Stopped(5, 1000, "Dhelleon"));
+
+    // The same creature again while the clock stands ends sooner.
+    CHECK(Limit(5, 1000) == kMaxRunsAgain);
+    CHECK(Limit(5, 1001) == kMaxRuns);
+    CHECK(Limit(7, 1000) == kMaxRuns);
 }

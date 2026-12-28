@@ -2874,12 +2874,16 @@ TEST_CASE("combat: an effect list that keeps asking for one more run stops", "[c
     CHECK(run(49) == 50);
     CHECK(pGoblin->field_562C == 0);
 
-    // One that does not is stopped, and the next call goes on.
+    // One that does not is stopped, and the next call goes on: for
+    // fewer runs as long as the clock stands.
     CHECK(run(100000) == 50);
     CHECK(pGoblin->field_562C != 0);
     pAdding->m_nRuns = 0;
     pGoblin->ProcessEffectList();
-    CHECK(pAdding->m_nRuns == 50);
+    CHECK(pAdding->m_nRuns == 5);
+    CHECK(pGoblin->field_562C != 0);
+    pTimer->m_gameTime++;
+    CHECK(run(100000) == 50);
 
     // Nothing is left behind.
     CHECK(run(0) == 1);
