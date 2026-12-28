@@ -7,6 +7,10 @@ namespace render {
 
 namespace detail {
     Backend* active = nullptr;
+    std::atomic<int> threads { 0 };
+    static thread_local Backend* t_here = nullptr;
+
+    Backend* Here() { return t_here != nullptr ? t_here : active; }
 }
 
 Backend* Set(Backend* backend)
@@ -14,6 +18,14 @@ Backend* Set(Backend* backend)
     Backend* previous = detail::active;
     detail::active = backend;
     return previous;
+}
+
+Backend* SetHere(Backend* backend)
+{
+    Backend* const before = detail::t_here;
+    detail::t_here = backend;
+    detail::threads += (backend != nullptr ? 1 : 0) - (before != nullptr ? 1 : 0);
+    return before;
 }
 
 BOOL CellHandled(CVidCell& cell)

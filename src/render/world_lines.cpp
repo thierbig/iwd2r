@@ -169,16 +169,12 @@ namespace {
 }
 
 Scope::Scope()
-    : m_pNext(render::Set(this))
+    : m_pNext(render::Active())
+    , m_pBefore(render::SetHere(this))
 {
 }
 
-Scope::~Scope()
-{
-    if (render::Active() == this) {
-        render::Set(m_pNext);
-    }
-}
+Scope::~Scope() { render::SetHere(m_pBefore); }
 
 void Scope::BeginFrame()
 {

@@ -34,6 +34,7 @@ public:
 
 private:
     Backend* m_pNext = nullptr;
+    Backend* m_pBefore = nullptr; // this thread's
     bool m_bInstalled = false;
     RECT m_clip {};
 };

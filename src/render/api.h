@@ -141,6 +141,7 @@
 #ifndef IWD2R_RENDER_API_H_
 #define IWD2R_RENDER_API_H_
 
+#include <atomic>
 #include <vector>
 
 #include "mfc.h"
@@ -232,17 +233,24 @@ struct Backend {
 
 namespace detail {
     extern Backend* active;
+    extern std::atomic<int> threads; // those with a backend of their own
+    Backend* Here();
 }
 
 // Installs a backend (nullptr restores the classic renderer); returns the
 // previous one. Not thread-safe: install before the engine draws.
 Backend* Set(Backend* backend);
 
+// The same for the calling thread alone, over the installed one: for a backend
+// that lives on the stack while something is drawn. The game goes on in
+// another thread meanwhile, and that one asks for a backend too (a fade).
+Backend* SetHere(Backend* backend);
+
 // The installed backend, or nullptr for the classic renderer. Every guard
-// calls this, so it is one read of a global.
+// calls this, so it is two reads of globals.
 inline Backend* Active()
 {
-    return detail::active;
+    return detail::threads.load(std::memory_order_relaxed) == 0 ? detail::active : detail::Here();
 }
 
 enum class Mode {

@@ -120,7 +120,8 @@ namespace {
 Marks::Marks()
 {
     if (ui_art::Usable()) {
-        m_pNext = render::Set(this);
+        m_pNext = render::Active();
+        m_pBefore = render::SetHere(this);
         m_bInstalled = true;
     }
 }
@@ -128,7 +129,7 @@ Marks::Marks()
 Marks::~Marks()
 {
     if (m_bInstalled)
-        render::Set(m_pNext);
+        render::SetHere(m_pBefore);
 }
 
 void Marks::SetClip(const RECT& clip)
