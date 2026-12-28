@@ -1,13 +1,13 @@
 # Subsystem map
 
-Generated from commit `d68f30712` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `ab77a1cdb` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
-Totals: 640 files, 450245 lines, 0 `TODO: Incomplete`, 12350 address comments.
+Totals: 640 files, 450257 lines, 0 `TODO: Incomplete`, 12350 address comments.
 
 | Family | Files | Lines | `TODO: Incomplete` | Address comments | Platform headers included |
 |---|---:|---:|---:|---:|---|
 | AI | 22 | 10044 | 0 | 429 | — |
-| Game | 113 | 145711 | 0 | 3245 | effect_runs.h, frame_gate.h, replay.h |
+| Game | 113 | 145723 | 0 | 3245 | effect_runs.h, frame_gate.h, replay.h |
 | Screens | 36 | 81533 | 0 | 2130 | — |
 | UI | 28 | 14404 | 0 | 544 | — |
 | Video | 34 | 33385 | 0 | 1247 | ddraw_shim.h, gl_compat.h |
@@ -18,4 +18,4 @@ Totals: 640 files, 450245 lines, 0 `TODO: Incomplete`, 12350 address comments.
 | Other | 148 | 66173 | 0 | 2086 | area_pack.h, backdrop.h, compose.h, creature_pack.h, ddraw_shim.h, frame_times.h, hang_watch.h, map_layer.h, pixel_rows.h, portraits.h, present.h, replay.h, script.h, smooth_line.h, sprite_layer.h, state_dump.h, text_fonts.h, text_layer.h, ui_layer.h, ui_pack.h, window.h, world_view.h |
 | compat | 39 | 4698 | 0 | 11 | win32_api.h |
 | platform | 115 | 26318 | 0 | 4 | affinity.h, area_pack.h, backdrop.h, clock.h, compose.h, crash.h, creature_pack.h, data_dir.h, ddraw_shim.h, dsound_shim.h, effect_runs.h, frame_times.h, fs.h, gl_compat.h, glow.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, map_layer.h, movie.h, pixel_rows.h, png.h, portraits.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, smooth_line.h, sprite_layer.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, ui_layer.h, ui_pack.h, win32_api.h, window.h, world_view.h |
-| **Total** | 640 | 450245 | 0 | 12350 | |
+| **Total** | 640 | 450257 | 0 | 12350 | |
