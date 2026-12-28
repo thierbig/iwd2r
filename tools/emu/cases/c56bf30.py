@@ -127,6 +127,8 @@ def build(side, inp, pe, addrs, ctx):
 
     import struct as _s
     w(empty, b'\x00' * 8)
+    # No lingering points: ours counts itself as a user of them.
+    w(ex3 + 0x2C, b'\x00' * 4)
     if news[0]:
         w(news[0], b'\x00' * gsz)
     if news[1]:
