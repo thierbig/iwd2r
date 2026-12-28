@@ -1,8 +1,10 @@
 """0x5E9600 CScreenCharacter::OnCustomizeButtonClick, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 26 of the 28
+5 sets, found by the search in that module; they reach 27 of the 28
 basic blocks of the original.
-No set reaches the assertion at 0x5E9653.
+'game-null' plants chitin.m_pObjectGame = 0 and drives the pGame-null
+assert at 0x5E9653 (both sides terminate in assert()); the last miss is
+the dead `add esp,0x10` tail 0x5E9668 behind the noreturn UtilAssert.
 """
 import world
 
@@ -13,6 +15,7 @@ SETS = {
     'draw-1': {'seed': 1, 'set': {'GetDeny#0.out2.m_special2Script': 0}},
     'draw-2': {'seed': 1},
     'draw-3': {'seed': 3},
+    'game-null': {'seed': 1, 'set': {'chitin.m_pObjectGame': 0}},
 }
 
 
