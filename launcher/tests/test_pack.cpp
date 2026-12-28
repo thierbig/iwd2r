@@ -784,6 +784,8 @@ TEST_CASE("a part of the HD pack for a newer iwd2r waits for it")
 TEST_CASE("an unfinished download can be thrown away")
 {
     World world;
+    // Slow enough for the stop to come in the middle.
+    world.pack.Spoil("download/hd-1/maps.pack", { "", 200, true, true, -1, 1000, 10 });
     Job job;
     job.onChange = [&](const Progress& progress) {
         if (progress.doing == "Downloading the HD pack" && progress.done > 50000)
@@ -791,6 +793,14 @@ TEST_CASE("an unfinished download can be thrown away")
     };
     CHECK(world.Fetch({ "maps" }, job).code == Code::Stopped);
     CHECK(world.launcher->Pack().UnfinishedBytes() > 50000);
+    // It counts for the room as well.
+    world.system.room = kSpareRoom + 330000 - 50000;
+    Job stopped;
+    stopped.onChange = [&](const Progress& progress) {
+        if (progress.doing == "Downloading the HD pack")
+            stopped.Stop();
+    };
+    CHECK(world.Fetch({ "maps" }, stopped).code == Code::Stopped);
     world.launcher->DropPackDownload();
     CHECK(world.launcher->Pack().UnfinishedBytes() == 0);
     CHECK(world.launcher->Pack().Unfinished().empty());

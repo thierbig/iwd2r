@@ -397,6 +397,7 @@ struct HdPack::Plan {
     std::vector<const PackFile*> needs; // not as they should be in the part's folder
     std::map<std::string, stdfs::path> have; // by hash: files in there that are
     std::set<std::string> staged; // names that are here already
+    uint64_t half = 0; // bytes of files that are here in part
     bool asListed = false; // the part's own list is this one
 
     // The bytes to fetch, each file once.
@@ -569,6 +570,8 @@ Result HdPack::Staged(Plan& plan, Job& job) const
             stdfs::remove(folder / FromUtf8(name), ec);
         else if (it != names.end())
             plan.staged.insert(name);
+        else
+            plan.half += size;
     }
     return {};
 }
@@ -679,7 +682,7 @@ Result HdPack::Complete(const PackIndex& index, Plan& plan, Job& job) const
         }
         sources[file->sha256] = folder / FromUtf8(file->name);
     }
-    job.Begin("Writing \"" + plan.part.name + "\" to the disk", 0);
+    job.At(plan.part.name + ": writing everything to the disk");
     std::vector<stdfs::path> files;
     for (const PackFile* file : plan.needs)
         files.push_back(folder / FromUtf8(file->name));
@@ -731,6 +734,7 @@ Result HdPack::Fetch(const PackSource& source, const PackIndex& index, const std
         total += plan.Bytes();
         for (const PackFile* file : plan.needs)
             room += plan.staged.count(file->name) == 0 ? file->size : 0;
+        room -= std::min(room, plan.half);
         plans.push_back(std::move(plan));
     }
     const uint64_t spare = m_system.FreeSpace(m_folder);
@@ -739,8 +743,8 @@ Result HdPack::Fetch(const PackSource& source, const PackIndex& index, const std
 
     Result all;
     uint64_t done = 0;
+    job.Begin("Downloading the HD pack", total);
     for (Plan& plan : plans) {
-        job.Begin("Downloading the HD pack", total);
         std::set<std::string> counted;
         for (const PackFile* file : plan.needs) {
             if (plan.staged.count(file->name) != 0 && plan.have.count(file->sha256) == 0 && counted.insert(file->sha256).second)
@@ -752,7 +756,6 @@ Result HdPack::Fetch(const PackSource& source, const PackIndex& index, const std
             result = Complete(index, plan, job);
         for (size_t left = plan.have.size() + 1; result.code == Code::Damaged && plan.have.size() < left;) {
             left = plan.have.size();
-            job.Begin("Downloading the HD pack", total);
             result = Download(source, plan, done, job);
             if (result.Good())
                 result = Complete(index, plan, job);

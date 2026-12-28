@@ -67,7 +67,7 @@ iwd2r/
 | Needed | State |
 |---|---|
 | A published iwd2r build for Windows and Linux | None yet. Everything for it is there and was tried against a server on the same PC: `.github/workflows/release.yml` builds, packs and signs, started by hand, and leaves a draft; the launcher updates, goes back and repairs (step 3). Missing: the key pair, the first run of the job, the release itself. |
-| The HD pack as downloads | On our machines (2.9 GB: creatures 2.1; maps, movies and portraits 0.8) and still growing. GitHub takes files up to 2 GB, so it ships in parts. |
+| The HD pack as downloads | On our machines (2.9 GB: creatures 2.1; maps, movies and portraits 0.8) and still growing. GitHub takes files up to 2 GB, so it ships in parts. The launcher fetches, updates and removes them (step 4, [how](../../launcher-hd-pack.md)), tried with the real pack against a server on the same PC. Missing: the address, the key, the upload. |
 | IWD2EE playable in iwd2r | In progress. The launcher installs it (step 5) and starts it with a game program built with IWD2EE; with another one it says so. |
 
 ## Order of work
