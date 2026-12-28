@@ -295,44 +295,16 @@ bool Needed(const std::vector<pack::Cell>& cells)
         [](const pack::Cell& c) { return ByBrightness(c.blend) || (c.blend == pack::Blend::Translucent && c.pixels == nullptr); });
 }
 
-uint32_t Picture::Over(uint32_t ground, uint32_t pixel) const
+const uint32_t* Picture::Row(int x, int y, int count, std::vector<uint32_t>* kept) const
 {
-    const uint32_t r = pixel >> 16 & 0xFF;
-    const uint32_t g = pixel >> 8 & 0xFF;
-    const uint32_t b = pixel & 0xFF;
-    const uint32_t gr = ground >> 16 & 0xFF;
-    const uint32_t gg = ground >> 8 & 0xFF;
-    const uint32_t gb = ground & 0xFF;
-    switch (blend) {
-    case pack::Blend::Glow: {
-        // CVidCell::sub_7D1190: dark colours are not drawn, bright ones are
-        // drawn as they are, the rest by their brightness and only over ground
-        // that is no brighter.
-        const uint32_t sum = r + g + b;
-        if (sum <= 0x81)
-            return ground & kRgb;
-        if (sum >= 0x28C)
-            return pixel & kRgb;
-        const uint32_t alpha = sum * 0x2A >> 7;
-        if (alpha < (gr >> 3) + (gg >> 3) + (gb >> 3))
-            return ground & kRgb;
-        const uint32_t rest = alpha ^ 0xFF;
-        return (r * alpha + gr * rest) >> 8 << 16 | (g * alpha + gg * rest) >> 8 << 8 | (b * alpha + gb * rest) >> 8;
-    }
-    case pack::Blend::Brightest: // CVidCell::Blt8To32Brightest
-        if (skipDark && (pixel & 0xF0F0F0) == 0)
-            return ground & kRgb;
-        return std::max(r, gr) << 16 | std::max(g, gg) << 8 | std::max(b, gb);
-    default: {
-        const uint32_t cover = pixel >> 24;
-        if (cover == 0)
-            return ground & kRgb;
-        const uint32_t mine = blend == pack::Blend::Translucent ? static_cast<uint32_t>(256 - trans) : 256u;
-        const uint32_t keep = 256 - ((cover + (cover >> 7)) * mine >> 8);
-        const auto one = [&](uint32_t c, uint32_t under) { return std::min<uint32_t>(255u, (c * mine + under * keep) >> 8); };
-        return one(r, gr) << 16 | one(g, gg) << 8 | one(b, gb);
-    }
-    }
+    const int py = mirrorY ? height - 1 - (y - top) : y - top;
+    const uint32_t* const row = pixels->data() + static_cast<size_t>(py) * static_cast<size_t>(width);
+    if (!mirrorX)
+        return row + (x - left);
+    const uint32_t* const end = row + (width - (x - left));
+    kept->resize(static_cast<size_t>(count));
+    std::reverse_copy(end - count, end, kept->begin());
+    return kept->data();
 }
 
 std::vector<Picture> Pictures(const std::vector<pack::Cell>& cells, const View& view, int factor)
@@ -362,19 +334,18 @@ std::vector<Picture> Pictures(const std::vector<pack::Cell>& cells, const View& 
 std::vector<uint32_t> Coarse(const std::vector<pack::Cell>& cells, const View& view, const std::vector<uint32_t>& ground)
 {
     std::vector<uint32_t> out = ground;
+    std::vector<uint32_t> kept;
     for (const pack::Cell& c : cells) {
         if (!Whole(c))
             continue;
         const Picture p = Place(c, view, 1, c.x - c.frame.centerX1, c.y - c.frame.centerY1, c.frame.width1, c.frame.height1,
             std::make_shared<const std::vector<uint32_t>>(FromOriginal(c)));
-        for (int y = std::max(p.top, 0); y < std::min(p.top + p.height, view.height); y++) {
-            uint32_t* const row = out.data() + static_cast<size_t>(y) * static_cast<size_t>(view.width);
-            for (int x = std::max(p.left, 0); x < std::min(p.left + p.width, view.width); x++) {
-                const uint32_t pixel = p.At(x, y);
-                if (pixel != 0)
-                    row[x] = p.Over(row[x], pixel);
-            }
-        }
+        const int from = std::max(p.left, 0);
+        const int count = std::min(p.left + p.width, view.width) - from;
+        if (count <= 0)
+            continue;
+        for (int y = std::max(p.top, 0); y < std::min(p.top + p.height, view.height); y++)
+            pixel_rows::PutOver(out.data() + static_cast<size_t>(y) * static_cast<size_t>(view.width) + from, p.Row(from, y, count, &kept), static_cast<size_t>(count), p.Rule(), false);
     }
     return out;
 }
@@ -400,24 +371,81 @@ std::vector<uint32_t> Enlarge(const std::vector<uint32_t>& pixels, int w, int h,
     return out;
 }
 
-std::vector<int16_t> EnlargeChange(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int w, int h, int factor)
+void EnlargeChange(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int w, int h, int factor, const PutChange& put)
 {
-    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
-    std::vector<float> in(n * 4);
-    for (size_t i = 0; i < n; i++) {
-        for (size_t c = 0; c < 3; c++)
-            in[i * 4 + c] = static_cast<float>(static_cast<int>(after[i] >> (8 * c) & 0xFF) - static_cast<int>(before[i] >> (8 * c) & 0xFF));
-    }
-    const size_t across = static_cast<size_t>(w) * static_cast<size_t>(factor);
-    std::vector<int16_t> out(across * static_cast<size_t>(h) * static_cast<size_t>(factor) * 3);
-    Curve(in, w, h, factor, 0, [&](int y, const std::vector<float>& row) {
-        int16_t* const o = out.data() + static_cast<size_t>(y) * across * 3;
-        for (size_t x = 0; x < across; x++) {
-            for (size_t c = 0; c < 3; c++)
-                o[x * 3 + c] = static_cast<int16_t>(std::lround(row[x * 4 + 2 - c]));
+    // As far as the curve reaches.
+    constexpr int kReach = 2;
+    // Four numbers a pixel and a margin of kReach: all 0 between two calls.
+    static std::vector<float> change;
+    static std::vector<uint8_t> changed;
+    static std::vector<size_t> found; // in each row
+    static std::vector<uint8_t> any; // in a column of the rows around
+    static std::vector<uint8_t> reached;
+    static std::vector<float> column;
+    static std::vector<int16_t> block;
+    const size_t width = static_cast<size_t>(w);
+    const size_t height = static_cast<size_t>(h);
+    const size_t f = static_cast<size_t>(factor);
+    const size_t across = (width + 2 * kReach) * 4;
+    const auto at = [&](size_t x, size_t y) { return (y + kReach) * across + (x + kReach) * 4; };
+    change.resize(std::max(change.size(), across * (height + 2 * kReach)));
+    changed.resize(width * height);
+    found.resize(height);
+    for (size_t y = 0; y < height; y++) {
+        const size_t row = y * width;
+        found[y] = pixel_rows::Differ(before.data() + row, after.data() + row, width, changed.data() + row);
+        for (size_t x = 0; x < width && found[y] != 0; x++) {
+            for (size_t c = 0; c < 3 && changed[row + x] != 0; c++)
+                change[at(x, y) + c] = static_cast<float>(static_cast<int>(after[row + x] >> (8 * c) & 0xFF) - static_cast<int>(before[row + x] >> (8 * c) & 0xFF));
         }
-    });
-    return out;
+    }
+
+    const std::vector<Taps> taps = TapsFor(factor);
+    any.resize(width + 2 * kReach);
+    reached.resize(width);
+    column.resize((width + 2 * kReach) * 4);
+    block.resize(width * f * f * 4);
+    for (size_t y = 0; y < height; y++) {
+        const size_t top = y < kReach ? 0 : y - kReach;
+        const size_t bottom = std::min(y + kReach + 1, height);
+        if (std::all_of(found.begin() + static_cast<ptrdiff_t>(top), found.begin() + static_cast<ptrdiff_t>(bottom), [](size_t n) { return n == 0; }))
+            continue;
+        std::fill(any.begin(), any.end(), uint8_t { 0 });
+        for (size_t row = top; row < bottom; row++) {
+            const uint8_t* const of = changed.data() + row * width;
+            uint8_t* const to = any.data() + kReach;
+            for (size_t x = 0; x < width && found[row] != 0; x++)
+                to[x] |= of[x];
+        }
+        const uint8_t* const beside = any.data();
+        for (size_t x = 0; x < width; x++)
+            reached[x] = beside[x] | beside[x + 1] | beside[x + 2] | beside[x + 3] | beside[x + 4];
+        for (size_t from = 0; from < width; from++) {
+            if (reached[from] == 0)
+                continue;
+            size_t to = from;
+            while (to < width && reached[to] != 0)
+                to++;
+            const size_t count = to - from;
+            for (size_t sy = 0; sy < f; sy++) {
+                const float* const rows = change.data() + at(from, y) - kReach * 4 + static_cast<ptrdiff_t>(taps[sy].first) * static_cast<ptrdiff_t>(across);
+                pixel_rows::CurveDown(column.data(), rows, across, taps[sy].weight.data(), count + 2 * kReach);
+                for (size_t sx = 0; sx < f; sx++)
+                    pixel_rows::CurveAcross(block.data() + (sy * f + sx) * 4, f * f, column.data() + (kReach + taps[sx].first) * 4, taps[sx].weight.data(), count);
+            }
+            for (size_t x = from; x < to; x++) {
+                const int16_t* const add = block.data() + (x - from) * f * f * 4;
+                if (changed[y * width + x] != 0 || std::any_of(add, add + f * f * 4, [](int16_t v) { return v != 0; }))
+                    put(y * width + x, add);
+            }
+            from = to;
+        }
+    }
+
+    for (size_t y = 0; y < height; y++) {
+        if (found[y] != 0)
+            std::fill_n(change.begin() + static_cast<ptrdiff_t>(at(0, y)), width * 4, 0.0f);
+    }
 }
 
 size_t Held() { return g_bytes; }
