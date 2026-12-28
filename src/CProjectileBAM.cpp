@@ -609,11 +609,19 @@ void CProjectileBAM::Fire(CGameArea* pArea, LONG source, LONG target, CPoint tar
         // NOTE: 0x579519 CVisualEffect::Load; the effect object's class is
         // ported (src/CVisualEffect.cpp:246). Its speed/flags are set through
         // the object-array deny loop below.
+        // Load arg5 is the caller's raw targetPos, not ptTarget: 0x52C3DD
+        // computes lea ecx,[esp+0x8c] with the frame at E-0x7C -> E+0x10,
+        // Fire's own targetPos argument (pushed at 0x52C3E4), even when a
+        // target object replaced ptTarget with its GetPos() above. Same
+        // family as the msg+0x20/+0x24 stores below. Load keeps the raw
+        // point unless it is (-1,-1) (m_ptTargetPos), so ours aimed the
+        // trailing effect at the target sprite while the exe aims it at
+        // the target point.
         field_182 = CVisualEffect::Load(m_sVisualEffect,
             pArea,
             ptLaunch,
             m_targetId,
-            ptTarget,
+            targetPos,
             nSourceHeight);
 
         // NOTE: The trailing effect is announced to the other players only;
