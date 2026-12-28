@@ -9,6 +9,26 @@ both radius 100 / CAIObjectType::ANYONE / m_terrainTable), and if any
 target came back call CProjectileArea::OnArrival + set m_bBlasted;
 always FrameAdvance through m_animation.
 
+Round 2 (task 259, listing /tmp/w-p3-emu-w122/t259/576ba0.asm, whole
+function read against CProjectile.cpp): same code both sides, case
+deepened where it had been masked --
+  * the probes' center& / terrain& pointers are still masked (per-side
+    addresses), but their POINTEE dwords are now recorded (arg_dwords:
+    m_pos left/top, the 16 bytes of m_terrainTable), planted with set
+    specific patterns -- exe slot 0x1C == 0x41E1E0 `lea eax,[ecx+6]`
+    (vftable 0x85099C+0x1C, dwords dumped) hands &m_pos, `lea edi,
+    [esi+0xd0]` hands m_terrainTable; ours reads the same members;
+  * FrameAdvance is proven VIRTUAL: the fake vtable's slot 0 points at a
+    dedicated stub, the direct function address carries a second,
+    differently named stub -- a direct call would record another name;
+  * guards at other values: m_bExploded 2 (dword != 0), m_bBlasted 2
+    (byte != 1 -- both scan and blast), timer wrap -1 -> 0, 5 -> 6,
+    0 -> 1, and the hit test on count 1 / -1 / 0x7FFFFFFF.
+Not compared: the teardown of the stack list (exe CObList dtor 0x7FB298
+zeroes the fields and frees the node BLOCK chain 0x7FB7C8; ours' compat
+CList::RemoveAll deletes the nodes one by one -- a deliberate compat
+scheme, and all of it sits in the dropped stack lane).
+
 Shape, verified instruction-by-instruction against the exe listing
 (/tmp/task97-nsb9h/exe-576ba0.txt): the two area probes take the vert
 position by VALUE -- exe runs `call [edx+0x1c]` (GetPos, slot 0x1C ==
@@ -38,7 +58,7 @@ live PDB is ours' truth): m_bExploded exe 0x2B6 / ours 0x2D0, m_bBlasted
 m_animation 0x192 / 0x1B4.  field_mapped=True bridges the WRITTEN
 members (timer dword, m_bBlasted byte) in the write-seq and the state
 replay -- exe 0x660/0x65E map to ours' 0x6AC/0x6A8 by member name --
-so all five sets compare full EQUAL; read-only drift is invisible
+so every set compares full EQUAL; read-only drift is invisible
 because final_state replays only recorded writes.  m_pArea is shadowed
 in ours' CProjectile (live 0x108) on top of the inherited
 CGameObject::m_pArea (live 0x14; exe reads its single 0x12) -- the area
@@ -76,7 +96,7 @@ CASE = {
     'this_class': 'CProjectileDBFireball',
     'this_size': 0x700,          # exe extent 0x663, ours' live 0x6B0
     'members': ('m_bExploded', 'm_bBlasted', 'm_scanTimer',
-                'm_posVertList', 'm_animation', 'm_terrainTable'),
+                'm_posVertList', 'm_animation', 'm_terrainTable', 'm_pos'),
     'field_mapped': True,        # bridges the written members' drift
     'returns': 'void',
     'extra': {
@@ -98,26 +118,42 @@ CASE = {
     },
 }
 
-W = dict(exploded=1, blasted=0, timer=2, count=0)
+# pos = m_pos (left, top), terr = the 16 bytes of m_terrainTable
+W = dict(exploded=1, blasted=0, timer=2, count=0,
+         pos=(0x11111111, 0x22222222),
+         terr=(0x03020100, 0x07060504, 0x0b0a0908, 0x0f0e0d0c))
 SETS = {
     'exploded-guard': dict(W, exploded=0),   # m_bExploded == 0 -> base tick
     'blasted-guard': dict(W, blasted=1),     # m_bBlasted == 1 -> base tick
     'no-scan': dict(W),                      # ++timer != 5 -> store only
     'scan-empty': dict(W, timer=4),          # probes return 0 targets
     'scan-hit': dict(W, timer=4, count=2),   # OnArrival + m_bBlasted = 1
+    'exploded-two': dict(W, exploded=2, timer=4, count=3,
+                         pos=(-5, 0x7fffffff), terr=W['terr'][::-1]),
+    'blasted-two': dict(W, blasted=2, timer=4, count=1,
+                        pos=(-2147483648, -1)),
+    'timer-wrap': dict(W, timer=0xffffffff),  # -1 + 1 = 0, no scan
+    'timer-zero': dict(W, timer=0),          # 0 + 1 = 1, no scan
+    'timer-five': dict(W, timer=5),          # 5 + 1 = 6, no scan
+    'scan-hit-one': dict(W, timer=4, count=1),
+    'scan-hit-neg': dict(W, timer=4, count=-1,
+                         pos=(0, 0), terr=(0, 0, 0, 0)),
+    'scan-hit-max': dict(W, timer=4, count=0x7fffffff,
+                         pos=(0x1234, 0x5678)),
 }
 
 
 def build(side, inp, pe, addrs, ctx):
-    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    from machine import BLK_LO, BLK_PTR, STUB_PAGE, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
+    FA_VSTUB = STUB_PAGE + 0x100     # fake vtable slot 0 target
     pack = struct.pack
 
     # deterministic blobs, identical addresses both sides
     this = blk_alloc(CASE['this_size'])
     area = blk_alloc(0x10)       # pointer only: GAIR/GAIRB receivers
     anim = blk_alloc(8)          # fake CVidCell: [anim] = anim+4 (vtable),
-    #                              [anim+4] = FrameAdvance stub
+    #                              [anim+4] = FrameAdvance vtable stub
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [])
 
@@ -137,9 +173,14 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(this + timer_off, pack('<I', inp['timer']))
     # stored vert-list position: same VALUE both sides, per-side offset
     m.uc.mem_write(this + pv_off, pack('<I', MAGIC_VERT))
+    # center CPoint m_pos and the 16-byte m_terrainTable: set-specific
+    # patterns, read back through the probes' arg_dwords (a wrong member
+    # or offset reads the zeroed blob -> DIFF)
+    m.uc.mem_write(this + off['m_pos'], pack('<ii', *inp['pos']))
+    m.uc.mem_write(this + off['m_terrainTable'], pack('<4I', *inp['terr']))
     # m_animation -> the fake CVidCell
     m.uc.mem_write(this + anim_off, pack('<I', anim))
-    m.uc.mem_write(anim, pack('<II', anim + 4, addrs['fa_' + side]))
+    m.uc.mem_write(anim, pack('<II', anim + 4, FA_VSTUB))
     # m_pArea: exe has one member at 0x12; ours SHADOWS it (CGameObject
     # 0x14 vs CProjectile 0x108) -- dual-plant both ours offsets so the
     # recorded GAIR/GAIRB receiver (unmasked) proves the load either way
@@ -182,6 +223,7 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['gair_' + side], 'conv': 'thiscall',
                 'nargs': 8, 'pop': 32,
                 'arg_masks': [None, None, 0, 0, None, 0, 0, None, None],
+                'arg_dwords': {2: [0, 4], 5: [0, 4, 8, 12]},
                 'default': {'ret': 0,
                             'writes': [(5, [vt, 0, 0, inp['count']])]},
                 'inline_ok': True})
@@ -189,13 +231,21 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['gairb_' + side], 'conv': 'thiscall',
                 'nargs': 8, 'pop': 32,
                 'arg_masks': [None, 0, 0, None, 0, 0, None, None, None],
+                'arg_dwords': {1: [0, 4], 4: [0, 4, 8, 12]},
                 'default': {'ret': 0,
                             'writes': [(4, [vt, 0, 0, inp['count']])]},
                 'inline_ok': True})
 
     # FrameAdvance through the fake CVidCell: receiver = anim (unmasked,
-    # proves the m_animation load + the vtable indirection)
+    # proves the m_animation load).  The vtable slot 0 target is its own
+    # stub; the function's own address carries a differently named one --
+    # exe `call [eax]` (0x576CC0) and ours must both land on the slot
+    # stub, a direct call would record the other name
     m.add_stub({'name': 'CVidCell::FrameAdvance', 'kind': 'code',
+                'addr': FA_VSTUB, 'conv': 'thiscall',
+                'nargs': 0, 'pop': 0, 'arg_masks': [None],
+                'default': {'ret': 0}})
+    m.add_stub({'name': 'FrameAdvance-direct-call', 'kind': 'code',
                 'addr': addrs['fa_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'arg_masks': [None],
                 'default': {'ret': 0}})
