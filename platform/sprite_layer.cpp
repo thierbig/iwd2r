@@ -253,8 +253,8 @@ void Layer::AddChange(int frameW, int frameH, const RECT& rect, const std::vecto
         const int16_t* const from = change.data() + (y * f * across + x * f) * 3;
         const uint32_t was = before[i] & kRgb;
         bool nothing = was == (after[i] & kRgb);
-        for (size_t s = 0; s < f * f * 3 && nothing; s++)
-            nothing = from[s / (f * 3) * across * 3 + s % (f * 3)] == 0;
+        for (size_t sy = 0; sy < f && nothing; sy++)
+            nothing = std::all_of(from + sy * across * 3, from + sy * across * 3 + f * 3, [](int16_t v) { return v == 0; });
         if (nothing)
             continue;
         const size_t p = (static_cast<size_t>(rect.top) + y) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left) + x;
@@ -294,18 +294,25 @@ void Layer::AddPainted(int frameW, int frameH, const RECT& rect, const std::vect
         const creature_pack::Paint* paint = fine.data() + y * f * fineRow + x * f;
         const uint32_t was = before[i] & kRgb;
         bool nothing = was == (after[i] & kRgb);
-        for (size_t s = 0; s < f * f && nothing; s++)
-            nothing = paint[s / f * fineRow + s % f].Nothing();
+        bool solid = visible[i] == 1;
+        for (size_t sy = 0; sy < f; sy++) {
+            for (size_t sx = 0; sx < f; sx++) {
+                nothing = nothing && paint[sy * fineRow + sx].Nothing();
+                solid = solid && paint[sy * fineRow + sx].keep == 0;
+            }
+        }
         if (nothing)
             continue;
         const size_t p = (static_cast<size_t>(rect.top) + y) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left) + x;
-        // Finer pixels already there show behind this one.
-        const bool behind = Behind(p, was);
         uint32_t* o = m_fine.data() + p * f * f;
-        for (size_t s = 0; s < f * f; s++) {
-            const uint32_t ground = behind ? o[s] : was;
-            const uint32_t whole = paint[s / f * fineRow + s % f].Over(ground);
-            o[s] = visible[i] == 3 ? Mix(ground, whole, 128) : whole;
+        // Finer pixels already there show behind this one.
+        const bool behind = !solid && Behind(p, was);
+        for (size_t sy = 0; sy < f; sy++) {
+            for (size_t sx = 0; sx < f; sx++, o++) {
+                const uint32_t ground = behind ? *o : was;
+                const uint32_t whole = paint[sy * fineRow + sx].Over(ground);
+                *o = visible[i] == 3 ? Mix(ground, whole, 128) : whole;
+            }
         }
         Stamp(p, after[i] & kRgb);
     }

@@ -191,6 +191,8 @@ namespace {
 
 void SkipPass() { g_skipNext = true; }
 
+bool Skipped() { return g_skip; }
+
 void BeginFrame()
 {
     g_skip = g_skipNext;

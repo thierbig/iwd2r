@@ -6,6 +6,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -157,6 +158,17 @@ namespace {
             Put(p, first, under);
             return;
         }
+        if (under == 0 && first.kind == Ink::Colour && (second.kind == Ink::Colour || share == 0)) {
+            // Nearly every pixel of a creature.
+            const uint32_t ofFirst = cover * (15 - share);
+            const uint32_t ofSecond = cover * share;
+            const uint32_t left = 225 - ofFirst - ofSecond;
+            p->keep = static_cast<uint16_t>(p->keep * left / 225);
+            p->r = static_cast<uint16_t>((p->r * left + first.r * ofFirst + second.r * ofSecond) / 225);
+            p->g = static_cast<uint16_t>((p->g * left + first.g * ofFirst + second.g * ofSecond) / 225);
+            p->b = static_cast<uint16_t>((p->b * left + first.b * ofFirst + second.b * ofSecond) / 225);
+            return;
+        }
         Paint a = *p;
         Paint b = *p;
         Put(&a, first, under);
@@ -207,25 +219,35 @@ namespace {
         }
     }
 
-    // Averages N x N squares of N rows (stride apart) into out[from] to out[to - 1].
+    // Averages N x N squares of N rows (stride apart) into out[from] to
+    // out[to - 1], which are Paint {} before.
     template <uint32_t N>
     void Average(Paint* out, const Paint* rows, size_t stride, int from, int to)
     {
+        // Two of the four numbers at a time.
+        const uint64_t half = 0x0000FFFF0000FFFFull;
+        const auto word = [](const Paint& p) {
+            uint64_t v;
+            std::memcpy(&v, &p, sizeof(v));
+            return v;
+        };
+        const uint64_t nothing = word(Paint {});
+        const uint64_t round = word({ 0, N * N / 2, N * N / 2, N * N / 2 }); // keep is rounded down so that "nothing" means none of them
         for (int x = from; x < to; x++) {
-            uint32_t keep = 0;
-            uint32_t r = 0;
-            uint32_t g = 0;
-            uint32_t b = 0;
+            uint64_t even = 0;
+            uint64_t odd = 0;
+            uint64_t differs = 0;
             for (uint32_t i = 0; i < N * N; i++) {
-                const Paint& p = rows[i / N * stride + static_cast<size_t>(x) * N + i % N];
-                keep += p.keep;
-                r += p.r;
-                g += p.g;
-                b += p.b;
+                const uint64_t v = word(rows[i / N * stride + static_cast<size_t>(x) * N + i % N]);
+                differs |= v ^ nothing;
+                even += v & half;
+                odd += v >> 16 & half;
             }
-            const auto mean = [](uint32_t sum) { return static_cast<uint16_t>((sum + N * N / 2) / (N * N)); };
-            // keep is rounded down so that "nothing" means none of them.
-            out[x] = { static_cast<uint16_t>(keep / (N * N)), mean(r), mean(g), mean(b) };
+            if (differs == 0)
+                continue;
+            const auto mean = [half](uint64_t sum, uint64_t add) { return (sum + (add & half)) / (N * N) & half; };
+            const uint64_t v = mean(even, round) | mean(odd, round >> 16) << 16;
+            std::memcpy(static_cast<void*>(out + x), &v, sizeof(v));
         }
     }
 
@@ -534,6 +556,7 @@ std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector
     std::vector<size_t> queue;
     size_t drawn = 0;
     size_t other = 0;
+    size_t hidden = 0;
     for (size_t i = 0; i < count; i++) {
         const uint32_t was = before[i] & 0xFFFFFF;
         const uint32_t is = after[i] & 0xFFFFFF;
@@ -549,6 +572,7 @@ std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector
             out[i] = 1;
         } else if (was == is) {
             out[i] = 0;
+            hidden++;
         } else {
             out[i] = 2;
             other++;
@@ -560,6 +584,8 @@ std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector
         return std::vector<uint8_t>(count, 0);
     if (other * 4 > drawn)
         return {};
+    if (other == 0 && hidden == 0)
+        return std::vector<uint8_t>(count, 1);
     // The engine draws those behind a wall as every other pixel.
     const std::vector<uint8_t> seen = out;
     for (const size_t i : queue) {
