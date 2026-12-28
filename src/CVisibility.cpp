@@ -1001,7 +1001,7 @@ void CVisibilityMap::RemoveCharacter(const CPoint& pos, LONG charId, const BYTE*
             m_aCharacterIds[nIndex] = CGameObjectArray::INVALID_INDEX;
 
             BYTE visId = 1 << nIndex;
-            if (visId != -1) {
+            if (visId != 0xFF) {
                 sub_553440(pt, visId);
                 sub_5535D0(pt, visId);
             }

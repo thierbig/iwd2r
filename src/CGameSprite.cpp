@@ -4460,7 +4460,7 @@ void CGameSprite::OnActionButton(const CPoint& pt)
                 }
                 break;
             case 20:
-            case -1:
+            case 0xFF:
                 // A spell or item aimed at this sprite (`call 0x5BC450` at
                 // 0x6FFB27).
                 pGame->UseMagicOnObject(m_id);

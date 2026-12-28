@@ -2378,7 +2378,7 @@ void CGameArea::AIUpdate()
                                             break;
                                         case 1:
                                         case 2:
-                                            if (g_pBaldurChitin->GetObjectGame()->GetIconIndex() != -1) {
+                                            if (g_pBaldurChitin->GetObjectGame()->GetIconIndex() != 0xFF) {
                                                 g_pBaldurChitin->GetObjectCursor()->SetCursor(6, FALSE);
                                             } else {
                                                 g_pBaldurChitin->GetObjectCursor()->SetCursor(102, FALSE);
@@ -2399,14 +2399,14 @@ void CGameArea::AIUpdate()
                                             g_pBaldurChitin->GetObjectCursor()->SetCursor(4, FALSE);
                                             break;
                                         case 1:
-                                            if (g_pBaldurChitin->GetObjectGame()->GetIconIndex() != -1) {
+                                            if (g_pBaldurChitin->GetObjectGame()->GetIconIndex() != 0xFF) {
                                                 g_pBaldurChitin->GetObjectCursor()->SetCursor(g_pBaldurChitin->GetObjectGame()->GetIconIndex(), FALSE);
                                             } else {
                                                 g_pBaldurChitin->GetObjectCursor()->SetCursor(20, FALSE);
                                             }
                                             break;
                                         case 2:
-                                            if (g_pBaldurChitin->GetObjectGame()->GetIconIndex() != -1) {
+                                            if (g_pBaldurChitin->GetObjectGame()->GetIconIndex() != 0xFF) {
                                                 g_pBaldurChitin->GetObjectCursor()->SetCursor(g_pBaldurChitin->GetObjectGame()->GetIconIndex(), FALSE);
                                                 g_pBaldurChitin->GetObjectCursor()->SetGreyScale(TRUE);
                                             } else {
