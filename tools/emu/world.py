@@ -1756,24 +1756,22 @@ class World:
                         and str(c[2]).startswith('&new#')}      # what our lock keeps outside itself
         cells = [c for c in cells if c[1] not in hidden.get(c[0], ()) and c[0] not in own]
         left_out = self.case.get('skip') or ()   # `skip` may name a member too: 'this+0x100e'
-        # a skipped byte leaves the runs: runs merge up to 4 bytes and are keyed at
-        # their first, so a run reaching over a skipped byte would carry it under a
-        # key the filter below cannot match (and re-run placements sit on the same
-        # address, so stale bytes around the skipped one make such runs)
-        cells = [c for c in cells if f'{c[0]}+{c[1]:#x}' not in left_out]
+        # A skipped byte starts a run of its own: runs merge up to 4 bytes and are keyed at
+        # their first, so one reaching over it would carry it under a key the filter below
+        # cannot match. That filter then drops the run, i.e. the whole value that starts there.
         cells.sort(key=lambda c: (c[0], c[1]))
         out, i = [], 0
         while i < len(cells):
             label, off, v = cells[i]
             run = [v]
             while i + len(run) < len(cells) and cells[i + len(run)][:2] == (label, off + len(run)) \
+                    and f'{label}+{off + len(run):#x}' not in left_out \
                     and len(run) < 4 and isinstance(cells[i + len(run)][2], int) == isinstance(v, int) \
                     and (isinstance(v, int) or cells[i + len(run)][2] == '.'):
                 run.append(cells[i + len(run)][2])
             i += len(run)
             val = '%0*x' % (2 * len(run), int.from_bytes(bytes(run), 'little')) if isinstance(v, int) else v
             out.append(f'{label}+{off:#x}={val}')
-        left_out = self.case.get('skip') or ()   # `skip` may name a member too: 'this+0x100e'
         return ['changed', [x for x in out if x.split('=')[0] not in left_out] + self.statics_written()]
 
     def statics_written(self):

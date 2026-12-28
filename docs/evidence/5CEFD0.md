@@ -3,7 +3,7 @@ address: 0x5CEFD0
 name: CInfinity::Render
 oracle_case: c5cefd0
 kind: trace
-trace_source: emu c5cefd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:4b29e57e31d057e73c7342b5f50c2f5c6f969258887af040a61a9e93377af43a at:9d244c1107c3 sets=22 equal=22
+trace_source: emu c5cefd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:a6963fa1efe5ec0c04dd05b0ff1ad09bfdb5a7787247382f92c2460681588eec at:06a479b81ad0 sets=22 equal=22
 ghidra_version: 12.1.4
 parity_waiver: "asm 2026-12-23 claude: the change adds the day branch of the WED switch and a signed compare and removes no call; the flagged callees (CString_Construct_FromRepeatedChar, CString_Destruct, CString_Left, CString_operator_equ, CUtil::UtilAssert, _rand, strcmp) were flagged before it and are CRT, CString, list, lock and destructor helpers the port spells inline or through its own classes"
 ---
@@ -603,8 +603,36 @@ the left and above.
 
 Case module: tools/emu/cases/c5cefd0.py
 
+
 ## Ours only: HD Pack maps (2026-12-25)
 
 `render::hd_map::BeginFrame` and `EndTiles` (after the tile loops) bracket the ground for the HD pack's maps (`Program Options/HD Pack`, off by
 default). They read the frame and the tile's own colours and change neither.
 The emulator case stubs them.
+
+## Emulation
+
+- `not-initialised`: EQUAL(layout)
+- `moved`: EQUAL(layout)
+- `moved-aligned`: EQUAL(layout)
+- `moved-negative`: EQUAL(layout)
+- `refresh-and-resize`: EQUAL(layout)
+- `odd-viewport`: EQUAL(layout)
+- `scrolling-state-3`: EQUAL(layout)
+- `scrolling-state-9`: EQUAL(layout)
+- `autoscroll`: EQUAL(layout)
+- `still`: EQUAL(layout)
+- `still-reload`: EQUAL(layout)
+- `still-reload-negative`: EQUAL(layout)
+- `shake-both-coins-0`: EQUAL(layout)
+- `shake-both-coins-1`: EQUAL(layout)
+- `shake-negative-coin`: EQUAL(layout)
+- `shake-other-half`: EQUAL(layout)
+- `shake-x-at-rest`: EQUAL(layout)
+- `shake-y-at-rest`: EQUAL(layout)
+- `shake-over`: EQUAL(layout)
+- `shake-paused`: EQUAL(layout)
+- `shake-timestop`: EQUAL(layout)
+- `shake-unplaced`: EQUAL(layout)
+
+Case module: tools/emu/cases/c5cefd0.py
