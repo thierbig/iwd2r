@@ -3957,7 +3957,7 @@ void CScreenCreateChar::SetTopHatedRace(INT nTopHatedRace)
 BYTE CScreenCreateChar::GetHatedRace(INT nIndex)
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenCreateChar.cpp
-    // __LINE__: 5877
+    // __LINE__: 5909
     UTIL_ASSERT(0 <= nIndex && nIndex < CSCREENCREATECHAR_NUM_HATEDRACES);
 
     return m_hatedRaces[nIndex];
