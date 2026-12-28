@@ -1259,7 +1259,9 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     }
 
     if (pAttackProb[1] != 0) {
-        bAttackProb[0] = TRUE;
+        // exe 0x6D9564 stores 1 into the SECOND slot byte ([esp+0x11]), not the
+        // first: each attack group marks its own row-armed flag.
+        bAttackProb[1] = TRUE;
         if ((itemFlags & ITEM_FLAGS_TWOHANDED) == 0) {
             m_weaponCode |= 0x8;
 
@@ -1333,7 +1335,8 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     }
 
     if (pAttackProb[2] != 0) {
-        bAttackProb[0] = TRUE;
+        // exe 0x6DA2EC stores 1 into the THIRD slot byte ([esp+0x12]).
+        bAttackProb[2] = TRUE;
         if ((itemFlags & ITEM_FLAGS_TWOHANDED) == 0) {
             m_weaponCode |= 0x10;
 
