@@ -48,10 +48,29 @@ the gethost call anyway.  CS enter/leave + Sleep stubs are inline_ok
 call of BOTH sides (flips fire on inline_ok stubs) to break the poll
 loop and reach the parse.
 
-Not driven: the m_bWSAStarted==TRUE entry state (fixture always starts
-0 so the WSAStartup arm runs on every set) and the unreachable
-pHostent-NULL arm (exe 0x4d0ad4 -- pHostent is only written in the
-resolved arm, which always sets it non-NULL).
+Not driven: only the pHostent-NULL arm (exe 0x4d0ad4) -- pHostent is
+only written in the resolved arm, which always sets it non-NULL and
+leaves m_bWSAStarted at 1, so the arm is dead code.
+
+Second read (Task 259): the whole listing (0x4D0980..0x4D0B1E) against
+src/CGameSpy.cpp:129, same -- CString "master.gamespy.com" (0x8AB880),
+EnterCS(g_pChitin+0x18BC), [esi]==0 gate, WSAStartup(2, &data) with the
+return value unused, WORD [data]==2 test, cleanup + [esi]=0 + return 0
+WITHOUT LeaveCS (ours leaves it: NOTE #design-flaw, deliberate), GetWnd
+(0x78FDE0; hWnd = [wnd+0x1C] or 0), WSAAsyncGetHostByName(hWnd, 0x402,
+name, buf, 0x400), [esi+0x26]=0, hTask==0 -> [esi]=0 + WSACleanup, else
+do { ++bl; SleepEx(300,FALSE) } while (![esi+0x26] && bl < 10) (unsigned
+jb), unresolved -> WSACancelAsyncRequest(hTask) + [esi]=0 + WSACleanup,
+resolved -> pHostent = buf, [esi]==1: [esi+6] = *(*(*(pHostent+0xC))),
+LeaveCS, dtor, al = [esi].  Six new sets: started-resolved /
+started-timeout (entry state m_bWSAStarted = 1: no WSAStartup call, the
+gate at 0x4D09D9 is taken; 1 and 10 sleeps), resolved-tenth (flag raised
+on the tenth sleep: loop ends resolved with 10 sleeps and no cancel),
+start-ret-nonzero (WSAStartup returns 0xFFFFFFFF, ignored), task-neg
+(handle 0xFFFFFFFF is nonzero: 3 sleeps then resolved), addr-first-of-two
+(h_addr_list = [0x0A000001, 0x0B0B0B0B, NULL] -> +6 = 0x0A000001, the
+first entry).  Sleep calls per side, read from the verbose log:
+timeout 10/10, resolved 1/1.
 """
 
 CASE = {
