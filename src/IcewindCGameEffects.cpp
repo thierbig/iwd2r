@@ -1095,24 +1095,7 @@ CGameSprite* IcewindCGameEffectSummon::SpawnFromResRef(const CString& resRef, co
     pSpawned->m_baseStats.m_generalState |= STATE_SUMMONED_CREATURE; // sprite+0x5BC
 
     if (field_190 != 0) {
-        CAIObjectType type(pSpawned->GetAIType());
-        BOOL ally = FALSE;
-
-        if (field_190 == 1) {
-            ally = (IcewindMisc::sub_585310(field_18C) == 1);
-        } else if (field_190 == 2) {
-            ally = (IcewindMisc::sub_585310(field_18C) != 1);
-        }
-
-        if (ally) {
-            g_pBaldurChitin->GetObjectGame()->AddCharacterToAllies(pSpawned->m_id);
-            type.SetEnemyAlly(CAIOBJECTTYPE_EA_ALLY);
-        } else {
-            type.SetEnemyAlly(CAIOBJECTTYPE_EA_ENEMY);
-        }
-
-        pSpawned->SetAIType(type, FALSE, FALSE);
-        pSpawned->m_liveTypeAI.Set(type); // sprite+0x3DFA
+        SetSummonAllegiance(pSpawned);
     }
 
     // The deny is taken but neither the result nor the out object is read:
@@ -1151,6 +1134,49 @@ CGameSprite* IcewindCGameEffectSummon::SpawnFromResRef(const CString& resRef, co
         INFINITE);
 
     return pSpawned;
+}
+
+// 0x55FF40
+void IcewindCGameEffectSummon::SetSummonAllegiance(CGameSprite* pSpawned)
+{
+    if (pSpawned == NULL) {
+        return;
+    }
+
+    BOOL bAlly = FALSE;
+    switch (field_190) {
+    case 0:
+        return;
+    case 1:
+        bAlly = (IcewindMisc::sub_585310(field_18C) == 1);
+        break;
+    case 2:
+        bAlly = (IcewindMisc::sub_585310(field_18C) != 1);
+        break;
+    }
+
+    CAIObjectType typeAI(pSpawned->GetAIType());
+    CAIObjectType liveTypeAI(pSpawned->m_liveTypeAI);
+    CAIObjectType startTypeAI(pSpawned->m_liveTypeAI);
+
+    BYTE nEnemyAlly;
+    if (bAlly) {
+        g_pBaldurChitin->GetObjectGame()->AddCharacterToAllies(pSpawned->m_id);
+        nEnemyAlly = CAIObjectType::EA_ALLY;
+    } else {
+        nEnemyAlly = CAIObjectType::EA_ENEMY;
+    }
+
+    // The start type too: every pass over the effects returns the creature to
+    // it (CGameSprite::ResetAIType).
+    startTypeAI.SetEnemyAlly(nEnemyAlly);
+    pSpawned->m_startTypeAI.Set(startTypeAI);
+
+    typeAI.SetEnemyAlly(nEnemyAlly);
+    pSpawned->SetAIType(typeAI, FALSE, FALSE);
+
+    liveTypeAI.SetEnemyAlly(nEnemyAlly);
+    pSpawned->m_liveTypeAI.Set(liveTypeAI);
 }
 
 // 0x55FA10

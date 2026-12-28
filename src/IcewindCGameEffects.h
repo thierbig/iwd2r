@@ -232,6 +232,7 @@ public:
     /* 002C */ virtual CGameSprite* SpawnFromResRef(const CString& resRef, const CPoint* pTarget);
 
     void AddSummonVisualHit(CGameSprite* pSpawned, int mode);
+    void SetSummonAllegiance(CGameSprite* pSpawned);
     void PlayGroupVFX(int vfxId);
 
     /* 018C */ CGameSprite* field_18C;

@@ -511,6 +511,55 @@ TEST_CASE("effects-iwd: summon (67) uses dice and its empty ApplyEffect returns 
     CHECK(static_cast<IcewindCGameEffectSummon*>(pEffect.get())->m_done == TRUE);
 }
 
+// 0x55FF40: a summon's side goes into all three of its AI types, the start
+// type included; without it the next pass over its effects (ResetAIType) gives
+// it back the side of its creature file, which for the summons is CONTROLLED.
+TEST_CASE("effects-iwd: a summon keeps the side of its summoner", "[effects][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    CAIObjectType typeAI(pSprite->m_typeAI);
+    CAIObjectType liveTypeAI(pSprite->m_liveTypeAI);
+    CAIObjectType startTypeAI(pSprite->m_startTypeAI);
+
+    struct {
+        WORD effectID;
+        BYTE summoner;
+        BYTE summon;
+    } const cases[] = {
+        { ICEWIND_CGAMEEFFECT_SUMMONALLY, CAIOBJECTTYPE_EA_ENEMY, CAIOBJECTTYPE_EA_ENEMY },
+        { ICEWIND_CGAMEEFFECT_SUMMONALLY, CAIOBJECTTYPE_EA_NEUTRAL, CAIOBJECTTYPE_EA_ENEMY },
+        { ICEWIND_CGAMEEFFECT_SUMMONALLY, CAIOBJECTTYPE_EA_PC, CAIOBJECTTYPE_EA_ALLY },
+        { ICEWIND_CGAMEEFFECT_SUMMONENEMY, CAIOBJECTTYPE_EA_ENEMY, CAIOBJECTTYPE_EA_ALLY },
+        { ICEWIND_CGAMEEFFECT_SUMMONENEMY, CAIOBJECTTYPE_EA_PC, CAIOBJECTTYPE_EA_ENEMY },
+    };
+    for (const auto& c : cases) {
+        INFO("effect " << c.effectID << " summoner " << int(c.summoner));
+        std::unique_ptr<CGameEffect> pEffect = Decode(pSprite, c.effectID, 0, 0);
+        IcewindCGameEffectSummon* pSummon = static_cast<IcewindCGameEffectSummon*>(pEffect.get());
+        pSummon->field_18C = pSprite; // summoner and summon are the probe
+
+        CAIObjectType type(typeAI);
+        type.SetEnemyAlly(CAIOBJECTTYPE_EA_CONTROLLED);
+        pSprite->m_liveTypeAI.Set(type);
+        pSprite->m_startTypeAI.Set(type);
+        type.SetEnemyAlly(c.summoner);
+        pSprite->m_typeAI.Set(type);
+
+        pSummon->SetSummonAllegiance(pSprite);
+        g_pBaldurChitin->GetObjectGame()->RemoveCharacterFromAllies(pSprite->m_id);
+        CHECK(int(pSprite->m_typeAI.m_nEnemyAlly) == int(c.summon));
+        CHECK(int(pSprite->m_liveTypeAI.m_nEnemyAlly) == int(c.summon));
+        CHECK(int(pSprite->m_startTypeAI.m_nEnemyAlly) == int(c.summon));
+
+        pSprite->ResetAIType();
+        CHECK(int(pSprite->GetAIType().m_nEnemyAlly) == int(c.summon));
+    }
+
+    pSprite->m_typeAI.Set(typeAI);
+    pSprite->m_liveTypeAI.Set(liveTypeAI);
+    pSprite->m_startTypeAI.Set(startTypeAI);
+}
+
 TEST_CASE("effects-iwd: immunity to effect (261) adds the opcode to the natural immunities", "[effects][data]")
 {
     PROBE_OR_SKIP(pSprite);
