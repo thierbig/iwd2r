@@ -98,9 +98,11 @@ void Settings::FromJson(const Json& json)
     fullScreen = json["full_screen"].AsBool(fullScreen);
     uiSize = SizeFrom(json["ui_size"], uiSize);
     worldSize = SizeFrom(json["world_size"], worldSize);
+    usePack = json["use_pack"].AsBool(usePack);
     hdPack = json["hd_pack"].AsText(hdPack);
     creaturePack = json["creature_pack"].AsText(creaturePack);
     smoothCreatures = json["smooth_creatures"].AsBool(smoothCreatures);
+    zoom = json["zoom"].AsBool(zoom);
     sound = json["sound"].AsBool(sound);
     lookForUpdates = json["look_for_updates"].AsBool(lookForUpdates);
     for (size_t i = 0; i < volumes.size(); ++i)
@@ -120,9 +122,11 @@ void Settings::ToJson(Json& json) const
     json.Set("full_screen", fullScreen);
     json.Set("ui_size", SizeTo(uiSize));
     json.Set("world_size", SizeTo(worldSize));
+    json.Set("use_pack", usePack);
     json.Set("hd_pack", hdPack);
     json.Set("creature_pack", creaturePack);
     json.Set("smooth_creatures", smoothCreatures);
+    json.Set("zoom", zoom);
     json.Set("sound", sound);
     json.Set("look_for_updates", lookForUpdates);
     Json loud = Json::Object();
@@ -152,6 +156,8 @@ void Settings::FromIni(const IniFile& ini)
     if (const std::optional<std::string> scale = ini.Get(kProgram, "Scale"))
         uiSize = EqualsNoCase(*scale, "auto") ? 0 : InRange(ini.GetInt(kProgram, "Scale", 1), 1, 4);
     smoothCreatures = ini.GetInt(kProgram, "Smooth Creatures", smoothCreatures ? 1 : 0) != 0;
+    if (const std::optional<std::string> wheel = ini.Get(kProgram, "Zoom"))
+        zoom = !EqualsNoCase(*wheel, "off") && *wheel != "0";
     hdPack = ToUtf8(FromGamePath(ini.Get(kProgram, "HD Pack").value_or(std::string())));
     creaturePack = ToUtf8(FromGamePath(ini.Get(kProgram, "Creature Pack").value_or(std::string())));
 
@@ -169,6 +175,33 @@ void Settings::FromIni(const IniFile& ini)
             pause[i] = ini.GetInt(kGame, "Pause On Trap", pause[i] ? 1 : 0) != 0;
         else if (state)
             pause[i] = (static_cast<unsigned>(ini.GetInt(kGame, "Auto Pause State", 0)) & kPauseReasons[i].bit) != 0;
+    }
+}
+
+bool Settings::ShowsHd(const ScreenSize& desktop) const
+{
+    const int w = width != 0 ? width : desktop.width;
+    const int h = height != 0 ? height : desktop.height;
+    if (worldSize == 1 || uiSize == 1)
+        return false;
+    // Scale=auto keeps the engine's height at 720 or more (ScreenLayout.cpp).
+    return w == 0 || h == 0 || (w >= 1600 && h >= (uiSize == 0 ? 1440 : 1200));
+}
+
+void Settings::TurnOnHd(const ScreenSize& desktop)
+{
+    usePack = true;
+    hdPack.clear();
+    creaturePack.clear();
+    smoothCreatures = true;
+    zoom = true;
+    // The engine shows the world no larger than the interface.
+    worldSize = worldSize == 1 ? 0 : worldSize;
+    uiSize = uiSize == 1 ? 0 : uiSize;
+    if (!ShowsHd(desktop)) {
+        const int before = uiSize;
+        uiSize = 2; // fits where "auto" is more careful
+        uiSize = ShowsHd(desktop) ? 2 : before;
     }
 }
 
@@ -203,6 +236,7 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     if (!ini.Get(kProgram, "Scale Filter"))
         ini.Set(kProgram, "Scale Filter", "sharp");
     SetFlag(ini, kProgram, "Smooth Creatures", smoothCreatures);
+    ini.Set(kProgram, "Zoom", zoom ? "on" : "off");
     SetFolder(ini, "HD Pack", hdPack);
     SetFolder(ini, "Creature Pack", creaturePack);
 

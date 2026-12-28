@@ -21,6 +21,8 @@ struct Served {
     int cuts = 1000; // how many times it does so
     int slowMs = 0; // waits this long between 16 KB blocks
     std::string redirect = {}; // another path, with status 302
+    int64_t damageAt = -1; // changes this byte
+    int damages = 0; // how many times it does so
 };
 
 class FakeServer {
@@ -32,7 +34,7 @@ public:
 
     void Serve(const std::string& path, const Served& served);
     std::string Url(const std::string& path) const { return "http://127.0.0.1:" + std::to_string(m_port) + path; }
-    // What was asked for: "/file" or "/file from 1000".
+    // What was asked for: "/file", "/file from 1000", "/file from 0 to 99".
     std::vector<std::string> Asked();
     std::string LastHead(); // the last question as it came
 

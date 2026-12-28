@@ -10,6 +10,7 @@
 //   games/iwd2ee/        a second copy with IWD2EE installed
 //   games/iwd2ee.new/    that copy while it is made; it gets its name when
 //                        everything in it is right
+//   packs/               the HD pack's parts (pack.h)
 //   downloads/           IWD2EE and its installer, as fetched from their pages
 //   logs/, reports/      what the game printed, saved crash reports
 //   settings.json        the choices made
@@ -21,6 +22,7 @@
 #include "launcher/core/iwd2ee.h"
 #include "launcher/core/job.h"
 #include "launcher/core/lock.h"
+#include "launcher/core/pack.h"
 #include "launcher/core/release.h"
 #include "launcher/core/result.h"
 #include "launcher/core/settings.h"
@@ -68,6 +70,12 @@ struct LastRun {
     std::string how; // "signal 11"
     std::string report; // where the player saved the report, if he did
     bool seen = false; // the player was told about this crash
+};
+
+// What the server has of the HD pack, and what each part needs from there.
+struct PackOffer {
+    PackIndex index;
+    std::map<std::string, uint64_t> bytes; // by part; 0 for one that is as it should be
 };
 
 class Launcher {
@@ -125,6 +133,26 @@ public:
     // Plays the other version from now on.
     Result SwitchVersion(Job& job);
 
+    // Where the HD pack comes from; the tests have their own.
+    void SetPackSource(const PackSource& source) { m_packSource = source; }
+    const PackSource& PacksFrom() const { return m_packSource; }
+    // False until there are a key and an address.
+    bool HasPack() const { return !m_packSource.key.empty() && !m_packSource.url.empty(); }
+    const HdPack& Pack() const { return m_pack; }
+    // These two change nothing the game reads, so they can run beside
+    // everything else but Open, the first also beside the second.
+    Result LookForPack(Job& job, PackOffer& offer) const;
+    Result FetchPack(const PackIndex& index, const std::vector<std::string>& parts, Job& job) const;
+    void DropPackDownload() const { m_pack.DropUnfinished(); }
+    // Something was fetched, or a power cut came in the middle of a change.
+    bool PackWaits() const;
+    // Puts what was fetched in place and tells the game about it. Never while
+    // a game runs; Play does it by itself. The first part also changes the
+    // settings that would hide it.
+    Result PlacePack(Job& job);
+    Result RemovePack(const std::vector<std::string>& parts, Job& job);
+    Result CheckPack(Job& job, RepairReport& report);
+
     // Whether the version Play would start can play IWD2EE.
     bool CanPlayIwd2ee() const;
     // Where IWD2EE and WeiDU come from; the tests have their own.
@@ -169,6 +197,15 @@ private:
     stdfs::path ListFile(Game game) const;
     stdfs::path StagingFolder() const;
     stdfs::path StagingList() const;
+    Result TakeGameLocks(FileLock (&locks)[2]) const;
+    // Writes the settings after parts came or went.
+    Result NotePack();
+    // The settings from an INI; the launcher's own pack in it isn't taken for
+    // a folder of the player's.
+    void TakeIni(Settings& settings, const IniFile& ini) const;
+    // What to write: with the folders of the fetched pack.
+    Settings WithPack(Settings settings) const;
+    stdfs::path PackFolder(bool creatures) const { return m_pack.Folder() / (creatures ? "creatures" : "hd"); }
     // folder is the game's, or iwd2ee.new; name is what it is called below games/.
     Result WriteIni(const stdfs::path& folder, const std::string& name, const Settings& settings) const;
     Result TakeGameLock(FileLock& lock, Game game) const;
@@ -204,6 +241,8 @@ private:
 
     Iwd2eeSources m_sources = PinnedSources();
     ReleaseSource m_releases = OurReleases();
+    PackSource m_packSource = OurPack();
+    HdPack m_pack;
 
     Copy m_vanilla;
     Copy m_iwd2ee;

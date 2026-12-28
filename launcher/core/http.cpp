@@ -29,6 +29,15 @@ namespace {
     constexpr int kConnectSeconds = 20;
     constexpr int kSilentSeconds = 30; // without a byte: the connection is dead
 
+    // "1000-1999", "1000-" for everything from there, or nothing for the
+    // whole file.
+    std::string Range(uint64_t from, uint64_t count)
+    {
+        if (from == 0 && count == 0)
+            return {};
+        return std::to_string(from) + "-" + (count == 0 ? std::string() : std::to_string(from + count - 1));
+    }
+
     // The start in "bytes 1000-1999/5000".
     uint64_t RangeStart(const std::string& range)
     {
@@ -121,7 +130,7 @@ namespace {
 
     class WinHttp : public Http {
     public:
-        HttpEnd Get(const std::string& url, uint64_t from, HttpSink& sink, const Job& job) override
+        HttpEnd Get(const std::string& url, uint64_t from, HttpSink& sink, const Job& job, uint64_t count) override
         {
             HttpEnd end;
             const auto failed = [&end] {
@@ -149,8 +158,8 @@ namespace {
             if (request.get() == nullptr)
                 return failed();
             const StopWatch watch(request, job);
-            if (from > 0) {
-                const std::wstring range = L"Range: bytes=" + std::to_wstring(from) + L"-";
+            if (const std::string part = Range(from, count); !part.empty()) {
+                const std::wstring range = FromUtf8("Range: bytes=" + part).native();
                 WinHttpAddRequestHeaders(request.get(), range.c_str(), static_cast<DWORD>(-1), WINHTTP_ADDREQ_FLAG_ADD);
             }
             if (!WinHttpSendRequest(request.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) || !WinHttpReceiveResponse(request.get(), nullptr))
@@ -306,7 +315,7 @@ namespace {
 
     class CurlHttp : public Http {
     public:
-        HttpEnd Get(const std::string& url, uint64_t from, HttpSink& sink, const Job& job) override
+        HttpEnd Get(const std::string& url, uint64_t from, HttpSink& sink, const Job& job, uint64_t count) override
         {
             static const Curl curl;
             HttpEnd end;
@@ -321,7 +330,7 @@ namespace {
             }
             Transfer transfer { sink, job };
             char error[256] = "";
-            const std::string range = std::to_string(from) + "-";
+            const std::string range = Range(from, count);
             curl.setopt(handle, Curl::kUrl, url.c_str());
             curl.setopt(handle, Curl::kUserAgent, kAgent);
             curl.setopt(handle, Curl::kNoSignal, 1L);
@@ -346,7 +355,7 @@ namespace {
             curl.setopt(handle, Curl::kNoProgress, 0L);
             curl.setopt(handle, Curl::kXferInfoFunction, &OnProgress);
             curl.setopt(handle, Curl::kXferInfoData, &transfer);
-            if (from > 0)
+            if (!range.empty())
                 curl.setopt(handle, Curl::kRange, range.c_str());
             const int code = curl.perform(handle);
             end.status = transfer.status;

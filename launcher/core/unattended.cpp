@@ -123,6 +123,11 @@ namespace {
             releases.url = from["url"].AsText(releases.url);
             releases.key = from["key"].AsText(releases.key);
             m_launcher.SetReleases(releases);
+            const Json& packs = test["pack"];
+            PackSource pack = m_launcher.PacksFrom();
+            pack.url = packs["url"].AsText(pack.url);
+            pack.key = packs["key"].AsText(pack.key);
+            m_launcher.SetPackSource(pack);
             return result;
         }
 
@@ -208,6 +213,21 @@ namespace {
                 SayVersion();
                 return result;
             }
+            if (step == "pack-look" || step == "pack")
+                return Pack(step == "pack");
+            if (step == "pack-remove") {
+                const Result result = m_launcher.RemovePack(PackParts(), m_job);
+                SayPack();
+                return result;
+            }
+            if (step == "pack-check") {
+                RepairReport report;
+                const Result result = m_launcher.CheckPack(m_job, report);
+                Say("checked: " + std::to_string(report.checked) + " files");
+                for (const std::string& name : report.lost)
+                    Say("lost: " + name);
+                return result;
+            }
             if (step == "report") {
                 std::string path;
                 const Result result = m_launcher.SaveReport(path);
@@ -223,6 +243,50 @@ namespace {
             const std::optional<InstalledVersion> played = m_launcher.PlayedVersion();
             const std::optional<InstalledVersion> other = m_launcher.OtherVersion();
             Say("version: " + (played ? played->version.Text() : std::string("none")) + (other ? ", also there: " + other->version.Text() : std::string()));
+        }
+
+        // The parts named, or those that are there.
+        std::vector<std::string> PackParts() const
+        {
+            std::vector<std::string> parts;
+            for (const Json& part : m_answers["pack"].Items())
+                parts.push_back(part.AsText());
+            for (const InstalledPart& part : m_launcher.Pack().Installed()) {
+                if (m_answers.Find("pack") == nullptr)
+                    parts.push_back(part.part.id);
+            }
+            return parts;
+        }
+
+        void SayPack() const
+        {
+            const std::vector<InstalledPart> parts = m_launcher.Pack().Installed();
+            for (const InstalledPart& part : parts)
+                Say("part: " + part.part.id + " version " + std::to_string(part.part.version) + ", " + std::to_string(part.files.size()) + " files, " + SizeText(part.part.bytes));
+            if (parts.empty())
+                Say("part: none");
+        }
+
+        Result Pack(bool fetch)
+        {
+            PackOffer offer;
+            if (const Result result = m_launcher.LookForPack(m_job, offer); !result.Good())
+                return result;
+            Say("pack: " + std::to_string(offer.index.number));
+            for (const std::string& note : offer.index.notes)
+                Say("note: " + note);
+            for (const PackPart& part : offer.index.parts) {
+                const uint64_t bytes = offer.bytes[part.id];
+                Say("offer: " + part.id + " version " + std::to_string(part.version) + ", " + std::to_string(part.files) + " files, " + SizeText(part.bytes) + ", to fetch: " + std::to_string(bytes) + " bytes");
+            }
+            if (!fetch)
+                return {};
+            const Result fetched = m_launcher.FetchPack(offer.index, PackParts(), m_job);
+            // What is complete goes in place even when another part isn't.
+            Job job;
+            const Result placed = m_launcher.PackWaits() ? m_launcher.PlacePack(job) : Result();
+            SayPack();
+            return fetched.Good() ? placed : fetched;
         }
 
         // Nothing newer is a good answer.
