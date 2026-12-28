@@ -198,3 +198,28 @@ TEST_CASE("walks: a visual effect drops two marked animations in one pass", "[wa
     }
     delete pEffect;
 }
+
+TEST_CASE("walks: a map note's flag is not taken from the panel while it is drawn", "[walks][data]")
+{
+    REQUIRE_ENGINE();
+    CUIManager* pManager = g_pBaldurChitin->m_pEngineMap->GetManager();
+    UI_PANELHEADER panelInfo = {};
+    CUIPanel panel(pManager, &panelInfo);
+    UI_CONTROL controlInfo = {};
+    controlInfo.nID = 4711;
+    panel.m_lControls.AddTail(new Control(&panel, &controlInfo, 0));
+
+    // As CUIManager::Render holds it on the main thread while it walks the
+    // panel's controls; the game thread deletes the note.
+    std::atomic<bool> bRemoved { false };
+    CSingleLock lock(&(pManager->field_36), TRUE);
+    std::thread game([&] {
+        panel.RemoveControl(4711);
+        bRemoved = true;
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK_FALSE(bRemoved);
+    lock.Unlock();
+    game.join();
+    CHECK(panel.GetControl(4711) == NULL);
+}
