@@ -1,6 +1,6 @@
 """0x722820 CGameSprite::sub_722820, in a made-up world (tools/emu/world.py).
 
-16 sets, found by the search in that module; they reach 84 of the 99
+17 sets, found by the search in that module; they reach 84 of the 99
 basic blocks of the original.
 """
 import world
