@@ -73,7 +73,7 @@ Fixture notes:
   / dd2 0x930 / bpp word 0x7ea).
 """
 from pathlib import Path
-from struct import pack
+from struct import pack, unpack
 
 import layout
 
@@ -167,6 +167,23 @@ SET_LIST = (
     # GetPixelFormat fails -> FALSE (no NULL store -- ours :286 matches).
     {'key': 'gpf-fail', 'bl': 1, 'cs_hr': 0, 'gas_hr': 0,
      'gpf_hr': 0x88760036},
+    # DECIDING SET for the VRAM loop-1 caps arm (exe 0x79bbf4..0x79bc2d):
+    # bpp 16 + m_bSoftBlt ONLY (chitin+0x7f5 = cVidBlitter+3).  The exe
+    # reads the blt pair [0x7f5]/[0x7f3] here (0x79bc07/0x79bc11) -- the
+    # same pair as the loop-2 gate (0x79bce8/0x79bcf6) -- and sets caps
+    # 0x840 (SYSTEMMEMORY|OFFSCREENPLAIN) at 0x79bc1b.  Pre-fix ours read
+    # the src-key pair (m_bSoftSrcKeyBlt||m_bSoftSrcKeyBltFast) -> caps
+    # 0x40 -> stack DIFF at the ddsd dwCaps ([esp+0x8c]).  Everything else
+    # (SURFACE_4/5/2/6 caps arms) reads the src-key pair on BOTH sides, so
+    # only the VRAM caps dword diverges.  m_bSoftBlt=1 also skips loop 2
+    # identically both sides (gate 0x79bce8 vs ours :457-459).
+    {'key': 'fs16-blt-soft', 'bl': 1, 'cs_hr': 0, 'gas_hr': 0, 'gpf_hr': 0,
+     'bpp': 16, 'soft_blt': 1},
+    # Mirror direction: bpp 16 + m_bSoftSrcKeyBlt ONLY (chitin+0x7f4 =
+    # cVidBlitter+2).  Exe VRAM caps stays 0x40 (blt pair reads 0);
+    # SURFACE_4/5/2/6 arms take the SYSTEMMEMORY arm both sides.
+    {'key': 'fs16-srckey-soft', 'bl': 1, 'cs_hr': 0, 'gas_hr': 0,
+     'gpf_hr': 0, 'bpp': 16, 'soft_srckey': 1},
 )
 
 SETS = {s['key']: {k: v for k, v in s.items() if k != 'key'}
@@ -196,14 +213,32 @@ def build(side, inp, pe, addrs, ctx):
                 [('bFullscreen', blcell, 4, 'val')])
     m.uc.mem_write(blcell, pack('<I', inp['bl']))
 
+    # cs_action echo slots: HEAP region (preseed_heap), so the recorded
+    # caps writes replay into final_state and a wrong caps choice DIFFs
+    # instead of hiding as EQUAL(state) behind an 'other'-region write.
+    # ONE slot per CreateSurface call (cs_seen counter, same call order on
+    # both sides): a single slot lets the LAST call's caps overwrite the
+    # divergent loop-1 choice -- 0x79B4A0 fs16-srckey-soft ended EQUAL(state)
+    # that way (loop-2 re-capped both sides 0x40 after loop-1 split
+    # 0x40/0x840).
+    echo = m.preseed_heap(4096, b'\0' * 4096, 1)
+    cs_seen = [0]
+
     # caller-provided state: pSurfaces + m_pVRamSurfaces pointers, dd2,
-    # bpp word 32 (skips the 16bpp soft-blitter arms; everything else
-    # zero, which also zeroes m_dwGBitMask ([this+0x1c], colorkey source)
-    # and the soft-blt/mirror flags both sides test).
+    # bpp word (default 32: skips the 16bpp soft-blitter arms; everything
+    # else zero, which also zeroes m_dwGBitMask ([this+0x1c], colorkey
+    # source) and the soft-blt/mirror flags both sides test).
     m.uc.mem_write(this + o['psurf'], pack('<I', psarr))
     m.uc.mem_write(this + o['pvram'], pack('<I', vram))
     m.uc.mem_write(chitin + o['dd2'], pack('<I', dd2))
-    m.uc.mem_write(chitin + o['bpp'], pack('<H', 32))
+    m.uc.mem_write(chitin + o['bpp'], pack('<H', inp.get('bpp', 32)))
+    if inp.get('soft_blt'):
+        # chitin+0x7f5 = cVidBlitter+3 = m_bSoftBlt (cVidBlitter at
+        # CVideo+8; +11 from m_nBpp holds both sides' own layout offsets).
+        m.uc.mem_write(chitin + o['bpp'] + 11, pack('<B', inp['soft_blt']))
+    if inp.get('soft_srckey'):
+        # chitin+0x7f4 = cVidBlitter+2 = m_bSoftSrcKeyBlt.
+        m.uc.mem_write(chitin + o['bpp'] + 10, pack('<B', inp['soft_srckey']))
     if side == 'orig':
         m.uc.mem_write(0x8CF6D8, pack('<I', chitin))
     else:
@@ -264,19 +299,61 @@ def build(side, inp, pe, addrs, ctx):
     gdm_out = 1 if side == 'orig' else 0
     gpf_out = 1 if side == 'orig' else 0
 
+    # IDirectDraw2::CreateSurface(dd2, &ddsd, &out, 0) / ours
+    # CreateSurface(&ddsd, &out, 0): on success plants surf into the
+    # caller's out slot (~790 calls in the happy sets via the VRAM
+    # loops).  THE FLIPPED STUB (fs-csfail ret != 0).  The spec's
+    # 'default' below documents the declarative contract; the ACTION
+    # callable supersedes it and replicates it exactly (same ret, same
+    # *out plant, rec = _rec_args so the call record shape is the plain
+    # stub's) PLUS one additive echo (see cs_action).
+    CS_SPEC = {
+        'name': 'IDirectDraw2::CreateSurface', 'kind': 'func',
+        'addr': STUB_PAGE + _HK_CS,
+        'conv': 'stdcall' if side == 'orig' else 'thiscall',
+        'nargs': 4 if side == 'orig' else 3,
+        'pop': 16 if side == 'orig' else 12,
+        'arg_masks': [None] * (5 if side == 'orig' else 4),
+        'default': {'ret': inp['cs_hr'],
+                    'writes': ([(cs_out, [(surf, 4)])] if hr_ok else [])},
+    }
+
+    def cs_action(mch, raw):
+        # Declarative contract: ret = cs_hr; on success plant surf into
+        # *out.  PLUS the ADDITIVE ECHO: the caps choice the body makes
+        # lands in the caller's stack local ddsd.dwCaps (exe [esp+0x8c] =
+        # ddsd+0x68) -- a stack write the non-strict comparison drops, so
+        # a wrong member pair in the 16bpp VRAM caps arm (exe 0x79bc07/
+        # 0x79bc11 read the BLT pair, ours read the SRC-KEY pair) read
+        # EQUAL.  Echo the caller's ddsd dwCaps into the planted surf
+        # slot echo[call#] (preseed_heap: a HEAP-region block, so
+        # final_state replays the recorded write and a value difference is
+        # a real DIFF; a blk_alloc block records as region 'other', which
+        # final_state skips -- the choice then reads EQUAL(state) with the
+        # diff buried in the verbose write-seq only).  raw[1] is &ddsd on
+        # both sides
+        # (exe stdcall raw = [dd2, &ddsd, &out, 0]; ours thiscall raw =
+        # [this, &ddsd, &out]).
+        # NOTE the out slot: the declarative 'writes' slots index STACK
+        # args (receiver excluded) -- in raw the ours receiver shifts
+        # everything by one, so &out is raw[cs_out] (exe) / raw[cs_out+1]
+        # (ours).  Writing raw[cs_out] on ours would plant surf into the
+        # caller's own ddsd.dwSize.
+        if hr_ok:
+            caps = unpack('<I', mch.uc.mem_read(raw[1] + 0x68, 4))[0]
+            outp = raw[cs_out] if side == 'orig' else raw[cs_out + 1]
+            slot = echo + 4 * (cs_seen[0] % 1024)
+            cs_seen[0] += 1
+            mch.uc.mem_write(slot, pack('<I', caps))
+            mch._rec_write_bytes(slot, pack('<I', caps))
+            mch.uc.mem_write(outp, pack('<I', surf))
+            mch._rec_write_bytes(outp, pack('<I', surf))
+        return inp['cs_hr'], mch._rec_args(CS_SPEC, raw)
+
+    CS_SPEC['action'] = cs_action
+
     for stub in (
-        # IDirectDraw2::CreateSurface(dd2, &ddsd, &out, 0) / ours
-        # CreateSurface(&ddsd, &out, 0): on success plants surf into the
-        # caller's out slot (~790 calls in the happy sets via the VRAM
-        # loops).  THE FLIPPED STUB (fs-csfail ret != 0).
-        {'name': 'IDirectDraw2::CreateSurface', 'kind': 'func',
-         'addr': STUB_PAGE + _HK_CS,
-         'conv': 'stdcall' if side == 'orig' else 'thiscall',
-         'nargs': 4 if side == 'orig' else 3,
-         'pop': 16 if side == 'orig' else 12,
-         'arg_masks': [None] * (5 if side == 'orig' else 4),
-         'default': {'ret': inp['cs_hr'],
-                     'writes': ([(cs_out, [(surf, 4)])] if hr_ok else [])}},
+        CS_SPEC,
         # IDirectDraw2::GetDisplayMode(dd2, &ddsd): dwSize 0, dwHeight at
         # +8, dwWidth at +0xc of the descriptor.
         {'name': 'IDirectDraw2::GetDisplayMode', 'kind': 'func',
