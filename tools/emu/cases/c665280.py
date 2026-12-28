@@ -2,10 +2,17 @@
 
 4 sets, found by the search in that module; they reach 13 of the 15
 basic blocks of the original.
-No set reaches the assertion at 0x665293.
 
+1 set written by hand:
+  'no-game'  g_pBaldurChitin->GetObjectGame() is NULL: the assertion
+             (original line 3649, call at 0x6652A3) fires on both sides.
+
+Together 14 of the 15 blocks. Not reached: 0x6652A8, the dead code behind
+the noreturn assert.
 Without the fix (commit 764efe37f) the set draw-0 differs.
 """
+
+
 import world
 
 CASE = world.case(0x665280, 187, 'CScreenSinglePlayer', 'CScreenSinglePlayer::IsPortraitButtonClickable')
@@ -15,6 +22,7 @@ SETS = {
     'draw-1': {'seed': 0},
     'draw-2': {'seed': 1},
     'draw-3': {'seed': 2},
+    'no-game': {'seed': 0, 'set': {'chitin.m_pObjectGame': 0}},
 }
 
 
