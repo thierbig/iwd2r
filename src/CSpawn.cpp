@@ -1057,7 +1057,7 @@ void CSpawn::Read(CMemINISection* pSection)
     }
 
     // NOTE: Uninline.
-    if (GetINIKey(pSection, DeathGoodKey, sValue)) {
+    if (GetINIKey(pSection, DeathLawKey, sValue)) {
         mDeathLawModifier = iwd2r_atol(sValue);
         SpawnFlags |= SPAWN_MODIFIES_LAW;
     }
