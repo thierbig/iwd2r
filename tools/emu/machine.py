@@ -1100,6 +1100,21 @@ class Machine:
             # import (a plain 'ret 0' stub would corrupt every lookup key).
             c = stack_args[0] & 0xFF
             retval = (c - 0x20) if 0x61 <= c <= 0x7A else c
+        elif action == 'point_key':
+            # GetAtLong-style cell key: read the caller's CPoint at
+            # stack_args[0] ({LONG x; LONG y}) and return (x<<16)|y so
+            # each call is keyed by the CELL it names instead of by call
+            # order.  Order-based 'rets' scripts feed both sides the same
+            # value sequence and structurally cannot see a row-offset
+            # divergence: c428ad0's cellkeyed-3rows set uses this to prove
+            # the exe reads color cells (0,0),(0,1),(0,2) and then fills
+            # subtitle rows from (0,3).. — i.e. it enters the fill loop at
+            # y=3 (third color-loop increment 0x428cde/0x428cdf), same as
+            # ours' CPoint pt(0, 3).  Read-only on the point; the compared
+            # token is the return value itself.
+            pt = stack_args[0]
+            x, y = struct.unpack('<ii', bytes(uc.mem_read(pt, 8)))
+            retval = ((x & 0xFFFF) << 16) | (y & 0xFFFF)
         elif action == 'store_this':
             # thiscall member planter: write spec['stores'] entries
             # (byte-offset, nbytes, value) through ECX (`this`).  For a
