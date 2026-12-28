@@ -102,6 +102,22 @@ MEASURED (r14-run3, --verbose):
     (the delete-this vtable slot 0), ReleaseShare(cached 0x3211).
     kept writes: m_sourceId/m_targetId/m_pArea only (tail stores
     and sound unreached).
+
+Second read (Task 259, whole listing vs src/CProjectile.cpp Fire):
+the origin CPoint is built at [esp+0x10], then copied to [esp+0x8]
+after GetSourcePosition (0x5761CE-0x5761E4) and AddToArea gets that
+copy (0x576257); DetermineHeight pops ONE argument (the pArea push
+0x576250), the LIST_FRONT byte pushed before it (0x84C50C) is
+AddToArea's fourth; the tail stores run in our order (+0x9C, +0xA0,
++0xC8, +0x6, +0xA, +0xCC) and m_posExactY is the signed 0x55555556
+magic for / 3.  Retry constants: SHARED 4 and DENIED 5 (bytes at
+0x851870 / 0x851871), SUCCESS 0.  Same code, so four more sets close
+the open arms: fire-null-area (pArea NULL: no store, no call),
+fire-ok-denied (DENIED, DENIED, SUCCESS: two spins of the other
+retry constant), fire-noshare (GetShare 1: bail after the three
+stores, no ReleaseShare), fire-neg-origin (origin (-3, -7): +0x9C =
+-3072, +0xA0 = -28672 / 3 = -9557 on both sides, negative target
+point).
 """
 
 import struct
@@ -134,6 +150,7 @@ ORIGY_V = 0x234
 HEIGHT_V = 0x99
 SOURCEID_V = 0x3211
 SHARED_V = 4
+DENIED_V = 5                 # byte at 0x851871
 
 CASE = {
     'name': 'CProjectileArea8507C8::Fire',
@@ -231,8 +248,8 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(area_cell, pack('<I', inp['area']))
     m.uc.mem_write(src_cell, pack('<I', inp['src']))
     m.uc.mem_write(tgt_cell, pack('<I', inp['tgt']))
-    m.uc.mem_write(tpx_cell, pack('<I', inp['tpx']))
-    m.uc.mem_write(tpy_cell, pack('<I', inp['tpy']))
+    m.uc.mem_write(tpx_cell, pack('<I', inp['tpx'] & 0xFFFFFFFF))
+    m.uc.mem_write(tpy_cell, pack('<I', inp['tpy'] & 0xFFFFFFFF))
     m.uc.mem_write(hgt_cell, pack('<I', inp['hgt']))
     m.uc.mem_write(typ_cell, pack('<I', inp['typ']))
 
@@ -266,7 +283,8 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['gsp_' + side], 'conv': 'cdecl',
                 'nargs': 3, 'pop': 0,
                 'arg_masks': [None, 0, None],
-                'default': {'writes': [(1, [ORIGX_V, ORIGY_V])], 'ret': 0}})
+                'default': {'writes': [(1, [inp.get('ox', ORIGX_V),
+                                             inp.get('oy', ORIGY_V)])], 'ret': 0}})
     # compared stub: object-array Add -- raw: array this, &m_id,
     # this, INFINITE; per-set ret (fail set scripts a non-SUCCESS)
     ad = {'name': 'CGameObjectArray::Add', 'kind': 'code',
@@ -323,4 +341,24 @@ SETS = {
     'fire-add-fail': dict(area=AREA_V, src=SRC_ARG_V, tgt=TGT_ARG_V,
                           tpx=TPX_V, tpy=TPY_V, hgt=HGT_ARG_V,
                           typ=TYP_ARG_V, gs_rets=[0], ad_ret=5),
+    # pArea NULL: the `test edi,edi` bail at 0x57615E -- no store, no call
+    'fire-null-area': dict(area=0, src=SRC_ARG_V, tgt=TGT_ARG_V,
+                           tpx=TPX_V, tpy=TPY_V, hgt=HGT_ARG_V,
+                           typ=TYP_ARG_V, gs_rets=[0]),
+    # GetShare DENIED twice, then SUCCESS: the other retry constant
+    # spins too (0x5761AA) before the full success path
+    'fire-ok-denied': dict(area=AREA_V, src=SRC_ARG_V, tgt=TGT_ARG_V,
+                           tpx=TPX_V, tpy=TPY_V, hgt=HGT_ARG_V,
+                           typ=TYP_ARG_V,
+                           gs_rets=[DENIED_V, DENIED_V, 0]),
+    # GetShare fails with 1 (neither SHARED, DENIED nor SUCCESS): bail
+    # at 0x5762B8 -- ids/area stored, no position, no release
+    'fire-noshare': dict(area=AREA_V, src=SRC_ARG_V, tgt=TGT_ARG_V,
+                         tpx=TPX_V, tpy=TPY_V, hgt=HGT_ARG_V,
+                         typ=TYP_ARG_V, gs_rets=[1]),
+    # negative origin: x << 10 sign-extends, ((y << 10) << 2) / 3 is the
+    # exe's signed 0x55555556 magic (truncation toward zero) vs ours' / 3
+    'fire-neg-origin': dict(area=AREA_V, src=SRC_ARG_V, tgt=TGT_ARG_V,
+                            tpx=-5, tpy=-9, hgt=HGT_ARG_V,
+                            typ=TYP_ARG_V, gs_rets=[0], ox=-3, oy=-7),
 }
