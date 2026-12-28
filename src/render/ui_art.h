@@ -75,6 +75,13 @@ void FxDrawn(const RECT& rSrc, const POINT& pt, DWORD dwFlags);
 // blackens every other pixel, which shows as a net over finer art.
 bool Shade(const RECT& rClip);
 
+// Whether interface is being drawn that a pack has art for.
+bool Usable();
+
+// What this thread draws from here on is no interface of the pack's, until
+// false: the caller sees to the finer frame itself.
+void Aside(bool on);
+
 // The area is drawn from here to there, everywhere but over the panels.
 void AreaBegins(const RECT& rPanels);
 void AreaEnds();

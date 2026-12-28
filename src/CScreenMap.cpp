@@ -12,6 +12,7 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "CVidInf.h"
+#include "render/map_screen.h"
 
 // 0x63F960
 CScreenMap::CScreenMap()
@@ -1601,6 +1602,8 @@ BOOL CUIControlButtonMapAreaMap::Render(BOOL bForce)
 {
     CVidInf* pVidInf = static_cast<CVidInf*>(g_pBaldurChitin->GetCurrentVideoMode());
 
+    const render::map_screen::Marks hd;
+
     CSingleLock renderLock(&m_critSect, FALSE);
     renderLock.Lock(INFINITE);
 
@@ -1665,7 +1668,10 @@ BOOL CUIControlButtonMapAreaMap::Render(BOOL bForce)
     // __LINE__: 3021
     UTIL_ASSERT(bResult);
 
-    RenderFogOfWar(pVidInf, pt, m_rDirty - pt);
+    {
+        const render::map_screen::Fog hd(m_pArea->m_visibility, pt, m_rDirty, m_pPanel->m_pManager->m_bDoubleSize != FALSE);
+        RenderFogOfWar(pVidInf, pt, m_rDirty - pt);
+    }
 
     if (pVidInf->BKLock(m_rDirty)) {
         RenderCharacters(m_rDirty - pt);
