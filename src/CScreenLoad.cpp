@@ -13,6 +13,10 @@
 #include "CUIControlTextDisplay.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
+#endif
 
 #define GAME_SLOTS 5
 
@@ -493,6 +497,11 @@ void CScreenLoad::LoadGame(INT nSlot)
 
     INT nGameSlot = nSlot + m_nTopGameSlot;
     if (nGameSlot < m_nNumGameSlots) {
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x63BE80, "docs/iwd2ee.md (iwd2r's own)", iwd2ee::AsksForeignSave(this, nGameSlot))) {
+            return;
+        }
+#endif
         if (!m_bShiftKeyDown
             && g_pChitin->cNetwork.GetServiceProvider() == CNetwork::SERV_PROV_NULL) {
             CString sFileName(m_aGameSlots[nGameSlot]->m_sFileName);
@@ -715,6 +724,10 @@ void CScreenLoad::StartLoad(INT nEngineState)
 // 0x63C6D0
 void CScreenLoad::FreeGameSlots()
 {
+    // DEVIATION: the original takes no lock and may free the saves' pictures
+    // while the main thread draws them (0x63D460, 0x63D720).
+    CSingleLock renderLock(&(m_cUIManager.field_36), TRUE);
+
     for (INT nSlot = 0; nSlot < m_nNumGameSlots; nSlot++) {
         if (m_aGameSlots[nSlot]->m_cResScreenShot.m_pData != 0) {
             free(m_aGameSlots[nSlot]->m_cResScreenShot.m_pData);
@@ -1354,6 +1367,11 @@ void CScreenLoad::OnErrorButtonClick(INT nButton)
     CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
     renderLock.Lock(INFINITE);
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x63E2C0, "docs/iwd2ee.md (iwd2r's own)", iwd2ee::AnswersForeignSave(this, nButton))) {
+        return;
+    }
+#endif
     switch (m_dwErrorTextId) {
     case 15305:
         switch (nButton) {

@@ -14,6 +14,10 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "CVidInf.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
+#endif
 
 // 0x852E98
 const BYTE CScreenConnection::DEFAULT_SESSION_NAME = 0;
@@ -1240,6 +1244,9 @@ void CScreenConnection::OnLoadGameButtonClick(BOOL bQuick)
 
                 pSettings->SetPlayerReady(g_pChitin->cNetwork.m_idLocalPlayer, TRUE, TRUE);
 
+#ifdef IWD2R_IWD2EE
+                IWD2EE_SEAM(0x5FCF80, "docs/iwd2ee.md (iwd2r's own)", bQuick = bQuick && !iwd2ee::IsQuickSaveForeign());
+#endif
                 if (bQuick) {
                     QuickLoadGame();
 

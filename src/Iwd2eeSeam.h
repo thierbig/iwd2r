@@ -165,6 +165,9 @@ bool FeatStringHasCount(UINT nFeat);
 // their spells.
 void OnFeatsTaken(CGameSprite* pSprite, CCreatureFileHeader* pOldBaseStats, CDerivedStats* pOldDerivedStats);
 
+// A line of the console that is no cheat is run as Lua.
+bool RunConsoleLine(const CString& sLine);
+
 bool CheckItemUsable(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL* pUsable);
 bool CheckSwapItem(CGameSprite* pSprite, CItem* pItem, STRREF* pError, BOOL* pResult, BOOL* pDone);
 

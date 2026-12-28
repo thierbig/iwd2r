@@ -125,6 +125,11 @@ void CUIPanel::AddControl(UI_CONTROL* controlInfo)
 // 0x4D2B20
 BOOL CUIPanel::RemoveControl(DWORD nID)
 {
+    // DEVIATION: the original takes no lock, though the main thread may be
+    // drawing the panel (CUIManager::Render holds this one): the flag of a map
+    // note is removed on the game thread, from a screen that is shown.
+    CSingleLock renderLock(&(m_pManager->field_36), TRUE);
+
     POSITION pos = m_lControls.GetHeadPosition();
     while (pos != NULL) {
         CUIControlBase* pControl = m_lControls.GetAt(pos);

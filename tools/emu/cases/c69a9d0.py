@@ -1,8 +1,18 @@
 """0x69A9D0 CScreenWorldMap::OnMapAsyncUpdate, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 50 of the 53
-basic blocks of the original.
-No set reaches the assertion at 0x69A9FD.
+12 sets: 6 found by the search in that module (draw-0..draw-5) and 6
+hand-added (game-null, cursor44-drag, cursor44-state0, over-invalidate,
+tooltip-on, tooltip-off). They reach 51 of the 53 basic blocks of the
+original.
+The only missed blocks are 0x69AA12 and 0x69AB8B, the dead `add esp,0x10`
+tails behind the two noreturn UtilAssert calls (0x69A9FD fired by the
+'game-null' set: pGame NULL, CScreenWorldMap.cpp line 1644; 0x69AB76 fired
+by draw-3: GetArea NULL, line 1682).
+Note on the search DIFF at seed 924 (not in SETS): the seed-random
+m_gameAreas[i] pointer lands inside the emulated IMAGE in both runs, so
+CopyToString reads 8 exe code bytes in the original and 8 of our image's
+different bytes at the same VA -- a call-arg DIFF from image residue, not a
+semantic difference (both sides' source is identical).
 """
 import world
 
@@ -129,6 +139,110 @@ SETS = {
         'this.m_bMapDragging': 0,
         'GetArea#0.ret.m_dwFlags': 5,
         'this.m_nToolTip': 0,
+    }},
+    # Fires the pGame-NULL assertion at 0x69A9FD (line 1644).
+    'game-null': {'seed': 2, 'set': {
+        'chitin.m_pObjectGame': 0,
+    }},
+    # Pointer outside the map panel with m_bMapDragging set: the
+    # !bInside arm at 0x69ACA3 falls through to 0x69ACAD, cursor 44.
+    'cursor44-drag': {'seed': 2, 'set': {
+        'chitin.m_pObjectGame.m_visibleArea': 0,
+        'this.m_nEngineState': 1,
+        'chitin.m_ptPointer.0': 60,
+        'chitin.m_ptPointer.4': 20,
+        'this.m_pMapControl.m_pPanel.m_ptOrigin.0': 0,
+        'this.m_pMapControl.m_pPanel.m_ptOrigin.4': 0,
+        'this.m_pMapControl.m_ptOrigin.0': 10,
+        'this.m_pMapControl.m_ptOrigin.4': 10,
+        'this.m_pMapControl.m_size.0': 30,
+        'this.m_pMapControl.m_size.4': 30,
+        'this.m_bMapDragging': 1,
+    }},
+    # Engine state 0: the second gate at 0x69ABC3 jumps straight to
+    # 0x69ACAD, cursor 44.
+    'cursor44-state0': {'seed': 2, 'set': {
+        'chitin.m_pObjectGame.m_visibleArea': 0,
+        'this.m_nEngineState': 0,
+        'chitin.m_ptPointer.0': 20,
+        'chitin.m_ptPointer.4': 20,
+        'this.m_pMapControl.m_pPanel.m_ptOrigin.0': 0,
+        'this.m_pMapControl.m_pPanel.m_ptOrigin.4': 0,
+        'this.m_pMapControl.m_ptOrigin.0': 10,
+        'this.m_pMapControl.m_ptOrigin.4': 10,
+        'this.m_pMapControl.m_size.0': 30,
+        'this.m_pMapControl.m_size.4': 30,
+        'this.m_bMapDragging': 0,
+    }},
+    # Selected area becomes the hovered area (0x69AB2D sete -> 1 while
+    # m_bOverSelectedArea was 0): 0x69AB36 stores the flag and calls
+    # InvalidateArea (0x69CF90).
+    'over-invalidate': {'seed': 2, 'set': {
+        'chitin.m_pObjectGame.m_visibleArea': 0,
+        'this.m_nEngineState': 1,
+        'this.m_bInControl': 1,
+        'this.m_bClickedArea': 0,
+        'chitin.m_ptPointer.0': 20,
+        'chitin.m_ptPointer.4': 20,
+        'this.m_pMapControl.m_pPanel.m_ptOrigin.0': 0,
+        'this.m_pMapControl.m_pPanel.m_ptOrigin.4': 0,
+        'this.m_pMapControl.m_ptOrigin.0': 10,
+        'this.m_pMapControl.m_ptOrigin.4': 10,
+        'this.m_pMapControl.m_size.0': 30,
+        'this.m_pMapControl.m_size.4': 30,
+        'FindAreaHit#0.ret': 5,
+        'this.m_nSelectedArea': 5,
+        'this.m_bOverSelectedArea': 0,
+        'this.m_nHighlightArea': -1,
+        'this.m_bMapDragging': 0,
+        'GetArea#0.ret.m_dwFlags': 5,
+        'this.m_nToolTip': 0,
+    }},
+    # Tooltips enabled (m_nTooltips 0 means every tick shows one): forces
+    # the GetTravelTime / Format / SetToolTip body at 0x69AC36.
+    'tooltip-on': {'seed': 2, 'set': {
+        'chitin.m_pObjectGame.m_visibleArea': 0,
+        'this.m_nEngineState': 1,
+        'this.m_bInControl': 1,
+        'this.m_bClickedArea': 0,
+        'chitin.m_ptPointer.0': 20,
+        'chitin.m_ptPointer.4': 20,
+        'this.m_pMapControl.m_pPanel.m_ptOrigin.0': 0,
+        'this.m_pMapControl.m_pPanel.m_ptOrigin.4': 0,
+        'this.m_pMapControl.m_ptOrigin.0': 10,
+        'this.m_pMapControl.m_ptOrigin.4': 10,
+        'this.m_pMapControl.m_size.0': 30,
+        'this.m_pMapControl.m_size.4': 30,
+        'FindAreaHit#0.ret': 2,
+        'this.m_nSelectedArea': 3,
+        'this.m_nHighlightArea': 2,
+        'this.m_bMapDragging': 0,
+        'GetArea#0.ret.m_dwFlags': 5,
+        'this.m_nToolTip': 0,
+        'chitin.m_pObjectGame.m_cOptions.m_nTooltips': 0,
+    }},
+    # Tooltips far away (m_nToolTip+1 < m_nTooltips unsigned, 0x69AC30 jb):
+    # cursor 0 without touching SetToolTip.
+    'tooltip-off': {'seed': 2, 'set': {
+        'chitin.m_pObjectGame.m_visibleArea': 0,
+        'this.m_nEngineState': 1,
+        'this.m_bInControl': 1,
+        'this.m_bClickedArea': 0,
+        'chitin.m_ptPointer.0': 20,
+        'chitin.m_ptPointer.4': 20,
+        'this.m_pMapControl.m_pPanel.m_ptOrigin.0': 0,
+        'this.m_pMapControl.m_pPanel.m_ptOrigin.4': 0,
+        'this.m_pMapControl.m_ptOrigin.0': 10,
+        'this.m_pMapControl.m_ptOrigin.4': 10,
+        'this.m_pMapControl.m_size.0': 30,
+        'this.m_pMapControl.m_size.4': 30,
+        'FindAreaHit#0.ret': 2,
+        'this.m_nSelectedArea': 3,
+        'this.m_nHighlightArea': 2,
+        'this.m_bMapDragging': 0,
+        'GetArea#0.ret.m_dwFlags': 5,
+        'this.m_nToolTip': 0,
+        'chitin.m_pObjectGame.m_cOptions.m_nTooltips': 500,
     }},
 }
 

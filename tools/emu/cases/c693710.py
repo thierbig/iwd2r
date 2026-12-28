@@ -1,9 +1,20 @@
 """0x693710 CScreenWorld::sub_693710, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 27 of the 32
+7 sets, found by the search in that module; they reach 32 of the 32
 basic blocks of the original.
-No set reaches 0x69378E, 0x6937DE, 0x69382A, 0x69383E (CUIPanel::GetControl),
-0x693847.
+panels-walk drives the last two.  Clusters 2..4 (0x693763/0x6937b3/0x6937ff)
+re-test the two entry guards ([chitin+0x1032] != 0,
+[[0x8cf6d8]+0x96e] != [0x85e65c]) before picking their panel id; only pure
+GetPanel/GetControl stubs run between, so the arms 0x69378e/0x6937de/0x69382a
+are provably dead and the walk set does not chase them.  What is live: every
+cluster calls GetPanel(0x15/0x16/0x13) and only an ACTIVE panel
+([eax+0xf4] m_bActive != 0) reaches its GetControl -- the walk set pins all
+three panels active, pins the first three GetControl results (panel 0x15
+GetControl(0x3), panel 0x16 GetControl(0x3), panel 0x13 GetControl(0x5)) to
+NULL so no cluster jumps to the found-tail 0x69384b early, and lets panel
+0x15 GetControl(0x5) in the last cluster keep its default non-NULL result:
+that cluster then falls through 0x69383e (GetControl) and 0x693847 (its
+result test) into the found-tail.
 """
 import world
 
@@ -19,6 +30,14 @@ SETS = {
         'chitin.cNetwork.m_nServiceProvider': 1,
     }},
     'draw-5': {'seed': 16},
+    'panels-walk': {'seed': 6, 'set': {
+        'this+0x30.GetPanel(0x15).m_bActive': 1,
+        'this+0x30.GetPanel(0x16).m_bActive': 1,
+        'this+0x30.GetPanel(0x13).m_bActive': 1,
+        'this+0x30.GetPanel(0x15).GetControl(0x3)': 0,
+        'this+0x30.GetPanel(0x16).GetControl(0x3)': 0,
+        'this+0x30.GetPanel(0x13).GetControl(0x5)': 0,
+    }},
 }
 
 

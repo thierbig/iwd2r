@@ -1,5 +1,7 @@
 #include "CAIScript.h"
 
+#include <atomic>
+
 #include "CAIAction.h"
 #include "CAIConditionResponse.h"
 #include "CAITrigger.h"
@@ -63,6 +65,69 @@ CAIScript::~CAIScript()
 void CAIScript::SetResRef(CResRef cNewResRef)
 {
     m_cResRef = cNewResRef;
+}
+
+// DEVIATION: Find runs a block's instant actions while it walks the script, and
+// they can give the creature another one: Enemy() ends its script effects, and
+// an item put on or taken off can carry one. The original deletes the script it
+// is reading and reads on from freed memory; ours waits until Find is done.
+namespace {
+
+struct Reading {
+    explicit Reading(CAIScript* pScript)
+        : m_pScript(pScript)
+        , m_pOuter(s_pInnermost)
+    {
+        s_pInnermost = this;
+    }
+
+    ~Reading()
+    {
+        s_pInnermost = m_pOuter;
+        if (m_bDiscarded) {
+            CAIScript::Discard(m_pScript);
+        }
+    }
+
+    CAIScript* m_pScript;
+    Reading* m_pOuter;
+    bool m_bDiscarded = false;
+
+    static thread_local Reading* s_pInnermost;
+};
+
+thread_local Reading* Reading::s_pInnermost = NULL;
+
+// How many scripts are being read, on any thread: none, and Discard need not
+// look at the thread's own list.
+std::atomic<int> g_nReading { 0 };
+
+}
+
+CAIResponse* CAIScript::FindKeeping(CTypedPtrList<CPtrList, CAITrigger*>& triggerList, CGameAIBase* caller)
+{
+    g_nReading++;
+    CAIResponse* pResponse;
+    {
+        Reading reading(this);
+        pResponse = Find(triggerList, caller);
+    }
+    g_nReading--;
+    return pResponse;
+}
+
+void CAIScript::Discard(CAIScript* pScript)
+{
+    if (g_nReading.load(std::memory_order_relaxed) != 0) {
+        for (Reading* pReading = Reading::s_pInnermost; pReading != NULL; pReading = pReading->m_pOuter) {
+            if (pReading->m_pScript == pScript) {
+                pReading->m_bDiscarded = true;
+                return;
+            }
+        }
+    }
+
+    delete pScript;
 }
 
 // 0x40EBA0

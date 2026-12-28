@@ -11249,7 +11249,13 @@ void CUIControlScrollBarCharGenFeats::OnScrollUp()
     // __LINE__: 17144
     UTIL_ASSERT(pCreateChar != NULL);
 
-    pCreateChar->m_nTopFeat = max(pCreateChar->m_nTopFeat - 1, 0);
+    // NOTE: The exe zero-extends m_nTopFeat before the subtract (0x622C0D
+    // xor eax,eax / mov ax,[esi+0x14ac], test/setl at 0x622C17..0x622C19
+    // and dec/and at 0x622C1C clamps only the 32-bit result at 0), so a
+    // negative member wraps (0xFFFF-1=0xFFFE) instead of clamping to 0
+    // like max(SHORT-1,0) did.
+    pCreateChar->m_nTopFeat =
+        static_cast<SHORT>(max(static_cast<WORD>(pCreateChar->m_nTopFeat) - 1, 0));
 
     InvalidateItems();
 

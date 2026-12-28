@@ -2561,7 +2561,7 @@ void CGameAIBase::ProcessPendingTriggers()
     ApplyTriggers();
 
     if (m_overrideScript != NULL) {
-        pResponse = m_overrideScript->Find(m_pendingTriggers, this);
+        pResponse = m_overrideScript->FindKeeping(m_pendingTriggers, this);
     }
 
     if ((!g_pBaldurChitin->GetObjectGame()->m_bPartyAI
@@ -2615,12 +2615,15 @@ void CGameAIBase::ProcessPendingTriggers()
     }
 
     if (bContinue && bNotCharmed) {
-        CAIScript* scripts[5] = {
-            m_special1Script,
-            m_teamScript,
-            m_special2Script,
-            m_combatScript,
-            m_special3Script,
+        // DEVIATION: the original takes the five pointers before it reads the
+        // first; one that a script's instant action replaced (CAIScript::FindKeeping)
+        // is freed by its turn.
+        CAIScript* CGameAIBase::*const scripts[5] = {
+            &CGameAIBase::m_special1Script,
+            &CGameAIBase::m_teamScript,
+            &CGameAIBase::m_special2Script,
+            &CGameAIBase::m_combatScript,
+            &CGameAIBase::m_special3Script,
         };
 
         for (int index = 0; index < 5; index++) {
@@ -2631,9 +2634,9 @@ void CGameAIBase::ProcessPendingTriggers()
 
             nScriptLevel = static_cast<SHORT>(index + 1);
 
-            CAIScript* pScript = scripts[index];
+            CAIScript* pScript = this->*scripts[index];
             if (pScript != NULL && pScript->m_caList.GetCount() != 0) {
-                pResponse = pScript->Find(m_pendingTriggers, this);
+                pResponse = pScript->FindKeeping(m_pendingTriggers, this);
                 if (pResponse != NULL) {
                     response.Add(*pResponse);
                     bEndsInContinue = pResponse->InListEnd(CAIAction::CONTINUE);
@@ -2656,7 +2659,7 @@ void CGameAIBase::ProcessPendingTriggers()
 
         nScriptLevel = 6;
         if (m_movementScript != NULL && m_movementScript->m_caList.GetCount() != 0) {
-            pResponse = m_movementScript->Find(m_pendingTriggers, this);
+            pResponse = m_movementScript->FindKeeping(m_pendingTriggers, this);
             if (pResponse != NULL) {
                 response.Add(*pResponse);
                 pResponse->InListEnd(CAIAction::CONTINUE);
@@ -2804,43 +2807,43 @@ void CGameAIBase::SetScript(SHORT level, CAIScript* script)
     switch (level) {
     case 0:
         if (m_overrideScript != NULL) {
-            delete m_overrideScript;
+            CAIScript::Discard(m_overrideScript);
         }
         m_overrideScript = script;
         break;
     case 1:
         if (m_special1Script != NULL) {
-            delete m_special1Script;
+            CAIScript::Discard(m_special1Script);
         }
         m_special1Script = script;
         break;
     case 2:
         if (m_teamScript != NULL) {
-            delete m_teamScript;
+            CAIScript::Discard(m_teamScript);
         }
         m_teamScript = script;
         break;
     case 3:
         if (m_special2Script != NULL) {
-            delete m_special2Script;
+            CAIScript::Discard(m_special2Script);
         }
         m_special2Script = script;
         break;
     case 4:
         if (m_combatScript != NULL) {
-            delete m_combatScript;
+            CAIScript::Discard(m_combatScript);
         }
         m_combatScript = script;
         break;
     case 5:
         if (m_special3Script != NULL) {
-            delete m_special3Script;
+            CAIScript::Discard(m_special3Script);
         }
         m_special3Script = script;
         break;
     case 6:
         if (m_movementScript != NULL) {
-            delete m_movementScript;
+            CAIScript::Discard(m_movementScript);
         }
         m_movementScript = script;
         break;

@@ -1,6 +1,7 @@
 #include "CLUAConsole.h"
 
 #include "CtrlAltDelete.h"
+#include "Iwd2eeSeam.h"
 #include "msvc_atol.h"
 
 #include <cctype>
@@ -402,12 +403,22 @@ void CLUAConsole::Execute(CString sInput)
     sLine.MakeUpper();
     int nColon = sLine.Find(':');
     if (nColon < 1) {
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x58398E, "IEex_Core_Patch.lua:497", iwd2ee::RunConsoleLine(sInput))) {
+            return;
+        }
+#endif
         CtrlAltDelete_DisplayText("Nice try cheater!");
         return;
     }
 
     sLine = sLine.Left(nColon);
     if (EncodeCommandWord(sLine) != EncodeCommandWord("CTRLALTDELETE")) {
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x58398E, "IEex_Core_Patch.lua:497", iwd2ee::RunConsoleLine(sInput))) {
+            return;
+        }
+#endif
         CtrlAltDelete_DisplayText("Nice try cheater!");
         return;
     }

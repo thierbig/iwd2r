@@ -1356,6 +1356,10 @@ void CScreenStore::CheckEnableButtonBar()
 // 0x673A00
 void CScreenStore::SwitchMainPanel(DWORD dwMainPanelId)
 {
+    // DEVIATION: the manager's lock before the store's, as everywhere (see
+    // TimerSynchronousUpdate): UpdateStoreItems below takes it.
+    CSingleLock renderLock(&(m_cUIManager.field_36), TRUE);
+
     EnterCriticalSection(&m_critSect);
 
     if (m_pBag != NULL) {
@@ -2383,6 +2387,11 @@ void CScreenStore::GetGroupItem(INT nIndex, CScreenStoreItem& cItem)
 // 0x676780
 void CScreenStore::UpdateGroupItems()
 {
+    // DEVIATION: the lines go while the main thread holds the manager's lock and
+    // draws them (0x6817A0, 0x6822F0 look them up by number); the original frees
+    // them under its hands when a portrait or a bag is clicked.
+    CSingleLock renderLock(&(m_cUIManager.field_36), TRUE);
+
     CTypedPtrList<CPtrList, CScreenStoreItem*> lOldItems;
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
@@ -2555,6 +2564,9 @@ void CScreenStore::UpdateGroupItems()
 // 0x676D10
 void CScreenStore::DestroyGroupItems(BOOL bShutDown)
 {
+    // DEVIATION: as in UpdateGroupItems.
+    CSingleLock renderLock(&(m_cUIManager.field_36), TRUE);
+
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
     POSITION pos = m_lGroupItems.GetHeadPosition();
@@ -2625,6 +2637,9 @@ void CScreenStore::GetStoreItem(INT nIndex, CScreenStoreItem& cItem)
 // 0x676EF0
 void CScreenStore::UpdateStoreItems()
 {
+    // DEVIATION: as in UpdateGroupItems.
+    CSingleLock renderLock(&(m_cUIManager.field_36), TRUE);
+
     CTypedPtrList<CPtrList, CScreenStoreItem*> lOldItems;
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
@@ -2763,6 +2778,9 @@ void CScreenStore::UpdateStoreItems()
 // 0x677430
 void CScreenStore::DestroyStoreItems(BOOL bShutDown)
 {
+    // DEVIATION: as in UpdateGroupItems.
+    CSingleLock renderLock(&(m_cUIManager.field_36), TRUE);
+
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
     POSITION pos = m_lStoreItems.GetHeadPosition();
