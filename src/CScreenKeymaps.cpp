@@ -1350,7 +1350,14 @@ void CUIControlButtonKeymap::OnLButtonClick(CPoint pt)
         }
         break;
     case 1:
-        if (m_nID != 0 && m_nID < CSCREENKEYMAPS_ERROR_BUTTONS + 1) {
+        // iwd2r: bound 3 without +1 - the original guards the button id with
+        // `test edi,edi; jbe 0x63AEBE` (0x63AD27/0x63AD29) and
+        // `cmp edi,0x2; ja 0x63AEBE` (0x63AD2F/0x63AD32), so panel-1 ids 1..2
+        // reach OnErrorButtonClick(id-1) (0x63AD3C call 0x63A480) and id 3
+        // does nothing; the popup only has m_nNumErrorButtons=2 buttons
+        // (0x63A2C5 mov DWORD PTR [ebx+0x47a],0x2). `+ 1` made id 3 call
+        // OnErrorButtonClick(2), which the exe never does.
+        if (m_nID != 0 && m_nID < CSCREENKEYMAPS_ERROR_BUTTONS) {
             pKeymaps->OnErrorButtonClick(m_nID - 1);
         }
         break;
