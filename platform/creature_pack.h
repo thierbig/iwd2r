@@ -208,6 +208,8 @@ RECT Reach(const std::vector<Cell>& cells);
 // when the frames have nothing to show (the MGENS* creatures are blank) and
 // the ground did not change.
 std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height);
+// The same for paints that say where they are, into out; false for empty.
+bool Visible(const Paints& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height, std::vector<uint8_t>* out);
 
 // Visible in two steps, for less time. Judge finds what the original frames
 // say: false when too many pixels have some other colour, and shown is whether

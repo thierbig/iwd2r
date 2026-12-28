@@ -346,6 +346,9 @@ TEST_CASE("A creature is painted as the plain way paints it", "[pixel_rows][crea
         }
         const std::vector<uint8_t> want = VisiblePlain(coarse, before, after, at.width);
         REQUIRE((pack::Visible(coarse, before, after, at.width, at.height) == want));
+        std::vector<uint8_t> spans;
+        REQUIRE(pack::Visible(painted.CoarseOnes(), before, after, at.width, at.height, &spans) == !want.empty());
+        REQUIRE((want.empty() || spans == want));
         std::vector<uint8_t> visible;
         bool shown = false;
         const bool judged = pack::Judge(painted.CoarseOnes(), before, after, at.width, at.height, &visible, &shown);

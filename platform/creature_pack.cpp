@@ -861,14 +861,27 @@ std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector
     paints.width = width;
     paints.rows.assign(static_cast<size_t>(height), { 0, width });
     std::vector<uint8_t> out;
-    bool shown = false;
-    if (!Judge(paints, before, after, width, height, &out, &shown))
+    if (!Visible(paints, before, after, width, height, &out))
         return {};
-    if (std::all_of(coarse.begin(), coarse.end(), [](const Paint& p) { return p.Nothing(); }))
-        return std::vector<uint8_t>(out.size(), 0);
-    Flood(paints, width, out.size(), &out);
-    std::replace(out.begin(), out.end(), kUnknown, uint8_t { 2 });
     return out;
 }
 
+bool Visible(const Paints& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height, std::vector<uint8_t>* out)
+{
+    bool shown = false;
+    if (!Judge(coarse, before, after, width, height, out, &shown))
+        return false;
+    bool any = false;
+    for (size_t y = 0; y < coarse.rows.size() && !any; y++) {
+        const Paint* const row = coarse.at.data() + y * static_cast<size_t>(width);
+        any = std::any_of(row + coarse.rows[y].from, row + coarse.rows[y].to, [](const Paint& p) { return !p.Nothing(); });
+    }
+    if (!any) {
+        std::fill(out->begin(), out->end(), uint8_t { 0 });
+        return true;
+    }
+    Flood(coarse, width, out->size(), out);
+    std::replace(out->begin(), out->end(), kUnknown, uint8_t { 2 });
+    return true;
+}
 }

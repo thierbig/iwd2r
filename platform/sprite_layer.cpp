@@ -220,7 +220,8 @@ void Layer::AddGlow(int frameW, int frameH, const RECT& rect, const std::vector<
         Fine,
         Drawn,
     };
-    std::vector<uint8_t> state(count, Untouched);
+    std::vector<uint8_t>& state = m_state;
+    state.assign(count, Untouched);
     const auto at = [&](int x, int y) { return static_cast<size_t>(rect.top + y) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left + x); };
     // One picture after the other: a wound's drops are dozens of small ones.
     for (const glow::Picture& p : pictures) {
@@ -269,16 +270,20 @@ void Layer::AddGlow(int frameW, int frameH, const RECT& rect, const std::vector<
             }
         }
     }
+    m_changed.resize(static_cast<size_t>(w));
     for (int y = 0; y < h; y++) {
+        const size_t row = static_cast<size_t>(y) * static_cast<size_t>(w);
+        pixel_rows::Differ(before.data() + row, after.data() + row, static_cast<size_t>(w), m_changed.data());
         for (int x = 0; x < w; x++) {
-            const size_t i = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
+            const size_t i = row + static_cast<size_t>(x);
+            const bool changed = m_changed[static_cast<size_t>(x)] != 0 && (visible[i] == 1 || visible[i] == 3);
+            if (!changed && state[i] != Drawn)
+                continue;
             const uint32_t was = before[i] & kRgb;
-            const bool changed = was != (after[i] & kRgb) && (visible[i] == 1 || visible[i] == 3);
             // One that only the game's own frame reaches shows the ground.
-            if (changed && state[i] == Untouched && !Behind(at(x, y), was))
+            if (state[i] == Untouched && !Behind(at(x, y), was))
                 std::fill_n(m_fine.data() + at(x, y) * cell, cell, was);
-            if (state[i] == Drawn || changed)
-                Stamp(at(x, y), after[i] & kRgb);
+            Stamp(at(x, y), after[i] & kRgb);
         }
     }
 }
