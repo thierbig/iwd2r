@@ -1,9 +1,27 @@
 """0x4E5EE0 CUIControlEditScrollBar::OnPageDown, in a made-up world (tools/emu/world.py).
 
-7 sets, most of them found by the search in that module; they reach 30 of the 33
-basic blocks of the original.
-No set reaches 0x4E5F5E, 0x4E6021, 0x4E602B.
+7 sets; they reach 30 of the 33 basic blocks of the original. The exe inlines
+CUIControlEditMultiLineScroller::OnPageDown AND CUIControlScrollBar::AdjustScrollBar
+into these 436 bytes; ours keeps both out-of-line (NOTE: Uninline,
+src/CUIControlEditMultiLine.cpp) -- record counts differ, semantics match.
+
+The three unreached blocks are counter-invisible, not unreached: 0x4E5F5E and
+0x4E6021 are entered by fallthrough of not-taken jle (4e5f5c, 4e6013), 0x4E602B
+by fallthrough of not-taken jge 4e6029, and the block hook only fires at TB
+starts. --one traces prove all three: field_87A(10)<field_878(11) resets
+field_86E to 0 and runs 4e5f5e -> 4e5f6a jmp -> 4e6021 -> quotient 0 < 60 ->
+4e602b min-clamp -> +0x144=0; field_86E=0 arg0=3 runs 4e6015 -> 4e6021 ->
+quotient 6 < 60 -> 4e602b -> +0x144=6; records identical both sides.
 above-0x7fff differs without the fix: the original drops bit 15 of the count.
+
+Generated search sets that plant field_892 = 0 or 1 DIFF and must not ship:
+GetControl then resolves to the scroller itself / an unpinned control (the game
+always targets the CUIControlEditScrollBar), so AdjustScrollBar's hard-coded
+CUIControlScrollBar offsets 0x142/0x144/0x146 alias the scroller's CVidMosaic
+interior (m_paletteAffects.pRangeTints[1..3]) -- and ours' layout there is +2
+vs the exe's (field_maps reconciles), so the same offset aliases different
+members per side. Fixture artifact, not a code difference: ours' 0x4E4C80
+AdjustScrollBar is arm-for-arm identical to the exe's inlined body.
 """
 import world
 
