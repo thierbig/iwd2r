@@ -1,8 +1,12 @@
 """0x6A03F0 CUIControlButtonWorldMapScroll::AdjustValue, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 10 of the 13
+6 sets, found by the search in that module; they reach 11 of the 13
 basic blocks of the original.
-No set reaches the assertion at 0x6A0406. No set reaches 0x6A043D.
+'worldmap-null' plants m_pEngineWorldMap = 0 and fires the
+line-4543 assertion body 0x6a0406.  The two misses are dead tails
+behind the noreturn UtilAssert 0x780c00: 0x6a041b (add esp,0x10
+after the null assert) and 0x6a043d (after the default-arm assert
+0x6a0438, line 4556).
 """
 import world
 
@@ -14,6 +18,7 @@ SETS = {
     'draw-2': {'seed': 0},
     'draw-3': {'seed': 6, 'set': {'chitin.m_pEngineWorldMap.m_bMapDragging': 0, 'this.m_nID': 2}},
     'draw-4': {'seed': 12, 'set': {'chitin.m_pEngineWorldMap.m_bMapDragging': 0}},
+    'worldmap-null': {'seed': 0, 'set': {'chitin.m_pEngineWorldMap': 0}},
 }
 
 
