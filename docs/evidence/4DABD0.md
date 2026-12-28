@@ -2,7 +2,7 @@
 address: 0x4DABD0
 name: CUIControlEditMultiLine::OnLButtonDown
 kind: trace
-trace_source: emu c4dabd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:29e976d8247373670891d0c905afe93c3d0b10da320aae92feac30d559b75357 at:8792aed3d235 sets=11 equal=11
+trace_source: emu c4dabd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:9627f13a012d5891434faa4c0c6b9d82babb1ebcfa7c037fc51f7ddc0f74b96e at:40a950dced57 sets=12 equal=12
 ghidra_version: 12.1.4
 ---
 
@@ -240,18 +240,7 @@ Ported (was a TODO stub), from the disassembly (0x4DABD0-0x4DB05E). Outside the 
 - `draw-8`: EQUAL
 - `draw-9`: EQUAL
 - `draw-10`: EQUAL
+- `draw-11`: EQUAL
 
 Case module: tools/emu/cases/c4dabd0.py
 
-12 sets, found by the search in that module; they reach all 87
-basic blocks of the original.
-draw-11 drives the DBCS lead-byte arm 0x4DAF33 (0x4DADE8 and 0x4DAFEB,
-the two no-shift selection tails, are reached by the generated sets):
-chitin.field_1A0=1 makes the exe read m_sText[nStart+nColumn-1] and call
-IsDBCSLeadByte; pinning 'IsDBCSLeadByte#0': 1 makes the first call
-(iteration 1, the byte before the text) return nonzero so 4daf2f's je is
-not taken and 4daf33 `inc ebx` runs -- the trace shows nColumn=2 after
-iteration 1 on both sides (Mid(...,0x2)), identical records and changed
-members this+0x86a/0x888/0x88a/0x88e, both then calling
-CUtil::IsDBCSTrailByte("annbn", 7). The callees are stand-ins that record their
-receiver and arguments; what the function writes is compared byte by byte.
