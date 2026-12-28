@@ -152,10 +152,8 @@ Result Launcher::Update(const Release& release, Job& job)
 {
     const std::string name = "version " + release.version.Text();
     FileLock locks[2];
-    for (size_t i = 0; i < 2; ++i) {
-        if (const Result result = TakeGameLock(locks[i], kGames[i]); !result.Good())
-            return result;
-    }
+    if (const Result result = TakeGameLocks(locks); !result.Good())
+        return result;
     // Once more from its signed text: only that is to be trusted.
     Release sure;
     if (const Result result = ReadRelease(release.text, m_releases, sure); !result.Good())
@@ -279,10 +277,8 @@ bool Launcher::SavesMayNotLoad() const
 Result Launcher::SwitchVersion(Job& job)
 {
     FileLock locks[2];
-    for (size_t i = 0; i < 2; ++i) {
-        if (const Result result = TakeGameLock(locks[i], kGames[i]); !result.Good())
-            return result;
-    }
+    if (const Result result = TakeGameLocks(locks); !result.Good())
+        return result;
     const std::optional<InstalledVersion> played = PlayedVersion();
     const std::optional<InstalledVersion> other = OtherVersion();
     if (!other)

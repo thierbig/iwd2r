@@ -36,9 +36,13 @@ struct Settings {
     // 0 is 2 where the screen has room for it. Smooth creatures and the HD
     // maps need 2 or more.
     int worldSize = 0;
-    std::string hdPack; // UTF-8 folder, empty for none
-    std::string creaturePack; // the same
+    // The HD pack the launcher fetched, as far as it is there.
+    bool usePack = true;
+    // Folders of the player's own instead of it; UTF-8, empty for none.
+    std::string hdPack;
+    std::string creaturePack;
     bool smoothCreatures = true;
+    bool zoom = true; // with the mouse wheel over the world
     bool sound = true;
     // Music, voices, ambients, effects, movies; kept while the sound is off.
     std::array<int, 5> volumes { { 100, 100, 100, 100, 85 } };
@@ -57,6 +61,13 @@ struct Settings {
     void FromIni(const IniFile& ini);
     // desktop is the player's screen.
     void ToIni(IniFile& ini, const ScreenSize& desktop) const;
+
+    // Whether the game shows HD maps and creatures: at a World Scale of 2 or
+    // more, which a small screen has no room for. True when nothing is known
+    // about the screen.
+    bool ShowsHd(const ScreenSize& desktop) const;
+    // Everything the HD pack needs to be seen, as far as the screen allows.
+    void TurnOnHd(const ScreenSize& desktop);
 
     // The value of "World Scale". The engine refuses to start when the size
     // divided by it is under 800x600, so it is never larger than that allows.

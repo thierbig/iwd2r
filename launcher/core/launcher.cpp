@@ -94,6 +94,7 @@ const char* GameName(Game game)
 Launcher::Launcher(stdfs::path root, System& system)
     : m_root(std::move(root))
     , m_system(system)
+    , m_pack(system)
 {
 }
 
@@ -122,6 +123,7 @@ Result Launcher::Open()
     // Only its name was missing. When that fails again, Install says why.
     if (m_stage == Stage::Finished)
         (void)PutInPlace();
+    m_pack.Open(m_root / "packs");
     return {};
 }
 
@@ -303,7 +305,31 @@ Settings Launcher::CurrentSettings() const
     settings.FromJson(m_settings);
     IniFile ini;
     if (Ready(Played()) && ini.Load(IniPath(GameFolder(Played()))))
-        settings.FromIni(ini);
+        TakeIni(settings, ini);
+    return settings;
+}
+
+void Launcher::TakeIni(Settings& settings, const IniFile& ini) const
+{
+    settings.FromIni(ini);
+    for (const bool creatures : { false, true }) {
+        std::string& folder = creatures ? settings.creaturePack : settings.hdPack;
+        const stdfs::path path = FromUtf8(folder);
+        // Also the place it had before iwd2r's folder was moved.
+        const bool ours = path == PackFolder(creatures) || (!folder.empty() && path.filename() == PackFolder(creatures).filename() && path.parent_path().filename() == m_pack.Folder().filename() && !IsFolder(path));
+        if (ours)
+            folder.clear();
+    }
+}
+
+Settings Launcher::WithPack(Settings settings) const
+{
+    if (!settings.usePack)
+        return settings;
+    if (settings.hdPack.empty() && m_pack.Has("hd"))
+        settings.hdPack = ToUtf8(PackFolder(false));
+    if (settings.creaturePack.empty() && m_pack.Has("creatures"))
+        settings.creaturePack = ToUtf8(PackFolder(true));
     return settings;
 }
 
@@ -313,7 +339,7 @@ Result Launcher::WriteIni(const stdfs::path& folder, const std::string& name, co
     IniFile ini;
     ini.Load(path); // a missing one starts empty; the game has its own defaults
     PointAtCopy(ini, name);
-    settings.ToIni(ini, m_desktop);
+    WithPack(settings).ToIni(ini, m_desktop);
     if (!ini.Save(path))
         return { Code::WriteFailed, "Can't write " + ToUtf8(path) + "." };
     return {};
@@ -363,6 +389,15 @@ Result Launcher::TakeGameLock(FileLock& lock, Game game) const
         return { Code::WriteFailed, "Can't write in " + ToUtf8(m_root / "games") + "." };
     case FileLock::Answer::Taken:
         break;
+    }
+    return {};
+}
+
+Result Launcher::TakeGameLocks(FileLock (&locks)[2]) const
+{
+    for (size_t i = 0; i < 2; ++i) {
+        if (const Result result = TakeGameLock(locks[i], kGames[i]); !result.Good())
+            return result;
     }
     return {};
 }
@@ -626,7 +661,7 @@ Result Launcher::Repair(Job& job, RepairReport& report, Game game)
     const char* const again = "Install IWD2EE again to put it right; your saves stay.";
     Settings settings = CurrentSettings();
     if (IniFile ini; ini.Load(IniPath(GameFolder(game))))
-        settings.FromIni(ini);
+        TakeIni(settings, ini);
     const std::string source = Of(game).source;
     CopyList list;
     Result result;
@@ -683,6 +718,10 @@ Result Launcher::Play(Job& job, Game game)
 {
     if (!Ready(game))
         return { Code::NotInstalled, game == Game::Vanilla ? "The game isn't installed yet." : "IWD2EE isn't installed yet." };
+    // New parts of the HD pack that came in the meantime. When it doesn't
+    // work the game shows what it had, or its own art.
+    if (PackWaits())
+        (void)PlacePack(job);
     FileLock lock;
     if (const Result result = TakeGameLock(lock, game); !result.Good())
         return result;
@@ -707,10 +746,14 @@ Result Launcher::Play(Job& job, Game game)
     // original game.
     IniFile ini;
     const bool loaded = ini.Load(IniPath(GameFolder(game)));
-    if (!loaded || !PointsAtCopy(ini, FolderName(game))) {
-        Settings settings = CurrentSettings();
-        if (loaded)
-            settings.FromIni(ini);
+    Settings settings = CurrentSettings();
+    if (loaded)
+        TakeIni(settings, ini);
+    IniFile right = ini;
+    WithPack(settings).ToIni(right, m_desktop);
+    // A pack that was moved, or removed by hand.
+    const bool packs = ini.Get("Program Options", "HD Pack") == right.Get("Program Options", "HD Pack") && ini.Get("Program Options", "Creature Pack") == right.Get("Program Options", "Creature Pack");
+    if (!loaded || !PointsAtCopy(ini, FolderName(game)) || !packs) {
         if (const Result result = WriteIni(GameFolder(game), FolderName(game), settings); !result.Good())
             return result;
     }
@@ -747,6 +790,84 @@ Result Launcher::Play(Job& job, Game game)
         return { Code::GameFailed, "The game ended with an error." + (words.empty() ? std::string() : " It said: " + words) };
     }
     return {};
+}
+
+Result Launcher::LookForPack(Job& job, PackOffer& offer) const
+{
+    offer = PackOffer();
+    if (!HasPack())
+        return { Code::NoUpdate, "The HD pack as a download comes with the first release." };
+    if (const Result result = m_pack.Look(m_packSource, job, offer.index); !result.Good())
+        return result;
+    return m_pack.Costs(m_packSource, offer.index, job, offer.bytes);
+}
+
+Result Launcher::FetchPack(const PackIndex& index, const std::vector<std::string>& parts, Job& job) const
+{
+    if (!HasPack())
+        return { Code::NoUpdate, "The HD pack as a download comes with the first release." };
+    // Said before gigabytes are fetched for nothing: the game keeps these
+    // paths in 260 characters.
+    const std::optional<std::string> path = ToGamePath(PackFolder(true));
+    if (!path || path->size() >= 200)
+        return { Code::BadFolder, "The game can't use the HD pack in this folder; choose a shorter, simpler one for iwd2r: " + ToUtf8(m_root) };
+    const std::optional<InstalledVersion> version = PlayedVersion();
+    for (const std::string& id : parts) {
+        const PackPart* const part = index.Find(id);
+        if (part != nullptr && version && version->version < part->game)
+            return { Code::OldLauncher, "\"" + part->name + "\" needs iwd2r " + part->game.Text() + " or newer. Update iwd2r first." };
+    }
+    return m_pack.Fetch(m_packSource, index, parts, job);
+}
+
+bool Launcher::PackWaits() const
+{
+    return !m_pack.Waiting().empty() || m_settings["pack_on"].AsBool() == m_pack.Installed().empty();
+}
+
+Result Launcher::NotePack()
+{
+    const bool any = !m_pack.Installed().empty();
+    Settings settings = CurrentSettings();
+    if (any && !m_settings["pack_on"].AsBool())
+        settings.TurnOnHd(m_desktop);
+    m_settings.Set("pack_on", any);
+    return SaveSettings(settings);
+}
+
+Result Launcher::PlacePack(Job& job)
+{
+    Result placed;
+    {
+        FileLock locks[2];
+        if (const Result result = TakeGameLocks(locks); !result.Good())
+            return result;
+        placed = m_pack.Place(job);
+    }
+    const Result saved = NotePack();
+    return placed.Good() ? saved : placed;
+}
+
+Result Launcher::RemovePack(const std::vector<std::string>& parts, Job& job)
+{
+    Result removed;
+    {
+        FileLock locks[2];
+        if (const Result result = TakeGameLocks(locks); !result.Good())
+            return result;
+        removed = m_pack.Remove(parts, job);
+    }
+    // What is gone must not stay in the INI, whatever happened to the rest.
+    const Result saved = NotePack();
+    return removed.Good() ? saved : removed;
+}
+
+Result Launcher::CheckPack(Job& job, RepairReport& report)
+{
+    FileLock locks[2];
+    if (const Result result = TakeGameLocks(locks); !result.Good())
+        return result;
+    return m_pack.Check(job, report);
 }
 
 void Launcher::CrashSeen()
