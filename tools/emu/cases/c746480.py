@@ -1,6 +1,6 @@
 """0x746480 CGameSprite::UseItem, in a made-up world (tools/emu/world.py).
 
-21 sets, found by the search in that module; they reach 242 of the 259
+23 sets, found by the search in that module; they reach 245 of the 259
 basic blocks of the original.
 """
 import world
@@ -108,6 +108,26 @@ SETS = {
         'DecodeProjectile#0.ret': '&whirl:CProjectileWhirlwind',
         'whirl.m_projectileType': 304,
     }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
+    # draw-21: live non-sprite target -> personalSpace single-half arm
+    # (exe 74697f m_halfWidths=space, ours' else at src/CGameSprite.cpp:29775).
+    'draw-21': {'seed': 4, 'set': {
+        'arg0.m_objectType': 17,
+        'arg0.m_baseStats.m_generalState': 0,
+        'this.m_castCounter': 2,
+        'GetAbility#1.ret.0x1c': 4587521,
+    }, 'fix': {}},
+    # draw-22: late resolution with a non-empty action string matching no
+    # slot -> scan loop exhausts, joins with the early pAbility (exe
+    # 746ef3 jmp 746f52, ours' loop-exhausted fall-through). 746ef3 is
+    # hook-blind: entered by fallthrough from the not-taken jl 746ef1, so
+    # the block counter cannot credit it (draw-22 provably drives it).
+    'draw-22': {'seed': 4, 'set': {
+        'arg0.m_objectType': 49,
+        'arg0.m_baseStats.m_generalState': 7289,
+        'this.m_castCounter': 2,
+        'GetAbility#1.ret.0x1c': 4587521,
+        'this.m_curAction.m_string1': b'ZZZZZZZZ',
+    }, 'fix': {}},
 }
 
 
