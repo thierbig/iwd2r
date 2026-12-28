@@ -3,7 +3,7 @@
 9 sets; they reach 32 of the 39 basic blocks of the original, all EQUAL
 (assert-terminated EQUALs included).
 Reached by steering: the UtilAssert head 0x63A137 (RemoveTail NULL, ours line
-923) via tail-null's n0.data=0; 0x63A1DB (second GetTail NULL, ours 939) via
+941) via tail-null's n0.data=0; 0x63A1DB (second GetTail NULL, ours 954) via
 popup2-null's n1.data=0; the clean exit 0x63A279 (UpdatePopupPanel switch
 takes case 1) via id1-clean-exit.  Missed by construction: 0x63a14c/0x63a1b0/
 0x63a1f0/0x63a24d/0x63a276 are the add esp,0x10 tails behind the noreturn
