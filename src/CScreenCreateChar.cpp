@@ -4665,8 +4665,18 @@ void CScreenCreateChar::UpdateCharacterAppearance()
     if (rc == CGameObjectArray::SUCCESS) {
         m_animation.SetAnimationType(pSprite->m_baseStats.m_animationType, pSprite->m_baseStats.m_colors, 0);
 
+        // exe 61288f/612898/6128b8: for the Unequip/Equip pass the sprite's
+        // embedded CGameAnimation is pointed at the screen's freshly built
+        // animation (CItem::Equip/Unequip route their EquipArmor/EquipWeapon
+        // updates through pSprite->m_animation.m_animation at 0x50F0), then
+        // the sprite's own pointer is restored.
+        CGameAnimationType* pAnimationOld = pSprite->m_animation.m_animation;
+        pSprite->m_animation.m_animation = m_animation.m_animation;
+
         pSprite->UnequipAll(TRUE);
         pSprite->EquipAll(TRUE);
+
+        pSprite->m_animation.m_animation = pAnimationOld;
 
         m_animation.SetSequence(pSprite->GetIdleSequence());
 
