@@ -175,3 +175,26 @@ TEST_CASE("walks: a lasting effect that acts while the world stands still lets g
     pTimer->m_gameTime = nGameTime;
     delete pSprite;
 }
+
+TEST_CASE("walks: a visual effect drops two marked animations in one pass", "[walks][data]")
+{
+    REQUIRE_ENGINE();
+    CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    CVisualEffect* pEffect = new CVisualEffect();
+    LONG ids[3];
+    for (LONG& id : ids) {
+        CVEFVidCell* pCell = new CVEFVidCell();
+        REQUIRE(pArray->Add(&id, pCell, INFINITE) == CGameObjectArray::SUCCESS);
+        pCell->m_id = id;
+        pCell->m_bltFlagsExtra = 0;
+        pEffect->m_activeAnimations.AddTail(id);
+    }
+    pEffect->SetAllDelete();
+    pEffect->AIUpdate();
+    CHECK(pEffect->m_activeAnimations.IsEmpty());
+
+    for (LONG id : ids) {
+        pArray->Delete(id, CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE);
+    }
+    delete pEffect;
+}
