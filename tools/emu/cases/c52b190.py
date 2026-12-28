@@ -316,4 +316,16 @@ SETS = {
     #    height offset, shadow FXRender, palette lane, full FX tail
     's08-mirror-left-palette': _s(f1be=1, f1c2=1, f1d4=1, f1d8=2, f1da=13,
                                   f29c=1, posz=20, overlap=1),
+    # signed-read probes: the exe reads field_1DA/field_1D8 as SIGNED 16-bit
+    # (mov ax,[+0x1da] then cmp/jle / cmp/jge: 0x52b3ae/0x52b3b5,
+    # 0x52b3cd/0x52b3d8, 0x52b3e2/0x52b3e5, 0x52b4b6/0x52b4b9,
+    # 0x52b4c9/0x52b4cc, 0x52b4d6/0x52b4d9; field_1D8 0x52b2d1/0x52b2d9; the
+    # same signed pattern in CalculateFxRect 0x52b823-0x52b83e and the second
+    # Render 0x52d195/0x52d1a7, 0x52d2b0-0x52d2d7). 0xFFFB planted bytes are
+    # identical both sides (case masks & 0xFFFF): exe sees -5, ours saw 65531
+    # before the SHORT fix -> MIRROR_FX/dwFlags DIFF; reachable field_1DA
+    # values are 0..15 (m_nDirection is SHORT) so the divergence was latent,
+    # these sets pin the read semantics.
+    's09-neg-dir-signed-read': _s(f1da=0xFFFB, overlap=1),
+    's10-neg-f1d8-signed-read': _s(f1d8=0xFFFF, overlap=1),
 }
