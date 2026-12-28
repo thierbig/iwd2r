@@ -125,8 +125,9 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
         Glyph& e = *Find(serial);
         if (!Overlap(e.box, g.box))
             continue;
-        if (eachFrame && there == 0 && Alike(e, g)) {
+        if (there == 0 && Alike(e, g)) {
             there = e.tag;
+            e.seen = m_presents;
             continue;
         }
         if (!eachFrame && Contains(g.box, e.box)) {

@@ -74,8 +74,10 @@ public:
     // null, receives the live glyphs that overlap g and stay: the caller
     // tags only the pixels of g's box that none of them still owns (as a
     // bitmap glyph's transparent pixels leave the text under them), plus
-    // g's own ink. A kEachFrame glyph drops none, and one that is there
-    // already, the same in the same place, stays as it is.
+    // g's own ink. A glyph that is there already, the same in the same
+    // place, stays with its tag: the engine draws a control once into each
+    // surface of its flip chain, and the text in the other one keeps the tags
+    // it was given there. A kEachFrame glyph drops none.
     uint8_t Add(const Glyph& g, std::vector<Glyph>* kept = nullptr);
     void Clear();
     // The engine darkens rect by half: the glyphs in it are as dark, however
