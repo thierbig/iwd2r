@@ -1606,15 +1606,15 @@ SHORT CGameAIBase::ExecuteAction()
         bShare = TRUE;
         if (pTarget->GetObjectType() == CGameObject::TYPE_SPRITE) {
             // The exception list rides as a by-value CString built from the
-            // action's second string (0x451312-0x45131C).
+            // action's first string (GetString1, 0x45131C).
             returnValue = static_cast<CGameSprite*>(pTarget)->DropInventory(FALSE,
                 m_curAction.GetString1());
             goto release;
         }
         if (pTarget->GetObjectType() == CGameObject::TYPE_CONTAINER) {
             // 0x45134C: the container drops its inventory except the items
-            // named by the action's second string; the drop's result is the
-            // action return.
+            // named by the action's first string (GetString1, 0x45134F); the
+            // drop's result is the action return.
             returnValue = static_cast<CGameContainer*>(pTarget)->DropInventoryEXExclude(
                 m_curAction.GetString1());
             goto release;
@@ -1631,7 +1631,7 @@ SHORT CGameAIBase::ExecuteAction()
         returnValue = ACTION_DONE;
         goto done;
     case 280:
-        // AdvanceTime (0x451427-0x4514FB): with a resolved sprite target and
+        // Item effect (0x451427-0x4514FB): with a resolved sprite target and
         // empty specifics, decodes a cleared item effect (id 0x5D, amount
         // GetSpecifics2(), flags 1, duration type 1) at this sprite's
         // position and broadcasts it as CMessageAddEffect.
