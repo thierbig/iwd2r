@@ -15,16 +15,20 @@ lMarker = [0x84C960] -- initialized -1 -- and flag = ebp = 0, xor'd at
 0x4ed52c).  Ours called the wrapper; fixed to inline the same call.
 
 Hit arm is identical in shape to 0x4EC870: nCharacters = WORD game+0x3846,
-ids = WORD game+0x382E (12 portraits), array receiver lea ebx,[game+0x372C]
+ids = DWORD game+0x382E + nIndex*4 (0x4ed617 `mov edi,DWORD PTR
+[esi+eax*4+0x382e]` -- m_characterPortraits is LONG[6], ours reads LONG),
+array receiver lea ebx,[game+0x372C]
 (m_cObjectArray embedded in CInfGame); per member CGameObjectArray::GetDeny
 0x599C70 (pushes the portrait id, flag byte dl = [0x851873] THREAD_ASYNCH,
 &object stack local, timeout -1; retries while AL == SHARED byte[0x851870]
 = 4, DENIED is not retried, non-SUCCESS skips the member); scans the denied
 sprite for the first NULL personal-inventory slot at sprite+0x4B20
 (m_equipment.m_items[18+n], 24 = WORD[0x855128]); free slot -> operator
-new(0xEE) 0x7FC95B guarded by test ebp,ebp / je 0x4ed6a9 (a NULL
-allocation skips the ctor but the store still runs, storing 0 -- dead
-here: the new stub returns the planted item), temp CResRef 0x78A970,
+new(0xEE) 0x7FC95B guarded by test ebp,ebp (0x4ed6aa) / je 0x4ed6e2 (a
+NULL allocation skips the ctor but the store still runs, storing 0 -- not
+driven: see NOT TESTED), temp CResRef 0x78A970 built from the FIRST
+resref's bytes (lea edx,[esp+0x4c]; ours rebuilds CResRef(sItem) -- same
+value, the ctor is idempotent; s12 proves it for an 8-char name),
 CItem ctor 0x4E7E90 (CResRef by value = 8 bytes = 2 slots + 3 WORDs +
 BYTE + UINT = 28 stack bytes) stored at sprite+0x4B20+nSlot*4 (0x4ed6e8),
 ReleaseDeny 0x59A010.  No free slot -> ReleaseDeny only.  One item is
@@ -53,6 +57,21 @@ c4ec1c0 precedent).  m_nCharacters/m_characterPortraits/chitin-game/
 key-table/game-load/world-screen offsets are planted exe-literal vs
 ours-PDB-live the same way.
 
+Later rounds of the member loop (s5-s8: nCharacters 3, ids 0x4A/0x115B/
+0x22C3, each GetDeny/ReleaseDeny call names the id compared): member 0
+DENIED (5) is not retried and is skipped (jne 0x4ed682), member 1 goes
+SHARED then SUCCESS and gets the item (s5); every member DENIED = three
+GetDeny, no ReleaseDeny, no store, loop exit (s6); every member full =
+three 24-slot scans + ReleaseDeny with their own ids (s7); member 0 full,
+member 1 (a second denied sprite) with slots 0-2 busy -> store at slot 3
+of the SECOND sprite, ReleaseDeny names member 1 (s8).  m_nCharacters 0
+returns before any GetDeny (s9, jle 0x4ed707 signed).  The scan count
+WORD[0x855128] is pinned to exactly 24: slot 23 is still scanned (s10,
+store at sprite+0x4B20+23*4) and slot 24 is not (s11: 24 busy + slot 24
+free = no store).  s12: an 8-char name (DAGGER01, no NUL inside the
+CResRef) -- FindKey's resref is compared as 2 dwords (arg_dwords) and
+the CItem ctor's resref is 47474144/31305245 on both sides.
+
 Fixture-neutral, stubbed both sides: GetDeny/ReleaseDeny (the deny
 lane was pinned by c502570; the array receiver is masked 0 there),
 the CItem ctor (Bart lane; receiver + the 3 use-count WORDs compared
@@ -61,10 +80,17 @@ input is checked), operator new (size arg masked: exe 0xEE vs ours
 sizeof(CItem), visible in --verbose), and the CString
 ctor/dtor/op= thunks + exe-only op+ teardown.  Waived, not this row's
 claim: CItem ctor internals (Bart lane), GetDeny/ReleaseDeny internals,
-the DENIED-not-retried arm (status 0 covers the SUCCESS path; SHARED=4
-exercised), the INVALID_INDEX arm (unreachable: m_nCharacters <= 12),
-DisplayText internals (CScreenWorld is Bart lane; pinned by c4ec1c0),
-and CString temp contents.  Returns 'void'.
+the INVALID_INDEX arm 0x4ED60C (unreachable: the loop enters only with
+nIndex < m_nCharacters and 0x4ed68d re-tests the same bound), the
+count<=0 arm 0x4ed652 (constant 24), DisplayText internals
+(CScreenWorld is Bart lane; pinned by c4ec1c0), and CString temp
+contents.  Returns 'void'.
+
+NOT TESTED: the NULL-allocation arm (operator new returning 0: the exe
+stores 0 into the free slot and returns, 0x4ed6e2/0x4ed6e8; ours' `new`
+throws, NOTE in src/CtrlAltDelete.cpp -- kept deliberately); GetDeny
+returning SUCCESS with a NULL object (both deref it); m_nCharacters > 6
+(both read past the 6-entry portrait array).
 """
 
 import struct
@@ -186,27 +212,48 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(chitin + game_load, struct.pack('<I', game))
     m.uc.mem_write(chitin + keytab, struct.pack('<I', fkey))
     m.uc.mem_write(chitin + screen_load, struct.pack('<I', screen))
-    m.uc.mem_write(game + nchars, struct.pack('<H', 1))
-    m.uc.mem_write(game + portraits, struct.pack('<H', 0x4A))
-    if inp.get('full'):
+    # m_characterPortraits is LONG[6]: the exe reads ids with
+    # `mov edi,DWORD PTR [esi+eax*4+0x382e]` (0x4ed617), ours reads LONG.
+    ids = list(inp.get('portraits', [0x4A]))
+    m.uc.mem_write(game + nchars, struct.pack('<h', inp.get('nchars', 1)))
+    m.uc.mem_write(game + portraits,
+                   struct.pack('<6I', *(ids + [0] * (6 - len(ids)))))
+    if inp.get('slots') is not None:
+        # explicit personal-inventory pointer array (m_equipment.m_items[18..])
+        slots = list(inp['slots'])
+    elif inp.get('full'):
         # all 24 personal-inventory slots busy -> scan finds no free slot
         slots = [0xDEAD1100 + i for i in range(24)]
     else:
         # slot0 busy -> scan skips it and must stop at slot1 (store site)
         slots = [0xC0FFEE] + [0] * 23
     m.uc.mem_write(sprite + equip,
-                   struct.pack('<24I', *slots))
+                   struct.pack('<%dI' % len(slots), *slots))
+    # a second denied sprite for the SECOND member: GetDeny hands it out on
+    # its second call (rets_writes below), so a full first member and a
+    # roomy second one can be told apart.
+    sprite2 = None
+    if inp.get('slots2') is not None:
+        sprite2 = m.preseed_heap(0x4C00, b'', 0)
+        m.uc.mem_write(sprite2 + equip,
+                       struct.pack('<%dI' % len(inp['slots2']), *inp['slots2']))
 
     fk_ret = fkey if inp.get('hit') else 0
+    fk_ref = None
+    if len(text) >= 8:
+        # an 8-char name fills the CResRef with no NUL: arg_cstr would read
+        # per-side stack garbage past the temp -- compare the 8 bytes.
+        fk_ref = [0, 4]
 
     for stub in (
         # --- the row's claims ---
-        {'name': 'CDimmKeyTable::FindKey', 'kind': 'code',
-         'addr': addrs['fk_' + side], 'conv': 'thiscall',
-         'nargs': 3, 'pop': 12,
-         'arg_masks': [0, None, None, None],
-         'arg_cstr': [None, True, None, None],
-         'default': {'ret': fk_ret}},
+        dict({'name': 'CDimmKeyTable::FindKey', 'kind': 'code',
+              'addr': addrs['fk_' + side], 'conv': 'thiscall',
+              'nargs': 3, 'pop': 12,
+              'arg_masks': [0, None, None, None],
+              'arg_cstr': [None, fk_ref is None, None, None],
+              'default': {'ret': fk_ret}},
+             **({'arg_dwords': {1: fk_ref}} if fk_ref else {})),
         {'name': 'CScreenWorld::DisplayText(4)', 'kind': 'code',
          'addr': addrs['dt2_' + side], 'conv': 'thiscall',
          # receiver compares via the planted screen; the two const
@@ -215,8 +262,8 @@ def build(side, inp, pe, addrs, ctx):
          # and the flag (ebp = 0 vs FALSE) compare.
          'nargs': 4, 'pop': 16, 'arg_masks': [None, 0, 0, None, None],
          'default': {'ret': 0}},
-        {'name': 'CGameObjectArray::GetDeny', 'kind': 'code',
-         'addr': addrs['gdeny_' + side], 'conv': 'thiscall',
+        dict({'name': 'CGameObjectArray::GetDeny', 'kind': 'code',
+              'addr': addrs['gdeny_' + side], 'conv': 'thiscall',
          'nargs': 4, 'pop': 16,
          # array `this` masked to 0 (c502570: embedded-array receivers
          # are fixture-shaped); the BYTE flag compares at its width
@@ -228,6 +275,10 @@ def build(side, inp, pe, addrs, ctx):
          # `cmp al, byte [0x851870] / je` retry loop.
          'rets': list(inp['denyRets']),
          'default': {'writes': [(2, [sprite])]}},
+         # second call (member 1) denies sprite2 instead; later calls keep
+         # the default sprite.
+         **({'rets_writes': [[(2, [sprite])], [(2, [sprite2])]]}
+            if sprite2 is not None else {})),
         {'name': 'CGameObjectArray::ReleaseDeny', 'kind': 'code',
          'addr': addrs['rdeny_' + side], 'conv': 'thiscall',
          'nargs': 3, 'pop': 12,
@@ -300,10 +351,26 @@ def build(side, inp, pe, addrs, ctx):
     return m
 
 
+H = dict(text=b'DAGGER0', hit=True, denyRets=[0])
+# three members with distinct portrait ids: the id each GetDeny/ReleaseDeny
+# names is compared, so a wrong stride or a stale id in a later round shows
+W = dict(H, nchars=3, portraits=[0x4A, 0x115B, 0x22C3])
+
 SETS = {
     's1-miss': dict(text=b'DAGGER0', hit=False, denyRets=[0], full=False),
     's2-lower-miss': dict(text=b'dagger0', hit=False, denyRets=[0],
                           full=False),
     's3-hit': dict(text=b'DAGGER0', hit=True, denyRets=[4, 0], full=False),
     's4-full': dict(text=b'DAGGER0', hit=True, denyRets=[0], full=True),
+    # three party members, distinct ids
+    's5-denied-then-hit': dict(W, denyRets=[5, 4, 0]),
+    's6-all-denied': dict(W, denyRets=[5]),
+    's7-all-full': dict(W, denyRets=[0], full=True),
+    's8-full-then-free': dict(W, denyRets=[0],
+                              slots=[0xC0FFEE] * 24,
+                              slots2=[0xC0FFEE] * 3 + [0] * 21),
+    's9-nchars0': dict(H, nchars=0, denyRets=[0]),
+    's10-last-slot': dict(H, slots=[0xC0FFEE] * 23 + [0]),
+    's11-beyond-24': dict(H, slots=[0xC0FFEE] * 24 + [0]),
+    's12-hit-8char': dict(H, text=b'DAGGER01'),
 }
