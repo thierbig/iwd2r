@@ -1362,13 +1362,23 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
                 m_a3VidCellShadowExtend.SetResRef(CResRef(m_shadowResRef + "A5X"), FALSE, TRUE, TRUE);
             }
 
-            if (m_currentVidCellHelmetBase != NULL) {
-                m_a3VidCellHelmetBase.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A5"), FALSE, TRUE, TRUE);
+            // exe 0x6DAD99 guards m_currentVidCellShieldBase ([esi+0x1738],
+            // je 0x6DAEFD) and builds m_heightCode + m_shieldResRef + "A5"
+            // (0x6DADA5 [esi+0x1730], 0x6DADAC [esi+0x406], 0x6DADBD
+            // 0x8B6BEC "A5") into m_a3VidCellShieldBase (receiver
+            // [esi+0x1EB4] @0x6DADED; extend receiver [esi+0x1F8E] @0x6DAE99)
+            // -- the SHIELD block, not the helmet block.
+            if (m_currentVidCellShieldBase != NULL) {
+                m_a3VidCellShieldBase.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A5"), FALSE, TRUE, TRUE);
                 if (!MIRROR_BAM) {
-                    m_a3VidCellHelmetExtend.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A5E"), FALSE, TRUE, TRUE);
+                    m_a3VidCellShieldExtend.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A5E"), FALSE, TRUE, TRUE);
                 }
             }
 
+            // exe 0x6DAEFD guards m_currentVidCellHelmetBase ([esi+0x1FF0],
+            // je 0x6DB061); m_heightCodeHelmet [esi+0x40A] + m_helmetResRef
+            // [esi+0x1FE8] + "A5" into m_a3VidCellHelmetBase ([esi+0x2920]
+            // @0x6DAF51).
             if (m_currentVidCellHelmetBase != NULL) {
                 m_a3VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "A5"), FALSE, TRUE, TRUE);
                 if (!MIRROR_BAM) {
