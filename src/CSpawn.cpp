@@ -906,7 +906,7 @@ void CSpawn::Read(CMemINISection* pSection)
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, SpecQtyKey, sValue)) {
-        if (sValue.FindOneOf(ScopeStr) > 0) {
+        if (sValue.Find(ScopeStr) > 0) {
             mpSearchQtyVar = new CSpawnVar(pSection->Get(SpecQtyKey));
             SpawnFlags |= SPAWN_SEARCH_QTY_GLOBAL;
         } else {
@@ -958,7 +958,7 @@ void CSpawn::Read(CMemINISection* pSection)
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, CreateQtyKey, sValue)) {
-        int pos = sValue.FindOneOf(ScopeStr);
+        int pos = sValue.Find(ScopeStr);
         if (pos > 0) {
             mpCreateQtyScope = new CString(sValue.Left(pos));
             mpCreateQtyLabel = new CString(sValue.Mid(pos + ScopeStr.GetLength()));
@@ -1163,7 +1163,7 @@ void CSpawn::Read(CMemINISection* pSection)
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, FacePointVarKey, sValue)) {
-        int pos = sValue.FindOneOf(ScopeStr);
+        int pos = sValue.Find(ScopeStr);
         if (pos > 0) {
             pExplicitSpawnFacingScope = new CString(sValue.Left(pos));
             pExplicitSpawnFacingLabel = new CString(sValue.Mid(pos + ScopeStr.GetLength()));
@@ -1177,7 +1177,7 @@ void CSpawn::Read(CMemINISection* pSection)
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, SaveFacingVarKey, sValue)) {
-        int pos = sValue.FindOneOf(ScopeStr);
+        int pos = sValue.Find(ScopeStr);
         if (pos > 0) {
             pSpawnFacingStorageScope = new CString(sValue.Left(pos));
             pSpawnFacingStorageLabel = new CString(sValue.Mid(pos + ScopeStr.GetLength()));
@@ -1196,7 +1196,7 @@ void CSpawn::Read(CMemINISection* pSection)
 
     // NOTE: Uninline.
     if (GetINIKey(pSection, PointVarKey, sValue)) {
-        int pos = sValue.FindOneOf(ScopeStr);
+        int pos = sValue.Find(ScopeStr);
         pPointIndexScope = new CString(sValue.Left(pos));
         pPointIndexLabel = new CString(sValue.Mid(pos + ScopeStr.GetLength()));
     } else {
@@ -1759,7 +1759,7 @@ CSpawnVar::CSpawnVar(CMemINIValue* pValue)
 
     // FIXME: Odd naming.
     CString Buffer = pValue->GetValue();
-    int ScopeSeq = Buffer.FindOneOf(ScopeStr);
+    int ScopeSeq = Buffer.Find(ScopeStr);
 
     if (ScopeSeq > 0) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\Spawn.cpp
