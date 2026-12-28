@@ -1,16 +1,48 @@
 """0x4C8B10 CGameSound::CGameSound, in a made-up world (tools/emu/world.py).
 
-16 sets, search-found plus deeper hand-made sets; they reach 66 of the 72
-basic blocks of the original.  The six misses are all dead or harness-
-blocked, and every reason below is live-measured:
+23 sets, search-found plus deeper hand-made sets; they reach 66 of the 72
+basic blocks of the original.  What is not reached, and why (measured):
 
-0x4c8e28 is dead code (2*pv+1 is odd, the je can never fall through);
-0x4c8e34 is a block-edge the coverage hook cannot see (fall-through entry
-after a conditional jmp); 0x4c8b8d and 0x4c8bd6 are the tails behind the two
-UTIL_ASSERTs - the assert reporter 0x780c00 ends the machine when it fires
-(only the false branches' entry blocks 0x4c8b7b/0x4c8bc4 are reachable, via
-'x-null-pArea' and a drawn soundObjectNum of 0).  'x-add-fail' runs the
-ctor's delete lane (Add#0.ret 1, CGameObjectArray::SUCCESS == 0 per
+0x4c8b8d and 0x4c8bd6 are the tails behind the two UTIL_ASSERTs - the
+assert reporter 0x780c00 ends the machine when it fires ('x-null-pArea'
+and 'x-null-pSoundObject' fire the line-107 assert at 0x4c8b7b, each
+through its own compare at 0x4c8b70 / 0x4c8b79; 'x-num0' fires the
+line-117 assert at 0x4c8bc4).  0x4c8cf5/0x4c8cfd, the CRes::CancelRequest
+arm of the inlined CResHelper::SetResRef, is dead BY CONSTRUCTION:
+CSound::CSound 0x7A8BB0 stores cResRef = "" and pRes = NULL (0x7a8bed)
+into this+0x142, so `cmp [ebp+0x14a],0; je 0x4c8d08` at 0x4c8cdd always
+jumps.  For the same reason the empty arm at 0x4c8d1a (inside a reached
+block) can never run: the member is "" when the ctor starts, so an empty
+m_soundObject[0] takes the equal early-out at 0x4c8cd7 first.  0x4c8e28 is
+dead code (2*pv+1 is odd, the jne always jumps); 0x4c8e34 is a block edge
+the coverage hook cannot see (fall-through entry after a conditional jmp).
+
+The inlined SetResRef body (0x4c8cac..0x4c8d8c) runs its CResRef callees
+FOR REAL on both sides (world.py does not stub CResRef::*): the ctor
+0x78A9D0 copies the 8 planted bytes of m_soundObject[0], the dword
+compares at 0x4c8cc6/0x4c8cd4, operator!= / operator== (0x78AB40 /
+0x78ABB0) and the copies (0x78AC30 / 0x78AD40) read and write real names,
+compared as changed-member writes.  One set per lane: the equal early-out
+('x-same-res' with an empty name, 'x-gate-eq' after the gate), the clear
+arm 0x4c8d4f ('x-gate-notfound', 'x-notfound-named', 'x-gate-named'),
+the found arm 0x4c8d68 ('x-found-drawn' and 'x-differ-nores' with drawn
+names, 'x-found-named' with AMB_CITY: stores pRes, bLoading = 1, calls
+CRes::Request, then copies all 8 bytes), and the 0x10 gate:
+GetMemoryAmount() != 1 goes on ('x-gate-eq', 'x-gate-named'), == 1 skips
+the whole body ('x-gate-skip': no GetResObject call, no write).
+The name of m_soundObject[0] is pinned as its two dwords (a RESREF array
+element is not a CResRef leaf for world.py: 'AMB_' 0x5F424D41, 'CITY'
+0x59544943).  In the loop lane 'x-pv-clamp' runs the unsigned clamp
+(`jbe 0x4c8e12` falls through: pv 0x80000000 becomes period 100 >> 1) and
+'x-pv-special' the special period 0xFFFFFFFE with pv 0x7FFFFFFF (rand
+divides by 2*pv+1 = 0xFFFFFFFF there, by 101 in 'x-pv-clamp').  The asserts: 'x-null-pArea' and 'x-null-pSoundObject'
+(line 107), 'x-num0' (line 117).
+Still stubbed on both sides and compared as calls: CDimm::GetMemoryAmount
+0x786390, CDimm::GetResObject 0x786DF0 (ours keeps its lock), CRes::Request
+0x77E610.  NOT TESTED here: what GetResObject does with the name - that is
+0x786DF0's own case - and CRes::CancelRequest (dead, above).
+
+'x-add-fail' runs the ctor's delete lane (Add#0.ret 1, CGameObjectArray::SUCCESS == 0 per
 src/CGameObjectArray.cpp:11): both sides `delete this` through the real
 virtual deleting dtor at 0x4c8e9a (call [edx], vtable 0x84c540 slot 0 =
 0x4c8ff0).  That thunk's real body reaches ~CSound 0x7A8E20, whose first
@@ -20,29 +52,9 @@ plant exists for it (world.py data_labels only names 0x84xxxx addresses).
 build() therefore stubs the deleting dtor on both sides ('~CGameSound',
 c4313e0 rule): both machines stop at the same thunk with the same delete
 flag and compare the call; the tail 0x4c8e9c and the epilogue are then
-covered on both sides.
-
-The inlined CSound::SetResRef body (0x4c8cac..0x4c8d8c) is compared almost
-entirely through stub lanes: every callee it calls is named in our sources
-(CResRef ctor 0x78A9D0, operator!= 0x78AB40, operator== 0x78ABB0,
-operator= 0x78AC30/0x78AD40, CRes::CancelRequest 0x77E370, CRes::Request
-0x77E610, CDimm::GetResObject 0x786DF0 - stubbed on both sides, ours keeps
-its lock).  The stubbed ctor never fills its 8-byte CResRef temp above esp,
-so the inline compares at 0x4c8cc6/0x4c8cd4 read stack leavings: measured
-(0,0) whenever the volume clamp at 0x4c8c35 is skipped and nothing else
-wrote there.  'x-same-res' picks seed 1717, whose drawn m_looping.cResRef
-is likewise zero ((draw(seed,'this',0x150/0x154)&0x303) == 0, verified
-live), so both compares hold and the join 0x4c8d8c is taken through the
-leader 0x4c8cd0 - the equal early-out.
-
-0x4c8cf5/0x4c8cfd (the CRes::CancelRequest arm) cannot fire on drawn
-content: exe operator!=(const char*) compares C strings, and the first byte
-of m_looping.cResRef (this+0x14e) is byte 2 of the prefill dword at +0x14c,
-which the 0x303 mask always zeroes - the resref is always the empty string,
-so operator!= against the empty literal 0x8c5cf8 always returns FALSE.
-There is no leaf under m_looping.cResRef to plant instead (CSound's flat
-region starts at +0x14); ours runs the same comparison over the same bytes
-and answers identically, so this is a harness limit, not a divergence.
+covered on both sides.  The stub is only applied on the sweep path
+(tools/emu/run.py calls build()); world.py's own search path does not,
+so there that set stops with a NULL fault in ~CSound.
 """
 import world
 
@@ -79,46 +91,86 @@ SETS = {
                                    'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0,
                                    'Add#0.ret': 0}},
     # the gate at 0x4c8c90 with both clauses live (flags 0x12 makes the
-    # 0x10-bit test fail, GetMemoryAmount#0.ret 2 != 1 rescues it), then
-    # the SetResRef compares: the stubbed ctor leaves the temp (0,0) while
-    # seed 6's drawn cResRef is 0x03000000/0x01030000, so the compares
-    # differ and the empty-resref arm at 0x4c8d1a is taken through
-    # operator==(&temp, "") (the temp string is empty)
+    # 0x10-bit test fail, GetMemoryAmount#0.ret 2 != 1 goes on), then the
+    # equal early-out: seed 6's drawn m_soundObject[0] is empty like the
+    # "" CSound::CSound stored, so the compares at 0x4c8cc6/0x4c8cd4 hold
+    # and the join 0x4c8d8c is taken through leader 0x4c8cd0 with no
+    # SetResRef write (volume 200 runs the > 100 clamp too)
     'x-gate-eq': {'seed': 6, 'set': {'arg0': '&arg0:CGameArea',
                                      'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0x12,
                                      'arg1.m_volume': 200,
                                      'GetMemoryAmount#0.ret': 2,
                                      'Add#0.ret': 0}},
-    # differs, pRes == 0, resref empty: the empty arm at 0x4c8d1a stores
-    # pRes = NULL and assigns the empty resref - real lane writes on both
-    # sides
+    # the 0x10 gate rescues the loop, GetMemoryAmount() == 1 takes the je
+    # at 0x4c8ca6: the whole SetResRef body is skipped even for a named
+    # resref - no GetResObject call, no write to this+0x14a
+    'x-gate-skip': {'seed': 14, 'set': {'arg0': '&arg0:CGameArea',
+                                        'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0x12,
+                                        'arg1.m_soundObject[0].0x0': 0x5F424D41, 'arg1.m_soundObject[0].0x4': 0x59544943,
+                                        'GetMemoryAmount#0.ret': 1,
+                                        'Add#0.ret': 0}},
+    # the same, GetMemoryAmount() == 2 goes on and the name is not found:
+    # the clear arm 0x4c8d4f after a passed gate
+    'x-gate-named': {'seed': 14, 'set': {'arg0': '&arg0:CGameArea',
+                                         'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0x12,
+                                         'arg1.m_soundObject[0].0x0': 0x5F424D41, 'arg1.m_soundObject[0].0x4': 0x59544943,
+                                         'GetMemoryAmount#0.ret': 2,
+                                         'GetResObject#0.ret': 0,
+                                         'Add#0.ret': 0}},
+    # the found arm with a drawn name (1,0): GetResObject#0.ret (drawn,
+    # nonzero) takes 0x4c8d68 - stores pRes, bLoading = 1, Request()s and
+    # copies the resref through operator=(const CResRef&) 0x78AC30
     'x-differ-nores': {'seed': 12, 'set': {'arg0': '&arg0:CGameArea',
                                            'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0x2,
                                            'Add#0.ret': 0}},
-    # a nonempty temp resref but GetResObject finds nothing: seed 7's stack
-    # leavings (0xffffffff,1) make operator==(&temp, "") FALSE, and the
-    # clear arm at 0x4c8d4f runs with real planted lanes on both sides
+    # a drawn name (ff ff ff ff 01 ..), GetResObject finds nothing: the
+    # clear arm 0x4c8d4f (pRes = NULL, cResRef = "" over the name)
     'x-gate-notfound': {'seed': 7, 'set': {'arg0': '&arg0:CGameArea',
                                            'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0x2,
                                            'GetResObject#0.ret': 0,
                                            'Add#0.ret': 0}},
-    # the found arm: seed 14's temp (3,0) makes operator== FALSE, the drawn
-    # m_pRes is nonzero, and GetResObject#0.ret 0x20010000 takes 0x4c8d68:
-    # stores pRes, sets bLoading, Request()s and copies the resref through
-    # operator=(const CResRef&) 0x78AC30.  (The CancelRequest arm
-    # 0x4c8cf5/0x4c8cfd is unreachable in this world - see the docstring.)
-    'x-cancel': {'seed': 14, 'set': {'arg0': '&arg0:CGameArea',
-                                     'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0x2,
-                                     'GetResObject#0.ret': 0x20010000,
-                                     'Add#0.ret': 0}},
-    # the equal early-out: seed 1717's drawn m_looping.cResRef is zero and
-    # the compare operands (stack leavings above the stubbed ctor's empty
-    # temp) are measured (0,0), so both inline compares at 0x4c8cc6/
-    # 0x4c8cd4 hold and the join 0x4c8d8c is taken through leader 0x4c8cd0
-    # with no SetResRef writes at all
+    # the found arm with a drawn name (3,0)
+    'x-found-drawn': {'seed': 14, 'set': {'arg0': '&arg0:CGameArea',
+                                          'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0x2,
+                                          'GetResObject#0.ret': 0x20010000,
+                                          'Add#0.ret': 0}},
+    # all 8 bytes of the name set, no zero byte: the two dword compares
+    # 0x4c8cc6/0x4c8cd4 differ on both halves and the found arm copies
+    # 'AMB_' to this+0x14e and 'CITY' to this+0x152
+    'x-found-named': {'seed': 14, 'set': {'arg0': '&arg0:CGameArea',
+                                          'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0x2,
+                                          'arg1.m_soundObject[0].0x0': 0x5F424D41, 'arg1.m_soundObject[0].0x4': 0x59544943,
+                                          'GetResObject#0.ret': 0x20010000,
+                                          'Add#0.ret': 0}},
+    # the same name, GetResObject finds nothing: the clear arm writes
+    # pRes = NULL and "" over the empty member
+    'x-notfound-named': {'seed': 14, 'set': {'arg0': '&arg0:CGameArea',
+                                             'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0x2,
+                                             'arg1.m_soundObject[0].0x0': 0x5F424D41, 'arg1.m_soundObject[0].0x4': 0x59544943,
+                                             'GetResObject#0.ret': 0,
+                                             'Add#0.ret': 0}},
+    # the equal early-out: seed 1717's drawn m_soundObject[0] is empty,
+    # both inline compares at 0x4c8cc6/0x4c8cd4 hold against the "" the
+    # CSound ctor stored and the join 0x4c8d8c is taken through leader
+    # 0x4c8cd0 with no SetResRef write at all
     'x-same-res': {'seed': 1717, 'set': {'arg0': '&arg0:CGameArea',
                                          'arg1.m_soundObjectNum': 1, 'arg1.m_dwFlags': 0x2,
                                          'Add#0.ret': 0}},
+    # null pSoundObject trips the line-107 assert at 0x4c8b7b through the
+    # second compare (0x4c8b72)
+    'x-null-pSoundObject': {'seed': 3, 'set': {'arg0': '&arg0:CGameArea', 'arg1': 0}},
+    # m_soundObjectNum 0: the unsigned `ja 0x4c8bd9` at 0x4c8bc2 falls
+    # through into the line-117 assert at 0x4c8bc4
+    'x-num0': {'seed': 3, 'set': {'arg0': '&arg0:CGameArea', 'arg1.m_soundObjectNum': 0}},
+    # the variance clamp is unsigned: pv 0x80000000 > period 100 >> 1
+    # (jbe 0x4c8e12 falls through), pv becomes 50 and the divisor 101;
+    # num 0x141 keeps the loop gate shut and lands as byte 0x41 in
+    # m_currentSound
+    'x-pv-clamp': {'seed': 8, 'set': {'arg0': '&arg0:CGameArea',
+                                      'arg1.m_soundObjectNum': 0x141,
+                                      'arg1.m_period': 100,
+                                      'arg1.m_periodVariance': 0x80000000,
+                                      'Add#0.ret': 0}},
     # period variance clamped to period>>1: 2*pv+1 is odd, never zero, so the
     # rand at 0x4c8e2c runs and m_period = (period - pv + jitter) * 15
     # (the zero arm 0x4c8e28 is unreachable: 2*pv+1 cannot wrap to 0)
