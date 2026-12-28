@@ -287,6 +287,10 @@ As in IWD2EE, a click on a row's name shows its help. Different: Enter is Done. 
 
 With `Transparent Fog of War`, what the party does not see is darker by the same share as in IWD2EE and what it never saw is black, both with a soft edge that stands still while the view scrolls. The original draws both as a pattern of dots, which flickers then. Different from IWD2EE: the edges fade instead of going in steps, texts over the world are not darkened, and creatures, containers and animations in the fog are not drawn with dots; the chunks of a killed creature still are. It works at every camera zoom, with the HD maps and with both presenters (`ieex/ui_fog.cpp`; for the HD maps `platform/map_layer.*`).
 
+### A game saved without IWD2EE
+
+IWD2EE does not convert a game that was saved without it, and says nothing when one is loaded: its rules simply work on characters that were made without them. iwd2r asks first, on the load screen: "This game was saved without IWD2EE, whose rules will not fit its characters. A new game is better. Load this one all the same?" Cancel goes back; Load loads it as IWD2EE would. The start screen's Quick Load opens the load screen when the quick save is such a game; the quick load key in the world does not ask. Such a save is known by its variables: IWD2EE counts in the global variable `EX_CONSTANT_ID` (`IEex_Creature_State.lua:286`) from the first creature it sees, so every game saved with it has the variable. The file itself is not touched until the player saves over it.
+
 ### Small things
 
 These have no switch (`ieex/ui_screens.cpp`):

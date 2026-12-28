@@ -23,6 +23,7 @@ class CItem;
 class CScreenCharacter;
 class CScreenCreateChar;
 class CScreenKeymaps;
+class CScreenLoad;
 class CScreenOptions;
 class CScreenWorld;
 class CUIControlButton;
@@ -243,6 +244,21 @@ void FreeOrders(CGameSprite* pSprite);
 void SetTintScrolls(bool enabled);
 // After the item is drawn at x, y, for an item the character can use.
 void TintLearnableScroll(CGameSprite* pSprite, CItem* pItem, INT x, INT y, const CRect& rClip, BOOL bDoubleSize);
+
+// The load screen asks before it loads a game that was saved without IWD2EE.
+// IEex has no such question; iwd2r's own.
+
+// The saved game's variables do not hold IWD2EE's counter, which its rules
+// make with the first creature they see. False when the file cannot be read.
+bool IsForeignSave(const CString& sGamFile);
+// The start screen's Quick Load would load such a game: it opens the load
+// screen in place of that.
+bool IsQuickSaveForeign();
+// The slot of m_aGameSlots is about to be loaded: true when the question is
+// put, and nothing is loaded now.
+bool AsksForeignSave(CScreenLoad* pLoad, INT nGameSlot);
+// A button of the question; true when it was this one.
+bool AnswersForeignSave(CScreenLoad* pLoad, INT nButton);
 
 } // namespace iwd2ee
 

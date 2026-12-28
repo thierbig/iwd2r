@@ -13,6 +13,10 @@
 #include "CUIControlTextDisplay.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#include "Iwd2eeUi.h"
+#endif
 
 #define GAME_SLOTS 5
 
@@ -493,6 +497,11 @@ void CScreenLoad::LoadGame(INT nSlot)
 
     INT nGameSlot = nSlot + m_nTopGameSlot;
     if (nGameSlot < m_nNumGameSlots) {
+#ifdef IWD2R_IWD2EE
+        if (IWD2EE_SEAM_TEST(0x63BE80, "docs/iwd2ee.md (iwd2r's own)", iwd2ee::AsksForeignSave(this, nGameSlot))) {
+            return;
+        }
+#endif
         if (!m_bShiftKeyDown
             && g_pChitin->cNetwork.GetServiceProvider() == CNetwork::SERV_PROV_NULL) {
             CString sFileName(m_aGameSlots[nGameSlot]->m_sFileName);
@@ -1354,6 +1363,11 @@ void CScreenLoad::OnErrorButtonClick(INT nButton)
     CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);
     renderLock.Lock(INFINITE);
 
+#ifdef IWD2R_IWD2EE
+    if (IWD2EE_SEAM_TEST(0x63E2C0, "docs/iwd2ee.md (iwd2r's own)", iwd2ee::AnswersForeignSave(this, nButton))) {
+        return;
+    }
+#endif
     switch (m_dwErrorTextId) {
     case 15305:
         switch (nButton) {

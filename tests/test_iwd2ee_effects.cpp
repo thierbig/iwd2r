@@ -8,9 +8,13 @@
 
 #include "CGameEffect.h"
 #include "CGameEffectList.h"
+#include "Iwd2eeUi.h"
 #include "engine_world.h"
 
+#include <chrono>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -150,4 +154,24 @@ TEST_CASE("IWD2EE opcodes 500-502 do nothing when applied", "[effects][data][iwd
         CHECK(pEffect->ApplyEffect(pSprite) == c.applied);
         CHECK_FALSE(pEffect->m_done);
     }
+}
+
+TEST_CASE("IWD2EE: a saved game without the mod's counter is asked about", "[iwd2ee]")
+{
+    const std::filesystem::path file = std::filesystem::temp_directory_path()
+        / ("iwd2r-gam-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".gam");
+    const auto foreign = [&](const std::string& bytes) {
+        std::ofstream(file, std::ios::binary | std::ios::trunc).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        return iwd2ee::IsForeignSave(CString(file.string().c_str()));
+    };
+    // The name lies anywhere, also across two of the reads.
+    const std::string counter = "EX_CONSTANT_ID";
+    CHECK(foreign("GAMEV2.2" + std::string(100, '\0') + "CHAPTER"));
+    CHECK_FALSE(foreign("GAMEV2.2" + std::string(100, '\0') + counter));
+    CHECK_FALSE(foreign("GAMEV2.2" + std::string(0x4000 - 8 - 5, '\0') + counter + "tail"));
+    // Not a saved game, or none there: the engine's own answer.
+    CHECK_FALSE(foreign("text"));
+    CHECK_FALSE(foreign(""));
+    std::filesystem::remove(file);
+    CHECK_FALSE(iwd2ee::IsForeignSave(CString(file.string().c_str())));
 }
