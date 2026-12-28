@@ -973,6 +973,8 @@ void CScreenStore::EnableMainPanel(BOOL bEnable)
         PlayGUISound(RESREF_SOUND_WINDOWCLOSE);
     }
 
+    m_pMainPanel->SetEnabled(bEnable);
+
     if (m_pMainPanel->m_nID == 2) {
         m_pMainPanel->GetControl(50)->SetInactiveRender(m_pBag != NULL);
     }
