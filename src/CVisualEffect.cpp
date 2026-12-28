@@ -232,7 +232,10 @@ void CVisualEffect::AIUpdate()
                 m_activeAnimations.RemoveAt(current);
                 delete object;
                 objects->ReleaseDeny(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
-                // 0x554C42 also skips updating the saved removal position.
+                // DEVIATION: 0x554C42 skips updating the saved removal
+                // position, so the next animation it takes out is this freed
+                // node again.
+                current = pos;
                 continue;
             } else {
                 animation->SetDirection(m_pos, m_posOld, targetPos, 0);

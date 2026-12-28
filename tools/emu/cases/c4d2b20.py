@@ -74,6 +74,18 @@ def build(side, inp, pe, addrs, ctx):
         id_off = layout.our_offsets(pdb, 'CUIControlBase')['m_nID'][0]
         focus_off = layout.our_offsets(pdb, 'CUIManager')[
             'm_pFocusedControl'][0]
+        # ours takes the manager's drawing lock (a DEVIATION); the inlined
+        # CSingleLock calls the critical section's vtable: Lock +4, Unlock +8
+        lock_off = layout.our_offsets(pdb, 'CUIManager')['field_36'][0]
+        lock_vt = blk_alloc(0x20)
+        m.uc.mem_write(mgr + lock_off, struct.pack('<I', lock_vt))
+        for slot, name, nargs in ((4, 'Lock', 1), (8, 'Unlock', 0)):
+            at = STUB_PAGE + 0x140 + slot * 8
+            m.uc.mem_write(lock_vt + slot, struct.pack('<I', at))
+            m.add_stub({'name': 'CCriticalSection::' + name, 'kind': 'code',
+                        'addr': at, 'conv': 'thiscall', 'nargs': nargs,
+                        'pop': 4 * nargs, 'inline_ok': True,
+                        'default': {'ret': 1}})
     else:
         mgr_off, lst_off = 0x0, 0x4
         head_off, tail_off, count_off = 0x8, 0xC, 0x10
