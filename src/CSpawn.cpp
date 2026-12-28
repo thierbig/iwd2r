@@ -457,7 +457,7 @@ CSpawnList::CSpawnList(CMemINI* pMemINI, const CString& sSection)
 
         // NOTE: Uninline.
         if (GetINIKey(pSection, ControlKey, sValue)) {
-            int pos = sValue.FindOneOf(ScopeStr);
+            int pos = sValue.Find(ScopeStr);
             if (pos > 0 && pos + ScopeStr.GetLength() < sValue.GetLength() - 1) {
                 pControlVar = new CSpawnVar(sValue.Left(pos),
                     sValue.Mid(pos + ScopeStr.GetLength()));
