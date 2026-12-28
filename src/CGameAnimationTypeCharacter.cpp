@@ -1048,7 +1048,7 @@ void CGameAnimationTypeCharacter::EquipWeapon(const CString& resRef, BYTE* color
         // something. A script gets there: SelectWeaponAbility takes a weapon
         // of another set and leaves the shield of this one on.
         if (m_currentVidCellShield != NULL) {
-            EquipShield(CString(""), colorRangeValues);
+            EquipShield(CString(_T("")), colorRangeValues);
         }
 
         m_weaponCode = 5;
@@ -1075,7 +1075,7 @@ void CGameAnimationTypeCharacter::EquipWeapon(const CString& resRef, BYTE* color
     } else if (pAttackProb[3] != 0) {
         // DEVIATION: as above.
         if (m_currentVidCellShield != NULL) {
-            EquipShield(CString(""), colorRangeValues);
+            EquipShield(CString(_T("")), colorRangeValues);
         }
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
@@ -1094,7 +1094,7 @@ void CGameAnimationTypeCharacter::EquipWeapon(const CString& resRef, BYTE* color
     } else if (pAttackProb[4] != 0) {
         // DEVIATION: as above.
         if (m_currentVidCellShield != NULL) {
-            EquipShield(CString(""), colorRangeValues);
+            EquipShield(CString(_T("")), colorRangeValues);
         }
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
