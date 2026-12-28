@@ -412,3 +412,21 @@ The party member a Decode object picks: 1 the lowest level (a tie: the lower cla
 
 Case module: tools/emu/cases/c5bdfe0.py
 
+17 sets, found by the search in that module plus two deciding sets for
+the damage-width bug (dmg-wide, dmg-wide-4); they reach 135 of the 187
+basic blocks of the original. The damage pickers (types 3/4) compare the
+FULL 32-bit maxHP - hitPoints difference (movsx ebp/ax, sub at
+0x5be4a2/0x5be5b3) against the SHORT-truncated stored best (movsx edx,bx
+at 0x5be4a4/0x5be5b5) and store only the truncation (sub eax,ecx into
+ebx at 0x5be4ce/0x5be5df, re-read movsx bx next round); ours truncated
+the fresh damage to SHORT before the compare, and dmg-wide pins
+maxHP=32767/hitPoints=-32768 on the second member (damage 65535, as
+SHORT -1) with distinct portrait ids so the pick itself diverged (exe
+0xde, ours 0x6f) until the fix. The sets that remain missed are the two
+structural families: the dead INVALID_INDEX loads behind the per-use
+bounds re-checks (mov ecx,ds:0x851878 - m_nCharacters cannot change
+mid-loop and ours' GetCharacterId makes the same check), and join blocks
+entered mid-TB by fallthrough from a not-taken jcc, which the TB-start
+block hook never counts (proved executed by the disassembly pairs, e.g.
+5be02a dead arm / 5be03c join). The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
