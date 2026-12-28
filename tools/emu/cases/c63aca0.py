@@ -1,7 +1,14 @@
 """0x63ACA0 CUIControlButtonKeymap::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-13 sets; they reach 41 of the 43 basic blocks of the original.
-Against the search draft: 'screen-null' (chitin.m_pEngineKeymaps NULL -> the
+14 sets; they reach 41 of the 43 basic blocks of the original.
+'error-btn3' (m_pPanel.m_nID 1 with m_nID 3 and m_dwErrorTextId 33480) drove
+the one src fix on this row: the exe guards the panel-1 button id with
+`test edi,edi; jbe 0x63AEBE` + `cmp edi,0x2; ja 0x63AEBE` (0x63AD27..2F), so
+id 3 does nothing, while ours used CSCREENKEYMAPS_ERROR_BUTTONS + 1 = 4 and
+called OnErrorButtonClick(2) -> UTIL_ASSERT(FALSE) 1784 (DIFF, calls 1/2,
+icount 57/73, fixed in src; the popup has exactly m_nNumErrorButtons = 2
+buttons, exe 0x63A2C5, and the 3-bound belongs to the 1865 assert
+0x63A3CA cmp esi,0x3).  Against the search draft: 'screen-null' (chitin.m_pEngineKeymaps NULL -> the
 0x63ACCC assert, EQUAL(assert)), 'popup-13' (m_nSelectedKeymapIndex -1 -> the
 CScreenKeymaps::SummonPopup call at 0x63ADF8 and 0x63AE1F), 'keymap-free'
 (m_nID 3 with m_nPage 0 and m_nSelectedKeymapIndex 0 -> stubbed
@@ -56,6 +63,9 @@ SETS = {
     'options-null': {'seed': 3,
                      'set': {'this.m_pPanel.m_nID': 0, 'this.m_nID': 5,
                              'chitin.m_pEngineOptions': 0}},
+    'error-btn3': {'seed': 3,
+                   'set': {'this.m_pPanel.m_nID': 1, 'this.m_nID': 3,
+                           'chitin.m_pEngineKeymaps.m_dwErrorTextId': 33480}},
 }
 
 

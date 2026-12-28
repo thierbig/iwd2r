@@ -180,6 +180,26 @@ SETS = {
     's05b-hl-negative': dict(sel=(300, 400, -50, -20)),
     # portraits: GetShare(portrait 5) -> RenderDamageArrow -> ReleaseShare.
     's11-damage': dict(nchars=1, gcount=1, gcid=987654, share=['h'], pp=[5]),
+    # s14: rc outside {SUCCESS,DENIED} (DELETED=2) -> walk1/3/4 skip NO
+    # release (exe 0x4777F4 jne / 0x477879 jne / 0x477A95 jne), walk2 renders.
+    's14-skipnorel': dict(nodes='124', posz1=-4,
+                          share=['x', 'h', 'x', 'x'], pp=[1, 2, 1, 3],
+                          gettype=[17, 17]),
+    # s15: portrait SHARED(4) retry (exe 0x477D79/D4 both codes; ours
+    # CGameArea.cpp while SHARED || DENIED) then success -> RenderDamageArrow.
+    's15-portrait-shared': dict(nchars=1, gcount=1, gcid=987654,
+                                share=['s', 'h'], pp=[1, 5]),
+    # s16: firstRender set + paused -> skip CTimerWorld::StartTime, still
+    # zero m_firstRender (exe 0x477E16 jne / ours firstRender tail).
+    's16-paused': dict(first=1, paused=1),
+    # s17: case-48 flags arm with options CLEAR, walk3 posZ>0 -> render
+    # (exe 0x477A72 flags cmp fall-through; s06 = options arm, s07 = neither).
+    's17-flags-only48': dict(nodes='1', posz1=7, opts=0, flags48=0x10,
+                             share=['h', 'h'], pp=[1, 1], gettype=[48, 48]),
+    # s18: same but walk1 posZ<=0 -> flags arm renders on the walk1 side
+    # (exe 0x477922 fall-through), walk3 skips (48 needs posZ>0).
+    's18-walk1-flags48': dict(nodes='1', posz1=-4, opts=0, flags48=0x10,
+                              share=['h', 'h'], pp=[1, 1], gettype=[48, 48]),
     # 2nd CInfRender returns RENDER_MESSAGESCREEN (2) -> early-out past walks.
     's12-messagescreen': dict(cinfr=[0, 2]),
 }
@@ -226,6 +246,7 @@ def build(side, inp, pe, addrs, ctx):
     ncx_o = our(pdb, 'CInfinity')['nCurrentX'][0]
     ncy_o = our(pdb, 'CInfinity')['nCurrentY'][0]
     ew_o = our(pdb, 'CBaldurChitin')['m_pEngineWorld'][0]
+    paused_o = our(pdb, 'CScreenWorld')['m_bPaused'][0]
     is3d_o = layout.nested_offset(pdb, 'CChitin', ('cVideo', 'm_bIs3dAccelerated'))
     mcopts_o = our(pdb, 'CInfGame')['m_cOptions'][0]
     staticanim_o = our(pdb, 'CGameOptions')['m_bStaticAnimations'][0]
@@ -281,6 +302,7 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(cont + 4, struct.pack('<I', V))
         m.uc.mem_write(baldur + EXE['gobjgame'], struct.pack('<I', game))
         m.uc.mem_write(baldur + EXE['ew'], struct.pack('<I', ewb))
+        m.uc.mem_write(ewb + EXE['paused'], bytes([inp.get('paused', 0)]))
         m.uc.mem_write(game + EXE['wtimer'], struct.pack('<I', W))
         m.uc.mem_write(game + EXE['state'], struct.pack('<h', inp.get('state', 0)))
         m.uc.mem_write(game + EXE['opts'], struct.pack('<I', opts))
@@ -293,6 +315,7 @@ def build(side, inp, pe, addrs, ctx):
     else:
         m.uc.mem_write(chitin + is3d_o, b'\x00')
         m.uc.mem_write(baldur + ew_o, struct.pack('<I', ewb))
+        m.uc.mem_write(ewb + paused_o, bytes([inp.get('paused', 0)]))
         m.uc.mem_write(game + mcopts_o + staticanim_o, struct.pack('<I', opts))
         m.uc.mem_write(game + gcount_o, struct.pack('<h', inp.get('gcount', 0)))
         m.uc.mem_write(addrs['ccs_ours'], struct.pack('<I', inp.get('ccs', 0)))
@@ -404,7 +427,9 @@ def build(side, inp, pe, addrs, ctx):
               arg_masks=[None, None, 0xFF, None, None])
     sh = inp.get('share')
     if sh:
-        gs['rets'] = [0 if s == 'h' else (5 if s == 'd' else 2) for s in sh]
+        gs['rets'] = [
+            0 if s == 'h' else (5 if s == 'd' else (4 if s == 's' else 2))
+            for s in sh]
         pp = inp.get('pp') or []
         gs['rets_writes'] = [
             [(2, [objmap[i]])] if s == 'h' else []

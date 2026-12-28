@@ -1,7 +1,11 @@
 """0x67C570 CScreenStore::OnRentRoomButtonClick, in a made-up world (tools/emu/world.py).
 
-8 sets, found by the search in that module; they reach 23 of the 26
+9 sets, found by the search in that module; they reach 24 of the 26
 basic blocks of the original.
+'no-game' pins m_pObjectGame to 0 so both sides fire the pGame assert
+(0x67C59D / ours line 7233).
+Still unreachable: 0x67C5B2 / 0x67C60F, dead add-esp tails behind the
+noreturn assert.
 """
 import world
 
@@ -16,6 +20,7 @@ SETS = {
     'draw-5': {'seed': 1, 'set': {'this.m_dwRoomType': 2, 'chitin.m_pObjectGame.m_gameSave.m_nPartyGold': 4}},
     'draw-6': {'seed': 2},
     'draw-7': {'seed': 12},
+    'no-game': {'seed': 0, 'set': {'chitin.m_pObjectGame': 0}},
 }
 
 

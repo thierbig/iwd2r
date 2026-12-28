@@ -524,7 +524,7 @@ BOOLEAN CGameSpy::sub_4D15D0(unsigned long nAddress, unsigned short nPort, const
 
     {
         CString sKey("secure");
-        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength)) {
+        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength) == TRUE) {
             if (pValue != NULL) {
                 pSecure = new BYTE[6];
                 if (pSecure == NULL) {
@@ -541,13 +541,13 @@ BOOLEAN CGameSpy::sub_4D15D0(unsigned long nAddress, unsigned short nPort, const
 
     {
         CString sKey("basic");
-        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength)) {
+        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength) == TRUE) {
             {
                 BYTE* pResponse = NULL;
                 DWORD nResponseLength = 0;
-                if (g_pChitin->GetGameSpyResponse(0, &pResponse, &nResponseLength)) {
+                if (g_pChitin->GetGameSpyResponse(0, &pResponse, &nResponseLength) == TRUE) {
                     if (m_pResponse != NULL) {
-                        if (m_nResponseLength + static_cast<INT>(nResponseLength) >= 0x546) {
+                        if (m_nResponseLength + static_cast<DWORD>(nResponseLength) >= 0x546) {
                             sub_4D0C70(nAddress, nPort);
                         }
                         memcpy(m_pResponse + m_nResponseLength, pResponse, nResponseLength);
@@ -566,16 +566,16 @@ BOOLEAN CGameSpy::sub_4D15D0(unsigned long nAddress, unsigned short nPort, const
 
     {
         CString sKey("info");
-        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength)) {
+        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength) == TRUE) {
             if (m_nResponseLength != 0) {
                 sub_4D0F40(nAddress, nPort, pSecure);
             }
             {
                 BYTE* pResponse = NULL;
                 DWORD nResponseLength = 0;
-                if (g_pChitin->GetGameSpyResponse(1, &pResponse, &nResponseLength)) {
+                if (g_pChitin->GetGameSpyResponse(1, &pResponse, &nResponseLength) == TRUE) {
                     if (m_pResponse != NULL) {
-                        if (m_nResponseLength + static_cast<INT>(nResponseLength) >= 0x546) {
+                        if (m_nResponseLength + static_cast<DWORD>(nResponseLength) >= 0x546) {
                             sub_4D0C70(nAddress, nPort);
                         }
                         memcpy(m_pResponse + m_nResponseLength, pResponse, nResponseLength);
@@ -594,16 +594,16 @@ BOOLEAN CGameSpy::sub_4D15D0(unsigned long nAddress, unsigned short nPort, const
 
     {
         CString sKey("rules");
-        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength)) {
+        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength) == TRUE) {
             if (m_nResponseLength != 0) {
                 sub_4D0F40(nAddress, nPort, pSecure);
             }
             {
                 BYTE* pResponse = NULL;
                 DWORD nResponseLength = 0;
-                if (g_pChitin->GetGameSpyResponse(2, &pResponse, &nResponseLength)) {
+                if (g_pChitin->GetGameSpyResponse(2, &pResponse, &nResponseLength) == TRUE) {
                     if (m_pResponse != NULL) {
-                        if (m_nResponseLength + static_cast<INT>(nResponseLength) >= 0x546) {
+                        if (m_nResponseLength + static_cast<DWORD>(nResponseLength) >= 0x546) {
                             sub_4D0C70(nAddress, nPort);
                         }
                         memcpy(m_pResponse + m_nResponseLength, pResponse, nResponseLength);
@@ -622,16 +622,16 @@ BOOLEAN CGameSpy::sub_4D15D0(unsigned long nAddress, unsigned short nPort, const
 
     {
         CString sKey("players");
-        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength)) {
+        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength) == TRUE) {
             if (m_nResponseLength != 0) {
                 sub_4D0F40(nAddress, nPort, pSecure);
             }
             {
                 BYTE* pResponse = NULL;
                 DWORD nResponseLength = 0;
-                if (g_pChitin->GetGameSpyResponse(3, &pResponse, &nResponseLength)) {
+                if (g_pChitin->GetGameSpyResponse(3, &pResponse, &nResponseLength) == TRUE) {
                     if (m_pResponse != NULL) {
-                        if (m_nResponseLength + static_cast<INT>(nResponseLength) >= 0x546) {
+                        if (m_nResponseLength + static_cast<DWORD>(nResponseLength) >= 0x546) {
                             sub_4D0C70(nAddress, nPort);
                         }
                         memcpy(m_pResponse + m_nResponseLength, pResponse, nResponseLength);
@@ -650,16 +650,16 @@ BOOLEAN CGameSpy::sub_4D15D0(unsigned long nAddress, unsigned short nPort, const
 
     {
         CString sKey("status");
-        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength)) {
+        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength) == TRUE) {
             if (m_nResponseLength != 0) {
                 sub_4D0F40(nAddress, nPort, pSecure);
             }
             {
                 BYTE* pResponse = NULL;
                 DWORD nResponseLength = 0;
-                if (g_pChitin->GetGameSpyResponse(0, &pResponse, &nResponseLength)) {
+                if (g_pChitin->GetGameSpyResponse(0, &pResponse, &nResponseLength) == TRUE) {
                     if (m_pResponse != NULL) {
-                        if (m_nResponseLength + static_cast<INT>(nResponseLength) >= 0x546) {
+                        if (m_nResponseLength + static_cast<DWORD>(nResponseLength) >= 0x546) {
                             sub_4D0C70(nAddress, nPort);
                         }
                         memcpy(m_pResponse + m_nResponseLength, pResponse, nResponseLength);
@@ -676,9 +676,9 @@ BOOLEAN CGameSpy::sub_4D15D0(unsigned long nAddress, unsigned short nPort, const
             {
                 BYTE* pResponse = NULL;
                 DWORD nResponseLength = 0;
-                if (g_pChitin->GetGameSpyResponse(1, &pResponse, &nResponseLength)) {
+                if (g_pChitin->GetGameSpyResponse(1, &pResponse, &nResponseLength) == TRUE) {
                     if (m_pResponse != NULL) {
-                        if (m_nResponseLength + static_cast<INT>(nResponseLength) >= 0x546) {
+                        if (m_nResponseLength + static_cast<DWORD>(nResponseLength) >= 0x546) {
                             sub_4D0C70(nAddress, nPort);
                         }
                         memcpy(m_pResponse + m_nResponseLength, pResponse, nResponseLength);
@@ -695,9 +695,9 @@ BOOLEAN CGameSpy::sub_4D15D0(unsigned long nAddress, unsigned short nPort, const
             {
                 BYTE* pResponse = NULL;
                 DWORD nResponseLength = 0;
-                if (g_pChitin->GetGameSpyResponse(2, &pResponse, &nResponseLength)) {
+                if (g_pChitin->GetGameSpyResponse(2, &pResponse, &nResponseLength) == TRUE) {
                     if (m_pResponse != NULL) {
-                        if (m_nResponseLength + static_cast<INT>(nResponseLength) >= 0x546) {
+                        if (m_nResponseLength + static_cast<DWORD>(nResponseLength) >= 0x546) {
                             sub_4D0C70(nAddress, nPort);
                         }
                         memcpy(m_pResponse + m_nResponseLength, pResponse, nResponseLength);
@@ -714,9 +714,9 @@ BOOLEAN CGameSpy::sub_4D15D0(unsigned long nAddress, unsigned short nPort, const
             {
                 BYTE* pResponse = NULL;
                 DWORD nResponseLength = 0;
-                if (g_pChitin->GetGameSpyResponse(3, &pResponse, &nResponseLength)) {
+                if (g_pChitin->GetGameSpyResponse(3, &pResponse, &nResponseLength) == TRUE) {
                     if (m_pResponse != NULL) {
-                        if (m_nResponseLength + static_cast<INT>(nResponseLength) >= 0x546) {
+                        if (m_nResponseLength + static_cast<DWORD>(nResponseLength) >= 0x546) {
                             sub_4D0C70(nAddress, nPort);
                         }
                         memcpy(m_pResponse + m_nResponseLength, pResponse, nResponseLength);
@@ -735,7 +735,7 @@ BOOLEAN CGameSpy::sub_4D15D0(unsigned long nAddress, unsigned short nPort, const
 
     {
         CString sKey("echo");
-        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength)) {
+        if (sub_4D0DA0(reinterpret_cast<const char*>(pData), nLength, sKey, &pValue, &nValueLength) == TRUE) {
             if (m_nResponseLength != 0) {
                 sub_4D0F40(nAddress, nPort, pSecure);
             }

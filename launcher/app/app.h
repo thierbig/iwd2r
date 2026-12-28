@@ -30,6 +30,8 @@ public:
         Copying,
         Paused, // the copy was stopped or failed
         Home,
+        Hd, // the HD pack's parts
+        Changing, // parts go in or out
         Settings,
         Repairing,
         Repaired,
@@ -50,7 +52,7 @@ public:
     // The window should be out of the way.
     bool Hidden() const { return m_page == Page::Running; }
     // Something moves on the page, so it needs new frames without input.
-    bool Moving() const { return m_worker.Running(); }
+    bool Moving() const { return m_worker.Running() || m_packer.Running(); }
 
     // What is known about newer versions.
     enum class Updates { None, // there is no release yet
@@ -59,6 +61,20 @@ public:
         Current,
         Ready,
         Trouble };
+
+    // What is known about the HD pack on its page.
+    enum class Packs { None, // it can't be had yet
+        Off, // the player doesn't want the look
+        Looking,
+        Known,
+        Trouble };
+
+    struct PackRow {
+        PackPart part;
+        bool here = false;
+        bool want = false;
+        uint64_t bytes = 0; // to download, for it to be complete and new
+    };
 
     struct Found {
         std::string folder;
@@ -81,6 +97,17 @@ public:
     bool m_allowMods = false;
     Settings m_settings;
     bool m_havePack = false;
+    bool m_getPack = false; // question 3: download it
+    Packs m_packs = Packs::None;
+    std::string m_packWords; // the trouble with it
+    std::vector<std::string> m_packNotes; // what changed
+    std::vector<PackRow> m_packRows;
+    uint64_t m_packLeft = 0; // bytes of a download that isn't finished
+    uint64_t m_packFree = 0; // room on the disk
+    bool m_packBusy = false; // it is being fetched
+    Progress m_packProgress; // of that
+    double m_packSpeed = 0;
+    int m_packFrom = 0; // in Settings: off, the fetched one, folders of the player's own
     Progress m_progress; // of the pictures; the worker's otherwise
     bool m_pictures = false;
     std::string m_root;
@@ -92,6 +119,7 @@ public:
     Updates m_updates = Updates::None;
     std::string m_updateWords; // the trouble with it, small print
     Release m_release; // the one that is ready
+    PackOffer m_offer; // of the HD pack
     std::string m_otherVersion; // the one to go back or forward to; empty for none
     bool m_otherOlder = false;
     bool m_savesMayNotLoad = false; // in that one
@@ -99,6 +127,7 @@ public:
     Result m_repairResult;
     bool m_brokenIwd2ee = false; // only its installer can mend it
     bool m_brokenProgram = false; // an update can
+    bool m_brokenPack = false; // a download can
 
 private:
     void DrawLooking();
@@ -106,6 +135,10 @@ private:
     void DrawPlay();
     void DrawParts();
     void DrawPack();
+    void DrawHd();
+    void DrawHdState();
+    void DrawHdHome();
+    void DrawChanging();
     void DrawCredit(bool sizes);
     void DrawCopying();
     void DrawPaused();
@@ -130,6 +163,14 @@ private:
     void LookForUpdate();
     void Update();
     void SwitchVersion();
+    void LookForPack();
+    void NotePack();
+    void OpenHd(bool choosing);
+    void ApplyPack();
+    void FetchPack(const std::vector<std::string>& parts);
+    void ChangePack(const std::vector<std::string>& remove);
+    bool PackWanted() const;
+    std::string PackPace() const;
     void ChangeRoot(const std::string& folder);
     void OpenRoot(const stdfs::path& root);
     void AfterOpen();
@@ -146,6 +187,13 @@ private:
     // Looks for a newer version while everything else goes on. After the
     // launcher, which it uses.
     Worker m_looker;
+    Worker m_packLooker;
+    // Fetches the HD pack, also while the game runs.
+    Worker m_packer;
+    Pace m_pace;
+    bool m_placeWanted = false; // something came that has to be put in place
+    bool m_choosingPack = false; // the HD page belongs to question 3
+    Page m_afterChange = Page::Home;
     ScreenSize m_desktop;
     SDL_Window* m_window = nullptr;
     Worker m_worker;

@@ -1,15 +1,30 @@
 """0x640A70 CScreenMap::OnKeyDown, in a made-up world (tools/emu/world.py).
 
-21 sets: 18 found by the search, plus three steered ones; they reach 57
-of the 63 basic blocks of the original.
+35 sets: 18 found by the search, three steered ones and 14 hand-written
+(task 258); they reach 57 of the 63 basic blocks of the original.
 key-repeat reaches 0x640AA1 (the per-key loop re-entry; arg0 is the key
 count), no-key reaches 0x640CE2 (the arg0<=0 early out), and keymap-slot5
 lands the found-slot dispatch (jmp [edx*4+0x640D30] at 0x640C3A) on entry
 5, the push-4 sound handler at 0x640C6E/0x640C80.
-No set reaches the assertions at 0x640BB8+0x640BCE and 0x640BF2+0x640C08
-(they only guard si<0, and si starts at 0 and only increments -- the
-exhausted walk ends in the jmp at 0x640C21), or 0x640AF4/0x640AFE (the
-[chitin+0x3C4]==0 path dereferences NULL, a verdict the world discards).
+The hand-written ones (press() below) bind what the search left open: a
+negative key count (count-negative), the handler entries the search never
+landed on (keymap-slot2 = push 0 at 0x640CAF, keymap-slot6 = push 9 at
+0x640C82, keymap-slot7 = push 0xD at 0x640C9B, keymap-slot10 = entry 9,
+nothing), the walk stopping at the first match (keymap-first-wins) and
+running all 372 rounds on a flag mismatch (keymap-flag-mismatch), the
+second round of the key loop (twice-same-key, esc-then-return,
+one-then-two: each round dispatches its own key after the round before),
+and the continue at 0x640AB0 when CUIManager::OnKeyDown answers TRUE
+(ui-eats-escape, ui-eats-return: TRUE in one round, FALSE in the other).
+Not tested: no set reaches the assertions at 0x640BB8+0x640BCE and
+0x640BF2+0x640C08 (they only guard si<0, and si starts at 0 and only
+increments -- the exhausted walk ends in the jmp at 0x640C21), or
+0x640AF4/0x640AFE (the [chitin+0x3C4]==0 path dereferences NULL, a verdict
+the world discards).  The callees are stubs: OnCancelButtonClick,
+OnDoneButtonClick, SelectEngine and the others answer the same in every
+round (esc-then-return keeps its popup because the stubbed cancel cannot
+take it), and key-repeat's second round still takes its key and the UI
+manager's answer from the seed.
 
 Without the fix (commit f65b22356) the sets draw-0, draw-1, draw-2, draw-3,
 draw-4, draw-5 and others differ.
@@ -17,6 +32,32 @@ draw-4, draw-5 and others differ.
 import world
 
 CASE = world.case(0x640A70, 631, 'CScreenMap', 'CScreenMap::OnKeyDown')
+
+
+def press(seed, keys, ctrl=0, popups=0, slots=None, ui=None, count=None):
+    """The key rounds `keys` (m_pVirtualKeysFlags[0..]), m_bCtrlKeyDown `ctrl`,
+    `popups` on the popup stack, m_cUIManager.OnKeyDown answering `ui[k]` in
+    round k (0: the key is ours; `OnKeyDown#k.ret` is the k-th call, not the
+    k-th call site), `count` = arg0.  slots = {keymap index: (key, flag)};
+    every other index holds (1, 1)."""
+    ui = ui or [0] * len(keys)
+    s = {
+        'arg0': len(keys) if count is None else count,
+        'this.m_lPopupStack.count': popups,
+        'this.m_bCtrlKeyDown': ctrl,
+    }
+    for n, key in enumerate(keys):
+        s['this.m_pVirtualKeysFlags[%d]' % n] = key
+    for k, ret in enumerate(ui):
+        s['OnKeyDown#%d.ret' % k] = ret
+        s['this.m_pVirtualKeysFlags[%d]' % n] = key
+    slots = slots or {}
+    for i in range(30):
+        key, flag = slots.get(i, (1, 1))
+        s['chitin.m_pObjectGame.m_pKeymap[%d]' % i] = key
+        s['chitin.m_pObjectGame.m_pKeymapFlags[%d]' % i] = flag
+    return {'seed': seed, 'set': s}
+
 
 SETS = {
     'draw-0': {'seed': 0, 'set': {
@@ -893,6 +934,37 @@ SETS = {
         'chitin.m_pObjectGame.m_pKeymap[29]': 68,
         'chitin.m_pObjectGame.m_pKeymapFlags[5]': 0,
     }},
+    # Hand-written (task 258).  A negative key count: 0x640A8B returns before
+    # the first round, CUIManager::OnKeyDown is not asked.
+    'count-negative': press(60, [67], count=-1),
+    # Key 67 on keymap index 2 -> entry 2 of the handler table (0x640CAF: push
+    # 0), index 6 -> entry 6 (0x640C82: push 9), index 10 -> entry 9
+    # (0x640CCF: nothing), index 7 with Ctrl down -> entry 7 (0x640C9B: push
+    # 0xD).
+    'keymap-slot2': press(61, [67], slots={2: (67, 0)}),
+    'keymap-slot6': press(62, [67], slots={6: (67, 0)}),
+    'keymap-slot10': press(63, [67], slots={10: (67, 0)}),
+    'keymap-slot7': press(64, [67], ctrl=1, slots={7: (67, 1)}),
+    # The key is on two indices (3 and 29): the walk stops at the first.
+    'keymap-first-wins': press(65, [67], slots={3: (67, 0), 29: (67, 0)}),
+    # The key is on index 0 but its flag (1) is not m_bCtrlKeyDown (0): the
+    # walk runs all 372 rounds and dispatches nothing.
+    'keymap-flag-mismatch': press(66, [67], slots={0: (67, 1)}),
+    # The same key twice: the second round dispatches again (push 8 twice).
+    'twice-same-key': press(67, [67, 67], slots={1: (67, 0)}),
+    # Return with no popup on the stack: OnDoneButtonClick is not called.
+    'return-nopopup': press(68, [13]),
+    # A popup keeps '3' (0x640B7B -> 0x640CCF); Escape without one selects
+    # the world engine, with one it dismisses the popup.
+    'three-with-popup': press(69, [51], popups=1),
+    # Two rounds, two handlers: Escape then Return with a popup, '1' then '2'
+    # without one.
+    'esc-then-return': press(70, [27, 13], popups=1),
+    'one-then-two': press(71, [49, 50]),
+    # The UI manager answers TRUE in one round (0x640AB0 -> 0x640CCF: that key
+    # is not ours) and FALSE in the other.
+    'ui-eats-escape': press(72, [27, 13], popups=1, ui=[1, 0]),
+    'ui-eats-return': press(73, [27, 13], popups=1, ui=[0, 1]),
 }
 
 

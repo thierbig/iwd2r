@@ -1,6 +1,6 @@
 """0x722820 CGameSprite::sub_722820, in a made-up world (tools/emu/world.py).
 
-15 sets, found by the search in that module; they reach 82 of the 99
+16 sets, found by the search in that module; they reach 84 of the 99
 basic blocks of the original.
 """
 import world
@@ -67,6 +67,31 @@ SETS = {
         'this.m_innateSpells.m_List.count': 0,
         'Load#0.cells[0]': b'SPIN101',
         'Load#0.cells[1]': b'1',
+    }},
+    # width 0: both inlined GetAt(CPoint) calls fall out of bounds and return
+    # m_default "" (exe 722b05/722b75 lea [esp+0x4c]); ours runs its real
+    # GetAt(CPoint) bounds arm (src/C2DArray.cpp:324) -> same "" -> atol("")=0
+    # -> zero AddSpecialAbility calls.
+    'draw-15': {'seed': 4, 'set': {
+        'this.m_startTypeAI.m_nRace': 1,
+        'this.m_startTypeAI.m_nSubRace': 0,
+        'Load#0.rows.count': 1,
+        'Load#0.cols.count': 0,
+    }},
+    # Find#0.out1 matches a known m_List entry -> bKnown=TRUE breaks the scan
+    # (exe 722bcc je 722bfc) and AddSpecialAbility is skipped.
+    'draw-16': {'seed': 5, 'set': {
+        'this.m_startTypeAI.m_nRace': 1,
+        'this.m_startTypeAI.m_nSubRace': 0,
+        'Load#0.rows.count': 1,
+        'Load#0.cols.count': 2,
+        'Find#0.ret': 1,
+        'Find#0.out1': 7,
+        'this.m_innateSpells.m_List.count': 2,
+        'Load#0.cells[0]': b'SPIN101',
+        'Load#0.cells[1]': b'1',
+        'this.m_innateSpells.m_List.items[0].m_nID': 7,
+        'this.m_innateSpells.m_List.items[1].m_nID': 8,
     }},
 }
 

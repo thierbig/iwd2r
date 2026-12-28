@@ -2,7 +2,7 @@
 address: 0x5EACF0
 name: CUIControlButtonCharacterCustomize::~CUIControlButtonCharacterCustomize
 kind: trace
-trace_source: emu c5eacf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:0f45a7bfde534176d8dbfba9cd37bf50246cea9d13d08ab3f2019c2c4c335ad7 at:9431fa1041bf sets=3 equal=3
+trace_source: emu c5eacf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:05b475e5434f38521cc8faa5485dda1e21126967bcc99c42b9bbe3d0b9f92978 at:c8c9ad03c8b8 sets=4 equal=4
 ghidra_version: 12.1.4
 ---
 
@@ -56,15 +56,13 @@ void CUIControlButtonCharacterCustomize::~CUIControlButtonCharacterCustomize(voi
 
 ## Notes
 
-3 sets, found by the search in that module; they reach 7 of the 8
-basic blocks of the original.
-No set reaches 0x5EAD44 (CVidFont::~CVidFont). The callees are stand-ins that record their
-receiver and arguments; what the function writes is compared byte by byte.
 
 ## Emulation
 
 - `draw-0`: EQUAL
 - `draw-1`: EQUAL
 - `draw-2`: EQUAL
+- `text-null`: EQUAL
 
 Case module: tools/emu/cases/c5eacf0.py
+

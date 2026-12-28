@@ -1,8 +1,16 @@
 """0x4E1F00 CUIControlTextDisplay::CopyDisplay, in a made-up world (tools/emu/world.py).
 
-9 sets, found by the search in that module; they reach 39 of the 43
-basic blocks of the original.
-No set reaches the assertion at 0x4E1F53. No set reaches 0x4E1F1E, 0x4E2097.
+10 sets, found by the search in that module; they reach 42 of the 43
+basic blocks of the original (measured).
+0x4E2097, the AdjustScrollBar min() clamp inlined into the tail, fires in
+'clamp': the back-walk steps one GetPrev past the head so m_posTopString
+ends NULL, the head-scan ends at index == count, field_5A stores count (4)
+and the quotient 20*4/2=40 exceeds field_142=20, so eax is clamped to
+field_142 before the field_144 store.  The scrollbar object needs
+GetControl(0x1):type CUIControlScrollBar for field_142 to have a leaf, and
+field_146 pinned 0 to pass the guard at 4e2069.
+No set reaches the assertion at 0x4E1F53.  0x4E1F1E is the dead
+`add esp,0x10` behind the noreturn UtilAssert 0x780C00.
 """
 import world
 
@@ -89,6 +97,22 @@ SETS = {
         'arg0.m_size.cy': 30,
         'this.field_A6A': 2,
         'arg0.field_A6A': 6,
+    }},
+    # back-walk steps one GetPrev past the head: m_posTopString ends NULL,
+    # the head-scan ends at index == count, field_5A = 4; quotient
+    # 20*4/2 = 40 > field_142 = 20 -> the min() clamp at 0x4E2097 fires and
+    # the field_144 store takes field_142 (both sides store 0x14).
+    'clamp': {'seed': 7, 'set': {
+        'this.m_pPanel.GetControl(0x1):type': 'CUIControlScrollBar',
+        'this.field_AB6': 0,
+        'arg0.m_plstStrings.count': 4,
+        'arg0.m_posTopString': '&arg0.m_plstStrings.n0:node:CDisplayString*:4:0',
+        'this.m_size.cy': 10,
+        'arg0.m_size.cy': 50,
+        'this.field_A6A': 2,
+        'arg0.field_A6A': 1,
+        'this.m_pPanel.GetControl(0x1).field_142': 20,
+        'this.m_pPanel.GetControl(0x1).field_146': 0,
     }},
 }
 

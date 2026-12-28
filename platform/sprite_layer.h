@@ -116,6 +116,13 @@ private:
     std::vector<uint32_t> m_expected; // the colour the blit left in it
     std::vector<uint32_t> m_fine; // factor x factor colours per frame pixel
     std::vector<uint32_t> m_touched; // the frame pixels with an entry
+    // Of AddGlow, for the next.
+    std::vector<uint32_t> m_rows;
+    std::vector<uint32_t> m_mirrored;
+    std::vector<uint32_t> m_blocks;
+    std::vector<uint8_t> m_showing;
+    std::vector<uint8_t> m_state;
+    std::vector<uint8_t> m_changed;
     text::Overlay m_overlay;
     RECT m_drawn = {};
 };

@@ -1,8 +1,10 @@
 """0x69C9E0 CScreenWorldMap::StopWorldMap, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 26 of the 28
-basic blocks of the original.
-No set reaches the assertion at 0x69CA78.
+5 sets; they reach 27 of the 28 basic blocks of the original.
+'game-null' plants chitin.m_pObjectGame = 0 and drives the pGame-null
+assert at 0x69CA78 (line 2646) on both sides.
+The one block still missed is the dead `add esp,0x10` tail 0x69CA8D
+behind the noreturn UtilAssert 0x780C00.
 """
 import world
 
@@ -13,6 +15,7 @@ SETS = {
     'draw-1': {'seed': 0, 'set': {'this.m_bInControl': 1}},
     'draw-2': {'seed': 21},
     'draw-3': {'seed': 2},
+    'game-null': {'seed': 6, 'set': {'chitin.m_pObjectGame': 0}},
 }
 
 

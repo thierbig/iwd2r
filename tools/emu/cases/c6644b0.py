@@ -1,7 +1,39 @@
 """0x6644B0 CScreenSinglePlayer::ResetViewCharacterPanel, in a made-up world (tools/emu/world.py).
 
-8 sets, found by the search in that module; they reach 173 of the 220
-basic blocks of the original.
+16 sets: draw-0 to draw-7 found by the search in that module, the other
+eight written by hand next to the original (task 258). Together they
+reach 175 of the 220 basic blocks of the original. The original was read
+start to end next to ours: no difference in the source.
+
+The hand-written sets:
+- null-game: chitin.m_pObjectGame is NULL, the assertion at 0x6644E8
+  (EQUAL(assert)).
+- slot-not-full-status: GetCharacterStatus answers 0, the "not full"
+  return at 0x6645F3. slot-invalid-id: GetCharacterSlot answers -1.
+- first-connected: m_bFirstConnected is 1.
+- share-failed: GetShare answers 1. share-retry: GetShare answers 4,
+  5 and then 0 (three GetShare calls).
+- two-spells-one-level, two-levels-two-classes: the spell entries have
+  resrefs, so every entry really runs GetResObject, CRes::Request,
+  CSpell::Demand, GetGenericName, CSpell::Release, FetchString,
+  UpdateText "%d: %s", CRes::CancelRequest and CDimm::ReleaseResObject,
+  the same calls on both sides. In the sets of the search those calls
+  only ran for the entry with id 0 (the other lists are empty) and the
+  class 6 heading (strref 0x2B13, 0x664D21) never came.
+
+Not reached:
+- 0x66465C to 0x66468D, the named character: the original has the head
+  of CGameSprite::GetName inlined (FetchString at 0x664662, the copy at
+  0x664677 into a local, m_sName is not written); ours calls GetName
+  (0x71F760), which writes m_sName. The source says "NOTE: Uninline",
+  so ours stays and every set pins m_name to -1 (a set with a name is
+  DIFF by the callee).
+- 16 UtilAssert blocks with the dead add esp tails behind them, and the
+  inlined CResHelper arms (0x664FEE, 0x665006, 0x665021, 0x665038,
+  0x665140) that need a resref or bLoading the fresh local never has.
+- GetAbilityScoreModifier is skipped: the six ability lines call
+  FetchString before it in the original and the other way round in ours
+  (two pure calls in one argument list).
 """
 import world
 
@@ -502,6 +534,135 @@ SETS = {
         'GetNumSpells#7.ret': 1,
         'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[0].m_List.items[0].m_nID': 2,
         'GetResObject#3.ret': None,
+    }},
+    'null-game': {'seed': 0, 'set': {
+        'GetCharacterSlot#0.ret': 5,
+        'GetCharacterStatus#0.ret': 1,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 0,
+        'GetShare#0.ret': 0,
+        'GetShare#0.out2.m_baseStats.m_name': -1,
+        'chitin.m_pObjectGame.m_spells.m_nCount': 10,
+        'chitin.m_pObjectGame': 0,
+    }},
+    'slot-not-full-status': {'seed': 0, 'set': {
+        'GetCharacterSlot#0.ret': 5,
+        'GetCharacterStatus#0.ret': 0,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 0,
+        'GetShare#0.ret': 0,
+        'GetShare#0.out2.m_baseStats.m_name': -1,
+        'chitin.m_pObjectGame.m_spells.m_nCount': 10,
+    }},
+    'slot-invalid-id': {'seed': 0, 'set': {
+        'GetCharacterSlot#0.ret': -1,
+        'GetCharacterStatus#0.ret': 1,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 0,
+        'GetShare#0.ret': 0,
+        'GetShare#0.out2.m_baseStats.m_name': -1,
+        'chitin.m_pObjectGame.m_spells.m_nCount': 10,
+    }},
+    'first-connected': {'seed': 0, 'set': {
+        'GetCharacterSlot#0.ret': 5,
+        'GetCharacterStatus#0.ret': 1,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 1,
+        'GetShare#0.ret': 0,
+        'GetShare#0.out2.m_baseStats.m_name': -1,
+        'chitin.m_pObjectGame.m_spells.m_nCount': 10,
+    }},
+    'share-failed': {'seed': 0, 'set': {
+        'GetCharacterSlot#0.ret': 5,
+        'GetCharacterStatus#0.ret': 1,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 0,
+        'GetShare#0.ret': 1,
+        'GetShare#0.out2.m_baseStats.m_name': -1,
+        'chitin.m_pObjectGame.m_spells.m_nCount': 10,
+    }},
+    'share-retry': {'seed': 0, 'set': {
+        'GetCharacterSlot#0.ret': 5,
+        'GetCharacterStatus#0.ret': 1,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 0,
+        'GetShare#0.ret': 4,
+        'GetShare#0.out2.m_baseStats.m_name': -1,
+        'chitin.m_pObjectGame.m_spells.m_nCount': 10,
+        'GetNumSpells#0.ret': 0,
+        'GetNumSpells#1.ret': 0,
+        'GetNumSpells#2.ret': 0,
+        'GetNumSpells#3.ret': 0,
+        'GetNumSpells#4.ret': 0,
+        'GetNumSpells#5.ret': 0,
+        'GetNumSpells#6.ret': 0,
+        'GetShare#1.ret': 5,
+        'GetShare#2.ret': 0,
+        'GetShare#2.out2.m_baseStats.m_name': -1,
+    }},
+    'two-spells-one-level': {'seed': 0, 'set': {
+        'GetCharacterSlot#0.ret': 5,
+        'GetCharacterStatus#0.ret': 1,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 0,
+        'GetShare#0.ret': 0,
+        'GetShare#0.out2.m_baseStats.m_name': -1,
+        'chitin.m_pObjectGame.m_spells.m_nCount': 10,
+        'chitin.m_pObjectGame.m_spells.m_pList': '&spells:array:CResRef:16',
+        'spells[2].name': b'SPWI123',
+        'spells[3].name': b'SPWI456',
+        'spells[4].name': b'SPWI789',
+        'GetNumSpells#0.ret': 2,
+        'GetNumSpells#1.ret': 0,
+        'GetNumSpells#2.ret': 0,
+        'GetNumSpells#3.ret': 0,
+        'GetNumSpells#4.ret': 0,
+        'GetNumSpells#5.ret': 0,
+        'GetNumSpells#6.ret': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[1].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[2].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[3].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[4].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[5].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[6].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[7].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[8].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[0].m_List.count': 2,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[0].m_List.items[0].m_nID': 2,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[0].m_List.items[1].m_nID': 3,
+    }},
+    'two-levels-two-classes': {'seed': 0, 'set': {
+        'GetCharacterSlot#0.ret': 5,
+        'GetCharacterStatus#0.ret': 1,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 0,
+        'GetShare#0.ret': 0,
+        'GetShare#0.out2.m_baseStats.m_name': -1,
+        'chitin.m_pObjectGame.m_spells.m_nCount': 10,
+        'chitin.m_pObjectGame.m_spells.m_pList': '&spells:array:CResRef:16',
+        'spells[2].name': b'SPWI123',
+        'spells[3].name': b'SPWI456',
+        'spells[4].name': b'SPWI789',
+        'GetNumSpells#0.ret': 2,
+        'GetNumSpells#1.ret': 0,
+        'GetNumSpells#2.ret': 0,
+        'GetNumSpells#3.ret': 0,
+        'GetNumSpells#4.ret': 0,
+        'GetNumSpells#5.ret': 0,
+        'GetNumSpells#6.ret': 1,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[1].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[2].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[3].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[4].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[5].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[6].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[7].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[6].m_lists[0].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[6].m_lists[1].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[6].m_lists[2].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[6].m_lists[4].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[6].m_lists[5].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[6].m_lists[6].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[6].m_lists[7].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[6].m_lists[8].m_List.count': 0,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[0].m_List.count': 1,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[0].m_List.items[0].m_nID': 2,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[8].m_List.count': 1,
+        'GetShare#0.out2.m_spells.m_spellsByClass[0].m_lists[8].m_List.items[0].m_nID': 3,
+        'GetShare#0.out2.m_spells.m_spellsByClass[6].m_lists[3].m_List.count': 1,
+        'GetShare#0.out2.m_spells.m_spellsByClass[6].m_lists[3].m_List.items[0].m_nID': 4,
     }},
 }
 

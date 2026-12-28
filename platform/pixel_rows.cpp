@@ -6,6 +6,7 @@
 #include "platform/text_overlay.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace platform::pixel_rows {
@@ -131,6 +132,124 @@ namespace plain {
         return i;
     }
 
+    size_t Differ(const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out)
+    {
+        size_t found = 0;
+        for (size_t i = 0; i < count; i++) {
+            out[i] = ((before[i] ^ after[i]) & kRgb) != 0 ? 1 : 0;
+            found += out[i];
+        }
+        return found;
+    }
+
+    void CurveDown(float* to, const float* from, size_t stride, const float* weights, size_t count)
+    {
+        for (size_t i = 0; i < count * 4; i++)
+            to[i] = weights[0] * from[i] + weights[1] * from[stride + i] + weights[2] * from[2 * stride + i] + weights[3] * from[3 * stride + i];
+    }
+
+    void CurveAcross(int16_t* to, size_t step, const float* from, const float* weights, size_t count)
+    {
+        for (size_t i = 0; i < count; i++) {
+            for (size_t c = 0; c < 4; c++) {
+                const float* const s = from + i * 4 + c;
+                to[i * step * 4 + c] = static_cast<int16_t>(std::lround(weights[0] * s[0] + weights[1] * s[4] + weights[2] * s[8] + weights[3] * s[12]));
+            }
+        }
+    }
+
+    void Add(uint32_t* to, const int16_t* add, size_t count)
+    {
+        for (size_t i = 0; i < count; i++) {
+            uint32_t v = 0;
+            for (size_t c = 0; c < 3; c++)
+                v |= static_cast<uint32_t>(std::clamp(static_cast<int>(to[i] >> (8 * c) & 0xFF) + add[i * 4 + c], 0, 255)) << (8 * c);
+            to[i] = v;
+        }
+    }
+
+    uint32_t Over(uint32_t ground, uint32_t pixel, const Rule& rule)
+    {
+        const uint32_t r = pixel >> 16 & 0xFF;
+        const uint32_t g = pixel >> 8 & 0xFF;
+        const uint32_t b = pixel & 0xFF;
+        const uint32_t gr = ground >> 16 & 0xFF;
+        const uint32_t gg = ground >> 8 & 0xFF;
+        const uint32_t gb = ground & 0xFF;
+        switch (rule.blend) {
+        case creature_pack::Blend::Glow: {
+            // CVidCell::sub_7D1190: dark colours are not drawn, bright ones are
+            // drawn as they are, the rest by their brightness and only over ground
+            // that is no brighter.
+            const uint32_t sum = r + g + b;
+            if (sum <= 0x81)
+                return ground & kRgb;
+            if (sum >= 0x28C)
+                return pixel & kRgb;
+            const uint32_t alpha = sum * 0x2A >> 7;
+            if (alpha < (gr >> 3) + (gg >> 3) + (gb >> 3))
+                return ground & kRgb;
+            const uint32_t rest = alpha ^ 0xFF;
+            return (r * alpha + gr * rest) >> 8 << 16 | (g * alpha + gg * rest) >> 8 << 8 | (b * alpha + gb * rest) >> 8;
+        }
+        case creature_pack::Blend::Brightest: // CVidCell::Blt8To32Brightest
+            if (rule.skipDark && (pixel & 0xF0F0F0) == 0)
+                return ground & kRgb;
+            return std::max(r, gr) << 16 | std::max(g, gg) << 8 | std::max(b, gb);
+        default: {
+            const uint32_t cover = pixel >> 24;
+            if (cover == 0)
+                return ground & kRgb;
+            const uint32_t mine = rule.blend == creature_pack::Blend::Translucent ? static_cast<uint32_t>(256 - rule.trans) : 256u;
+            const uint32_t keep = 256 - ((cover + (cover >> 7)) * mine >> 8);
+            const auto one = [&](uint32_t c, uint32_t under) { return std::min<uint32_t>(255u, (c * mine + under * keep) >> 8); };
+            return one(r, gr) << 16 | one(g, gg) << 8 | one(b, gb);
+        }
+        }
+    }
+
+    bool PutOver(uint32_t* to, const uint32_t* pixels, size_t count, const Rule& rule, bool half)
+    {
+        bool any = false;
+        for (size_t i = 0; i < count; i++) {
+            if (pixels[i] == 0)
+                continue;
+            const uint32_t whole = Over(to[i], pixels[i], rule);
+            if (whole != (to[i] & kRgb)) {
+                to[i] = half ? HalfWay(to[i], whole) : whole;
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    void Blocks(uint32_t* to, const uint32_t* rows, size_t across, int n, size_t count)
+    {
+        const size_t f = static_cast<size_t>(n);
+        for (size_t i = 0; i < count; i++) {
+            for (size_t s = 0; s < f * f; s++)
+                *to++ = rows[s / f * across + i * f + s % f];
+        }
+    }
+
+    void Showing(const uint32_t* pixels, size_t count, size_t size, const Rule& rule, uint8_t* out)
+    {
+        const auto drawn = [&rule](uint32_t v) {
+            if (rule.blend == creature_pack::Blend::Glow)
+                return (v >> 16 & 0xFF) + (v >> 8 & 0xFF) + (v & 0xFF) > 0x81;
+            if (rule.blend == creature_pack::Blend::Brightest)
+                return !rule.skipDark || (v & 0xF0F0F0) != 0;
+            return v >> 24 != 0;
+        };
+        for (size_t i = 0; i < count; i++) {
+            out[i] = 0;
+            for (size_t s = 0; s < size; s++) {
+                const uint32_t v = pixels[i * size + s];
+                if (v != 0)
+                    out[i] = std::max<uint8_t>(out[i], drawn(v) ? 2 : 1);
+            }
+        }
+    }
 }
 
 #ifdef IWD2R_SSE2
@@ -379,7 +498,189 @@ size_t Below16(const uint8_t* p, size_t count)
     return i + plain::Below16(p + i, count - i);
 }
 
+size_t Differ(const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out)
+{
+    const __m128i rgb = _mm_set1_epi32(static_cast<int>(kRgb));
+    size_t found = 0;
+    size_t i = 0;
+    for (; i + 16 <= count; i += 16) {
+        const auto same = [&](size_t at) { return _mm_cmpeq_epi32(_mm_and_si128(_mm_xor_si128(Load(before + i + at), Load(after + i + at)), rgb), _mm_setzero_si128()); };
+        const __m128i all = _mm_packs_epi16(_mm_packs_epi32(same(0), same(4)), _mm_packs_epi32(same(8), same(12)));
+        found += 16 - Bits(_mm_movemask_epi8(all));
+        Store(out + i, _mm_andnot_si128(all, _mm_set1_epi8(1)));
+    }
+    return found + plain::Differ(before + i, after + i, count - i, out + i);
+}
+
+void CurveDown(float* to, const float* from, size_t stride, const float* weights, size_t count)
+{
+    const __m128 w[4] = { _mm_set1_ps(weights[0]), _mm_set1_ps(weights[1]), _mm_set1_ps(weights[2]), _mm_set1_ps(weights[3]) };
+    for (size_t i = 0; i < count * 4; i += 4) {
+        const auto row = [&](size_t n) { return _mm_mul_ps(w[n], _mm_loadu_ps(from + n * stride + i)); };
+        // Added in the order of the plain way.
+        _mm_storeu_ps(to + i, _mm_add_ps(_mm_add_ps(_mm_add_ps(row(0), row(1)), row(2)), row(3)));
+    }
+}
+
+void CurveAcross(int16_t* to, size_t step, const float* from, const float* weights, size_t count)
+{
+    const __m128 w[4] = { _mm_set1_ps(weights[0]), _mm_set1_ps(weights[1]), _mm_set1_ps(weights[2]), _mm_set1_ps(weights[3]) };
+    const __m128 sign = _mm_castsi128_ps(_mm_set1_epi32(static_cast<int>(0x80000000u)));
+    const __m128 half = _mm_set1_ps(0.5f);
+    for (size_t i = 0; i < count; i++) {
+        const auto one = [&](size_t n) { return _mm_mul_ps(w[n], _mm_loadu_ps(from + (i + n) * 4)); };
+        const __m128 sum = _mm_add_ps(_mm_add_ps(_mm_add_ps(one(0), one(1)), one(2)), one(3));
+        // std::lround: halves away from zero. What is cut off is exact, a half
+        // added before the cut would not be.
+        const __m128i cut = _mm_cvttps_epi32(sum);
+        const __m128 rest = _mm_sub_ps(sum, _mm_cvtepi32_ps(cut));
+        const __m128i up = _mm_castps_si128(_mm_cmpge_ps(_mm_andnot_ps(sign, rest), half));
+        const __m128i way = _mm_or_si128(_mm_srai_epi32(_mm_castps_si128(rest), 31), _mm_set1_epi32(1));
+        const __m128i whole = _mm_add_epi32(cut, _mm_and_si128(up, way));
+        _mm_storel_epi64(reinterpret_cast<__m128i*>(to + i * step * 4), _mm_packs_epi32(whole, whole));
+    }
+}
+
+void Add(uint32_t* to, const int16_t* add, size_t count)
+{
+    const __m128i zero = _mm_setzero_si128();
+    const __m128i rgb = _mm_set1_epi32(static_cast<int>(kRgb));
+    size_t i = 0;
+    for (; i + 4 <= count; i += 4) {
+        const __m128i ground = Load(to + i);
+        const __m128i low = _mm_adds_epi16(_mm_unpacklo_epi8(ground, zero), Load(add + i * 4));
+        const __m128i high = _mm_adds_epi16(_mm_unpackhi_epi8(ground, zero), Load(add + i * 4 + 8));
+        Store(to + i, _mm_and_si128(_mm_packus_epi16(low, high), rgb));
+    }
+    plain::Add(to + i, add + i * 4, count - i);
+}
+
+bool PutOver(uint32_t* to, const uint32_t* pixels, size_t count, const Rule& rule, bool half)
+{
+    const __m128i zero = _mm_setzero_si128();
+    const __m128i rgb = _mm_set1_epi32(static_cast<int>(kRgb));
+    const __m128i of8 = _mm_set1_epi32(0xFF);
+    // The same number in all lanes of a pixel, of two pixels.
+    const auto low = [](__m128i four) { const __m128i v = _mm_unpacklo_epi32(four, four); return _mm_or_si128(v, _mm_slli_epi32(v, 16)); };
+    const auto high = [](__m128i four) { const __m128i v = _mm_unpackhi_epi32(four, four); return _mm_or_si128(v, _mm_slli_epi32(v, 16)); };
+    bool any = false;
+    size_t i = 0;
+    for (; i + 4 <= count; i += 4) {
+        const __m128i pixel = Load(pixels + i);
+        const __m128i none = _mm_cmpeq_epi32(pixel, zero);
+        if (_mm_movemask_epi8(none) == 0xFFFF)
+            continue;
+        const __m128i was = Load(to + i);
+        const __m128i ground = _mm_and_si128(was, rgb);
+        const __m128i colour = _mm_and_si128(pixel, rgb);
+        __m128i left = none; // the ground stays
+        __m128i whole;
+        if (rule.blend == creature_pack::Blend::Glow) {
+            const auto channels = [&](__m128i v) { return _mm_add_epi32(_mm_add_epi32(_mm_and_si128(v, of8), _mm_and_si128(_mm_srli_epi32(v, 8), of8)), _mm_srli_epi32(v, 16)); };
+            const __m128i sum = channels(colour);
+            const __m128i alpha = _mm_srli_epi32(_mm_mullo_epi16(sum, _mm_set1_epi32(0x2A)), 7);
+            const __m128i light = channels(_mm_and_si128(_mm_srli_epi32(ground, 3), _mm_set1_epi32(0x1F1F1F)));
+            const __m128i bright = _mm_cmpgt_epi32(sum, _mm_set1_epi32(0x28B));
+            left = _mm_or_si128(left, _mm_or_si128(_mm_cmplt_epi32(sum, _mm_set1_epi32(0x82)), _mm_andnot_si128(bright, _mm_cmplt_epi32(alpha, light))));
+            if (_mm_movemask_epi8(left) == 0xFFFF)
+                continue;
+            const __m128i rest = _mm_xor_si128(alpha, of8);
+            const __m128i a = _mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(_mm_unpacklo_epi8(colour, zero), low(alpha)), _mm_mullo_epi16(_mm_unpacklo_epi8(ground, zero), low(rest))), 8);
+            const __m128i b = _mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(_mm_unpackhi_epi8(colour, zero), high(alpha)), _mm_mullo_epi16(_mm_unpackhi_epi8(ground, zero), high(rest))), 8);
+            whole = Pick(bright, colour, _mm_packus_epi16(a, b));
+        } else if (rule.blend == creature_pack::Blend::Brightest) {
+            if (rule.skipDark)
+                left = _mm_or_si128(left, _mm_cmpeq_epi32(_mm_and_si128(pixel, _mm_set1_epi32(0xF0F0F0)), zero));
+            whole = _mm_max_epu8(colour, ground);
+        } else {
+            const __m128i cover = _mm_srli_epi32(pixel, 24);
+            left = _mm_or_si128(left, _mm_cmpeq_epi32(cover, zero));
+            const int of = rule.blend == creature_pack::Blend::Translucent ? 256 - rule.trans : 256;
+            const __m128i mine = _mm_set1_epi16(static_cast<int16_t>(of));
+            // At most 256 by 256, which is one too many for 16 bits.
+            const __m128i share = of == 256 ? _mm_add_epi32(cover, _mm_srli_epi32(cover, 7)) : _mm_srli_epi32(_mm_mullo_epi16(_mm_add_epi32(cover, _mm_srli_epi32(cover, 7)), mine), 8);
+            const __m128i keep = _mm_sub_epi32(_mm_set1_epi32(256), share);
+            // More than 16 bits is more than 255 << 8 too.
+            const __m128i a = _mm_srli_epi16(_mm_adds_epu16(_mm_mullo_epi16(_mm_unpacklo_epi8(colour, zero), mine), _mm_mullo_epi16(_mm_unpacklo_epi8(ground, zero), low(keep))), 8);
+            const __m128i b = _mm_srli_epi16(_mm_adds_epu16(_mm_mullo_epi16(_mm_unpackhi_epi8(colour, zero), mine), _mm_mullo_epi16(_mm_unpackhi_epi8(ground, zero), high(keep))), 8);
+            whole = _mm_packus_epi16(a, b);
+        }
+        left = _mm_or_si128(left, _mm_cmpeq_epi32(whole, ground));
+        if (_mm_movemask_epi8(left) == 0xFFFF)
+            continue;
+        if (half) {
+            const __m128i of127 = _mm_set1_epi16(127);
+            const __m128i of129 = _mm_set1_epi16(129);
+            const __m128i a = _mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(_mm_unpacklo_epi8(ground, zero), of127), _mm_mullo_epi16(_mm_unpacklo_epi8(whole, zero), of129)), 8);
+            const __m128i b = _mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(_mm_unpackhi_epi8(ground, zero), of127), _mm_mullo_epi16(_mm_unpackhi_epi8(whole, zero), of129)), 8);
+            whole = _mm_packus_epi16(a, b);
+        }
+        Store(to + i, Pick(left, was, whole));
+        any = true;
+    }
+    return plain::PutOver(to + i, pixels + i, count - i, rule, half) || any;
+}
+
+void Blocks(uint32_t* to, const uint32_t* rows, size_t across, int n, size_t count)
+{
+    size_t i = 0;
+    if (n == 2) {
+        for (; i + 2 <= count; i += 2) {
+            const __m128i a = Load(rows + i * 2);
+            const __m128i b = Load(rows + across + i * 2);
+            Store(to + i * 4, _mm_unpacklo_epi64(a, b));
+            Store(to + i * 4 + 4, _mm_unpackhi_epi64(a, b));
+        }
+    } else if (n == 4) {
+        for (; i < count; i++) {
+            for (size_t s = 0; s < 4; s++)
+                Store(to + i * 16 + s * 4, Load(rows + s * across + i * 4));
+        }
+    }
+    const size_t f = static_cast<size_t>(n);
+    plain::Blocks(to + i * f * f, rows + i * f, across, n, count - i);
+}
+
+void Showing(const uint32_t* pixels, size_t count, size_t size, const Rule& rule, uint8_t* out)
+{
+    if (size < 4) {
+        plain::Showing(pixels, count, size, rule, out);
+        return;
+    }
+    const __m128i zero = _mm_setzero_si128();
+    const __m128i of8 = _mm_set1_epi32(0xFF);
+    for (size_t i = 0; i < count; i++) {
+        __m128i all = zero;
+        __m128i dark = _mm_set1_epi32(-1);
+        for (size_t s = 0; s < size; s += 4) {
+            const __m128i v = Load(pixels + i * size + s);
+            all = _mm_or_si128(all, v);
+            __m128i one = _mm_cmpeq_epi32(v, zero);
+            if (rule.blend == creature_pack::Blend::Glow) {
+                const __m128i sum = _mm_add_epi32(_mm_add_epi32(_mm_and_si128(v, of8), _mm_and_si128(_mm_srli_epi32(v, 8), of8)), _mm_and_si128(_mm_srli_epi32(v, 16), of8));
+                one = _mm_cmplt_epi32(sum, _mm_set1_epi32(0x82));
+            } else if (rule.blend != creature_pack::Blend::Brightest) {
+                one = _mm_cmpeq_epi32(_mm_srli_epi32(v, 24), zero);
+            } else if (rule.skipDark) {
+                one = _mm_cmpeq_epi32(_mm_and_si128(v, _mm_set1_epi32(0xF0F0F0)), zero);
+            }
+            dark = _mm_and_si128(dark, one);
+        }
+        const bool nothing = _mm_movemask_epi8(_mm_cmpeq_epi32(all, zero)) == 0xFFFF;
+        out[i] = nothing ? 0 : _mm_movemask_epi8(dark) == 0xFFFF ? 1
+                                                                 : 2;
+    }
+}
+
 #else
+
+void Blocks(uint32_t* to, const uint32_t* rows, size_t across, int n, size_t count) { plain::Blocks(to, rows, across, n, count); }
+void Showing(const uint32_t* pixels, size_t count, size_t size, const Rule& rule, uint8_t* out) { plain::Showing(pixels, count, size, rule, out); }
+size_t Differ(const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out) { return plain::Differ(before, after, count, out); }
+void CurveDown(float* to, const float* from, size_t stride, const float* weights, size_t count) { plain::CurveDown(to, from, stride, weights, count); }
+void CurveAcross(int16_t* to, size_t step, const float* from, const float* weights, size_t count) { plain::CurveAcross(to, step, from, weights, count); }
+void Add(uint32_t* to, const int16_t* add, size_t count) { plain::Add(to, add, count); }
+bool PutOver(uint32_t* to, const uint32_t* pixels, size_t count, const Rule& rule, bool half) { return plain::PutOver(to, pixels, count, rule, half); }
 
 bool AllNothing(const Paint* paints, size_t stride, int n)
 {

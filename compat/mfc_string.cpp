@@ -385,30 +385,36 @@ void CString::TrimLeft(const char* set)
         Assign(p, GetLength() - static_cast<int>(p - m_pchData));
 }
 
+// 0x7FAEFB: the exe looks for the trailing run up to the first NUL, so a run
+// before a NUL inside the text takes everything after it along ("True()\r\n\0\0"
+// in a dialog of IWD2EE becomes "True()"). Without one the text stays whole.
 void CString::TrimRight()
 {
-    int len = GetLength();
+    const int end = static_cast<int>(std::strlen(m_pchData));
+    int len = end;
     while (len > 0 && IsSpace(m_pchData[len - 1]))
         --len;
-    if (len != GetLength())
+    if (len != end)
         Assign(m_pchData, len);
 }
 
 void CString::TrimRight(char ch)
 {
-    int len = GetLength();
+    const int end = static_cast<int>(std::strlen(m_pchData));
+    int len = end;
     while (len > 0 && m_pchData[len - 1] == ch)
         --len;
-    if (len != GetLength())
+    if (len != end)
         Assign(m_pchData, len);
 }
 
 void CString::TrimRight(const char* set)
 {
-    int len = GetLength();
+    const int end = static_cast<int>(std::strlen(m_pchData));
+    int len = end;
     while (len > 0 && std::strchr(set, m_pchData[len - 1]))
         --len;
-    if (len != GetLength())
+    if (len != end)
         Assign(m_pchData, len);
 }
 

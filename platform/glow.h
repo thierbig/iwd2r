@@ -13,9 +13,11 @@
 #pragma once
 
 #include "platform/creature_pack.h"
+#include "platform/pixel_rows.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -57,8 +59,12 @@ struct Picture {
         const int py = mirrorY ? height - 1 - (y - top) : y - top;
         return (*pixels)[static_cast<size_t>(py) * static_cast<size_t>(width) + static_cast<size_t>(px)];
     }
-    // What the engine makes of a pixel of the ground with this one over it.
-    uint32_t Over(uint32_t ground, uint32_t pixel) const;
+    // Those of row y from x on, count of them, one after the other as the view
+    // has them. A mirrored row is turned round in kept.
+    const uint32_t* Row(int x, int y, int count, std::vector<uint32_t>* kept) const;
+    // What the engine makes of the ground with one of its pixels over it.
+    pixel_rows::Rule Rule() const { return { blend, trans, skipDark }; }
+    uint32_t Over(uint32_t ground, uint32_t pixel) const { return pixel_rows::plain::Over(ground, pixel, Rule()); }
 };
 
 // The cells' pictures, factor (1, 2 or 4) times the game's size. Those of the
@@ -71,10 +77,12 @@ std::vector<uint32_t> Coarse(const std::vector<creature_pack::Cell>& cells, cons
 
 // w x h pixels as Picture has them, one more on every side, times factor.
 std::vector<uint32_t> Enlarge(const std::vector<uint32_t>& pixels, int w, int h, int factor);
-// The same curve through what a drawing added to each of w x h pixels (red,
-// green and blue, which may be negative), without the margin: factor x factor
-// for each.
-std::vector<int16_t> EnlargeChange(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int w, int h, int factor);
+// The same curve through what a drawing added to each of w x h pixels, without
+// the margin: put gets a pixel that it changed or that the curve reaches, in
+// their order, and what each of its factor x factor finer ones gets (blue,
+// green, red and 0, which may be negative), row by row.
+using PutChange = std::function<void(size_t pixel, const int16_t* add)>;
+void EnlargeChange(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int w, int h, int factor, const PutChange& put);
 
 // Bytes of pictures held.
 size_t Held();

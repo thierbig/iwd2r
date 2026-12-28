@@ -139,6 +139,8 @@ def build(side, inp, pe, addrs, ctx):
         w(base, bytes((i * 0x11 + 0x13) & 0xFF for i in range(n)))
         for off in (4, 8, 0xC, 0x14, 0x18, 0x1C):
             w(base + off, b'\x00\x00\x00\x00')
+    # No lingering points: ours counts itself as a user of them.
+    w(ex3 + 0x2C, b'\x00' * 4)
     w(area, b'\x00' * 0x10)
     w(pos, _s.pack('<ii', inp['x'], inp['y']))
     w(rb, _s.pack('<i', inp['r']))

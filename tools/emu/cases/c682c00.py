@@ -1,8 +1,11 @@
 """0x682C00 CUIControlButtonStoreStoreSpell::OnRButtonClick, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 13 of the 16
+5 sets, found by the search in that module; they reach 14 of the 16
 basic blocks of the original.
-No set reaches the assertion at 0x682C2B.
+'no-store' pins m_pEngineStore to 0 so both sides fire the pStore assert
+(0x682C2B / ours line 12252).
+Still unreachable: 0x682C40 / 0x682C8E, dead add-esp tails behind the
+noreturn assert.
 
 Without the fix (0x682CA1, the list of spells instead of the list of items) the
 sets draw-0, draw-2, draw-3 differ.
@@ -40,6 +43,7 @@ SETS = {
         'chitin.m_pEngineStore.m_lSpellItems.count': 3,
         'chitin.m_pEngineStore.m_lGroupItems.count': 1,
     }},
+    'no-store': {'seed': 0, 'set': {'chitin.m_pEngineStore': 0}},
 }
 
 

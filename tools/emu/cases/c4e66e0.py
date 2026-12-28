@@ -91,9 +91,28 @@ Sets: empty-bail (op!= FALSE -> teardown only), happy (all counts 0),
 flags1/flags2 (dwRenderFlags arm bits through Render's arg lane),
 tint (SetTintColor arm), wcount (12 -> two digits), forcecount (one
 digit), second42 (Format "42" -> two chars), forcesecond (Format "0"
--> one char), render-fail (Render ret 0 -> assert).  Expected
+-> one char), render-fail (Render ret 0 -> assert); the *-double sets;
+and since the second read (2026-12-28): nores (pRes NULL body gate),
+wcount100 / wcount65535 / wcount100-double (later loop rounds: the
+skip arm 0x4E6978 and 3-5 rounds), wcount-second,
+wcount100-second-double, second65535 (x chained from the stack loop,
+5 second digits), and the in-loop assert arms wcount-fail-digit,
+force-fail-digit, second-fail-digit, wcount100-fail-digit.  Expected
 verdicts: all EQUAL (state writes are the two pRes words + the
 [B+0x7E] flag, symmetric).
+
+Second read 2026-12-28 (function read start to end against
+src/CIcon.cpp:21-141): every store, call and branch has its statement
+in ours; no difference found.  NOT TESTED here, said honestly:
+  - CVidCell::SetResRef is a stub on both sides (ours whole, the exe's
+    two helper calls 0x4428A0/0x442990).  At the seconds site the exe
+    INLINES CResHelper<CResCell,1000>::SetResRef (0x4E6AE0-0x4E6BD2:
+    op== -> CancelRequest arm -> GetResObject -> Request/cResRef= );
+    in every set 0x40F940 answers "equal", so only the jump at
+    0x4E6AF3 runs.  Ours' CResHelper::SetResRef body (src/CRes.h:93)
+    never runs in this case.
+  - CVidCell::Render / SequenceSet / FrameSet / SetTintColor /
+    CString::Format are call records only.
 """
 import struct
 from pathlib import Path
@@ -219,20 +238,29 @@ def _ours_setresref_action(B, poff, dbloff):
         # m_bDoubleSize = bDoubleSize; the exe stores it inline.  Read back
         # by the Render stub, so a wrong size flag shows there.
         mach.uc.mem_write(recv + dbloff, struct.pack('<I', raw[2]))
-        mach.uc.mem_write(B + 0x7E, struct.pack('<I', 1))
-        mach._rec_write(B + 0x7E, 4, 1)
+        if B:
+            mach.uc.mem_write(B + 0x7E, struct.pack('<I', 1))
+            mach._rec_write(B + 0x7E, 4, 1)
         return 0, None
     return act
 
 
-def _render_action(spec, dbloff, ret):
+def _render_action(spec, dbloff, rets):
     # The rClip content and the cell's m_bDoubleSize are part of what Render
     # draws; both live in the frame, so their addresses alone say nothing.
+    # `rets` is the per-call return sequence (the callable action returns
+    # before machine.py's 'rets' script, so the script lives here): a set
+    # with [1, 0] lets the main Render pass and the first digit Render fail,
+    # which is the only way into the three in-loop assert arms.
+    state = {'i': 0}
+
     def act(mach, raw):
         rec = list(mach._rec_args(spec, raw))
         rec.append(tuple(struct.unpack('<iiii', mach.uc.mem_read(raw[4], 16))))
         rec.append(struct.unpack('<I', mach.uc.mem_read(raw[0] + dbloff, 4))[0])
-        return ret, rec
+        i = state['i']
+        state['i'] = i + 1
+        return (rets[i] if i < len(rets) else 0), rec
     return act
 
 
@@ -261,7 +289,10 @@ def build(side, inp, pe, addrs, ctx):
 
     # bump blob B: the planted pRes target for every helper on both
     # sides (identical allocation sequence -> identical address).
-    B = blk_alloc(0x100)
+    # nores: the helpers hand back no resource (pRes stays NULL) -- the
+    # exe's body gate `cmp [esp+0x1b8],edi; je 0x4e6cc2` (0x4E678E) and
+    # ours' `if (vcIcon.pRes != NULL)`; nothing but the ctors/dtors runs.
+    B = 0 if inp.get('nores') else blk_alloc(0x100)
     blob42 = blk_alloc(0x20)   # CStringData for the Format result
     a1 = blk_alloc(4)
     pos = blk_alloc(8)
@@ -352,7 +383,8 @@ def build(side, inp, pe, addrs, ctx):
              'addr': a('render'), 'conv': 'thiscall', 'nargs': 8,
              'pop': 32, 'arg_masks': [None] * 9,
              'default': {'ret': inp['render']}}
-    rspec['action'] = _render_action(rspec, offs['dbl'], inp['render'])
+    rrets = inp.get('rets') or [inp['render']] * 64
+    rspec['action'] = _render_action(rspec, offs['dbl'], rrets)
     m.add_stub(rspec)
     # CVidImage::SetTintColor(COLORREF) -- fires only in the tint arm.
     m.add_stub({'name': 'CVidImage::SetTintColor(COLORREF)', 'kind': 'code',
@@ -532,6 +564,51 @@ SET_LIST = [
     {'key': 'render-fail', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
      'dbl': 0, 'flags': 0, 'wcount': 0, 'force': 0, 'wsecond': 0,
      'force2': 0, 'tint': 0, 'num': '0', 'render': 0},
+    # -- second read 2026-12-28: the body gate and the later loop rounds --
+    # nores: SetResRef found no resource -> pRes NULL -> straight to the
+    # teardown at 0x4E678E (no SequenceSet, no Render).
+    {'key': 'nores', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
+     'dbl': 0, 'flags': 0, 'wcount': 12, 'force': 1, 'wsecond': 42,
+     'force2': 1, 'tint': 0, 'num': '42', 'render': 1, 'nores': 1},
+    # wCount 100: round 1 draws nothing (nFrame 0 while wRemaining 10 --
+    # the skip arm 0x4E6978) but still steps x back; rounds 2, 3 draw 0, 1.
+    {'key': 'wcount100', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
+     'dbl': 0, 'flags': 0, 'wcount': 100, 'force': 0, 'wsecond': 0,
+     'force2': 0, 'tint': 0, 'num': '0', 'render': 1},
+    # the largest WORD: five rounds (5 3 5 5 6).
+    {'key': 'wcount65535', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
+     'dbl': 0, 'flags': 0, 'wcount': 65535, 'force': 0, 'wsecond': 0,
+     'force2': 0, 'tint': 0, 'num': '0', 'render': 1},
+    {'key': 'wcount100-double', 'a1': 0, 'w': 80, 'h': 90, 'empty': 0, 'ne': 1,
+     'dbl': 1, 'flags': 0, 'wcount': 100, 'force': 0, 'wsecond': 0,
+     'force2': 0, 'tint': 0, 'num': '0', 'render': 1},
+    # both counts: the seconds start where the stack loop left x.
+    {'key': 'wcount-second', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
+     'dbl': 0, 'flags': 0, 'wcount': 12, 'force': 0, 'wsecond': 42,
+     'force2': 0, 'tint': 0, 'num': '42', 'render': 1},
+    {'key': 'wcount100-second-double', 'a1': 0, 'w': 80, 'h': 90, 'empty': 0,
+     'ne': 1, 'dbl': 1, 'flags': 0, 'wcount': 100, 'force': 0, 'wsecond': 65535,
+     'force2': 0, 'tint': 0, 'num': '65535', 'render': 1},
+    {'key': 'second65535', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
+     'dbl': 0, 'flags': 0, 'wcount': 0, 'force': 0, 'wsecond': 65535,
+     'force2': 0, 'tint': 0, 'num': '65535', 'render': 1},
+    # in-loop asserts: main Render passes, the first digit Render fails.
+    # wcount12: assert "bResult" line 193 (0x4E69BF); forcecount: line 205
+    # (0x4E6AAF); second42: line 217 (0x4E6CA5).
+    {'key': 'wcount-fail-digit', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
+     'dbl': 0, 'flags': 0, 'wcount': 12, 'force': 0, 'wsecond': 0,
+     'force2': 0, 'tint': 0, 'num': '0', 'render': 1, 'rets': [1, 0]},
+    {'key': 'force-fail-digit', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
+     'dbl': 0, 'flags': 0, 'wcount': 0, 'force': 1, 'wsecond': 0,
+     'force2': 0, 'tint': 0, 'num': '0', 'render': 1, 'rets': [1, 0]},
+    {'key': 'second-fail-digit', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0, 'ne': 1,
+     'dbl': 0, 'flags': 0, 'wcount': 0, 'force': 0, 'wsecond': 42,
+     'force2': 0, 'tint': 0, 'num': '42', 'render': 1, 'rets': [1, 0]},
+    # wcount100 with [1,0]: the skipped round draws nothing, so the first
+    # drawn digit (round 2) is Render call 2 -> assert line 193.
+    {'key': 'wcount100-fail-digit', 'a1': 0, 'w': 16, 'h': 24, 'empty': 0,
+     'ne': 1, 'dbl': 1, 'flags': 0, 'wcount': 100, 'force': 0, 'wsecond': 0,
+     'force2': 0, 'tint': 0, 'num': '0', 'render': 1, 'rets': [1, 0]},
 ]
 
 SETS = {s['key']: {k: v for k, v in s.items() if k != 'key'}

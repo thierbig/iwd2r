@@ -14,6 +14,7 @@
 #include "CVidInf.h"
 #include "CVidPalette.h"
 #include "platform/frame_times.h"
+#include "platform/pixel_rows.h"
 #include "platform/sprite_layer.h"
 
 namespace render::smooth_creatures {
@@ -331,18 +332,34 @@ bool Capture::PaintGlow(const std::vector<uint32_t>& before, const std::vector<u
     const platform::glow::View view = { m_mirrorX ? m_size.cx - (m_rect.right - m_left) : m_rect.left - m_left,
         m_mirrorY ? m_size.cy - (m_rect.bottom - m_top) : m_rect.top - m_top, w, h, m_mirrorX, m_mirrorY };
     const std::vector<uint32_t> made = platform::glow::Coarse(m_cells, view, before);
-    std::vector<pack::Paint> coarse(made.size());
-    for (size_t i = 0; i < made.size(); i++) {
-        const auto part = [&made, i](int shift) { return static_cast<uint16_t>((made[i] >> shift & 0xFF) << 8); };
-        if (((made[i] ^ before[i]) & 0x00FFFFFF) != 0) {
-            coarse[i] = { 0, part(16), part(8), part(0) };
+    // What the cells do to each pixel: they put a colour there, or nothing.
+    static pack::Paints coarse;
+    static std::vector<uint8_t> changed;
+    coarse.Reset(w, h);
+    changed.resize(made.size());
+    for (size_t y = 0; y < static_cast<size_t>(h); y++) {
+        const size_t row = y * static_cast<size_t>(w);
+        if (platform::pixel_rows::Differ(before.data() + row, made.data() + row, static_cast<size_t>(w), changed.data() + row) == 0) {
+            continue;
+        }
+        int from = 0;
+        int to = w;
+        while (changed[row + static_cast<size_t>(from)] == 0) {
+            from++;
+        }
+        while (changed[row + static_cast<size_t>(to) - 1] == 0) {
+            to--;
+        }
+        coarse.rows[y] = { from, to };
+        for (size_t i = row + static_cast<size_t>(from); i < row + static_cast<size_t>(to); i++) {
+            const auto part = [&made, i](int shift) { return static_cast<uint16_t>((made[i] >> shift & 0xFF) << 8); };
+            coarse.at[i] = changed[i] != 0 ? pack::Paint { 0, part(16), part(8), part(0) } : pack::Paint {};
         }
     }
-    const std::vector<uint8_t> visible = pack::Visible(coarse, before, after, w, h);
-    if (visible.empty()) {
+    if (!pack::Visible(coarse, before, after, w, h, &g_visible)) {
         return false;
     }
-    layer.AddGlow(m_width, m_height, m_rect, before, after, visible, platform::glow::Pictures(m_cells, view, layer.Factor()));
+    layer.AddGlow(m_width, m_height, m_rect, before, after, g_visible, platform::glow::Pictures(m_cells, view, layer.Factor()));
     return true;
 }
 

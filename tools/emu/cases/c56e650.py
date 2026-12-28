@@ -224,6 +224,10 @@ SETS = {
     'wander-redraw': dict(W, bwander=1, eos=1, rand=(2, 1, 2, 0)),
     # wander, sequence NOT ended -> no draw, IncrementFrame tail only
     'wander-eos0': dict(W, bwander=1, eos=0),
+    # r1 % count == 0 -> the exe takes NO second rand (its 0x56e9cf xor
+    # edx,edx arm): idx = 3 - 0 - 1 = 2, free -> commit.  Proves ours'
+    # `if (nRange != 0)` guard fires on the same one-rand call log.
+    'wander-rand-mod-zero': dict(W, bwander=1, eos=1, rand=(3,)),
 }
 
 

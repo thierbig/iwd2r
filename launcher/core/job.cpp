@@ -1,5 +1,8 @@
 #include "launcher/core/job.h"
 
+#include <chrono>
+#include <thread>
+
 namespace launcher {
 
 void Job::Begin(const std::string& doing, uint64_t total, bool bytes)
@@ -49,6 +52,13 @@ Progress Job::Now() const
 {
     const std::lock_guard<std::mutex> guard(m_mutex);
     return m_progress;
+}
+
+void Job::Wait(int milliseconds) const
+{
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(milliseconds);
+    while (!Stopping() && std::chrono::steady_clock::now() < end)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
 }
 
 void Job::Tell()

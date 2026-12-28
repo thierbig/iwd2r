@@ -44,6 +44,7 @@
 #include "IcewindMisc.h"
 #include "marshal_ptr.h"
 #include "msvc_atol.h"
+#include "platform/effect_runs.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #include "Iwd2eeUi.h"
@@ -7396,8 +7397,18 @@ void CGameSprite::StartSpriteEffect(BYTE spriteEffect, BYTE intensityLevel, BYTE
         m_spriteEffectSequenceNumber = 1;
         m_spriteEffectSequenceLength = m_spriteEffectVidCell.GetSequenceLength(m_spriteEffectVidCell.m_nCurrentSequence, FALSE);
         m_effectExtendDirection = 1;
-        m_spriteEffectBaseIntensity = 0;
-        m_spriteEffectRandomIntensity = 1;
+        switch (intensityLevel) {
+        case 0:
+        case 1:
+        case 2:
+            m_spriteEffectBaseIntensity = 0;
+            m_spriteEffectRandomIntensity = 1;
+            break;
+        default:
+            // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+            // __LINE__: 10147
+            UTIL_ASSERT(FALSE);
+        }
         break;
     case 4:
         if (a4 == TRUE) {
@@ -17248,6 +17259,9 @@ BOOL CGameSprite::ProcessEffectList()
         return TRUE;
     }
 
+    INT nRuns = 0;
+    const ULONG nTime = g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime;
+    const INT nMaxRuns = platform::effect_runs::Limit(m_id, nTime);
     while (1) {
         m_bAllowEffectListCall = FALSE;
 
@@ -17790,6 +17804,17 @@ BOOL CGameSprite::ProcessEffectList()
             // NOTE: Uninline.
             field_72EA = GetAnimation()->GetMoveScale();
             field_72EC = m_derivedStats.m_generalState;
+        }
+
+        // DEVIATION: at most 50 runs in one call. The exe goes round as long as a
+        // run asks for one more (0x72FB82), and while the clock stands every
+        // effect that adds one asks (AddEffect 0x733050): two IWD2EE rings that
+        // take turns removing each other's effects never end, and the game hangs.
+        // The rest waits for the next tick's run.
+        if (++nRuns >= nMaxRuns && field_72A2 > 0) {
+            platform::effect_runs::Stopped(m_id, nTime, static_cast<LPCSTR>(GetName()));
+            field_72A2 = 0;
+            field_562C = 1;
         }
 
         if (field_72A2 < 1) {
@@ -18765,6 +18790,8 @@ BOOL CGameSprite::EvaluateStatusTrigger(const CAITrigger& trigger)
 // 0x733050
 void CGameSprite::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL immediateApply)
 {
+    const auto nEffectID = pEffect->m_effectID;
+
     if (pEffect->m_effectID == 150) {
         if (pEffect != NULL) {
             delete pEffect;
@@ -18828,6 +18855,7 @@ void CGameSprite::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL i
     }
 
     if (!g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_active && immediateApply) {
+        platform::effect_runs::Asked(nEffectID);
         ProcessEffectList();
     }
 }
@@ -22168,10 +22196,9 @@ BOOL CGameSprite::Hit(CGameSprite* target, CItem* curWeapon, SHORT nAbility, BOO
         nBerserkMod = 2;
     }
 
-    // DEVIATION: the exe zero-extends the THAC0 bonus (0x73BD6D). The
-    // comparison below reads the low word only, but the attack roll line shows
-    // the whole sum: a negative bonus read "7 + 65567 = 65574".
-    INT nThac0 = m_derivedStats.m_nTHAC0;
+    // NOTE: The THAC0 bonus is zero-extended (0x73BD6D); a negative one only
+    // changes the high word, which the comparison below drops.
+    DWORD nThac0 = static_cast<WORD>(m_derivedStats.m_nTHAC0);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 10548
@@ -22206,7 +22233,7 @@ BOOL CGameSprite::Hit(CGameSprite* target, CItem* curWeapon, SHORT nAbility, BOO
         + nTwoWeaponMod
         + nSituationMod
         + nBerserkMod
-        + nThac0
+        + static_cast<INT>(nThac0)
         + nDifficultyMod;
 
     if (m_derivedStats.m_spellStates[SPLSTATE_SMITE_EVIL] && !bRanged) {
@@ -22243,11 +22270,18 @@ BOOL CGameSprite::Hit(CGameSprite* target, CItem* curWeapon, SHORT nAbility, BOO
         bCritical = static_cast<SHORT>(nTargetAC) <= static_cast<SHORT>(nToHit) + nConfirmRoll;
     }
 
+    // DEVIATION: the attack roll lines show the bonus the comparisons used. The
+    // exe passes the whole sum (0x73BF08, 0x73BF26), where some negative parts are
+    // zero-extended: the THAC0 bonus and the situation's (0x73D1B0). A shot at
+    // an enemy close by read "17 + 65546", one from an unseen archer
+    // "15 - 327662".
+    const SHORT nShownToHit = static_cast<SHORT>(nToHit);
+
     if (bNotConcealed == TRUE) {
-        FeedBack(FEEDBACK_TOHIT, nRoll, bHit, nToHit, -1, bLeftHand, nAttackCount);
+        FeedBack(FEEDBACK_TOHIT, nRoll, bHit, nShownToHit, -1, bLeftHand, nAttackCount);
 
         if (nConfirmRoll != 0) {
-            FeedBack(FEEDBACK_CRITICALHITAVOIDED, nConfirmRoll, bCritical, nToHit, -1, bLeftHand, nAttackCount);
+            FeedBack(FEEDBACK_CRITICALHITAVOIDED, nConfirmRoll, bCritical, nShownToHit, -1, bLeftHand, nAttackCount);
         }
 
         if (bCritical == TRUE) {
@@ -22874,7 +22908,7 @@ INT CGameSprite::sub_73D1B0(CGameSprite* target, const ITEM_ABILITY* curAttack)
 
     // NOTE: The original adds these as unsigned 16-bit values in a 32-bit
     // register, so a negative modifier carries into the high word. Hit
-    // compares only the low word; the attack roll feedback shows all of it.
+    // reads only the low word.
     DWORD mod = 0;
 
     if ((curAttack->type & 0xFF) == 2) {

@@ -206,6 +206,39 @@ void NewVersion(App& app)
     app.m_release.notes = { "Creatures no longer get stuck in the doors of Targos.", "The spell list remembers where you were.", "Saving is faster in long games." };
 }
 
+// The parts as they may be called one day, with made-up sizes.
+void SomeParts(App& app, bool here)
+{
+    const auto part = [&](const char* id, const char* name, const char* about, uint64_t bytes) {
+        App::PackRow row;
+        row.part.id = id;
+        row.part.name = name;
+        row.part.about = about;
+        row.part.bytes = row.part.download = bytes;
+        row.bytes = here ? 0 : bytes;
+        row.here = row.want = here;
+        app.m_packRows.push_back(row);
+    };
+    part("maps", "Maps", "The ground of all areas, four times as sharp.", 4900000000);
+    part("creatures", "Creatures and effects", "People, monsters, items on the ground, spells.", 5400000000);
+    part("interface", "Interface", "Panels, buttons, icons, item and spell pictures.", 1300000000);
+    part("portraits", "Portraits", "All 83, large and small.", 76000000);
+    part("chapters", "Chapter screens", "The seven pictures between the chapters, in 16:9.", 12000000);
+    part("movies", "Movies", "Intro, middle and end in 1080p.", 562000000);
+    app.m_packs = App::Packs::Known;
+    app.m_packFree = 312000000000;
+}
+
+void Downloading(App& app)
+{
+    SomeParts(app, false);
+    for (App::PackRow& row : app.m_packRows)
+        row.want = true;
+    app.m_packBusy = true;
+    app.m_packProgress = { "Downloading the HD pack", "Maps: AR3001.HDT", 4100000000, 12250000000 };
+    app.m_packSpeed = 21000000;
+}
+
 // Without a window nobody answers a message box.
 int FailQuietly(const std::string& what)
 {
@@ -256,6 +289,26 @@ int DrawPictures(const std::string& where, float scale)
          } },
         { "4-pack", [](App& app) { app.m_page = App::Page::Pack; } },
         { "4-pack-have", [](App& app) { app.m_page = App::Page::Pack; app.m_havePack = true; app.m_settings.hdPack = "D:\\Downloads\\HD pack"; } },
+        { "4-pack-get", [](App& app) { app.m_page = App::Page::Pack; SomeParts(app, false); app.m_getPack = true; for (App::PackRow& row : app.m_packRows) row.want = true; } },
+        { "13-hd", [](App& app) { app.m_page = App::Page::Hd; SomeParts(app, false); app.m_packRows[0].want = app.m_packRows[3].want = true; } },
+        { "13-hd-update", [](App& app) {
+             app.m_page = App::Page::Hd;
+             SomeParts(app, true);
+             app.m_packRows[0].bytes = 182000000;
+             app.m_packRows[1].bytes = 160000000;
+             app.m_packRows[5].want = false;
+             app.m_packNotes = { "The maps of Kuldahar and the Severed Hand.", "Ten characters redrawn." };
+         } },
+        { "13-hd-busy", [](App& app) { app.m_page = App::Page::Hd; Downloading(app); } },
+        { "13-hd-stopped", [](App& app) { app.m_page = App::Page::Hd; SomeParts(app, false); app.m_packRows[0].want = app.m_packRows[1].want = true; app.m_packLeft = 2100000000; app.m_message = "Can't download the HD pack from github.com/thierbig/iwd2r-hd-pack: the connection broke off. Try again later: the download goes on where it stopped."; } },
+        { "13-hd-small", [](App& app) { app.m_page = App::Page::Hd; SomeParts(app, true); app.m_settings.width = 1920; app.m_settings.height = 1080; } },
+        { "13-hd-offline", [](App& app) { app.m_page = App::Page::Hd; SomeParts(app, true); app.m_packs = App::Packs::Trouble; app.m_packWords = "Couldn't look for the HD pack (no connection)."; } },
+        { "13-hd-changing", [](App& app) { app.m_page = App::Page::Changing; app.m_progress.doing = "Putting \"Maps\" in place"; } },
+        { "7-home-hd", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; SomeParts(app, false); app.m_updates = App::Updates::Current; } },
+        { "7-home-hd-busy", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; Downloading(app); app.m_updates = App::Updates::Current; } },
+        { "7-home-hd-update", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; SomeParts(app, true); app.m_packRows[1].bytes = 160000000; NewVersion(app); app.m_otherVersion = "1.0.2"; app.m_otherOlder = true; } },
+        { "8-settings-own", [](App& app) { app.m_page = App::Page::Settings; SomeParts(app, true); app.m_packFrom = 2; app.m_settings.hdPack = "D:\\Packs\\HD pack"; } },
+        { "8-settings-hd", [](App& app) { app.m_page = App::Page::Settings; SomeParts(app, true); app.m_packFrom = 1; app.m_updates = App::Updates::Current; } },
         { "5-copying", [](App& app) {
              app.m_page = App::Page::Copying;
              SomeGames(app);

@@ -1,8 +1,13 @@
 """0x619220 CUIControlButtonCharGenAbilitiesPlusMinus::OnLButtonDown, in a made-up world (tools/emu/world.py).
 
-9 sets, found by the search in that module; they reach 26 of the 29
-basic blocks of the original.
-No set reaches the assertion at 0x61924C. No set reaches 0x61934A.
+10 sets: the 9 draw sets found by the search (m_nID pins across the six
+ability pairs plus m_nID 28 for the switch default) plus a null-engine set
+that pins chitin.m_pEngineCreateChar to 0 so the pCreateChar != NULL
+assertion at 0x61924c fires both sides (exe id 0x2963 line 10595, ours its
+own id). Together they reach 27 of the 29 basic blocks of the original;
+0x619261 and 0x61934a are the dead `add esp,0x10` tails behind the two
+noreturn UtilAssert 0x780c00 calls (the pCreateChar assert and the m_nID
+switch default at 0x619334, push 0x2991 line 10641).
 """
 import world
 
@@ -18,6 +23,7 @@ SETS = {
     'draw-6': {'seed': 17, 'set': {'this.m_nID': 27}},
     'draw-7': {'seed': 5, 'set': {'this.m_nID': 16}},
     'draw-8': {'seed': 13, 'set': {'this.m_nID': 22}},
+    'null-engine': {'seed': 0, 'set': {'chitin.m_pEngineCreateChar': 0}},
 }
 
 

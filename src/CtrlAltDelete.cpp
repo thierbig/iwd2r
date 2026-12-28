@@ -63,14 +63,18 @@ void CtrlAltDelete_MoveToArea(CString sAreaName)
 // named-creature list under its script name with the sprite id as value.
 void CtrlAltDelete_CreateCreature(CString sName)
 {
-    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
-    CGameArea* pArea = pGame->GetVisibleArea();
     CResRef cResRef(sName);
 
     if (g_pBaldurChitin->cDimm.m_cKeyTable.FindKey(cResRef, 1009, TRUE) == NULL) {
         CtrlAltDelete_DisplayText("Error File " + sName + " does not exist\n");
         return;
     }
+
+    // NOTE: The original reads the game and the visible area only here,
+    // after the key was found (0x4EC463-0x4EC483), so a missing creature
+    // file is reported even when no game is loaded.
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameArea* pArea = pGame->GetVisibleArea();
 
     // The search square is the viewport center, in grid coordinates.
     CInfinity* pInfinity = pArea->GetInfinity();
@@ -114,7 +118,10 @@ void CtrlAltDelete_CreateCreature(CString sName)
         CVariable cVariable;
 
         CString sScriptName(pSprite->m_scriptName);
-        CUtil::TrimLeft(sScriptName);
+        // NOTE: The original calls CString::TrimLeft (0x7FAF47) here, not
+        // CUtil::TrimLeft (0x781470): the MFC trim also drops '\v', '\f'
+        // and '\r', so a script name made only of those is "no name".
+        sScriptName.TrimLeft();
         // NOTE: The original compares the trimmed name against the global
         // empty CString at 0x8C5CF8 with strcmp; the tree's spelling for
         // that compare is the empty-CString operator (CGameAIBase uses
