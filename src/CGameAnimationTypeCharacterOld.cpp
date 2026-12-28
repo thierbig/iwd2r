@@ -1445,9 +1445,11 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
         }
 
         if (m_currentVidCellHelmetBase != NULL) {
-            m_a1VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "SX"), FALSE, TRUE, TRUE);
+            // exe 0x6DB53D pushes 0x8B6CE4 "SA" and 0x6DB5E9 0x8B6E50 "SAE"
+            // -- the SA arm's helmet suffixes are SA/SAE, not SX/SXE.
+            m_a1VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "SA"), FALSE, TRUE, TRUE);
             if (!MIRROR_BAM) {
-                m_a1VidCellHelmetExtend.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "SXE"), FALSE, TRUE, TRUE);
+                m_a1VidCellHelmetExtend.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "SAE"), FALSE, TRUE, TRUE);
             }
         }
     }
