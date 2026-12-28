@@ -69,6 +69,28 @@ TEST_CASE("cstring trim", "[cstring]")
     CHECK(v == "a");
 }
 
+TEST_CASE("cstring trims a run before a NUL inside the text, 0x7FAEFB", "[cstring]")
+{
+    // The end of a dialog script as IWD2EE's USALCP01.DLG has it.
+    CString s("True()\r\n\0\0", 10);
+    s.TrimRight();
+    CHECK(s.GetLength() == 6);
+    CHECK(s == "True()");
+
+    // No trailing run before the NUL: the exe leaves the length alone.
+    CString t("True()\0\r\n", 9);
+    t.TrimRight();
+    CHECK(t.GetLength() == 9);
+
+    CString u("abb\0b", 5);
+    u.TrimRight('b');
+    CHECK(u.GetLength() == 1);
+
+    CString v("ayx\0", 4);
+    v.TrimRight("xy");
+    CHECK(v.GetLength() == 1);
+}
+
 TEST_CASE("cstring compare", "[cstring]")
 {
     CHECK(CString("ABC").CompareNoCase("abc") == 0);
