@@ -345,6 +345,64 @@ TEST_CASE("a std::vector reads as VC6's: allocator, first, last, end")
     CHECK(list.m_List[1].field_4 == 44);
 }
 
+// The engine frees a creature without a word; an effect gets its memory and is
+// deleted while no Lua runs. Taken for the creature, its last state was read
+// 40 KB past the effect, and a vector of nonsense there became a view of 4 GB
+// that answered for every address: the next read crashed.
+TEST_CASE("an effect deleted where a creature was is not read as the creature")
+{
+    Options o;
+    Runtime r(o);
+    const ClassInfo* sprite = find_class_named("CGameSprite");
+    const ClassInfo* effect = find_class_named("CGameEffect");
+    REQUIRE(sprite != nullptr);
+    REQUIRE(effect != nullptr);
+    std::vector<std::uint64_t> memory(sprite->host_size / 8 + 1, 0);
+    memory[1] = 0x1122334455667788;
+
+    Addr creature = 0;
+    Addr alive = 0;
+    {
+        Vas::Entry entry(r.vas(), 1);
+        creature = r.vas().map_object(memory.data(), sprite, "CGameSprite");
+        r.vas().read8(creature + 8);
+    }
+    r.vas().object_gone(memory.data(), effect);
+    CHECK(r.vas().find(creature)->gone);
+    CHECK(r.vas().find(creature)->bytes.empty());
+
+    // An effect the Lua has in hand still reads as it was.
+    {
+        Vas::Entry entry(r.vas(), 1);
+        alive = r.vas().map_object(memory.data(), effect, "CGameEffect");
+        r.vas().read8(alive + 8);
+        r.vas().object_gone(memory.data(), effect);
+        CHECK(r.vas().find(alive)->gone);
+        CHECK(r.vas().find(alive)->bytes.size() == effect->w32_size);
+    }
+}
+
+TEST_CASE("a std::vector of impossible length reads as empty")
+{
+    Options o;
+    Runtime r(o);
+    static CGameSpriteSpellListEntry entry {};
+    const TypeDesc d { Kind::Vector, false, 0, nullptr, type_desc<CGameSpriteSpellListEntry>(), 0, false, false, false,
+        nullptr, [](const void*, const void** first, std::uint32_t* count) {
+            *first = &entry;
+            *count = static_cast<std::uint32_t>(-0x507B);
+        } };
+    const MemberInfo m { "m_List", 0, 0x10, 0, &d };
+    ClassInfo c = *find_class_named("CGameSpriteSpellList");
+    c.members = &m;
+    c.member_count = 1;
+    int host = 0;
+    const Addr a = r.vas().map_object(&host, &c, "test");
+    CHECK(r.vas().read32(a + 4) == 0);
+    CHECK(r.vas().read32(a + 8) == 0);
+    CHECK(r.log().count("vector-length") > 0);
+}
+
 // The compiler works out the host side of the tables, so another compiler's
 // layout moves with them. What it must not break, on any build: every type
 // has its own key, no member leaves its class, members that are apart in the

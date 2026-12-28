@@ -56,6 +56,10 @@ namespace {
     // overrun reads unmapped space (logged) and not the next view.
     constexpr std::uint32_t kGap = 0x1000;
 
+    // Bytes of the longest std::vector there may be (a creature's spells of
+    // one level take a few hundred).
+    constexpr std::uint32_t kLongestVector = 0x1000000;
+
     // Exe size to keep for a view of a polymorphic class whose dynamic
     // class is known only at the first use.
     std::uint32_t dynamic_reserve(const ClassInfo* c)
@@ -304,14 +308,21 @@ void Vas::drop(Addr base)
     in.erase(it);
 }
 
-void Vas::object_gone(const void* host)
+void Vas::object_gone(const void* host, const ClassInfo* what)
 {
     Guard lock(mutex_);
     auto it = host_views_.find(host);
     Region* r = it == host_views_.end() ? nullptr : find(it->second);
     if (!r || r->host != host)
         return;
-    if (r->is_node && (r->stamp[0] == epoch_[0] || r->stamp[1] == epoch_[1])) {
+    // Seen in the last entry of either state. (fresh() says yes to everything
+    // when the engine deletes something while no Lua runs on this thread.)
+    const bool seen = r->pinned || r->stamp[0] == epoch_[0] || r->stamp[1] == epoch_[1];
+    const bool same = what ? !r->is_node && (r->static_cls == what || r->cls == what) : r->is_node;
+    if (!same) {
+        // Nothing to keep: the engine does not say when it frees a creature,
+        // and what is there now is smaller than one.
+    } else if (r->is_node && seen) {
         NodeShape n;
         std::memcpy(&n, host, sizeof n);
         const TypeDesc* data = r->node;
@@ -319,7 +330,7 @@ void Vas::object_gone(const void* host)
         const Addr prev = node_view(n.prev, data);
         r->links[0] = next;
         r->links[1] = prev;
-    } else if (!r->is_node && fresh(*r)) {
+    } else if (!r->is_node && seen) {
         // The original leaves a freed object's memory as it was until it is
         // used again, and some of the Lua counts on that: it takes its own
         // effect off and goes on reading it. This is what it was.
@@ -594,8 +605,11 @@ Addr Vas::to_view(const void* host, const TypeDesc* t, std::uint32_t count)
                                                      : fresh(*r);
             if (r->pinned || same) {
                 touch(*r);
-                if (r->dynamic && r->cls && std::memcmp(&r->vptr, host, sizeof r->vptr) != 0)
+                if (r->dynamic && r->cls && std::memcmp(&r->vptr, host, sizeof r->vptr) != 0) {
                     r->cls = nullptr; // another object of the hierarchy, made in its place
+                    if (cls)
+                        r->static_cls = cls;
+                }
                 if (r->lazy_string)
                     r->flat_size = 0; // its text may have changed: measure again
                 return hv->second;
@@ -879,10 +893,15 @@ bool Vas::typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* ho
         std::uint32_t count = 0;
         t->elements(host, &first, &count);
         std::uint32_t v = 0;
+        const ClassInfo* c = find_class(t->elem->key);
+        const std::uint32_t size = c ? c->w32_size : t->elem->host_size;
+        // A view of 4 GB would answer for every other address.
+        if (std::uint64_t(size) * count > kLongestVector) {
+            log_.note("vector-length", path.text(), "no vector: its object is gone; reads empty", site ? site() : "");
+            count = 0;
+        }
         if (count != 0 && o >= 4 && o < 12) {
             void* p = const_cast<void*>(first);
-            const ClassInfo* c = find_class(t->elem->key);
-            const std::uint32_t size = c ? c->w32_size : t->elem->host_size;
             v = c ? map_object(p, c, c->name, count) : map_flat(p, size * count, path.text());
             if (o >= 8)
                 v += size * count;
