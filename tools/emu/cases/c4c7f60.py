@@ -66,7 +66,7 @@ CASE = {
     'extra': {
         'ro_orig': 0x477550,
         'ro_ours': ('map', '?RemoveObject@CGameArea@@QAEXPAU__POSITION@@EH@Z'),
-        'wo_ours': ('map', '?WithdrawObject@CGameArea@@QAEXJ@Z'),
+        'wo_ours': ('map', '?WithdrawObject@CGameArea@@QAEXH@Z'),
     },
 }
 
