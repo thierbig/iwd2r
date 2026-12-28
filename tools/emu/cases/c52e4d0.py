@@ -116,7 +116,9 @@ time-stop own-caster; linger reset+strike (AE hit); linger final
 strike (remove+delete+dtor); AE miss keeps strikes (no delete);
 strikes already 0 with AE miss (delete); strikes negative (delete);
 mid-countdown plain dec; delete FAILURE (no dtor); linger period 0
-(countdown wraps to 0xFFFF in the member).
+(countdown wraps to 0xFFFF in the member); negative countdown bare
+dec (the 0x52E899 jne fires on ANY nonzero, not just positives); and
+dist == step^2 exactly (the 0x52E584 jg edge: equality is arrival).
 """
 
 import struct
@@ -364,6 +366,10 @@ SETS = {
     'arrival-same-cell': dict(W, px=36, py=7, tx=36, ty=7),
     # negative same-area: (1*16)/9 + 9 = 10 <= 49 -> OnArrival
     'arrival-neg': dict(W, px=-17, py=-3, tx=-20, ty=-4),
+    # dist == step^2 BOUNDARY: dx=2 -> dist 4 == (1+1)^2 = 4; the
+    # 0x52E584 jg is not taken on equality -> OnArrival (a >= in ours
+    # would flip this to UBTP)
+    'arrival-boundary': dict(W, tx=2, ty=0, speed=1),
     # time-stop held by another caster: NOTHING runs (empty call log)
     'tstop-other-caster': dict(W, tstop=1, tcast=0x999),
     # time-stop held by THIS projectile: normal flight
@@ -383,6 +389,10 @@ SETS = {
     'linger-strikes-negative': dict(W, state=1, strikes=-2),
     # linger with countdown 4 mid-period: bare dec 4 -> 3, no calls
     'linger-mid-countdown': dict(W, state=1, countdown=4),
+    # linger with NEGATIVE countdown -1: the 0x52E899 jne fires on any
+    # nonzero -> bare dec -1 -> -2, no reset/AreaEffect (an ours-side
+    # `<= 0` reset test would flip this to the strike arm)
+    'linger-neg-countdown': dict(W, state=1, countdown=-1),
     # Delete returns != SUCCESS: remove + delete, NO deleting dtor
     'linger-delete-fail': dict(W, state=1, strikes=0, del_ok=False),
     # linger period 0: countdown stores 0, AE hit, strikes 3 -> 2:
