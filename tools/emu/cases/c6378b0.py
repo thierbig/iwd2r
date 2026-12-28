@@ -1,8 +1,10 @@
 """0x6378B0 CScreenJournal::OnRestButtonClick, in a made-up world (tools/emu/world.py).
 
-4 sets, found by the search in that module; they reach 11 of the 13
+5 sets, found by the search in that module; they reach 12 of the 13
 basic blocks of the original.
-No set reaches the assertion at 0x6378DB.
+'null-game' pins chitin.m_pObjectGame to 0 to drive the pGame != NULL
+assert arm at 0x6378DB (id 0x68d, __LINE__ 1677).  Last block 0x6378F0
+is the dead add esp,0x10 behind the noreturn UtilAssert 0x780C00.
 """
 import world
 
@@ -13,6 +15,7 @@ SETS = {
     'draw-1': {'seed': 0},
     'draw-2': {'seed': 2},
     'draw-3': {'seed': 3},
+    'null-game': {'seed': 0, 'set': {'chitin.m_pObjectGame': 0}},
 }
 
 

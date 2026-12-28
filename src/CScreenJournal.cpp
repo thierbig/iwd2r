@@ -896,7 +896,7 @@ void CScreenJournal::OnRestButtonClick()
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\infscreenjournal.cpp
-    // __LINE__: 1667
+    // __LINE__: 1677
     UTIL_ASSERT(pGame != NULL);
 
     CSingleLock renderLock(&(m_cUIManager.field_36), FALSE);

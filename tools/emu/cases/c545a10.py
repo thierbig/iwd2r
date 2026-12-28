@@ -1,7 +1,8 @@
 """0x545A10 CRuleTables::MapCharacterSpecializationToSchool, in a made-up world (tools/emu/world.py).
 
-11 sets, found by the search in that module; they reach 21 of the 22
-basic blocks of the original.
+11 draw sets found by the search in that module, plus one pinning
+arg0 = 0x80: the mov al,0x2 CONJURER return arm 545a35, the one compare-tree
+leaf the draws never picked. All 22 basic blocks.
 """
 import world
 
@@ -19,6 +20,7 @@ SETS = {
     'draw-8': {'seed': 16, 'set': {'arg0': 257}},
     'draw-9': {'seed': 1},
     'draw-10': {'seed': 2},
+    'conjurer': {'arg0': 0x80},
 }
 
 
