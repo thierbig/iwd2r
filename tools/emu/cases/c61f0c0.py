@@ -1,8 +1,13 @@
 """0x61F0C0 CUIControlButtonCharGenColorChoice::GetColorRange, in a made-up world (tools/emu/world.py).
 
-10 sets, found by the search in that module; they reach 23 of the 27
-basic blocks of the original.
-No set reaches the assertions at 0x61F0D3, 0x61F1E2.
+12 sets; they reach 24 of the 27 basic blocks of the original.
+No set reaches 0x61f0e8, 0x61f1e2, 0x61f1f8: dead tails behind the
+noreturn UtilAssert 0x780C00 (0x61f1e2 is the exe's twin assert at
+source line 14840, laid after the default-arm one at 14837; dead in
+the exe too, ours keeps only the live one).
+engine-null pins m_pEngineCreateChar NULL -> the 14792 assert
+(0x61f0d3, EQUAL(assert)); bad-range pins m_nRange 7 -> the
+default-arm assert at 0x61f1cc (line 14837, EQUAL(assert)).
 """
 import world
 
@@ -19,6 +24,8 @@ SETS = {
     'draw-7': {'seed': 20, 'set': {'this.m_nID': 31}},
     'draw-8': {'seed': 2, 'set': {'chitin.m_pEngineCreateChar.m_tHairColor.m_nSizeY': 8}},
     'draw-9': {'seed': 2, 'set': {'chitin.m_pEngineCreateChar.m_tHairColor.m_nSizeY': 1}},
+    'engine-null': {'seed': 2, 'set': {'chitin.m_pEngineCreateChar': 0}},
+    'bad-range': {'seed': 2, 'set': {'chitin.m_pEngineCreateChar.m_nRange': 7}},
 }
 
 
