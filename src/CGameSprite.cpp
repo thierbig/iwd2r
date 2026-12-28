@@ -22155,10 +22155,10 @@ BOOL CGameSprite::Hit(CGameSprite* target, CItem* curWeapon, SHORT nAbility, BOO
         nBerserkMod = 2;
     }
 
-    // NOTE: The THAC0 bonus is zero-extended; a negative one only changes
-    // the high word, which the comparison below drops (the feedback shows
-    // the whole value).
-    DWORD nThac0 = static_cast<WORD>(m_derivedStats.m_nTHAC0);
+    // DEVIATION: the exe zero-extends the THAC0 bonus (0x73BD6D). The
+    // comparison below reads the low word only, but the attack roll line shows
+    // the whole sum: a negative bonus read "7 + 65567 = 65574".
+    INT nThac0 = m_derivedStats.m_nTHAC0;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
     // __LINE__: 10548
@@ -22193,7 +22193,7 @@ BOOL CGameSprite::Hit(CGameSprite* target, CItem* curWeapon, SHORT nAbility, BOO
         + nTwoWeaponMod
         + nSituationMod
         + nBerserkMod
-        + static_cast<INT>(nThac0)
+        + nThac0
         + nDifficultyMod;
 
     if (m_derivedStats.m_spellStates[SPLSTATE_SMITE_EVIL] && !bRanged) {
