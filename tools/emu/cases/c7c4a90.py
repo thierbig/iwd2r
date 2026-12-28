@@ -49,6 +49,21 @@ res block at this+0xA8, chitin {engine@0x3C4, field_13A@0x924,
 field_13E=0@0x928}, engine[4]=VM.  Ours offsets asserted via layout.
 Sets: r3-main, r3-nort, r3-pitch, r3-bltfail, r3-dims, r3-getframe,
 r3-getframefail, r3-polys.
+
+Second read (Task 259, listing vs src/CVidCell.cpp Render3d), every
+store / call / branch ticked off with the stack slots named (esp3.py):
+the 0x40 flag test is `test BYTE [arg6],0x40`; the loop takes signed
+`jle` on nPolys with stride 0x18 = our sizeof(CVidPoly) (6 dwords);
+the dims test is an unsigned `ja` on the WORD, ours compares the same
+WORD nWidth / nHeight; for RenderTexture the original re-reads
+m_pFrame and its w/h words (0x7C4D8E) after Blt8To32 / FillPoly, and
+so does ours' build.  No difference, so five more sets decide what the
+first eight left open: r3-polys2 (second round: FillPoly on
+pClipPoly, then on pClipPoly + 0x18; negative centers), r3-polys0 and
+r3-polysneg (pClipPoly set, nPolys 0 / -1: no FillPoly),
+r3-bltfail-dem (Blt8To32 FALSE with bDemanded 1: no Release),
+r3-reframe (Blt8To32 swaps m_pFrame to a 32x48 frame: RenderTexture
+gets 32, 48 on both sides).
 """
 
 import struct
@@ -138,6 +153,7 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(CASE['this_size'])
     vtbl = blk_alloc(0x20)
     frame = blk_alloc(0x10)   # FRAMEENTRY: w,h,cx,cy words + nOffset
+    frame2 = blk_alloc(0x10)  # the replacement frame (set r3-reframe)
     res = blk_alloc(0x90)     # the CResCell at helper offset 0xA8
     chitin = blk_alloc(0x940)
     engine = blk_alloc(0x10)
@@ -160,8 +176,9 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(this + 0x00, p('<I', vtbl))
     m.uc.mem_write(this + 0xA8, p('<I', res))
     m.uc.mem_write(this + 0xD0, p('<I', frame if inp['has_frame'] else 0))
-    m.uc.mem_write(frame, p('<HHHHI', inp['w'], inp['h'],
+    m.uc.mem_write(frame, p('<HHhhI', inp['w'], inp['h'],
                             inp['cx'], inp['cy'], 0))
+    m.uc.mem_write(frame2, p('<HHhhI', 32, 48, 3, 5, 0))
     # ---- chitin: engine, field_13A, field_13E ----
     m.uc.mem_write(chitin + 0x3C4, p('<I', engine))
     m.uc.mem_write(chitin + 0x924, p('<I', inp['pitch3d']))
@@ -169,7 +186,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(engine + 4, p('<I', vm))
     m.uc.mem_write(clipblk, p('<iiii', 0, 0, 16, 16))
     poly = polyblk if inp['poly'] else 0
-    m.uc.mem_write(vals, p('<iiIIii i', inp['x'], inp['y'], poly,
+    m.uc.mem_write(vals, p('<iiIiIii', inp['x'], inp['y'], poly,
                            inp['npolys'], inp['flags'], inp['trans'],
                            inp['dem']))
     if side == 'orig':
@@ -232,11 +249,17 @@ def build(side, inp, pe, addrs, ctx):
     # 6. Blt8To32 -- 4 vs 5 stack args (ours' defaulted SurfaceRange&)
     #    -> inline_ok both; the ret IS compared via bResult, flip in
     #    r3-bltfail.
-    m.add_stub({'name': 'CVidCell::Blt8To32', 'kind': 'code',
-                'addr': EXE_BLT if not ours else addrs['blt_ours'],
-                'conv': 'thiscall', 'nargs': 4 if not ours else 5,
-                'pop': 16 if not ours else 20, 'inline_ok': True,
-                'default': {'ret': 1}, 'rets': [inp['blt']]})
+    blt = {'name': 'CVidCell::Blt8To32', 'kind': 'code',
+           'addr': EXE_BLT if not ours else addrs['blt_ours'],
+           'conv': 'thiscall', 'nargs': 4 if not ours else 5,
+           'pop': 16 if not ours else 20, 'inline_ok': True,
+           'default': {'ret': 1}, 'rets': [inp['blt']]}
+    if inp['reframe']:
+        # the callee swaps m_pFrame: exe re-reads [this+0xD0] + its w/h
+        # words for RenderTexture (0x7C4D8E), ours must not use stale locals
+        blt['action'] = 'store_this'
+        blt['stores'] = [(0xD0, 4, frame2)]
+    m.add_stub(blt)
     # 7. FillPoly -- mask texData + both stack-local refs; compare
     #    receiver, lPitch, color, 0.
     m.add_stub({'name': 'CVidPoly::FillPoly', 'kind': 'code',
@@ -269,7 +292,7 @@ def build(side, inp, pe, addrs, ctx):
 def _s(**kw):
     base = dict(x=100, y=50, poly=False, npolys=0, flags=0, trans=-1,
                 dem=1, pitch3d=1, w=64, h=64, cx=8, cy=8,
-                has_frame=True, gf=None, blt=1)
+                has_frame=True, gf=None, blt=1, reframe=False)
     base.update(kw)
     return base
 
@@ -293,6 +316,21 @@ SET_LIST = (
     ('r3-getframefail', _s(has_frame=False, gf=0, dem=0)),
     # pClipPoly + nPolys 1 -> one FillPoly with the compared args
     ('r3-polys', _s(poly=True, npolys=1)),
+    # loop SECOND round: nPolys 2 -> FillPoly on pClipPoly and on
+    # pClipPoly + 0x18 (sizeof CVidPoly both sides), centers negative
+    # (movsx words) so x/y add; exit test after the 2nd call
+    ('r3-polys2', _s(poly=True, npolys=2, cx=-8, cy=-300)),
+    # pClipPoly set but nPolys 0 -> `jle` past the loop, no FillPoly,
+    # glColor4f/RenderTexture still run
+    ('r3-polys0', _s(poly=True, npolys=0)),
+    # nPolys -1 (0x80000000 <= n <= 0xFFFFFFFF): SIGNED jle, no loop
+    ('r3-polysneg', _s(poly=True, npolys=-1)),
+    # Blt8To32 FALSE with bDemanded 1 -> fail tail WITHOUT Release
+    ('r3-bltfail-dem', _s(blt=0, dem=1)),
+    # Blt8To32 TRUE but it swaps m_pFrame (32x48): the RenderTexture
+    # CSize comes from the CURRENT m_pFrame words (0x7C4D8E re-read),
+    # not from values read before the call
+    ('r3-reframe', _s(reframe=True)),
 )
 
 SETS = dict(SET_LIST)
