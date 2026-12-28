@@ -85,6 +85,33 @@ Stub waivers (arg_masks / placement), none hiding a semantic diff:
   confirmed by the verbose write dump of deny-success: both sides
   wrote the seeded 0xABCD1234 (2882343476) — a side reading a wrong
   offset would have written unseeded 0 there instead.
+
+Second read (Task 259): the whole listing 0x578ED0-0x5791C0 (212 lines)
+against src/CProjectileSingleTarget.cpp:750 again, every store, call and
+branch ticked off — same, no src change.  x and y are never copied to a
+local: the exe keeps them in ebx/edi until the distance and re-reads the
+ARGUMENT slots for m_targetPos (0x578fa6 mov edx,[esp+0x1c] = x's slot,
+0x578fc2 = y's slot), and the deny block reuses x's slot as pObject
+(0x57915c lea edx,[esp+0x20]).  Types that decide arms: m_speed is read
+sign-extended (movsx 0x578f7e / 0x578f9c; ours SHORT), m_driftDecay is
+read ZERO-extended (mov cx 0x578f07e / 0x578f0ca; ours WORD).  The deny
+loop retries on SHARED (0x57917a) and on DENIED (0x579182) alike and
+leaves by three doors: SUCCESS (write + ReleaseDeny), another rc (nothing),
+and the INVALID_INDEX entry skip.  Sets added: exact-neg (both exact
+positions negative, deltas 0: -5005 >> 10 = -5 and (-4995*3)/4 >> 10 = -4,
+the sar floors where a division would not), decay-high (decay 0xFFFF read
+as 65535: -70000 + 65535 = -4465 and 70000 - 65535 = 4465), axis-x /
+axis-y (one leg 0), dist-one (sqrt(2) + 0.5 = 1.91 -> 1, the rounding-down
+edge), pos-neg-y (negative m_pos.y through the inexact (y*4)/3: dy 6),
+drift0 (drift 0 on both axes: the v == 0 arms, decay never read),
+deny-mixed (four rounds SHARED / DENIED alternating, then SUCCESS),
+deny-retry-miss (rounds 1-2 retry, round 3 answers 2: three GetDeny calls,
+no write, no ReleaseDeny).
+
+Not tested (second read): the NaN / INT_MIN distance arm (see above);
+GetDirection, Hypotenuse and GetDeny / ReleaseDeny are call records (own
+rows), so the retry loop is driven by a script, not by a real lock; a
+negative rand() remainder is covered by rand-x only.
 """
 
 import struct
@@ -206,12 +233,15 @@ def build(side, inp, pe, addrs, ctx):
           # artifact), &ppObj (frame-slot traffic).
           'arg_masks': [0, None, 0xFF, 0, None],
           'default': hit if inp.get('deny') != 'miss' else {'ret': 2}}
-    if inp.get('deny') == 'denied':
-        # SHARED then DENIED: DENIED retries HERE (0x57917c) before the
-        # exhausted script falls through to the SUCCESS hit.
-        gd['rets'] = [4, 5]
-    elif inp.get('deny') == 'retry':
-        gd['rets'] = [4, 4]
+    # A script drives the rounds by its LENGTH (it exhausts to 0 = SUCCESS,
+    # the 'default' hit's pobj write still lands): SHARED then DENIED, the
+    # DENIED retries HERE (0x57917c); four rounds alternating; and rounds
+    # 1-2 retry, round 3 answers 2 (neither of the three -> no write, no
+    # release): the loop leaving by the miss door on a LATER round.
+    script = {'retry': [4, 4], 'denied': [4, 5], 'mixed': [4, 5, 4, 5],
+              'retry-miss': [4, 5, 2]}.get(inp.get('deny'))
+    if script is not None:
+        gd['rets'] = list(script)
     m.add_stub(gd)
     m.add_stub({'name': 'CGameObjectArray::ReleaseDeny', 'kind': 'code',
                 'addr': addrs['rd_' + side], 'conv': 'thiscall',
@@ -282,4 +312,26 @@ SETS = {
     'deny-dist0': dict(x=0, y=0, field182=0x1234),
     # posExact near INT_MAX/INT_MIN: delta add wraps negative / positive
     'exact-wrap': dict(exactx=0x7FFFFFF0, exacty=-0x10),
+    # --- second read (Task 259) ---
+    # negative exact position on BOTH axes with the deltas at 0 (speed
+    # 0, only the drift moves it): sar floors, a division would truncate
+    # (-5005 >> 10 = -5; (-4995*3)/4 = -3746 >> 10 = -4)
+    'exact-neg': dict(exactx=-5000, exacty=-5000, speed=0),
+    # WORD m_driftDecay with its high bit set is zero-extended (mov cx):
+    # 65535 against drift -70000 / +70000 -> -4465 / +4465 (add / sub arms)
+    'decay-high': dict(decay=0xFFFF, drx=-70000, dry=70000),
+    # axis-only distances: dx = 0 (dy 4), dy = 0 (dx 4)
+    'axis-x': dict(x=0, y=3),
+    'axis-y': dict(x=4, y=0),
+    # sqrt(2) + 0.5 = 1.914 -> dist 1: the rounding-down edge
+    'dist-one': dict(x=2, y=0),
+    # negative m_pos.y, inexact (y*4)/3: (-8)/3 = -2 -> dy 6, dist 7
+    'pos-neg-y': dict(x=3, y=3, py=-2),
+    # drift 0 on both axes: the v == 0 arms (0x57909f / 0x5790eb jle) — the
+    # decay word is never read, the deltas pass unchanged
+    'drift0': dict(drx=0, dry=0, decay=0xFFFF),
+    # deny loop, later rounds: four rounds alternating SHARED / DENIED
+    'deny-mixed': dict(field182=0x1234, deny='mixed'),
+    # SHARED, DENIED, then rc 2: left without the write and without a release
+    'deny-retry-miss': dict(field182=0x1234, deny='retry-miss'),
 }
