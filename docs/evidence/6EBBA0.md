@@ -2,7 +2,7 @@
 address: 0x6EBBA0
 name: CGameAnimationTypeMonsterIcewindNew::EquipWeapon
 kind: trace
-trace_source: emu c6ebba0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:31997315f3d4c2a589a2aed20b8a5c2a0856c9c50a457fc95baccbfbe9f87b35 at:09709231b4b2 sets=30 equal=30
+trace_source: emu c6ebba0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:4989e8d1a56a865d76307283d4cd02c08e21d323dace7defdb30675ea6436705 at:865a1a83ca5a sets=30 equal=30
 parity_waiver: "asm: the eight flagged callees are pre-existing weapon-cell/resource and string traffic of the EquipWeapon body (CResHelper_CResBAH/CResCell_SetResRef 0x442990/0x4428A0, CResRef::operator== 0x78ABB0, CString_Concat_With_CString_InPlace 0x7FCE63, CString_Destruct 0x7FCC1A, CString_operator_plus 0x7FA83C, strcmp 0x7E7A54, CUtil::UtilAssert 0x780C00); the only change is the restored cnt++ increment in the weapon search loop."
 ghidra_version: 12.1.4
 ---
@@ -888,29 +888,29 @@ have theirs. Pinned by the `53SORN` construction test in tests/test_cre.cpp.
 
 ## Emulation
 
-- `match0-a1`: EQUAL(state,layout)
-- `match0-a2`: EQUAL(state,layout)
-- `match0-a3`: EQUAL(state,layout)
-- `match0-a4`: EQUAL(state,layout)
-- `match0-de`: EQUAL(state,layout)
-- `match0-gh`: EQUAL(state,layout)
-- `match0-sl`: EQUAL(state,layout)
-- `match0-gu`: EQUAL(state,layout)
-- `match0-sp`: EQUAL(state,layout)
-- `match0-ca`: EQUAL(state,layout)
-- `match0-sc`: EQUAL(state,layout)
-- `match0-sd`: EQUAL(state,layout)
-- `match0-tw`: EQUAL(state,layout)
-- `match0-wk`: EQUAL(state,layout)
-- `match0-other-base`: EQUAL(state,layout)
-- `match1-w1`: EQUAL(state,layout)
-- `match2-w2`: EQUAL(state,layout)
-- `match0-nobits`: EQUAL(state,layout)
-- `match0-allbits`: EQUAL(state,layout)
-- `match0-extend`: EQUAL(state,layout)
-- `match0-dir-eq`: EQUAL(state,layout)
-- `match0-mirror-extend`: EQUAL(state,layout)
-- `match0-mirror-noextend`: EQUAL(state,layout)
+- `match0-a1`: EQUAL(layout)
+- `match0-a2`: EQUAL(layout)
+- `match0-a3`: EQUAL(layout)
+- `match0-a4`: EQUAL(layout)
+- `match0-de`: EQUAL(layout)
+- `match0-gh`: EQUAL(layout)
+- `match0-sl`: EQUAL(layout)
+- `match0-gu`: EQUAL(layout)
+- `match0-sp`: EQUAL(layout)
+- `match0-ca`: EQUAL(layout)
+- `match0-sc`: EQUAL(layout)
+- `match0-sd`: EQUAL(layout)
+- `match0-tw`: EQUAL(layout)
+- `match0-wk`: EQUAL(layout)
+- `match0-other-base`: EQUAL(layout)
+- `match1-w1`: EQUAL(layout)
+- `match2-w2`: EQUAL(layout)
+- `match0-nobits`: EQUAL(layout)
+- `match0-allbits`: EQUAL(layout)
+- `match0-extend`: EQUAL(layout)
+- `match0-dir-eq`: EQUAL(layout)
+- `match0-mirror-extend`: EQUAL(layout)
+- `match0-mirror-noextend`: EQUAL(layout)
 - `nomatch-cancel`: EQUAL(layout)
 - `nomatch-cancel-mirror`: EQUAL(layout)
 - `empty-cancel`: EQUAL(layout)
@@ -920,3 +920,4 @@ have theirs. Pinned by the `53SORN` construction test in tests/test_cre.cpp.
 - `assert-colors-null`: EQUAL
 
 Case module: tools/emu/cases/c6ebba0.py
+

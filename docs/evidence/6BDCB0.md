@@ -3,7 +3,7 @@ address: 0x6BDCB0
 name: CGameAnimationTypeMonsterLayered::EquipWeapon
 oracle_case:
 kind: trace
-trace_source: emu c6bdcb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:31997315f3d4c2a589a2aed20b8a5c2a0856c9c50a457fc95baccbfbe9f87b35 at:09709231b4b2 sets=12 equal=12
+trace_source: emu c6bdcb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:4989e8d1a56a865d76307283d4cd02c08e21d323dace7defdb30675ea6436705 at:865a1a83ca5a sets=12 equal=12
 ghidra_version: 12.1.4
 ---
 
@@ -237,12 +237,12 @@ LAB_006be145:
 
 ## Emulation
 
-- `match0-g1-base-basic`: EQUAL(state,layout)
-- `match0-g2-extend-left`: EQUAL(state,layout)
-- `match0-other-base-g2`: EQUAL(state,layout)
-- `match1-mirror-base`: EQUAL(state,layout)
-- `match1-mirror-noextend`: EQUAL(state,layout)
-- `match0-dir-eq-ext`: EQUAL(state,layout)
+- `match0-g1-base-basic`: EQUAL(layout)
+- `match0-g2-extend-left`: EQUAL(layout)
+- `match0-other-base-g2`: EQUAL(layout)
+- `match1-mirror-base`: EQUAL(layout)
+- `match1-mirror-noextend`: EQUAL(layout)
+- `match0-dir-eq-ext`: EQUAL(layout)
 - `nomatch-cancel`: EQUAL(layout)
 - `nomatch-cancel-mirror`: EQUAL(state,layout)
 - `nomatch-nores`: EQUAL(layout)
@@ -251,3 +251,4 @@ LAB_006be145:
 - `assert-colors-null-match`: EQUAL
 
 Case module: tools/emu/cases/c6bdcb0.py
+
