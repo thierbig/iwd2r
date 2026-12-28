@@ -1370,6 +1370,18 @@ class World:
         for a in calls:                       # what a callee that runs for real calls
             if a not in self.sigs or self.sigs[a].name in real:   # or that has no name (a template's)
                 todo += [self.sigs[b] for b in direct_calls(self.exe_path, a, extent(a)) if b in self.sigs]
+        deeper = [self.sigs[a] for a in calls if a in self.sigs and self.sigs[a].name in real and a != self.case['exe']]
+        seen = {self.case['exe']}
+        while deeper:                        # a real callee's real callee: what that one calls is stubbed too
+            sig = deeper.pop()
+            if sig.addr in seen:
+                continue
+            seen.add(sig.addr)
+            for b in direct_calls(self.exe_path, sig.addr, extent(sig.addr)):
+                if b in self.sigs:
+                    todo.append(self.sigs[b])
+                    if self.sigs[b].name in real:
+                        deeper.append(self.sigs[b])
         for sig in dict.fromkeys(todo):
             if sig.name in real:
                 continue
