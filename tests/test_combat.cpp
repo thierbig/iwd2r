@@ -2673,6 +2673,223 @@ TEST_CASE("combat: a party member's kill gives the party the goblin's experience
     ClearMessages();
 }
 
+// The attack roll line shows the bonus the hit compares. The exe zero-extends
+// some of its negative parts (the THAC0 bonus at 0x73BD6D, the situation's in
+// 0x73D1B0), which the hit drops and the line showed: "17 + 65546".
+TEST_CASE("combat: the attack roll line shows every negative part of the bonus as such", "[combat][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    Fight fight;
+    std::string why;
+    if (!SetUpFight(fight, why)) {
+        if (why.find("CHR") != std::string::npos) {
+            SKIP("[iwd2r-skip] " + why);
+        }
+        FAIL(why);
+    }
+    CGameSprite* pCharacter = fight.pCharacter;
+    CGameSprite* pGoblin = fight.pGoblin;
+    CDerivedStats* pStats = pCharacter->GetDerivedStats();
+    CItem* pWeapon = pCharacter->m_equipment.m_items[10];
+    REQUIRE(pWeapon != NULL);
+    pWeapon->Demand();
+    // The fist as a missile, for the distance.
+    ITEM_ABILITY* pAbility = const_cast<ITEM_ABILITY*>(pWeapon->GetAbility(0));
+    REQUIRE(pAbility != NULL);
+    const auto nOriginalType = pAbility->type;
+    pAbility->type = 2;
+    pGoblin->GetDerivedStats()->m_generalState &= ~STATE_STUNNED;
+    pStats->m_generalState &= ~(STATE_INVISIBLE | STATE_IMPROVEDINVISIBILITY);
+    pStats->m_nTHAC0 = 0;
+    REQUIRE_FALSE(pGoblin->sub_763150(CGAMESPRITE_FEAT_BLIND_FIGHT));
+
+    CGameOptions* pOptions = g_pBaldurChitin->GetObjectGame()->GetOptions();
+    const DWORD nEffectTextLevel = pOptions->m_nEffectTextLevel;
+    pOptions->m_nEffectTextLevel |= 0x1;
+
+    // Seed 3 rolls no threat, and with `bThreat` the confirmation's line, the
+    // last one, is read. The bonus is read back from the line's sum.
+    const CPoint ptGoblin = pGoblin->m_pos;
+    BOOL bThreat = FALSE;
+    std::string sLine;
+    const auto bonus = [&](LONG nSquares) {
+        pGoblin->m_pos = CPoint(pCharacter->GetPos().x + nSquares * CPathSearch::GRID_SQUARE_SIZEX, pCharacter->GetPos().y);
+        pStats->m_nCriticalHitBonus = bThreat ? 40 : 0;
+        ClearMessages();
+        BOOL bCritical = FALSE;
+        srand(Seed(3));
+        pCharacter->Hit(pGoblin, pWeapon, 0, &bCritical, FALSE, 1);
+        sLine.clear();
+        CMessageHandler& handler = g_pBaldurChitin->m_cMessageHandler;
+        POSITION pos = handler.m_messageList.GetHeadPosition();
+        while (pos != NULL) {
+            auto* pMessage = dynamic_cast<CMessageDisplayText*>(handler.m_messageList.GetNext(pos));
+            if (pMessage != NULL && pMessage->m_text.Find(" = ") != -1) {
+                sLine = static_cast<LPCSTR>(pMessage->m_text);
+            }
+        }
+        const size_t nRoll = sLine.find(": ");
+        const size_t nSum = sLine.find(" = ");
+        INFO(sLine);
+        REQUIRE(nRoll != std::string::npos);
+        REQUIRE(nSum != std::string::npos);
+        return std::atoi(sLine.c_str() + nSum + 3) - std::atoi(sLine.c_str() + nRoll + 2);
+    };
+
+    pCharacter->SetFeatValue(CGAMESPRITE_FEAT_PRECISE_SHOT, 0);
+    REQUIRE_FALSE(pCharacter->sub_763150(CGAMESPRITE_FEAT_PRECISE_SHOT));
+    // Away from zero, where the line leaves the bonus out.
+    pStats->m_nTHAC0 = 100;
+    const int nPlain = bonus(10);
+    for (BOOL threat : { FALSE, TRUE }) {
+        bThreat = threat;
+        CAPTURE(bThreat);
+        for (SHORT nThac0 : { 100, -100 }) {
+            pStats->m_nTHAC0 = nThac0;
+            const int nBase = nPlain + nThac0 - 100;
+            CAPTURE(nThac0);
+            CHECK(bonus(10) == nBase);
+            CHECK(bonus(2) == nBase - 8);
+            CHECK(bonus(40) == nBase - 2);
+            CHECK(bonus(70) == nBase - 5);
+
+            // An attacker that is not seen: +2.
+            pStats->m_generalState |= STATE_INVISIBLE;
+            CHECK(bonus(10) == nBase + 2);
+            CHECK(bonus(2) == nBase - 6);
+            pStats->m_generalState &= ~STATE_INVISIBLE;
+
+            // A penalty against the goblin's kind (IWD2EE's op with a type).
+            CSelectiveBonus* pBonus = new CSelectiveBonus();
+            pBonus->m_type = CAIObjectType::ANYONE;
+            pBonus->m_bonus = -7;
+            pStats->m_cToHitBonusList.AddTail(pBonus);
+            CHECK(bonus(10) == nBase - 7);
+            pStats->m_generalState |= STATE_INVISIBLE;
+            CHECK(bonus(2) == nBase - 13);
+            pStats->m_generalState &= ~STATE_INVISIBLE;
+            pStats->m_cToHitBonusList.ClearAll();
+        }
+    }
+
+    pAbility->type = nOriginalType;
+    pWeapon->Release();
+    pGoblin->m_pos = ptGoblin;
+    pOptions->m_nEffectTextLevel = nEffectTextLevel;
+    ClearMessages();
+}
+
+namespace {
+
+// Stays for one run of the effect list, then goes.
+class OneRunEffect : public CGameEffect {
+public:
+    BOOL ApplyEffect(CGameSprite*) override
+    {
+        m_done = m_ran;
+        m_ran = true;
+        return TRUE;
+    }
+
+    bool m_ran = false;
+};
+
+// Adds an effect in each of its first `m_nLeft` runs of the list.
+class AddingEffect : public CGameEffect {
+public:
+    BOOL ApplyEffect(CGameSprite* pSprite) override
+    {
+        m_nRuns++;
+        if (m_nLeft > 0) {
+            m_nLeft--;
+            auto* pEffect = new OneRunEffect();
+            pEffect->m_effectID = 254;
+            pEffect->m_durationType = 9;
+            pEffect->m_probabilityUpper = 100;
+            pSprite->AddEffect(pEffect, CGameAIBase::EFFECT_LIST_TIMED, TRUE, TRUE);
+        }
+        return TRUE;
+    }
+
+    int m_nLeft = 0;
+    int m_nRuns = 0;
+};
+
+}
+
+// ProcessEffectList (0x72DE60) goes round while its own run asks for another
+// one (0x72FB82). With the clock stopped each added effect does, and effects
+// that keep adding others never end: ours stops after 50 runs and goes on in
+// the next call.
+TEST_CASE("combat: an effect list that keeps asking for one more run stops", "[combat][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    Fight fight;
+    std::string why;
+    if (!SetUpFight(fight, why)) {
+        if (why.find("CHR") != std::string::npos) {
+            SKIP("[iwd2r-skip] " + why);
+        }
+        FAIL(why);
+    }
+    CGameSprite* pGoblin = fight.pGoblin;
+    CTimerWorld* pTimer = g_pBaldurChitin->GetObjectGame()->GetWorldTimer();
+    const BOOLEAN bActive = pTimer->m_active;
+    pTimer->m_active = FALSE;
+    pGoblin->field_562C = 1;
+    pGoblin->ProcessEffectList();
+    REQUIRE(pGoblin->m_bAllowEffectListCall);
+    const auto nTimed = pGoblin->m_timedEffectList.GetCount();
+
+    auto* pAdding = new AddingEffect();
+    pAdding->m_effectID = 402;
+    pAdding->m_durationType = 9;
+    pGoblin->m_timedEffectList.AddTail(pAdding);
+
+    const auto run = [&](int nLeft) {
+        pAdding->m_nLeft = nLeft;
+        pAdding->m_nRuns = 0;
+        pGoblin->field_562C = 1;
+        pGoblin->ProcessEffectList();
+        CHECK(pGoblin->m_bAllowEffectListCall);
+        CHECK(pGoblin->field_72A2 == 0);
+        return pAdding->m_nRuns;
+    };
+
+    // One that ends runs as often as it asks, as in the original.
+    CHECK(run(0) == 1);
+    CHECK(run(3) == 4);
+    CHECK(run(49) == 50);
+    CHECK(pGoblin->field_562C == 0);
+
+    // One that does not is stopped, and the next call goes on.
+    CHECK(run(100000) == 50);
+    CHECK(pGoblin->field_562C != 0);
+    pAdding->m_nRuns = 0;
+    pGoblin->ProcessEffectList();
+    CHECK(pAdding->m_nRuns == 50);
+
+    // Nothing is left behind.
+    CHECK(run(0) == 1);
+    CHECK(pGoblin->m_timedEffectList.GetCount() == nTimed + 1);
+
+    pAdding->m_done = TRUE;
+    pTimer->m_active = bActive;
+    ClearMessages();
+}
+
 // CGameSprite::HandlePersistantEffects (0x733200), which ProcessEffectList
 // runs while the world timer is active (0x72FBA7-0x72FBC3): each persistent
 // effect's AIUpdate, and the finished ones removed. A colour pulse of period
