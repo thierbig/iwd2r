@@ -43,6 +43,15 @@ _RAND = dict(nseq=5, seqlen=4, rnd=7)
 SETS = {
     'g000': dict(id=0x000, facing=2),
     'g000-facing10': dict(id=0x000, facing=10),
+    # deciding set for the 0x6a2223 zero-store: plants 0xFFFF into
+    # m_currentBamSequence so the exe's `mov WORD PTR [edi+0x5e2],bx` shows
+    # (zero-filled fixture otherwise hides it); ours' bare 0x000 arm left the
+    # planted garbage -> DIFF pre-fix. Also the tail ChangeDirection reads
+    # the member (SequenceSet(9*seq +- dir)), so the SequenceSet arg diffs too.
+    'g000-seq-plant': dict(id=0x000, facing=2, seq=0xFFFF),
+    # plant mechanic control: family 0x700 stores 0 at 0x6a2d79 on BOTH
+    # sides, so the same plant must stay EQUAL (proves the hook fires).
+    'g700-seq-plant': dict(id=0x700, facing=2, seq=0xFFFF),
     'g100-rand': dict(id=0x100, facing=3, **_RAND),
     'g100-nseq0': dict(id=0x100, facing=3, nseq=0, seqlen=4, rnd=7),
     'g100-seqlen0': dict(id=0x100, facing=3, nseq=5, seqlen=0, rnd=7),

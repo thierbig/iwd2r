@@ -94,6 +94,7 @@ namespace {
     // a zoom it takes no lock.
     std::atomic<bool> g_on { false };
     std::atomic<bool> g_used { false };
+    bool g_directAtOne = false; // the main thread's alone
 
     using Lock = std::lock_guard<std::recursive_mutex>;
 
@@ -302,7 +303,7 @@ namespace {
 
 }
 
-Option ParseOption(const std::string& on, const std::string& least, const std::string& most)
+Option ParseOption(const std::string& on, const std::string& least, const std::string& most, const std::string& start)
 {
     Option option;
     const auto wrong = [&option](const std::string& key, const std::string& text, const std::string& allowed) {
@@ -328,10 +329,13 @@ Option ParseOption(const std::string& on, const std::string& least, const std::s
     };
     number("Zoom Min", least, 0.5, 1, &option.least);
     number("Zoom Max", most, 1, 2, &option.most);
+    number("Zoom Start", start, 0.5, 2, &option.start);
     return option;
 }
 
-void SetRange(bool on, double least, double most)
+bool FineAtOne(int worldScale, int width, bool hdPack) { return worldScale == 1 && width > 800 && hdPack; }
+
+void SetRange(bool on, double least, double most, double start)
 {
     const Lock lock(g_lock);
     g = {};
@@ -341,7 +345,10 @@ void SetRange(bool on, double least, double most)
     g_used = false;
     g.least = std::min(least, 1.0);
     g.most = std::max(most, 1.0);
+    g.wanted = on ? std::clamp(start, g.least, g.most) : 1;
 }
+
+void SetDirectAtOne(bool direct) { g_directAtOne = direct; }
 
 int TileSurfaces(int nLeast)
 {
@@ -684,6 +691,7 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     : m_pArea(pArea)
     , m_pVidMode(pVidMode)
 {
+    platform::sprites::SetDirect(g_directAtOne);
     if (!g_on) {
         return;
     }
@@ -709,6 +717,7 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
 Frame::~Frame()
 {
     if (m_pBack == nullptr) {
+        platform::sprites::SetDirect(false);
         return;
     }
     m_pVidMode->pSurfaces[CVIDINF_SURFACE_BACK] = m_pBack;

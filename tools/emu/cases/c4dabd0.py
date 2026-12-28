@@ -1,8 +1,16 @@
 """0x4DABD0 CUIControlEditMultiLine::OnLButtonDown, in a made-up world (tools/emu/world.py).
 
-11 sets, found by the search in that module; they reach 84 of the 87
+12 sets, found by the search in that module; they reach all 87
 basic blocks of the original.
-No set reaches 0x4DADE8, 0x4DAF33, 0x4DAFEB.
+draw-11 drives the DBCS lead-byte arm 0x4DAF33 (0x4DADE8 and 0x4DAFEB,
+the two no-shift selection tails, are reached by the generated sets):
+chitin.field_1A0=1 makes the exe read m_sText[nStart+nColumn-1] and call
+IsDBCSLeadByte; pinning 'IsDBCSLeadByte#0': 1 makes the first call
+(iteration 1, the byte before the text) return nonzero so 4daf2f's je is
+not taken and 4daf33 `inc ebx` runs -- the trace shows nColumn=2 after
+iteration 1 on both sides (Mid(...,0x2)), identical records and changed
+members this+0x86a/0x888/0x88a/0x88e, both then calling
+CUtil::IsDBCSTrailByte("annbn", 7).
 """
 import world
 
@@ -273,6 +281,32 @@ SETS = {
         'GetStringLength#2.ret': 5,
         'this.m_bFocused': 0,
         'this.field_872': 0,
+    }},
+    'draw-11': {'seed': 29, 'set': {
+        'this.m_bActive': 1,
+        'arg0.0': 60,
+        'arg0.4': 3,
+        'this.m_ptOrigin.0': 0,
+        'this.m_ptOrigin.4': 0,
+        'this.m_ptText.0': 3,
+        'this.m_ptText.4': 0,
+        'this.m_size.0': 100,
+        'this.m_size.4': 100,
+        'this.m_sText': b'annbn',
+        'this.field_878': 1,
+        'this.field_87A': 2,
+        'this.field_86E': 1,
+        'GetFontHeight#0.ret': 10,
+        'GetFontHeight#1.ret': 10,
+        'GetFontHeight#2.ret': 10,
+        'GetFontHeight#3.ret': 10,
+        'GetStringLength#0.ret': 200,
+        'GetStringLength#1.ret': 5,
+        'GetStringLength#2.ret': 60,
+        'this.m_bFocused': 0,
+        'this.field_872': 1,
+        'chitin.field_1A0': 1,
+        'IsDBCSLeadByte#0': 1,
     }},
 }
 

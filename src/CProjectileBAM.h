@@ -53,8 +53,8 @@ public:
     /* 01CE */ DWORD field_1CE;
     /* 01D2 */ WORD field_1D2 = 0;
     /* 01D4 */ DWORD field_1D4;
-    /* 01D8 */ WORD field_1D8 = 0;
-    /* 01DA */ WORD field_1DA;
+    /* 01D8 */ SHORT field_1D8 = 0;
+    /* 01DA */ SHORT field_1DA;
     /* 01DC */ SHORT m_nDirection;
     /* 01DE */ BOOL field_1DE;
     /* 01E2 */ CVidBitmap field_1E2;

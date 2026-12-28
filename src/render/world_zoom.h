@@ -32,18 +32,28 @@ class CVidMode;
 
 namespace render::world_zoom {
 
-// Program Options/Zoom, Zoom Min and Zoom Max. A text that is not one of the
+// Program Options/Zoom, Zoom Min, Zoom Max and Zoom Start. A text that is not one of the
 // allowed values gives the default, and error names it.
 struct Option {
     bool on = true;
     double least = 0.5;
     double most = 1.5;
+    double start = 1;
     std::string error;
 };
-Option ParseOption(const std::string& on, const std::string& least, const std::string& most);
+Option ParseOption(const std::string& on, const std::string& least, const std::string& most, const std::string& start = "1");
 
-// The option and its limits (main.cpp). least is at most 1, most at least 1.
-void SetRange(bool on, double least, double most);
+// Whether the HD pack's finer art is used at World Scale 1 too: the game
+// starts nearer then, so that it shows (a 1920x1080 screen).
+bool FineAtOne(int worldScale, int width, bool hdPack);
+
+// The option and its limits (main.cpp). least is at most 1, most at least 1;
+// start is the zoom until the wheel is turned, held between them.
+void SetRange(bool on, double least, double most, double start = 1);
+
+// Whether a view without zoom takes the averages of the finer art
+// (platform::sprites::Direct): World Scale 1, one world pixel a screen pixel.
+void SetDirectAtOne(bool direct);
 
 // How many tile surfaces the widest view of the area takes, at least nLeast:
 // half as many again as it shows, as CVidMode::word_8BA320 has it.

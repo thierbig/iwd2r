@@ -1259,7 +1259,9 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     }
 
     if (pAttackProb[1] != 0) {
-        bAttackProb[0] = TRUE;
+        // exe 0x6D9564 stores 1 into the SECOND slot byte ([esp+0x11]), not the
+        // first: each attack group marks its own row-armed flag.
+        bAttackProb[1] = TRUE;
         if ((itemFlags & ITEM_FLAGS_TWOHANDED) == 0) {
             m_weaponCode |= 0x8;
 
@@ -1333,7 +1335,8 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     }
 
     if (pAttackProb[2] != 0) {
-        bAttackProb[0] = TRUE;
+        // exe 0x6DA2EC stores 1 into the THIRD slot byte ([esp+0x12]).
+        bAttackProb[2] = TRUE;
         if ((itemFlags & ITEM_FLAGS_TWOHANDED) == 0) {
             m_weaponCode |= 0x10;
 
@@ -1359,13 +1362,23 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
                 m_a3VidCellShadowExtend.SetResRef(CResRef(m_shadowResRef + "A5X"), FALSE, TRUE, TRUE);
             }
 
-            if (m_currentVidCellHelmetBase != NULL) {
-                m_a3VidCellHelmetBase.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A5"), FALSE, TRUE, TRUE);
+            // exe 0x6DAD99 guards m_currentVidCellShieldBase ([esi+0x1738],
+            // je 0x6DAEFD) and builds m_heightCode + m_shieldResRef + "A5"
+            // (0x6DADA5 [esi+0x1730], 0x6DADAC [esi+0x406], 0x6DADBD
+            // 0x8B6BEC "A5") into m_a3VidCellShieldBase (receiver
+            // [esi+0x1EB4] @0x6DADED; extend receiver [esi+0x1F8E] @0x6DAE99)
+            // -- the SHIELD block, not the helmet block.
+            if (m_currentVidCellShieldBase != NULL) {
+                m_a3VidCellShieldBase.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A5"), FALSE, TRUE, TRUE);
                 if (!MIRROR_BAM) {
-                    m_a3VidCellHelmetExtend.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A5E"), FALSE, TRUE, TRUE);
+                    m_a3VidCellShieldExtend.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A5E"), FALSE, TRUE, TRUE);
                 }
             }
 
+            // exe 0x6DAEFD guards m_currentVidCellHelmetBase ([esi+0x1FF0],
+            // je 0x6DB061); m_heightCodeHelmet [esi+0x40A] + m_helmetResRef
+            // [esi+0x1FE8] + "A5" into m_a3VidCellHelmetBase ([esi+0x2920]
+            // @0x6DAF51).
             if (m_currentVidCellHelmetBase != NULL) {
                 m_a3VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "A5"), FALSE, TRUE, TRUE);
                 if (!MIRROR_BAM) {
@@ -1432,9 +1445,11 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
         }
 
         if (m_currentVidCellHelmetBase != NULL) {
-            m_a1VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "SX"), FALSE, TRUE, TRUE);
+            // exe 0x6DB53D pushes 0x8B6CE4 "SA" and 0x6DB5E9 0x8B6E50 "SAE"
+            // -- the SA arm's helmet suffixes are SA/SAE, not SX/SXE.
+            m_a1VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "SA"), FALSE, TRUE, TRUE);
             if (!MIRROR_BAM) {
-                m_a1VidCellHelmetExtend.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "SXE"), FALSE, TRUE, TRUE);
+                m_a1VidCellHelmetExtend.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "SAE"), FALSE, TRUE, TRUE);
             }
         }
     }
@@ -1527,12 +1542,20 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     UTIL_ASSERT(bAttackProb[0] == TRUE || bAttackProb[1] == TRUE || bAttackProb[2] == TRUE);
 
     if (bAttackProb[0] != TRUE) {
+        // exe 0x6DC499..0x6DC52A (slot 0 block; 0x6DC52F slot 1, 0x6DC5D0
+        // slot 2): each not-armed row cancels TEN guarded cells in order
+        // Base, ShadowBase, WeaponBase (0x6DC4B7), ShieldBase, HelmetBase,
+        // Extend, ShadowExtend, WeaponExtend (0x6DC502), ShieldExtend,
+        // HelmetExtend.  The pRes != NULL guards come from the inlined
+        // CResHelper::CancelRequest (src/CRes.h).
         m_a1VidCellBase.CancelRequest();
         m_a1VidCellShadowBase.CancelRequest();
+        m_a1VidCellWeaponBase.CancelRequest();
         m_a1VidCellShieldBase.CancelRequest();
         m_a1VidCellHelmetBase.CancelRequest();
         m_a1VidCellExtend.CancelRequest();
         m_a1VidCellShadowExtend.CancelRequest();
+        m_a1VidCellWeaponExtend.CancelRequest();
         m_a1VidCellShieldExtend.CancelRequest();
         m_a1VidCellHelmetExtend.CancelRequest();
     }
@@ -1540,10 +1563,12 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     if (bAttackProb[1] != TRUE) {
         m_a2VidCellBase.CancelRequest();
         m_a2VidCellShadowBase.CancelRequest();
+        m_a2VidCellWeaponBase.CancelRequest();
         m_a2VidCellShieldBase.CancelRequest();
         m_a2VidCellHelmetBase.CancelRequest();
         m_a2VidCellExtend.CancelRequest();
         m_a2VidCellShadowExtend.CancelRequest();
+        m_a2VidCellWeaponExtend.CancelRequest();
         m_a2VidCellShieldExtend.CancelRequest();
         m_a2VidCellHelmetExtend.CancelRequest();
     }
@@ -1551,10 +1576,12 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     if (bAttackProb[2] != TRUE) {
         m_a3VidCellBase.CancelRequest();
         m_a3VidCellShadowBase.CancelRequest();
+        m_a3VidCellWeaponBase.CancelRequest();
         m_a3VidCellShieldBase.CancelRequest();
         m_a3VidCellHelmetBase.CancelRequest();
         m_a3VidCellExtend.CancelRequest();
         m_a3VidCellShadowExtend.CancelRequest();
+        m_a3VidCellWeaponExtend.CancelRequest();
         m_a3VidCellShieldExtend.CancelRequest();
         m_a3VidCellHelmetExtend.CancelRequest();
     }

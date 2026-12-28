@@ -9,6 +9,9 @@
 #include <filesystem>
 #include <fstream>
 #include <thread>
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
 
 #include "ieex/bridge.h"
 #include "ieex/lua_api.h"
@@ -1111,6 +1114,57 @@ namespace {
             t_current = saved;
         }
     };
+
+    const char* native_stack()
+    {
+#ifdef _MSC_VER
+        return static_cast<const char*>(_AddressOfReturnAddress());
+#else
+        return static_cast<const char*>(__builtin_frame_address(0));
+#endif
+    }
+
+    // The Lua calls the engine, which asks the Lua again. The mod has rules
+    // that go round like this without end (MERESCON, an expired resurrection
+    // that removes itself, is asked about its own removal), and LuaJIT ends
+    // it only after 2.5 MB of native stack, where a thread on Windows has
+    // 1 MB. One chain gets half of that; past it every further call is
+    // refused until the chain has ended, or two such rules on one creature
+    // would branch at each level.
+    constexpr std::ptrdiff_t kChainStack = 512 * 1024;
+    thread_local const char* t_chain = nullptr; // where the outermost call began
+    thread_local bool t_chain_full = false;
+
+    class ChainLink {
+    public:
+        ChainLink()
+            : outermost_(t_chain == nullptr)
+        {
+            if (outermost_)
+                t_chain = native_stack();
+            const std::ptrdiff_t used = t_chain - native_stack();
+            if (!t_chain_full && (used > kChainStack || used < -kChainStack)) {
+                t_chain_full = true;
+                first_ = true;
+            }
+        }
+        ~ChainLink()
+        {
+            if (outermost_) {
+                t_chain = nullptr;
+                t_chain_full = false;
+            }
+        }
+        ChainLink(const ChainLink&) = delete;
+        ChainLink& operator=(const ChainLink&) = delete;
+
+        bool refused() const { return t_chain_full; }
+        bool first() const { return first_; } // the one that reached the limit
+
+    private:
+        bool outermost_;
+        bool first_ = false;
+    };
 } // namespace
 
 bool Runtime::call_global(int which, const std::string& name, const std::vector<std::uint32_t>& args,
@@ -1119,6 +1173,12 @@ bool Runtime::call_global(int which, const std::string& name, const std::vector<
     lua_State* L = which ? async_ : L_;
     if (!L)
         return false;
+    ChainLink link;
+    if (link.refused()) {
+        if (link.first())
+            log_.note("lua-circle", name, "the Lua and the engine call each other without end", "");
+        return false;
+    }
     std::lock_guard<std::recursive_mutex> lock(state_mutex_[which]);
     Vas::Entry entry(vas_, which);
     StateScope scope(L);
@@ -1170,6 +1230,12 @@ bool Runtime::run_script(int which, const std::string& line, std::int32_t actor,
     lua_State* L = which ? async_ : L_;
     if (!L)
         return false;
+    ChainLink link;
+    if (link.refused()) {
+        if (link.first())
+            log_.note("lua-circle", "script line: " + line, "the Lua and the engine call each other without end", "");
+        return false;
+    }
     std::lock_guard<std::recursive_mutex> lock(state_mutex_[which]);
     Vas::Entry entry(vas_, which);
     StateScope scope(L);

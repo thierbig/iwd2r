@@ -345,6 +345,64 @@ TEST_CASE("a std::vector reads as VC6's: allocator, first, last, end")
     CHECK(list.m_List[1].field_4 == 44);
 }
 
+// The engine frees a creature without a word; an effect gets its memory and is
+// deleted while no Lua runs. Taken for the creature, its last state was read
+// 40 KB past the effect, and a vector of nonsense there became a view of 4 GB
+// that answered for every address: the next read crashed.
+TEST_CASE("an effect deleted where a creature was is not read as the creature")
+{
+    Options o;
+    Runtime r(o);
+    const ClassInfo* sprite = find_class_named("CGameSprite");
+    const ClassInfo* effect = find_class_named("CGameEffect");
+    REQUIRE(sprite != nullptr);
+    REQUIRE(effect != nullptr);
+    std::vector<std::uint64_t> memory(sprite->host_size / 8 + 1, 0);
+    memory[1] = 0x1122334455667788;
+
+    Addr creature = 0;
+    Addr alive = 0;
+    {
+        Vas::Entry entry(r.vas(), 1);
+        creature = r.vas().map_object(memory.data(), sprite, "CGameSprite");
+        r.vas().read8(creature + 8);
+    }
+    r.vas().object_gone(memory.data(), effect);
+    CHECK(r.vas().find(creature)->gone);
+    CHECK(r.vas().find(creature)->bytes.empty());
+
+    // An effect the Lua has in hand still reads as it was.
+    {
+        Vas::Entry entry(r.vas(), 1);
+        alive = r.vas().map_object(memory.data(), effect, "CGameEffect");
+        r.vas().read8(alive + 8);
+        r.vas().object_gone(memory.data(), effect);
+        CHECK(r.vas().find(alive)->gone);
+        CHECK(r.vas().find(alive)->bytes.size() == effect->w32_size);
+    }
+}
+
+TEST_CASE("a std::vector of impossible length reads as empty")
+{
+    Options o;
+    Runtime r(o);
+    static CGameSpriteSpellListEntry entry {};
+    const TypeDesc d { Kind::Vector, false, 0, nullptr, type_desc<CGameSpriteSpellListEntry>(), 0, false, false, false,
+        nullptr, [](const void*, const void** first, std::uint32_t* count) {
+            *first = &entry;
+            *count = static_cast<std::uint32_t>(-0x507B);
+        } };
+    const MemberInfo m { "m_List", 0, 0x10, 0, &d };
+    ClassInfo c = *find_class_named("CGameSpriteSpellList");
+    c.members = &m;
+    c.member_count = 1;
+    int host = 0;
+    const Addr a = r.vas().map_object(&host, &c, "test");
+    CHECK(r.vas().read32(a + 4) == 0);
+    CHECK(r.vas().read32(a + 8) == 0);
+    CHECK(r.log().count("vector-length") > 0);
+}
+
 // The compiler works out the host side of the tables, so another compiler's
 // layout moves with them. What it must not break, on any build: every type
 // has its own key, no member leaves its class, members that are apart in the
@@ -607,6 +665,36 @@ TEST_CASE("a script's line of Lua")
     CHECK(rt.run_script(0, "return true", 1, &holds));
     CHECK(holds);
     CHECK_FALSE(rt.run_script(1, "return true", 1, &holds)); // no such state
+}
+
+// An effect's rule applies an effect, which asks the rule again: the mod has
+// such circles, and a thread's stack on Windows holds 1 MB.
+TEST_CASE("the Lua and the engine calling each other without end are stopped")
+{
+    static Runtime* rt;
+    Runtime runtime { Options() };
+    rt = &runtime;
+    lua_pushcfunction(runtime.lua(), [](lua_State*) {
+        volatile char frame[4096]; // what the engine puts between two calls
+        frame[0] = 0;
+        rt->call_global(0, "Rule", {}, nullptr);
+        return static_cast<int>(frame[0]);
+    });
+    lua_setglobal(runtime.lua(), "ApplyEffect");
+
+    exec(runtime, "asked = 0; function Rule() asked = asked + 1; ApplyEffect() end");
+    CHECK(runtime.call_global(0, "Rule", {}, nullptr));
+    CHECK(eval(runtime, "asked") > 40); // more than any spell of the mod needs
+    CHECK(eval(runtime, "asked") <= 128);
+    CHECK(runtime.log().count("lua-circle") == 1);
+
+    // Two at each level end as well, and the next call is a new chain.
+    exec(runtime, "asked = 0; function Rule() asked = asked + 1; ApplyEffect(); ApplyEffect() end");
+    CHECK(runtime.call_global(0, "Rule", {}, nullptr));
+    CHECK(eval(runtime, "asked") <= 128);
+    exec(runtime, "asked = 0; function Rule() asked = asked + 1; if asked < 40 then ApplyEffect() end end");
+    CHECK(runtime.call_global(0, "Rule", {}, nullptr));
+    CHECK(eval(runtime, "asked") == 40);
 }
 
 TEST_CASE("action indicators: the orders and their spells")

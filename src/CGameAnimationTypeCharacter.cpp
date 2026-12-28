@@ -981,16 +981,11 @@ void CGameAnimationTypeCharacter::EquipShield(const CString& resRef, BYTE* color
                 UTIL_ASSERT_MSG(FALSE, "Shield equipped with 2 one-handed weapons");
             }
 
-            if (m_weaponCode == 1) {
-                // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
-                // __LINE__: 18730
-                UTIL_ASSERT_MSG(FALSE, "Shield equipped with bow");
-            }
-
-            if (m_weaponCode == 2) {
-                // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
-                // __LINE__: 18730
-                UTIL_ASSERT_MSG(FALSE, "Shield equipped with crossbow");
+            // DEVIATION: The original stops with an assertion ("Shield
+            // equipped with bow", line 18730; the same for a crossbow). It is
+            // not drawn, as with a two-handed weapon above (EquipWeapon).
+            if (m_weaponCode == 1 || m_weaponCode == 2) {
+                return;
             }
 
             if (m_weaponCode == 3) {
@@ -1048,9 +1043,13 @@ void CGameAnimationTypeCharacter::EquipWeapon(const CString& resRef, BYTE* color
 
         m_weaponResRef = resRef;
 
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
-        // __LINE__: 18811
-        UTIL_ASSERT(m_currentVidCellShield == NULL);
+        // DEVIATION: The original stops with an assertion (ObjAnimation.cpp,
+        // line 18811; 18837 and 18850 below) when the other hand holds
+        // something. A script gets there: SelectWeaponAbility takes a weapon
+        // of another set and leaves the shield of this one on.
+        if (m_currentVidCellShield != NULL) {
+            EquipShield(CString(), colorRangeValues);
+        }
 
         m_weaponCode = 5;
 
@@ -1074,9 +1073,10 @@ void CGameAnimationTypeCharacter::EquipWeapon(const CString& resRef, BYTE* color
             m_a3VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "A6"), field_1444, TRUE, TRUE);
         }
     } else if (pAttackProb[3] != 0) {
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
-        // __LINE__: 18837
-        UTIL_ASSERT(m_currentVidCellShield == NULL);
+        // DEVIATION: as above.
+        if (m_currentVidCellShield != NULL) {
+            EquipShield(CString(), colorRangeValues);
+        }
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
         // __LINE__: 18838
@@ -1092,9 +1092,10 @@ void CGameAnimationTypeCharacter::EquipWeapon(const CString& resRef, BYTE* color
             m_a1VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "SA"), field_1444, TRUE, TRUE);
         }
     } else if (pAttackProb[4] != 0) {
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
-        // __LINE__: 18850
-        UTIL_ASSERT(m_currentVidCellShield == NULL);
+        // DEVIATION: as above.
+        if (m_currentVidCellShield != NULL) {
+            EquipShield(CString(), colorRangeValues);
+        }
 
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
         // __LINE__: 18851

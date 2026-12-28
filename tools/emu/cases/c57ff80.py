@@ -35,6 +35,21 @@ payload are the differential meat of the row.
 SETS cover: the full SetResRef body (old ref differs, pRes dangling,
 bLoading) -> CancelRequest + GetResObject + Request; the same-ref skip arm
 (cResRef already "ARE_P23": no resource call at all); the missing-resource
+arm and the three guards; the member m_pArea told from the pArea argument
+(fire-member-area); an old ref equal in its first dword only; a SHORT nType
+with garbage in its high word.
+
+Second read (Task 259): the listing (0x57FF80..0x5800D5) against the source,
+same -- the inlined SetResRef (two-dword compare, CancelRequest behind
+pRes && old != "" && bLoading, empty-new arm, GetResObject(ref, 4, TRUE), NULL
+arm pRes=NULL + cResRef="", success pRes / bLoading=1 / Request / cResRef in
+that order), SetFireForget(1), SetChannel(15, [esi+0xEA]), Play([esi+6],
+[esi+0xA], 0, 0), the seven pushes nType, nHeight, targetPos.y, targetPos.x,
+INVALID_INDEX (ds:0x851878), source, pArea, ret 0x1C.  The ten older sets
+planted the same block in the pArea argument and the m_pArea member, so
+"member, not argument" was not seen.
+
+The older text from here on: the full SetResRef body (old ref differs, pRes dangling,
 arm (GetResObject -> NULL: pRes=NULL, cResRef="", NO Request); the
 old-ref-empty guard (no CancelRequest); the bLoading-false guard (no
 CancelRequest); the pRes-null guard (no CancelRequest); target discarded
@@ -142,7 +157,10 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(gchitin0, p('<I', chitin0))
 
     o = ctx['off'][side]
-    m.set_this(o['m_pArea'], p('<I', area))
+    # SetChannel's argument is the MEMBER m_pArea (0x580082 mov edx,[esi+0xea]);
+    # `member_area` plants a second block there so the member can be told
+    # from the pArea argument (which only the base Fire receives)
+    m.set_this(o['m_pArea'], p('<I', blk_alloc(0x40) if inp.get('member_area') else area))
     m.set_this(o['m_pos'], p('<ii', inp['px'], inp['py']))
     # CResHelper state: default = a live, loading, DIFFERENT ref so the
     # whole SetResRef body runs (cancel + getres + request)
@@ -212,4 +230,13 @@ SETS = {
     'fire-edge-args': dict(W, nHeight=0, nType=-1, source=0),
     # m_pos edges: Play receives the negative coordinates unmasked
     'fire-pos-neg': dict(W, px=-5, py=-9, tx=0, ty=0),
+    # SetChannel gets the member m_pArea, not the pArea argument: a second
+    # block sits in the member; base Fire must still get the argument
+    'fire-member-area': dict(W, member_area=True),
+    # first dword of the old ref equal ("ARE_"), second differs: the jne
+    # at 0x57FFA7 stays, the je at 0x57FFB0 is not taken -> whole body
+    'fire-ref-tail-differs': dict(W, hr=b'ARE_P23X'),
+    # SHORT nType rides in a dword: the high word passes through untouched
+    # (no truncation or sign extension on either side)
+    'fire-ntype-high-word': dict(W, nType=0x7BCD0002),
 }

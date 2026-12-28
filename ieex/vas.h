@@ -131,8 +131,10 @@ public:
 
     // The engine is about to free an object, or to take a node out of a list,
     // that the Lua may have in hand: the object reads zero from now on, the
-    // node's links stay, so that a loop goes on from it.
-    void object_gone(const void* host);
+    // node's links stay, so that a loop goes on from it. `what`: the class
+    // the engine knows it by, nullptr for a list's node. A view at `host` of
+    // anything else is of an object freed earlier, whose memory this one got.
+    void object_gone(const void* host, const ClassInfo* what);
 
     Addr alloc(std::uint32_t size, RegionKind kind, const std::string& name);
     bool free(Addr a);

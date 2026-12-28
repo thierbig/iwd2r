@@ -4,9 +4,10 @@ Fixture via tools/emu/equip_fixture.py.  ClearColorEffects 0x25/0x24/0x20
 through vtable slot 0x94; empty resRef cancels the four G1/A1/A2/A3
 shield-base cells and NULLs the current pointers.  Non-empty sets the G1
 cell, sweeps m_weaponCode (4: A1/A3/A5; 5: returns before the palette;
-0x10/1/2: UtilAssert arms; 3: A1 SS; else no A cells), asserts
+0x10: a UtilAssert arm; 3: A1 SS; else no A cells), asserts
 colorRangeValues, palette SetRange 0..6, SequenceSet both direction arms,
-FrameSet(frame id).
+FrameSet(frame id).  Codes 1 and 2 (a bow, a crossbow) are left out: the exe
+stops with an assertion, ours returns as for code 5 (DEVIATION in the source).
 """
 
 import struct
@@ -78,8 +79,6 @@ SETS = {
     'weapon3': dict(_W, wc=3),
     'weapon0': dict(_W, wc=0),
     'weapon-bit10-assert': dict(_W, wc=0x10),
-    'weapon1-assert': dict(_W, wc=1),
-    'weapon2-assert': dict(_W, wc=2),
     'empty-cancel': dict(_W, resref=b'', cancel_live=1),
     'empty-idle': dict(_W, resref=b''),
     'empty-cancel-nullcolors': dict(_W, resref=b'', cancel_live=1,
