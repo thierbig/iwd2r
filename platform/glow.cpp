@@ -380,7 +380,7 @@ void EnlargeChange(const std::vector<uint32_t>& before, const std::vector<uint32
     static std::vector<uint8_t> changed;
     static std::vector<size_t> found; // in each row
     static std::vector<uint8_t> any; // in a column of the rows around
-    static std::vector<uint8_t> near;
+    static std::vector<uint8_t> reached;
     static std::vector<float> column;
     static std::vector<int16_t> block;
     const size_t width = static_cast<size_t>(w);
@@ -402,7 +402,7 @@ void EnlargeChange(const std::vector<uint32_t>& before, const std::vector<uint32
 
     const std::vector<Taps> taps = TapsFor(factor);
     any.resize(width + 2 * kReach);
-    near.resize(width);
+    reached.resize(width);
     column.resize((width + 2 * kReach) * 4);
     block.resize(width * f * f * 4);
     for (size_t y = 0; y < height; y++) {
@@ -419,12 +419,12 @@ void EnlargeChange(const std::vector<uint32_t>& before, const std::vector<uint32
         }
         const uint8_t* const beside = any.data();
         for (size_t x = 0; x < width; x++)
-            near[x] = beside[x] | beside[x + 1] | beside[x + 2] | beside[x + 3] | beside[x + 4];
+            reached[x] = beside[x] | beside[x + 1] | beside[x + 2] | beside[x + 3] | beside[x + 4];
         for (size_t from = 0; from < width; from++) {
-            if (near[from] == 0)
+            if (reached[from] == 0)
                 continue;
             size_t to = from;
-            while (to < width && near[to] != 0)
+            while (to < width && reached[to] != 0)
                 to++;
             const size_t count = to - from;
             for (size_t sy = 0; sy < f; sy++) {
