@@ -205,6 +205,7 @@ namespace {
     // whichever thread moves it.
     thread_local bool t_area = false;
     thread_local bool t_pointer = false;
+    thread_local bool t_aside = false;
 
     // A surface, locked for reading while this lives.
     class Pixels {
@@ -244,12 +245,6 @@ namespace {
         IDirectDrawSurface* m_pSurface;
         DDSURFACEDESC m_desc = {};
     };
-
-    // Whether the interface is being drawn.
-    bool Usable()
-    {
-        return platform::ui_pack::Available() && !t_area && g_pChitin->cVideo.m_nBpp == 32 && !g_pChitin->cVideo.m_bIs3dAccelerated;
-    }
 
     platform::ui_layer::Layer& LayerOf(INT nSurface)
     {
@@ -319,6 +314,13 @@ namespace {
     }
 
 }
+
+bool Usable()
+{
+    return platform::ui_pack::Available() && !t_area && !t_aside && g_pChitin->cVideo.m_nBpp == 32 && !g_pChitin->cVideo.m_bIs3dAccelerated;
+}
+
+void Aside(bool on) { t_aside = on; }
 
 void Drawn(CVidMosaic& mosaic, INT nSurface, INT x, INT y, const RECT& rMosaic, const RECT& rClip, DWORD dwFlags)
 {
