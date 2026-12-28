@@ -2510,6 +2510,12 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
                 return new CUIControlButtonMapAreaMap(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
             case 3:
                 return new CUIControlButtonMapShowNotes(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
+            default:
+                // 0x773C0F: the notes' flags (CGameAreaNotes::AddButton).
+                if (controlInfo->nID >= 10) {
+                    return new CUIControlButtonMapNote(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
+                }
+                break;
             }
             break;
         case 3:
