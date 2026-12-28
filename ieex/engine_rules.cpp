@@ -738,14 +738,15 @@ void OnAddEffectToProjectile(CProjectile* pProjectile, CGameEffect* pEffect)
 void OnRemoveEffect(POSITION pos)
 {
     if (EngineRuntime() != nullptr) {
-        EngineRuntime()->vas().object_gone(reinterpret_cast<const void*>(pos));
+        EngineRuntime()->vas().object_gone(reinterpret_cast<const void*>(pos), nullptr);
     }
 }
 
 void OnDeleteEffect(CGameEffect* pEffect)
 {
     if (EngineRuntime() != nullptr) {
-        EngineRuntime()->vas().object_gone(pEffect);
+        static const iwd2r::ieex::ClassInfo* const pClass = iwd2r::ieex::find_class_named("CGameEffect");
+        EngineRuntime()->vas().object_gone(pEffect, pClass);
     }
 }
 

@@ -17,6 +17,8 @@
 #include "CInfinity.h"
 #include "CResWED.h"
 #include "CTiledObject.h"
+#include "CVidInf.h"
+#include "CWarp.h"
 
 #include <cstdint>
 #include <cstring>
@@ -964,4 +966,51 @@ TEST_CASE("infinity: RenderToPrimary asserts on an unknown dual-tile code", "[in
     CHECK_THROWS_AS(tileSet.get()->RenderToPrimary(pSurface, 0, -1, code, 3, 0, 0), FailedAssert);
     CHECK_THROWS_AS(tileSet.get()->RenderToPrimary(pSurface, 0, -1, code, 5, 0, 0), FailedAssert);
     CHECK_THROWS_AS(tileSet.get()->RenderToPrimary(pSurface, 0, -1, code, 0xFF, 0, 0), FailedAssert);
+}
+
+// A map of 2 by 2 sections and a rectangle that begins a section above it, or
+// one left of it: a tall spell effect on a creature at the map's edge
+// (CGameSprite::RenderSpriteEffect). What lies in front of the section table
+// here names a polygon the rectangle meets; the map itself has none.
+TEST_CASE("infinity: the clipping polygons are looked up in the map's own sections", "[infinity]")
+{
+    ChitinScope scope;
+    RawBlock<CWarp> engine;
+    RawBlock<CVidInf> vidMode;
+    vidMode.get()->m_nFade = 1;
+    engine.get()->pVidMode = vidMode.get();
+    g_pChitin->pActiveEngine = engine.get();
+
+    WED_SCREENSECTIONLIST sections[3 + 4] = { { 0, 1 }, { 0, 1 }, { 0, 1 } };
+    WED_POLYPOINT points[4] = { { 0, 0 }, { 200, 0 }, { 200, 200 }, { 0, 200 } };
+    WED_POLYLIST poly = {};
+    poly.nNumPoints = 4;
+    poly.nRight = 200;
+    poly.nBottom = 200;
+    struct {
+        WED_WEDHEADER header;
+        WORD polys[4];
+    } file = {};
+    WED_POLYHEADER polyHeader = {};
+    polyHeader.nPolys = 1;
+    polyHeader.nOffsetToScreenPolyList = static_cast<DWORD>(reinterpret_cast<BYTE*>(file.polys) - reinterpret_cast<BYTE*>(&file));
+
+    RawBlock<CResWED> wed;
+    wed.get()->m_bParsed = TRUE;
+    wed.get()->m_pHeader = &file.header;
+    wed.get()->m_pPolyHeader = &polyHeader;
+    wed.get()->m_pScreenSectionList = sections + 3;
+    wed.get()->m_pPolyList = &poly;
+    wed.get()->m_pPolyPoints = points;
+
+    RawBlock<CInfinity> infinity;
+    infinity.get()->pResWED = wed.get();
+    infinity.get()->pVidMode = vidMode.get();
+    infinity.get()->nAreaX = 2 * 640;
+    infinity.get()->nAreaY = 2 * 480;
+
+    const CPoint reference(0, 0);
+    CHECK(infinity.get()->FXRenderClippingPolys(50, 50, 0, reference, CRect(10, -500, 60, 100), FALSE, 0) == FALSE);
+    CHECK(infinity.get()->FXRenderClippingPolys(50, 50, 0, reference, CRect(-700, 10, 60, 100), FALSE, 0) == FALSE);
+    CHECK(infinity.get()->FXRenderClippingPolys(50, 50, 0, reference, CRect(-700, -500, 60, 100), FALSE, 0) == FALSE);
 }

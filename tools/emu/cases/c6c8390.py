@@ -7,8 +7,9 @@ in-body two-handed weaponCode 5 path); pAttackProb[3] (code 1 SA),
 pAttackProb[4] (code 2 SX), pAttackProb[5] (code 3 SS); the shared
 ClearColorEffects 21/20/16 tail, G1 weapon cell, palette SetRange 0..6,
 SequenceSet/FrameSet, the empty-resRef cancel arms (a1/a2/a3 weapon bases and
-g1 weapon base) and every UtilAssert arm (shield present, non-twohanded,
-MELEE_1HLR_MASK, null colors).
+g1 weapon base) and every UtilAssert arm (non-twohanded, MELEE_1HLR_MASK, null
+colors) but one: with a shield present the exe stops, ours takes it off
+(DEVIATION in the source).
 """
 
 import struct
@@ -140,7 +141,6 @@ SETS = {
                                    cancel_live=1),
     'twohanded-nores-helmet': dict(_W, itemFlags=0x2, resref=b'',
                                    helmet=1),
-    'assert-twohand-shield-present': dict(_W, itemFlags=0x2, shield=1),
     'spear-prob3': dict(_W, attacks=(0, 0, 0, 1, 0, 0), itemFlags=0x2),
     'spear-prob3-helmet': dict(_W, attacks=(0, 0, 0, 1, 0, 0),
                                itemFlags=0x2, helmet=1),
@@ -149,8 +149,6 @@ SETS = {
                                        itemFlags=0x2, resref=b''),
     'crossbow-prob4': dict(_W, attacks=(0, 0, 0, 0, 1, 0), itemFlags=0x2,
                            helmet=1),
-    'crossbow-prob4-shield-assert': dict(_W, attacks=(0, 0, 0, 0, 1, 0),
-                                         itemFlags=0x2, shield=1),
     'melee-prob5': dict(_W, attacks=(0, 0, 0, 0, 0, 1), itemFlags=0),
     'melee-prob5-shieldbase': dict(_W, attacks=(0, 0, 0, 0, 0, 1),
                                    shield_base=1, helmet=1),
