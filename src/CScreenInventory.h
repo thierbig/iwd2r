@@ -125,7 +125,7 @@ public:
     void EndSwap();
     BOOL SwapWithSlot(INT nButtonId, BOOL bShowError, WORD wCount, BOOL bAutoStacking);
     BOOL SwapWithPortrait(INT nButtonId, BOOL bShowError);
-    void SwapWithWeaponSet(UINT nIndex);
+    void SwapWithWeaponSet(BYTE nIndex);
 
     void OnRequesterMinusButtonClick();
     void OnRequesterPlusButtonClick();

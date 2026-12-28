@@ -5406,7 +5406,7 @@ BOOL CScreenInventory::SwapWithPortrait(INT nButtonId, BOOL bShowError)
 }
 
 // 0x6312D0
-void CScreenInventory::SwapWithWeaponSet(UINT nIndex)
+void CScreenInventory::SwapWithWeaponSet(BYTE nIndex)
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenInventory.cpp
     // __LINE__: 9130
