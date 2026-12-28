@@ -19,6 +19,7 @@
 #include "data_view.h"
 #include "engine_world.h"
 #include "platform/data_dir.h"
+#include "platform/frame_gate.h"
 #include "platform/window.h"
 
 #include <algorithm>
@@ -779,4 +780,58 @@ TEST_CASE("save: the SaveGame action saves through its message under the strref'
     CHECK(std::count(folders.begin(), folders.end(), name) == 1);
     CHECK(fs::exists(Child(Child(SaveRoot(), name), "ICEWIND2.GAM")));
     pArea->m_header.m_flags &= ~0x1;
+}
+
+// The pictures are ready in mpsave/default when the save starts, and a frame
+// waits: it moves them into the save only once the save's own files are there.
+TEST_CASE("save: a frame during a script's save leaves the pictures to the save", "[save][frame_gate][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    ClearSaves();
+    NewGameWithOneCharacter(cre, "Probe");
+    fs::create_directories(Child(SaveRoot(), "default"));
+    std::ofstream(Child(SaveRoot(), "default") / "PORTRT0.BMP") << "picture";
+    pGame->field_50D8 = TRUE;
+    const auto provider = g_pChitin->cNetwork.m_nServiceProvider;
+    g_pChitin->cNetwork.m_nServiceProvider = CNetwork::SERV_PROV_NULL; // as in a game
+
+    // The main thread's frames, as WinMain brackets them.
+    std::atomic<bool> stop(false);
+    std::atomic<int> refused(0);
+    std::thread frames([&] {
+        while (!stop) {
+            if (pGame->field_366E && platform::frame_gate::Begin()) {
+                pGame->SynchronousUpdate();
+                platform::frame_gate::End();
+            } else if (pGame->field_366E) {
+                refused++;
+            }
+            std::this_thread::yield();
+        }
+    });
+    CMessageSaveGame(16202, pGame->GetCharacterId(0), pGame->GetCharacterId(0)).Run();
+    for (int n = 0; n < 500 && pGame->field_366E; n++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    stop = true;
+    frames.join();
+    g_pChitin->cNetwork.m_nServiceProvider = provider;
+
+    CHECK(refused > 0);
+    const fs::path save = Child(SaveRoot(), (LPCSTR)pGame->m_sSaveGame);
+    CHECK(fs::exists(Child(save, "ICEWIND2.GAM")));
+    CHECK(fs::exists(Child(save, "PORTRT0.BMP")));
+    ClearSaves();
 }
