@@ -139,3 +139,39 @@ TEST_CASE("walks: a script that takes a later one away does not leave it to be r
 
     delete pSprite;
 }
+
+TEST_CASE("walks: a lasting effect that acts while the world stands still lets go of its list first", "[walks][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    CTimerWorld* pTimer = g_pBaldurChitin->GetObjectGame()->GetWorldTimer();
+    const auto bActive = pTimer->m_active;
+    const auto nGameTime = pTimer->m_gameTime;
+    pTimer->m_active = FALSE;
+    pTimer->m_gameTime = 10000;
+    pSprite->m_bAllowEffectListCall = TRUE;
+
+    // Opcode 434 twice with a spell whose effects last (EFFBBR's fatigue), as a
+    // rest or a journey made in pause finds them (CompressTime). What they add
+    // runs the effect list at once while the time is stopped, and that makes
+    // the derived stats anew and this list with them.
+    CTypedPtrList<CPtrList, CPersistantEffect*>& list = pSprite->m_derivedStats.m_cRegeneratedPersistantEffectList;
+    for (int n = 0; n < 2; n++) {
+        CPersistantEffect84C4C4* pEffect = new CPersistantEffect84C4C4("EFFBBR", 100, 10000, 0);
+        pEffect->m_sourceID = pSprite->m_id;
+        pEffect->field_29[0] = 0;
+        list.AddTail(pEffect);
+    }
+    pTimer->m_gameTime = 10050;
+
+    pSprite->HandlePersistantEffects(50);
+    CHECK(pSprite->m_bAllowEffectListCall == TRUE);
+    CHECK(pSprite->field_72A2 == 0);
+    // Both acted: twice the three effects of the spell.
+    CHECK(pSprite->m_timedEffectList.GetCount() == 6);
+    CHECK(list.IsEmpty());
+
+    pTimer->m_active = bActive;
+    pTimer->m_gameTime = nGameTime;
+    delete pSprite;
+}

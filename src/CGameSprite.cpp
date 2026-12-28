@@ -18840,8 +18840,18 @@ void CGameSprite::AddEffect(CGameEffect* pEffect, BYTE list, BOOL noSave, BOOL i
 // NOTE: The original's list type has a DWORD after the list (+0x1C, the
 // derived stats' +0x570) that it increments after a whole pass; ours does
 // not model it, and nothing in src/ reads it.
+//
+// DEVIATION: what an effect here adds to the sprite runs the effect list at once
+// while the world's time stands (AddEffect 0x733050), as on a rest or a journey
+// made in pause. That makes the derived stats anew, this list with them, and the
+// original goes on in the freed one. Only an added effect that lasts does it:
+// opcode 434 with a modder's spell, none of the game's own. Ours runs the effect
+// list after the walk, as often as it was asked for (IWD2EE does the same).
 static void UpdateRegeneratedPersistantEffects(CTypedPtrList<CPtrList, CPersistantEffect*>& list, CGameSprite* pSprite, LONG deltaT)
 {
+    const BOOL bAllowEffectListCall = pSprite->m_bAllowEffectListCall;
+    const auto nEffectListCalls = pSprite->field_72A2;
+    pSprite->m_bAllowEffectListCall = FALSE;
 #ifdef IWD2R_IWD2EE
     IWD2EE_SEAM(0x51E8B0, "IEex_Opcode_Patch.lua:44", ::iwd2ee::PersistantEffectsBegin(pSprite));
 #endif
@@ -18857,10 +18867,7 @@ static void UpdateRegeneratedPersistantEffects(CTypedPtrList<CPtrList, CPersista
 
         pEffect->AIUpdate(pSprite, deltaT);
         if ((pSprite->m_baseStats.m_generalState & STATE_DEAD) != 0) {
-#ifdef IWD2R_IWD2EE
-            IWD2EE_SEAM(0x51E926, "IEex_Opcode_Patch.lua:54", ::iwd2ee::PersistantEffectsEnd(pSprite));
-#endif
-            return;
+            break;
         }
 
         if (pEffect->m_deleted || pEffect->m_done) {
@@ -18871,6 +18878,12 @@ static void UpdateRegeneratedPersistantEffects(CTypedPtrList<CPtrList, CPersista
 #ifdef IWD2R_IWD2EE
     IWD2EE_SEAM(0x51E926, "IEex_Opcode_Patch.lua:54", ::iwd2ee::PersistantEffectsEnd(pSprite));
 #endif
+
+    pSprite->m_bAllowEffectListCall = bAllowEffectListCall;
+    while (bAllowEffectListCall && pSprite->field_72A2 > nEffectListCalls) {
+        pSprite->field_72A2--;
+        pSprite->ProcessEffectList();
+    }
 }
 
 // 0x733200
