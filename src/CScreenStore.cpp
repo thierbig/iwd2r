@@ -6882,7 +6882,13 @@ void CUIControlScrollBarStoreIdentify::OnPageDown(DWORD nLines)
     UTIL_ASSERT(pStore != NULL);
 
     INT nStep = nStep = min(nLines, 5);
-    INT nNewTopIdentifyItem = max(min(pStore->m_nTopIdentifyItem + nStep, pStore->GetNumIdentifyItems() - 6), 0);
+    // 0x68055A..0x680578: the max-clamp guards the BOUND, not the result --
+    // min(nTop + nStep, max(nCount - 6, 0)).  Clamping the result instead
+    // swallowed a negative sum (negative m_nTopIdentifyItem draw): the exe
+    // keeps it and the inlined SetTopIdentifyItem range assert fires
+    // (0x680582 jl -> 0x68058A, __LINE__ 3387); ours clamped to 0 and called
+    // SetTopIdentifyItem(0) silently (DIFF found by case c680510).
+    INT nNewTopIdentifyItem = min(pStore->m_nTopIdentifyItem + nStep, max(pStore->GetNumIdentifyItems() - 6, 0));
     if (nNewTopIdentifyItem != pStore->m_nTopIdentifyItem) {
         // NOTE: Uninline.
         pStore->SetTopIdentifyItem(nNewTopIdentifyItem);
