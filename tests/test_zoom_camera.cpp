@@ -128,4 +128,17 @@ TEST_CASE("zoom option: the texts and their limits", "[zoom]")
     CHECK(o.error.find("Zoom Max=x") != std::string::npos);
     CHECK(ParseOption("0", "1", "1").on == false);
     CHECK_FALSE(ParseOption("on", "", "1.5").error.empty());
+
+    CHECK(ParseOption("on", "0.5", "2").start == 1);
+    CHECK(ParseOption("on", "0.5", "2", "1.5").start == 1.5);
+    o = ParseOption("on", "0.5", "2", "3");
+    CHECK(o.start == 1);
+    CHECK_FALSE(o.error.empty());
+
+    // The HD pack at World Scale 1 on a large screen, and nowhere else.
+    using render::world_zoom::FineAtOne;
+    CHECK(FineAtOne(1, 1920, true));
+    CHECK_FALSE(FineAtOne(1, 1920, false));
+    CHECK_FALSE(FineAtOne(2, 1920, true));
+    CHECK_FALSE(FineAtOne(1, 800, true));
 }

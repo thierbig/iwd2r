@@ -152,7 +152,14 @@ int iwd2r_main(int argc, char** argv)
     // creatures are shown at the window's resolution with their edges
     // smoothed (platform/sprite_layer.h). Only the presented image changes.
     // Ctrl+Shift+C switches it while playing.
-    const int factor = platform::sprites::FactorFor(screen.scale);
+    // At World Scale 1 with an HD pack the finer art is there as well, for the
+    // camera zoom (the world starts nearer then), and at zoom 1 its averages
+    // are in the frame itself.
+    char hdPack[MAX_PATH] = "";
+    GetPrivateProfileStringA("Program Options", "HD Pack", "", hdPack, sizeof(hdPack), ".\\Icewind2.ini");
+    const bool fineAtOne = render::world_zoom::FineAtOne(screen.scale, screen.width, hdPack[0] != '\0');
+    const int factor = fineAtOne ? 2 : platform::sprites::FactorFor(screen.scale);
+    render::world_zoom::SetDirectAtOne(fineAtOne);
     const bool smoothCreatures = GetPrivateProfileIntA("Program Options", "Smooth Creatures", 0, ".\\Icewind2.ini") != 0;
     platform::sprites::WorldLayer().SetFactor(factor);
     if (factor == 0 && smoothCreatures) {
@@ -172,25 +179,25 @@ int iwd2r_main(int argc, char** argv)
 
     // Program Options/Zoom (on, the default, or off): the mouse wheel over the
     // world moves the camera (render/world_zoom.h), between Zoom Min (0.5 to
-    // 1) and Zoom Max (1 to 2). At 800x600 or World Scale 1 there is nothing
-    // to gain below 1.
+    // 1) and Zoom Max (1 to 2), from Zoom Start on. At 800x600 or World Scale
+    // 1 there is nothing to gain below 1.
     char zoomText[32];
     char zoomMin[32];
     char zoomMax[32];
+    char zoomStart[32];
     GetPrivateProfileStringA("Program Options", "Zoom", "on", zoomText, sizeof(zoomText), ".\\Icewind2.ini");
     GetPrivateProfileStringA("Program Options", "Zoom Min", "0.5", zoomMin, sizeof(zoomMin), ".\\Icewind2.ini");
-    GetPrivateProfileStringA("Program Options", "Zoom Max", "1.5", zoomMax, sizeof(zoomMax), ".\\Icewind2.ini");
-    const render::world_zoom::Option zoom = render::world_zoom::ParseOption(zoomText, zoomMin, zoomMax);
+    GetPrivateProfileStringA("Program Options", "Zoom Max", fineAtOne ? "2" : "1.5", zoomMax, sizeof(zoomMax), ".\\Icewind2.ini");
+    GetPrivateProfileStringA("Program Options", "Zoom Start", fineAtOne ? "1.5" : "1", zoomStart, sizeof(zoomStart), ".\\Icewind2.ini");
+    const render::world_zoom::Option zoom = render::world_zoom::ParseOption(zoomText, zoomMin, zoomMax, zoomStart);
     if (!zoom.error.empty()) {
         std::cerr << "iwd2r: " << zoom.error << std::endl;
     }
-    render::world_zoom::SetRange(zoom.on, screen.scale >= 2 && screen.width > 800 ? zoom.least : 1, zoom.most);
+    render::world_zoom::SetRange(zoom.on, screen.scale >= 2 && screen.width > 800 ? zoom.least : 1, zoom.most, zoom.start);
 
     // Program Options/HD Pack=<folder>: the pack's movies, chapter screens,
     // portraits, maps and interface (platform/movie.h, backdrop.h, portraits.h,
     // area_pack.h, ui_pack.h).
-    char hdPack[MAX_PATH] = "";
-    GetPrivateProfileStringA("Program Options", "HD Pack", "", hdPack, sizeof(hdPack), ".\\Icewind2.ini");
     if (hdPack[0] != '\0') {
         const bool movies = platform::movie::SetFolder(hdPack);
         const bool chapters = platform::backdrop::SetFolder(hdPack);
