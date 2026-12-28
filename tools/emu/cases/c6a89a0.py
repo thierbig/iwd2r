@@ -1,8 +1,11 @@
 """0x6A89A0 CGameAnimationTypeMonster::CGameAnimationTypeMonster ctor.
 
-animationID & 0xF00 switch over 0x000..0xF00 (all sixteen groups; the
-0x300 outer arm has no break and falls through into 0x400; 0x300 has
-nested 0x00/0x10/0x20 nibble sub-arms); 0xF00 switches on the low BYTE
+animationID & 0xF00 switch over 0x000..0xF00 (all sixteen groups;
+0x300 has nested 0x00/0x10/0x20 nibble sub-arms, every path ends at
+the shared join 0x6aa9b1 -- no 0x400 fallthrough (ours breaks at
+CGameAnimationTypeMonster.cpp:200), and an unmatched nibble joins
+SILENTLY, no assert: exe 0x6a8dc2 jne 0x6aa9b1 = set g300-h3-fallthrough's
+id 0x330); 0xF00 switches on the low BYTE
 over the 22 split-BAM creature ids (0..56) + default assert; 0x000
 low-nibble n0/n1 + assert.  Each sub-arm's CVidBitmap field_7D4
 SetResRef is stubbed inline_ok and its m_bDoubleSize store compares;
