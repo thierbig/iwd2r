@@ -118,7 +118,10 @@ void CtrlAltDelete_CreateCreature(CString sName)
         CVariable cVariable;
 
         CString sScriptName(pSprite->m_scriptName);
-        CUtil::TrimLeft(sScriptName);
+        // NOTE: The original calls CString::TrimLeft (0x7FAF47) here, not
+        // CUtil::TrimLeft (0x781470): the MFC trim also drops '\v', '\f'
+        // and '\r', so a script name made only of those is "no name".
+        sScriptName.TrimLeft();
         // NOTE: The original compares the trimmed name against the global
         // empty CString at 0x8C5CF8 with strcmp; the tree's spelling for
         // that compare is the empty-CString operator (CGameAIBase uses
