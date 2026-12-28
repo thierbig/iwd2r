@@ -1101,6 +1101,15 @@ void CSpawn::Read(CMemINISection* pSection)
             if (sValue[pos] != '0' && sValue[pos] != 'o') {
                 timeOfDay |= 1 << bit;
             }
+            // exe 0x76a842 inc ecx runs every iteration — both the '0'/'o'
+            // skip (0x76a833/0x76a837 je 0x76a842) and the set-bit path
+            // converge there, so bit advances even when no bit is set.
+            // The exe's own index cursor ascends instead (0x76a843 inc edx,
+            // 0x76a844 jns — walks past the string end until the 2^31 sign
+            // wrap, undefined behavior in the shipping binary); we keep the
+            // intended descending cursor and copy only the unconditional
+            // bit advance. mTimeOfDay has no reader in either binary.
+            bit++;
         }
 
         mTimeOfDay = timeOfDay;
