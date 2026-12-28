@@ -5504,6 +5504,7 @@ void IcewindCProjectileChainLightning::DeliverEffects()
         for (;;) {
             LONG nPrevious = nTarget;
             CAIObjectType type(CAIObjectType::ANYONE);
+            type.m_nEnemyAlly = CAIObjectType::EA_ENEMY;
             nTarget = pArea->GetNearest(m_targetId,
                 type,
                 0x7FFF,
