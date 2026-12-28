@@ -165,6 +165,7 @@ def build(side, inp, pe, addrs, ctx):
     root = blk_alloc(0x10)        # +0 back, +4 fwd
     nA = blk_alloc(0x10)          # +0 next-back, +4 next-fwd, +8 id
     nB = blk_alloc(0x10)
+    nC = blk_alloc(0x10)          # second node in one arm (link_f/link_b)
     pt = blk_alloc(8)             # the GetPos CPoint: +0 x, +4 y
     ppb = blk_alloc(4)            # pPoints arg (address pushed by 'ref')
     idb = blk_alloc(4)
@@ -207,6 +208,16 @@ def build(side, inp, pe, addrs, ctx):
     nid = struct.pack('<III', 0, 0, inp.get('id', 0x65))
     m.uc.mem_write(nA, nid)
     m.uc.mem_write(nB, nid)
+    if inp.get('link_f') or inp.get('link_b'):
+        m.uc.mem_write(nC, struct.pack('<III', 0, 0,
+                                       inp.get('id2', inp.get('id', 0x65) + 1)))
+        # second round of the walk loop: exe advances the arm cursor
+        # ([node+4] at 0x47a2f4, [node+0] at 0x47a45c) BEFORE GetShare and
+        # re-enters the loop head; ours advances the POSITION inside
+        # GetPrev/GetNext.  link_f chains nA into the fwd arm, link_b nB
+        # into the back arm.
+        m.uc.mem_write(nA + 4 if inp.get('link_f') else nB,
+                       struct.pack('<I', nC))
     m.uc.mem_write(pt, struct.pack('<ii', px, py))
 
     hit = {'writes': [(2, [pobj])], 'ret': 0}
@@ -322,4 +333,15 @@ SETS = {
     # extreme id and zero nPoints on the wire
     'set10-edge-args': dict(share=['h', 'h'], search=[1], chain='F',
                             id=0x7FFFFFFF, npoints=0),
+    # SECOND ROUND of the walk loop (the old sets had one node per arm):
+    # two FWD nodes -- nA search-miss (ReleaseShare, ebx empty -> loop
+    # head) then nC share+hit -> ret pObject.  Decides the arm-A cursor
+    # advance ([node+4]) and the loop-head re-entry.  search rets [0,1]
+    # flip: first miss, then hit.
+    'set11-second-fwd-hit': dict(share=['h', 'h', 'h'], search=[0, 1],
+                                 chain='F', link_f=True, id=0x66, id2=0x67),
+    # same through the BACK arm: nB search-miss then nC hit.  Decides the
+    # arm-B advance ([node+0]) and ours' posNext==NULL-continue shape.
+    'set12-second-back-hit': dict(share=['h', 'h', 'h'], search=[0, 1],
+                                  chain='B', link_b=True, id=0x77, id2=0x78),
 }
