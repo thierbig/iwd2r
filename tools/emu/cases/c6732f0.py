@@ -9,7 +9,11 @@ m_nNumErrorButtons == 1), firing the assertions at 0x6733C7 and
 behind the noreturn UtilAssert calls, 0x673449 is the 8744 bounds
 assert, unreachable because the loop caps nButton at
 m_nNumErrorButtons <= 2 < CSCREENSTORE_ERROR_BUTTONS == 3, and
-0x6734A6 (CSound::~CSound at scope exit) has no surviving run.
+0x673449 is the 8744 bounds assert (loop caps at 2 < 3).  0x6734A6 is
+CSound::~CSound at scope exit: entered by FALLTHROUGH from `pop ebx`
+(0x6734A5), so the TB-start counter never fires on it -- it is provably
+executed on every completing run (both sides' --one traces end with
+CSound::~CSound), not dead.
 """
 import world
 
