@@ -3321,9 +3321,10 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
             }
             break;
         case 1:
+            // 0x775A30
             if (controlInfo->nID == 0) {
                 return new CUIControlTextDisplay(pPanel, reinterpret_cast<UI_CONTROL_TEXTDISPLAY*>(controlInfo), TRUE);
-            } else if (controlInfo->nID < CSCREENKEYMAPS_ERROR_BUTTONS + 1) {
+            } else if (controlInfo->nID < CSCREENKEYMAPS_ERROR_BUTTONS) {
                 return new CUIControlButtonKeymap(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
             }
             break;
