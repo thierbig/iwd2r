@@ -105,7 +105,7 @@ public:
     /* 0458 */ int field_458;
     /* 045C */ int field_45C;
     /* 0460 */ int field_460;
-    /* 0460 */ int field_464;
+    /* 0464 */ int field_464;
     /* 0468 */ INT m_nErrorState;
     /* 046C */ STRREF m_dwErrorTextId;
     /* 0470 */ INT m_nNumErrorButtons;
