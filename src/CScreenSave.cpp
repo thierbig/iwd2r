@@ -545,7 +545,7 @@ void CScreenSave::UpdateMainPanel()
         for (DWORD nPortrait = 0; nPortrait < 6; nPortrait++) {
             pButton = static_cast<CUIControlButton*>(pPanel->GetControl(25 + nSlot * 6 + nPortrait));
 
-            // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenLoad.cpp
+            // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenSave.cpp
             // __LINE__: 827
             UTIL_ASSERT(pButton != NULL);
 

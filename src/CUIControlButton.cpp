@@ -339,14 +339,18 @@ BOOL CUIControlButton::Render(BOOL bForce)
         SHORT nBaseLineHeight = m_cVidFont.GetBaseLineHeight(TRUE);
         SHORT nFontHeight = m_cVidFont.GetFontHeight(TRUE);
 
-        // NOTE: A copy; see CUITextLines.
-        CUITextLines cText(m_pText, m_nTextLines);
+        // NOTE: A copy; see CUITextLines.  The exe reads the line count as a
+        // BYTE at [esi+0x64a] everywhere (y-arms 0x4D5334/0x4D5351/0x4D53BA,
+        // draw gate 0x4D53EF test/jbe, per-line loop bound 0x4D5655 movzx),
+        // so a count of 256 renders as 0 lines there.
+        const SHORT nTextLines = static_cast<SHORT>(m_nTextLines & 0xFF);
+        CUITextLines cText(m_pText, nTextLines);
 
         if ((m_nTextFlags & 0x10) != 0) {
             if ((m_nTextFlags & 0x4) != 0) {
                 pt.y += field_65C;
             } else if ((m_nTextFlags & 0x8) != 0) {
-                pt.y += field_65C - nFontHeight + cText.GetCount();
+                pt.y += field_65C - nTextLines * nFontHeight;
             } else {
                 pt.y += field_65C - nFontHeight * cText.GetCount() / 2;
             }
@@ -362,6 +366,12 @@ BOOL CUIControlButton::Render(BOOL bForce)
             }
         }
 
+        // NOTE: exe reuses one stack slot ([esp+0x70]) across this call —
+        // seeded with the raw GetFontHeight() result at 0x4D5319, stored by
+        // the right-aligned arm every line (0x4D54D6), the inset arm
+        // (0x4D5549) and the centre arm (0x4D559B). Every store is read
+        // back only by the same line's own arm (0x4D54FF, 0x4D555D), so
+        // nothing is carried: the 0x4D5319 seed is a dead store.
         for (int nLine = 0; nLine < cText.GetCount(); nLine++) {
             int x;
             if ((m_nTextFlags & 0x10) != 0) {
@@ -378,11 +388,31 @@ BOOL CUIControlButton::Render(BOOL bForce)
                 if ((m_nTextFlags & 0x1) != 0) {
                     x = pt.x + dword_8AB9B4 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1);
                 } else if ((m_nTextFlags & 0x2) != 0) {
-                    // FIXME: Calculating string width twice.
-                    x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(cText[nLine], TRUE), 0);
+                    // exe 0x4D5411+0x4D54AF-0x4D5585: the loop head loads d8
+                    // (WORD ds:0x8ab9b4) into cx every line (0x4D5411) and the
+                    // arm entry stores it sign-extended into [esp+0x70]
+                    // (0x4D54D6) BEFORE the width ask (0x4D54DA). The
+                    // condition (0x4D54F2, 0x4D550F) and the wide-text arm's
+                    // x (0x4D5531, 0x4D5536) therefore use mult*d8, not this
+                    // line's width. The inset arm re-asks (0x4D5558) and uses
+                    // a fresh d8 (0x4D5561); its slot store of m_bDoubleSize
+                    // (0x4D5549) feeds only its own mult re-derivation
+                    // (0x4D555D), same value as the leading nMult here.
+                    int nMult = m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1;
+                    int nWidth = m_cVidFont.GetStringLength(cText[nLine], TRUE);
+                    if (dword_8AB9B4 * nMult > m_size.cx - dword_8AB9B4 * nMult - nWidth) {
+                        x = pt.x + dword_8AB9B4 * nMult;
+                    } else {
+                        x = pt.x + m_size.cx - dword_8AB9B4 * nMult
+                            - m_cVidFont.GetStringLength(cText[nLine], TRUE);
+                    }
                 } else {
-                    // FIXME: Calculating string width twice.
-                    x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(cText[nLine], TRUE), 0) / 2;
+                    // exe 0x4D558A-0x4D561F: condition compares d8*mult with
+                    // (m_size.cx - w1)/2 (0x4D558E); the clamp arm re-derives
+                    // mult without re-asking (0x4D55E3), the centre arm
+                    // re-asks at 0x4D560A.
+                    x = pt.x + max(dword_8AB9B4 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1),
+                        (m_size.cx - m_cVidFont.GetStringLength(cText[nLine], TRUE)) / 2);
                 }
             }
 
