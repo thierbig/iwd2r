@@ -798,26 +798,39 @@ namespace {
 
 }
 
+namespace {
+
+    // Judge, and what it counted.
+    bool JudgeAll(const Paints& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height, std::vector<uint8_t>* out, pixel_rows::Found* all)
+    {
+        const size_t w = static_cast<size_t>(width);
+        out->resize(w * static_cast<size_t>(height));
+        pixel_rows::Found found;
+        for (size_t y = 0; y < static_cast<size_t>(height); y++) {
+            const size_t row = y * w;
+            const size_t from = static_cast<size_t>(coarse.rows[y].from);
+            const size_t to = static_cast<size_t>(coarse.rows[y].to);
+            pixel_rows::Changed(before.data() + row, after.data() + row, from, out->data() + row, &found);
+            pixel_rows::Compare(coarse.at.data() + row + from, before.data() + row + from, after.data() + row + from, to - from, out->data() + row + from, &found);
+            pixel_rows::Changed(before.data() + row + to, after.data() + row + to, w - to, out->data() + row + to, &found);
+        }
+        *all = found;
+        if (found.other * 4 > found.drawn)
+            return false;
+        // Without a pixel that a wall took there is no such pattern.
+        if (found.shown != 0 && found.shown < found.drawn)
+            Dithers(coarse, width, out);
+        return true;
+    }
+
+}
+
 bool Judge(const Paints& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height, std::vector<uint8_t>* out, bool* shown)
 {
-    const size_t w = static_cast<size_t>(width);
-    out->resize(w * static_cast<size_t>(height));
     pixel_rows::Found found;
-    for (size_t y = 0; y < static_cast<size_t>(height); y++) {
-        const size_t row = y * w;
-        const size_t from = static_cast<size_t>(coarse.rows[y].from);
-        const size_t to = static_cast<size_t>(coarse.rows[y].to);
-        pixel_rows::Changed(before.data() + row, after.data() + row, from, out->data() + row, &found);
-        pixel_rows::Compare(coarse.at.data() + row + from, before.data() + row + from, after.data() + row + from, to - from, out->data() + row + from, &found);
-        pixel_rows::Changed(before.data() + row + to, after.data() + row + to, w - to, out->data() + row + to, &found);
-    }
+    const bool judged = JudgeAll(coarse, before, after, width, height, out, &found);
     *shown = found.shown != 0;
-    if (found.other * 4 > found.drawn)
-        return false;
-    // Without a pixel that a wall took there is no such pattern.
-    if (found.shown != 0 && found.shown < found.drawn)
-        Dithers(coarse, width, out);
-    return true;
+    return judged;
 }
 
 void Spread(const Paints& coarse, const Paints& fine, int factor, int width, int height, std::vector<uint8_t>* out)
@@ -868,16 +881,12 @@ std::vector<uint8_t> Visible(const std::vector<Paint>& coarse, const std::vector
 
 bool Visible(const Paints& coarse, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, int width, int height, std::vector<uint8_t>* out)
 {
-    bool shown = false;
-    if (!Judge(coarse, before, after, width, height, out, &shown))
+    pixel_rows::Found found;
+    if (!JudgeAll(coarse, before, after, width, height, out, &found))
         return false;
-    bool any = false;
-    for (size_t y = 0; y < coarse.rows.size() && !any; y++) {
-        const Paint* const row = coarse.at.data() + y * static_cast<size_t>(width);
-        any = std::any_of(row + coarse.rows[y].from, row + coarse.rows[y].to, [](const Paint& p) { return !p.Nothing(); });
-    }
-    if (!any) {
-        std::fill(out->begin(), out->end(), uint8_t { 0 });
+    // All of it shows, or nothing does: so does what is beside it.
+    if (found.other == 0 && (found.shown == found.drawn || found.shown == 0)) {
+        std::fill(out->begin(), out->end(), static_cast<uint8_t>(found.shown != 0 ? 1 : 0));
         return true;
     }
     Flood(coarse, width, out->size(), out);

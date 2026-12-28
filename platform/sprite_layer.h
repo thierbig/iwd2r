@@ -119,6 +119,8 @@ private:
     // Of AddGlow, for the next.
     std::vector<uint32_t> m_rows;
     std::vector<uint32_t> m_mirrored;
+    std::vector<uint32_t> m_blocks;
+    std::vector<uint8_t> m_showing;
     std::vector<uint8_t> m_state;
     std::vector<uint8_t> m_changed;
     text::Overlay m_overlay;

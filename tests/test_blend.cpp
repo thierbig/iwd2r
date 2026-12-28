@@ -326,6 +326,22 @@ TEST_CASE("The rows of the effects are those of the plain loops", "[blend][pixel
         REQUIRE(changed == rows::plain::PutOver(plain.data(), pixels.data(), count, rule, half));
         REQUIRE(fast == plain);
 
+        for (const int n : { 1, 2, 4 }) {
+            const size_t size = static_cast<size_t>(n * n);
+            const size_t cells = count / size;
+            const size_t across = cells * static_cast<size_t>(n);
+            std::vector<uint32_t> blocks(cells * size);
+            std::vector<uint32_t> blocksPlain(cells * size);
+            rows::Blocks(blocks.data(), pixels.data(), across, n, cells);
+            rows::plain::Blocks(blocksPlain.data(), pixels.data(), across, n, cells);
+            REQUIRE(blocks == blocksPlain);
+            std::vector<uint8_t> showing(cells, 7);
+            std::vector<uint8_t> showingPlain(cells, 7);
+            rows::Showing(blocks.data(), cells, size, rule, showing.data());
+            rows::plain::Showing(blocks.data(), cells, size, rule, showingPlain.data());
+            REQUIRE(showing == showingPlain);
+        }
+
         std::vector<uint8_t> differs(count, 7);
         std::vector<uint8_t> differsPlain(count, 7);
         REQUIRE(rows::Differ(ground.data(), pixels.data(), count, differs.data()) == rows::plain::Differ(ground.data(), pixels.data(), count, differsPlain.data()));
@@ -427,8 +443,17 @@ TEST_CASE("Effects over the finer pixels are those of the first versions", "[ble
         }
         layer.BeginFrame();
 
-        const int drawings = dice.Between(1, 8);
+        const int drawings = dice.Between(1, 12);
+        std::vector<std::vector<uint32_t>> frames { frame };
         for (int d = 0; d < drawings; d++) {
+            // Something else is drawn that brings back older colours.
+            if (dice.Often(40)) {
+                const std::vector<uint32_t>& old = frames[dice(static_cast<uint32_t>(frames.size()))];
+                const uint32_t part = dice.Often(50) ? 100u : dice(101);
+                for (size_t i = 0; i < frame.size(); i++)
+                    frame[i] = dice.Often(part) ? old[i] : frame[i];
+            }
+            frames.push_back(frame);
             RECT rect {};
             rect.left = dice.Between(0, w - 1);
             rect.top = dice.Between(0, h - 1);

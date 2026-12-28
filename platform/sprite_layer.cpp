@@ -237,26 +237,24 @@ void Layer::AddGlow(int frameW, int frameH, const RECT& rect, const std::vector<
         const int endX = (x1 + f - 1) / f;
         const size_t across = static_cast<size_t>(endX - firstX) * static_cast<size_t>(f);
         m_rows.resize(across * static_cast<size_t>(f));
+        m_blocks.resize(across * static_cast<size_t>(f));
+        m_showing.resize(static_cast<size_t>(endX - firstX));
         for (int y = y0; y < y1;) {
             const int fy = y / f;
             const int endY = std::min((fy + 1) * f, y1);
             std::fill(m_rows.begin(), m_rows.end(), 0u);
             for (; y < endY; y++)
                 std::copy_n(p.Row(x0, y, x1 - x0, &m_mirrored), x1 - x0, m_rows.begin() + static_cast<ptrdiff_t>(y - fy * f) * static_cast<ptrdiff_t>(across) + (x0 - firstX * f));
+            pixel_rows::Blocks(m_blocks.data(), m_rows.data(), across, f, m_showing.size());
+            pixel_rows::Showing(m_blocks.data(), m_showing.size(), cell, rule, m_showing.data());
             for (int fx = firstX; fx < endX; fx++) {
+                const uint8_t showing = m_showing[static_cast<size_t>(fx - firstX)];
+                // The dark around a glow draws nothing. Only where the pixel has
+                // finer ones of this frame does it matter what is behind it.
+                if (showing == 0 || (showing == 1 && m_stamps[at(fx, fy)] != m_stamp))
+                    continue;
                 const size_t i = static_cast<size_t>(fy) * static_cast<size_t>(w) + static_cast<size_t>(fx);
                 if (visible[i] != 1 && visible[i] != 3)
-                    continue;
-                uint32_t block[16];
-                uint32_t any = 0;
-                const uint32_t* from = m_rows.data() + static_cast<size_t>(fx - firstX) * static_cast<size_t>(f);
-                for (int sy = 0; sy < f; sy++, from += across) {
-                    for (int sx = 0; sx < f; sx++) {
-                        block[sy * f + sx] = from[sx];
-                        any |= from[sx];
-                    }
-                }
-                if (any == 0)
                     continue;
                 uint32_t* const o = m_fine.data() + at(fx, fy) * cell;
                 if (state[i] == Untouched) {
@@ -265,7 +263,7 @@ void Layer::AddGlow(int frameW, int frameH, const RECT& rect, const std::vector<
                     if (state[i] == Flat)
                         std::fill_n(o, cell, was);
                 }
-                if (pixel_rows::PutOver(o, block, cell, rule, visible[i] == 3))
+                if (pixel_rows::PutOver(o, m_blocks.data() + static_cast<size_t>(fx - firstX) * cell, cell, rule, visible[i] == 3))
                     state[i] = Drawn;
             }
         }

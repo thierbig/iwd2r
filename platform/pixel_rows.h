@@ -83,6 +83,12 @@ struct Rule {
 // Each of count pixels that is not 0 goes over to's by the rule, with half set
 // half of it. One that it leaves as it is keeps its X. Whether any changed.
 bool PutOver(uint32_t* to, const uint32_t* pixels, size_t count, const Rule& rule, bool half);
+// n (1, 2 or 4) rows of count * n pixels, across apart, as sprites::Layer keeps
+// finer pixels: the n x n of the first pixel, those of the next.
+void Blocks(uint32_t* to, const uint32_t* rows, size_t across, int n, size_t count);
+// What the rule does with each count times size (1, 4 or 16) pixels: 0 when
+// they are all 0, 1 when it draws none of them whatever the ground, else 2.
+void Showing(const uint32_t* pixels, size_t count, size_t size, const Rule& rule, uint8_t* out);
 
 namespace plain {
     size_t Differ(const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out);
@@ -91,6 +97,8 @@ namespace plain {
     void Add(uint32_t* to, const int16_t* add, size_t count);
     uint32_t Over(uint32_t ground, uint32_t pixel, const Rule& rule);
     bool PutOver(uint32_t* to, const uint32_t* pixels, size_t count, const Rule& rule, bool half);
+    void Blocks(uint32_t* to, const uint32_t* rows, size_t across, int n, size_t count);
+    void Showing(const uint32_t* pixels, size_t count, size_t size, const Rule& rule, uint8_t* out);
     void Take(uint32_t* have, const uint32_t* want, const uint32_t* from, size_t count);
     void Darken(uint32_t* to, const uint32_t* from, const uint8_t* amounts, size_t count, uint32_t top);
     void Compare(const Paint* paints, const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out, Found* found);

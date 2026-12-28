@@ -222,6 +222,34 @@ namespace plain {
         }
         return any;
     }
+
+    void Blocks(uint32_t* to, const uint32_t* rows, size_t across, int n, size_t count)
+    {
+        const size_t f = static_cast<size_t>(n);
+        for (size_t i = 0; i < count; i++) {
+            for (size_t s = 0; s < f * f; s++)
+                *to++ = rows[s / f * across + i * f + s % f];
+        }
+    }
+
+    void Showing(const uint32_t* pixels, size_t count, size_t size, const Rule& rule, uint8_t* out)
+    {
+        const auto drawn = [&rule](uint32_t v) {
+            if (rule.blend == creature_pack::Blend::Glow)
+                return (v >> 16 & 0xFF) + (v >> 8 & 0xFF) + (v & 0xFF) > 0x81;
+            if (rule.blend == creature_pack::Blend::Brightest)
+                return !rule.skipDark || (v & 0xF0F0F0) != 0;
+            return v >> 24 != 0;
+        };
+        for (size_t i = 0; i < count; i++) {
+            out[i] = 0;
+            for (size_t s = 0; s < size; s++) {
+                const uint32_t v = pixels[i * size + s];
+                if (v != 0)
+                    out[i] = std::max<uint8_t>(out[i], drawn(v) ? 2 : 1);
+            }
+        }
+    }
 }
 
 #ifdef IWD2R_SSE2
@@ -593,8 +621,61 @@ bool PutOver(uint32_t* to, const uint32_t* pixels, size_t count, const Rule& rul
     return plain::PutOver(to + i, pixels + i, count - i, rule, half) || any;
 }
 
+void Blocks(uint32_t* to, const uint32_t* rows, size_t across, int n, size_t count)
+{
+    size_t i = 0;
+    if (n == 2) {
+        for (; i + 2 <= count; i += 2) {
+            const __m128i a = Load(rows + i * 2);
+            const __m128i b = Load(rows + across + i * 2);
+            Store(to + i * 4, _mm_unpacklo_epi64(a, b));
+            Store(to + i * 4 + 4, _mm_unpackhi_epi64(a, b));
+        }
+    } else if (n == 4) {
+        for (; i < count; i++) {
+            for (size_t s = 0; s < 4; s++)
+                Store(to + i * 16 + s * 4, Load(rows + s * across + i * 4));
+        }
+    }
+    const size_t f = static_cast<size_t>(n);
+    plain::Blocks(to + i * f * f, rows + i * f, across, n, count - i);
+}
+
+void Showing(const uint32_t* pixels, size_t count, size_t size, const Rule& rule, uint8_t* out)
+{
+    if (size < 4) {
+        plain::Showing(pixels, count, size, rule, out);
+        return;
+    }
+    const __m128i zero = _mm_setzero_si128();
+    const __m128i of8 = _mm_set1_epi32(0xFF);
+    for (size_t i = 0; i < count; i++) {
+        __m128i all = zero;
+        __m128i dark = _mm_set1_epi32(-1);
+        for (size_t s = 0; s < size; s += 4) {
+            const __m128i v = Load(pixels + i * size + s);
+            all = _mm_or_si128(all, v);
+            __m128i one = _mm_cmpeq_epi32(v, zero);
+            if (rule.blend == creature_pack::Blend::Glow) {
+                const __m128i sum = _mm_add_epi32(_mm_add_epi32(_mm_and_si128(v, of8), _mm_and_si128(_mm_srli_epi32(v, 8), of8)), _mm_and_si128(_mm_srli_epi32(v, 16), of8));
+                one = _mm_cmplt_epi32(sum, _mm_set1_epi32(0x82));
+            } else if (rule.blend != creature_pack::Blend::Brightest) {
+                one = _mm_cmpeq_epi32(_mm_srli_epi32(v, 24), zero);
+            } else if (rule.skipDark) {
+                one = _mm_cmpeq_epi32(_mm_and_si128(v, _mm_set1_epi32(0xF0F0F0)), zero);
+            }
+            dark = _mm_and_si128(dark, one);
+        }
+        const bool nothing = _mm_movemask_epi8(_mm_cmpeq_epi32(all, zero)) == 0xFFFF;
+        out[i] = nothing ? 0 : _mm_movemask_epi8(dark) == 0xFFFF ? 1
+                                                                 : 2;
+    }
+}
+
 #else
 
+void Blocks(uint32_t* to, const uint32_t* rows, size_t across, int n, size_t count) { plain::Blocks(to, rows, across, n, count); }
+void Showing(const uint32_t* pixels, size_t count, size_t size, const Rule& rule, uint8_t* out) { plain::Showing(pixels, count, size, rule, out); }
 size_t Differ(const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out) { return plain::Differ(before, after, count, out); }
 void CurveDown(float* to, const float* from, size_t stride, const float* weights, size_t count) { plain::CurveDown(to, from, stride, weights, count); }
 void CurveAcross(int16_t* to, size_t step, const float* from, const float* weights, size_t count) { plain::CurveAcross(to, step, from, weights, count); }
