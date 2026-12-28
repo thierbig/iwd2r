@@ -78,7 +78,9 @@ TEST_CASE("every control of the screens is made as the original's class", "[ui][
         screens[std::get<0>(entry.first)] = 0;
 
     std::string wrong;
-    for (auto& [screen, count] : screens) {
+    for (auto& entry : screens) {
+        const std::string& screen = entry.first;
+        auto& count = entry.second;
         CUIManager manager;
         UNSCOPED_INFO(screen);
         manager.fInit(g_pBaldurChitin->m_pEngineWorld, CResRef(screen.c_str()), FALSE);
