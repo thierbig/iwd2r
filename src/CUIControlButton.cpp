@@ -390,8 +390,12 @@ BOOL CUIControlButton::Render(BOOL bForce)
                             - m_cVidFont.GetStringLength(cText[nLine], TRUE);
                     }
                 } else {
-                    // FIXME: Calculating string width twice.
-                    x = pt.x + max(m_size.cx - m_cVidFont.GetStringLength(cText[nLine], TRUE), 0) / 2;
+                    // exe 0x4D558A-0x4D561F: condition compares d8*mult with
+                    // (m_size.cx - w1)/2 (0x4D558E); the clamp arm re-derives
+                    // mult without re-asking (0x4D55E3), the centre arm
+                    // re-asks at 0x4D560A.
+                    x = pt.x + max(dword_8AB9B4 * (m_pPanel->m_pManager->m_bDoubleSize ? 2 : 1),
+                        (m_size.cx - m_cVidFont.GetStringLength(cText[nLine], TRUE)) / 2);
                 }
             }
 
