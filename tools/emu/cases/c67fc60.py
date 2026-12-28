@@ -9,8 +9,8 @@ assert-11317 pins chitin.m_pObjectGame 0: the scroll-up change path
 0x680160, passes the engine re-test at 0x67FCE6, then pObjectGame
 tests NULL at 0x67FD0E before its deref -> assert 11317 (0x2835) at
 0x67FD12.
-Unreached: 0x67FC89/0x67FCCB/0x67FCFF/0x67FD28/0x67FD28 are dead add esp,0x10
-tails behind noreturn UtilAssert 0x780C00 (last one at 0x67FD28); 0x67FCEA is the defensive
+Unreached: 0x67FC89/0x67FCCB/0x67FCFF/0x67FD28 are dead add esp,0x10 tails
+behind noreturn UtilAssert 0x780C00; 0x67FCEA is the defensive
 engine re-check arm -- the engine was already non-NULL at entry and
 nothing in the harness clears it mid-run, so structurally unreachable.
 """
