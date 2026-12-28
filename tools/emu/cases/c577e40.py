@@ -101,14 +101,28 @@ runs a REAL out-of-line base ctor (+ CGameEffectList ctor + compat
 CString operator=) where the exe inlines flat, and the compiler
 reorders the derived-body zero/granularity stores -- order-only
 deltas, every kept cell value-equal.
+
+TASK 259 (2026-12-28), read again side by side: the same on both sides --
+every base store of the listing (0x577EC9..0x577F63: vptr, m_nSpellLevel
++0x186, the 0x6E/0x70 words, +0x72/+0x76, +0x9A, +0xE0, +0xE6/+0xEA,
++0x16C/+0x16E/+0x170, +0x17C, +0x7A, +0x16A, +0xC4, +0xE2, the two
+CResRef operator= (""), +0x15A, +0x166, +0x182) is one line of ours'
+CProjectile::CProjectile (0x529490), and every derived store (0x577FA6..
+0x5780D7) one line of this ctor; no branch, no loop.  Two stale fixture
+points fixed: the seeds now go to each side's live offsets (ctx['off'] --
+ours' offsets are the exe's since the layout converged, the hard-coded
+OURS_OFF seeded padding), and the ours string entry names +0x17E (0x198
+is m_animation).  New set 'seed-a5': the WHOLE object starts 0xA5, so a
+zero store that one side leaves out stays visible (blk_alloc zero-fills;
+'main' only proves the five seeded members), and the palette/bitmap/
+visual-effect ctor receivers carry tags 0x50/0x51/0x52 (arg_dwords on the
+masked receiver slot) so WHICH member each builds is compared.  Measured:
+2 sets EQUAL(state,layout) -- `writes orig=198 ours=202 (kept 112/97)
+calls 4/4`, string lane b''/b'', the three tagged receivers 0x50/0x51/
+0x52 with nPaletteType 1 on both sides.
 """
 
 import struct
-
-EXE_OFF = {'m_animation': 0x192, 'm_speed': 0x70, 'm_fireSoundRef': 0x152,
-           'm_callBackProjectile': 0x7A, 'field_E6': 0xE6}
-OURS_OFF = {'m_animation': 0x1AC, 'm_speed': 0x70, 'm_fireSoundRef': 0x168,
-            'm_callBackProjectile': 0x7C, 'field_E6': 0xFC}
 
 CASE = {
     'name': 'CProjectileSingleTarget::CProjectileSingleTarget',
@@ -137,12 +151,16 @@ CASE = {
     'pdb_sizeof': {'CProjectileSingleTarget': 686, 'CProjectile': 402},
     # string lane: m_sVisualEffect is a 4-byte MFC CString on BOTH sides
     # (src/CProjectile.h:76 CString = compat/mfc_string.h single m_pchData;
-    # exe nil-pool ptr at +0x17E) -- the spans narrow to the
-    # representation-divergent pointer store itself, so the +0x182/
-    # +0x1A4 INVALID_INDEX pool stores and m_animation (+0x192 -> +0x1b4
-    # via field_map) stay in the write lists and must agree.
-    'strings': [{'orig': 0x17E, 'ours': 0x198,
-                 'orig_span': (0x17E, 0x182), 'ours_span': (0x198, 0x19C)}],
+    # exe nil-pool ptr at +0x17E) -- the spans narrow to the pointer store
+    # itself, so the +0x182 INVALID_INDEX store and m_animation (+0x192)
+    # stay in the write lists and must agree.  Task 259: the ours entry
+    # said 0x198 from the days of the drifted layout; ours' live offsets
+    # are the exe's now (layout.our_offsets: m_sVisualEffect 0x17E,
+    # field_182 0x182, m_sourceRes 0x18A, m_animation 0x192), and reading
+    # the lane at 0x198 looked at m_animation/padding -- with the object
+    # pre-seeded it read 0xA5A5A5A5 as a size and reported None.
+    'strings': [{'orig': 0x17E, 'ours': 0x17E,
+                 'orig_span': (0x17E, 0x182), 'ours_span': (0x17E, 0x182)}],
     'extra': {'base_orig': 0x4C7B30,
               'base_ours': ('map', '??0CGameObject@@QAE@XZ'),
               'pal_orig': 0x7BEEA0,
@@ -159,10 +177,26 @@ CASE = {
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
-    off = EXE_OFF if side == 'orig' else OURS_OFF
+    # seeds at each side's LIVE offsets (ctx['off']: ours == exe since the
+    # layout converged; the old hard-coded OURS_OFF was stale and seeded
+    # padding on the ours side)
+    off = ctx['off'][side]
     # identical alloc order on both sides -> identical blk addresses
     this = blk_alloc(CASE['this_size'])
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'], [])
+
+    # seed set: every byte of the object starts 0xA5, so a store of 0 that
+    # one side leaves out stays visible (blk_alloc zero-fills, and a missing
+    # zero store into zero memory is invisible); the three embedded-object
+    # receivers carry 0x50/0x51/0x52 in their first dword -- arg_dwords on the
+    # masked receiver slot records them, so WHICH member each ctor builds is
+    # compared (per-side live offsets from ctx['off'])
+    if inp.get('seed'):
+        live = ctx['off'][side]
+        m.set_this(0, b'\xa5' * CASE['this_size'])
+        for name, tag in (('m_palette', 0x50), ('field_1E2', 0x51),
+                          ('m_visualEffect', 0x52)):
+            m.set_this(live[name], struct.pack('<I', tag))
 
     # members seeded with the SAME values at the drifted offsets; the
     # ctor overwrites every one of them, so nonzero seeds prove the
@@ -195,21 +229,21 @@ def build(side, inp, pe, addrs, ctx):
                 # this = &m_palette, a member-offset pointer -- per-side
                 # blk+0x19a vs blk+0x1b0 can never normalize; nPaletteType
                 # (arg1) compares
-                'arg_masks': [0, None]})
+                'arg_masks': [0, None], 'arg_dwords': {0: [0]}})
     m.add_stub({'name': 'CVidBitmap::CVidBitmap', 'kind': 'code',
                 'addr': addrs['bm_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'default': {'ret': 0},
                 # this = &m_bitmap member slot, same member-offset story as
                 # the palette ctor; 'ret': 'ecx' would record that same
                 # unnormalizable pointer, so the stub returns a constant
-                'arg_masks': [0]})
+                'arg_masks': [0], 'arg_dwords': {0: [0]}})
     m.add_stub({'name': 'IcewindCVisualEffect::IcewindCVisualEffect',
                 'kind': 'code',
                 'addr': addrs['ice_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'default': {'ret': 0},
                 # this = &m_ice member slot, same member-offset story as
                 # the bitmap ctor
-                'arg_masks': [0]})
+                'arg_masks': [0], 'arg_dwords': {0: [0]}})
     if side == 'orig':
         # the exe's REAL CString operator= 0x7FCD57 measures its source
         # through the KERNEL32 lstrlenA IAT slot 0x84713C, unbound by the
@@ -232,4 +266,8 @@ SETS = {
     # no branch arms and no stack args -- a single set exercises the
     # whole function
     'main': dict(),
+    # the whole object 0xA5 before the ctor runs: every zero store must land
+    # on both sides, and the palette/bitmap/visual-effect ctor receivers are
+    # told apart by their tags
+    'seed-a5': dict(seed=0xA5),
 }
