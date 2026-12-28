@@ -44,6 +44,7 @@
 #include "CWorldMap.h"
 #include "Icewind586B70.h"
 #include "compat/marshal_ptr.h"
+#include "platform/frame_gate.h"
 
 // 0x8ABE0C
 static const DWORD STATICBUFFERSIZE = 0x4000;
@@ -24072,6 +24073,13 @@ void CMessageSaveGame::Run()
 
     g_pBaldurChitin->GetObjectGame()->m_sSaveGame = sName;
     CScreenCharacter::SAVE_NAME = sName;
+
+    // DEVIATION: this save has no progress bar, so the exe goes on drawing
+    // frames during it. One that starts before the save's files are in its
+    // folder moves the pictures there too early, and they are gone. In the exe
+    // the Sleep(100) of the picture lets a waiting frame through first; ours
+    // is held back by the picture itself and would start right after it.
+    platform::frame_gate::Hold hold;
 
     pGame = g_pBaldurChitin->GetObjectGame();
     pGame->field_366E = TRUE;

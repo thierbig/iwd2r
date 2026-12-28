@@ -7,7 +7,9 @@ CDimmKeyTable::FindKey 0x78B410 (embedded cDimm, key table at
 chitin+0x78E, res type 0x3ED = 1005).  Miss arm: "Error File " + sItem
 + " does not exist\\n" (op+ thunks 0x7FCED7/0x7FCE63, literals
 0x8abd2c/0x8abd18) -> CtrlAltDelete_DisplayText 0x4EC1C0.  Hit arm:
-nCharacters = WORD game+0x3846, ids = WORD game+0x382E (12 portraits),
+nCharacters = SHORT game+0x3846, ids = LONG game+0x382E
+(m_characterPortraits, read with scale 4 at 0x4EC95F; the count is
+compared signed at 0x4EC93A/0x4EC9D5),
 array receiver lea ebx,[game+0x372C] (m_cObjectArray embedded in
 CInfGame); per member CGameObjectArray::GetDeny 0x599C70 (pushes the
 portrait id, flag byte dl = [0x851873] THREAD_ASYNCH, &object stack
@@ -48,10 +50,24 @@ at 0xFFFF width, the CResRef stack slots compared full so the ctor
 input is checked), operator new (size arg masked: exe 0xEE vs ours
 sizeof(CItem), visible in --verbose), and the exe-only CString
 thunks/teardown.  Waived, not this row's claim: CItem ctor internals
-(Bart lane), GetDeny/ReleaseDeny internals, the DENIED-not-retried arm
-(status 0 covers the SUCCESS path; SHARED=4 exercised), the
-INVALID_INDEX arm (unreachable: m_nCharacters <= 12), DisplayText
+(Bart lane), GetDeny/ReleaseDeny internals, the INVALID_INDEX id
+(0x4EC954: a portrait read past the count, which the loop test at
+0x4EC93A rules out), the failed-new arm (0x4ECA2A stores NULL and
+skips the ctor; ours keeps its NULL guard, a NOTE), DisplayText
 internals, and CString temp contents.  Returns 'void'.
+
+Second read (Task 259), 4 -> 19 sets, all EQUAL: the whole listing
+against src/CtrlAltDelete.cpp:186-247, one store and one branch apart,
+no difference found.  The first read waived the non-SUCCESS skips;
+they are now sets: DENIED 5 and DELETED 2 and BAD_INDEX 3 end the
+member with ONE GetDeny and no ReleaseDeny (0x4EC98C jumps to the
+loop bottom 0x4EC9C6), SHARED three times then SUCCESS asks four
+times, a full inventory on both of two members releases both, the
+middle of three members gets the item and the third is never asked,
+the count 0 and -1 ask nobody, the second sprite stores at its slot 5
+and a single sprite at slot 23 (and with every slot free at slot 0),
+a negative portrait id travels whole (0xFFFFFFFE) to GetDeny and
+ReleaseDeny, and the three WORDs reach the ctor at their own width.
 """
 
 import struct
@@ -124,13 +140,15 @@ def build(side, inp, pe, addrs, ctx):
                                      max(len(text), 4)))
     m.uc.mem_write(pch, text + b'\x00')
     m.set_arg('sName', 0, struct.pack('<I', pch))
-    m.set_arg('w1', 0, struct.pack('<I', 0x11))
-    m.set_arg('w2', 0, struct.pack('<I', 0x22))
-    m.set_arg('w3', 0, struct.pack('<I', 0x33))
+    words = inp.get('w', (0x11, 0x22, 0x33))
+    m.set_arg('w1', 0, struct.pack('<I', words[0]))
+    m.set_arg('w2', 0, struct.pack('<I', words[1]))
+    m.set_arg('w3', 0, struct.pack('<I', words[2]))
 
     chitin = m.preseed_heap(0x2000, b'', 0)
     game = m.preseed_heap(0x3900, b'', 0)
     sprite = m.preseed_heap(0x4C00, b'', 0)
+    sprite2 = m.preseed_heap(0x4C00, b'', 0) if inp.get('two') else None
     item = m.preseed_heap(0x100, b'', 0)
     fkey = m.preseed_heap(0x20, b'', 0)
 
@@ -154,16 +172,25 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
     m.uc.mem_write(chitin + game_load, struct.pack('<I', game))
     m.uc.mem_write(chitin + keytab, struct.pack('<I', fkey))
-    m.uc.mem_write(game + nchars, struct.pack('<H', 1))
-    m.uc.mem_write(game + portraits, struct.pack('<H', 0x4A))
+    ids = list(inp.get('ids', [0x4A]))
+    m.uc.mem_write(game + nchars,
+                   struct.pack('<H', inp.get('count', 1) & 0xFFFF))
+    m.uc.mem_write(game + portraits,
+                   struct.pack('<%di' % len(ids), *ids))
     if inp.get('full'):
         # all 24 personal-inventory slots busy -> scan finds no free slot
         slots = [0xDEAD1100 + i for i in range(24)]
     else:
         # slot0 busy -> scan skips it and must stop at slot1 (store site)
         slots = [0xC0FFEE] + [0] * 23
+    slots = inp.get('slots', slots)
     m.uc.mem_write(sprite + equip,
                    struct.pack('<24I', *slots))
+    if sprite2:
+        # the second sprite denies to: slot 5 free
+        m.uc.mem_write(sprite2 + equip,
+                       struct.pack('<24I', *([0xD00D0000 + i for i in range(5)]
+                                             + [0] * 19)))
 
     fk_ret = fkey if inp.get('hit') else 0
 
@@ -191,6 +218,8 @@ def build(side, inp, pe, addrs, ctx):
          # s3 [SHARED=4, SUCCESS=0] sequence really drives the exe's
          # `cmp al, byte [0x851870] / je` retry loop (0x4EC97E-84).
          'rets': list(inp['denyRets']),
+         'rets_writes': ([[(2, [sprite])], [(2, [sprite2])]]
+                         if sprite2 else None),
          'default': {'writes': [(2, [sprite])]}},
         {'name': 'CGameObjectArray::ReleaseDeny', 'kind': 'code',
          'addr': addrs['rdeny_' + side], 'conv': 'thiscall',
@@ -261,4 +290,38 @@ SETS = {
                           full=False),
     's3-hit': dict(text=b'DAGGER0', hit=True, denyRets=[4, 0], full=False),
     's4-full': dict(text=b'DAGGER0', hit=True, denyRets=[0], full=True),
+    # a status that is neither SUCCESS nor SHARED ends the retry and
+    # skips the member: no scan, no ReleaseDeny
+    's5-denied-skip': dict(text=b'DAGGER0', hit=True, denyRets=[5]),
+    's6-shared-then-denied': dict(text=b'DAGGER0', hit=True, denyRets=[4, 5]),
+    's7-deleted-skip': dict(text=b'DAGGER0', hit=True, denyRets=[2]),
+    's8-bad-index-skip': dict(text=b'DAGGER0', hit=True, denyRets=[3]),
+    's9-shared-thrice-then-success': dict(text=b'DAGGER0', hit=True,
+                                          denyRets=[4, 4, 4, 0]),
+    # the member count is a SHORT compared signed: 0 and -1 ask nobody
+    's10-count-zero': dict(text=b'DAGGER0', hit=True, denyRets=[0], count=0),
+    's11-count-minus-one': dict(text=b'DAGGER0', hit=True, denyRets=[0],
+                                count=0xFFFF),
+    # the second round: the first member is skipped, the second gets it
+    's12-second-member-after-denied': dict(text=b'DAGGER0', hit=True,
+                                           count=2, ids=[0x4A, 0x7B],
+                                           denyRets=[5, 0]),
+    's13-second-member-after-full': dict(text=b'DAGGER0', hit=True,
+                                         count=2, ids=[0x4A, 0x7B],
+                                         denyRets=[0, 0], full=True),
+    's14-middle-of-three-gets-it': dict(text=b'DAGGER0', hit=True,
+                                        count=3, ids=[1, 2, 3],
+                                        denyRets=[5, 0]),
+    # two sprites: the first is full, the second has slot 5 free
+    's15-second-sprite-slot-5': dict(text=b'DAGGER0', hit=True, two=True,
+                                     count=2, ids=[0x4A, 0x7B],
+                                     denyRets=[0, 0], full=True),
+    's16-slot-23': dict(text=b'DAGGER0', hit=True, denyRets=[0],
+                        slots=[0xD000 + i for i in range(23)] + [0]),
+    's17-all-free': dict(text=b'DAGGER0', hit=True, denyRets=[0],
+                         slots=[0] * 24),
+    's18-words-wide': dict(text=b'DAGGER0', hit=True, denyRets=[0],
+                           w=(0xBEEF, 0, 0xFFFF)),
+    's19-id-negative': dict(text=b'DAGGER0', hit=True, denyRets=[0],
+                            ids=[-2]),
 }
