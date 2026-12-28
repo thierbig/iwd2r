@@ -8,6 +8,7 @@
 #include "platform/creature_pack.h"
 #include "platform/map_layer.h"
 #include "platform/pixel_rows.h"
+#include "platform/smooth_line.h"
 #include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/text_overlay.h"
@@ -229,13 +230,37 @@ TEST_CASE("The rows of the HD world view are those of the plain loops", "[pixel_
         rows::Take(a.data(), want.data(), before.data(), count);
         rows::plain::Take(b.data(), want.data(), before.data(), count);
         REQUIRE((a == b));
-        rows::Darken(a.data(), before.data(), bytes.data(), count);
-        rows::plain::Darken(b.data(), before.data(), bytes.data(), count);
+        const uint32_t top = dice.Often(50) ? 0xFF000000u : 0u;
+        rows::Darken(a.data(), before.data(), bytes.data(), count, top);
+        rows::plain::Darken(b.data(), before.data(), bytes.data(), count, top);
         REQUIRE((a == b));
         a = b = after;
         rows::PaintOver(paints.data(), before.data(), bytes.data(), count, a.data());
         rows::plain::PaintOver(paints.data(), before.data(), bytes.data(), count, b.data());
         REQUIRE((a == b));
+        for (const int n : { 2, 4 }) {
+            uint32_t one[16];
+            uint32_t two[16];
+            for (size_t i = 0; i < 16; i++)
+                one[i] = two[i] = dice.Colour();
+            const bool half = dice.Often(50);
+            rows::PaintBlock(one, paints.data() + round % 40, 9, n, half);
+            rows::plain::PaintBlock(two, paints.data() + round % 40, 9, n, half);
+            REQUIRE(std::equal(one, one + n * n, two));
+            for (int all = 0; all < 3; all++) {
+                std::vector<pack::Paint> some(4 * 9);
+                for (pack::Paint& p : some)
+                    p.keep = static_cast<uint16_t>(all == 0 || dice.Often(97) ? 256 * (all != 1) : dice(257));
+                bool nothing = true;
+                bool hide = true;
+                for (int i = 0; i < n * n; i++) {
+                    nothing = nothing && some[static_cast<size_t>(i / n * 9 + i % n)].Nothing();
+                    hide = hide && some[static_cast<size_t>(i / n * 9 + i % n)].keep == 0;
+                }
+                REQUIRE(rows::AllNothing(some.data(), 9, n) == nothing);
+                REQUIRE(rows::AllHide(some.data(), 9, n) == hide);
+            }
+        }
         std::vector<uint32_t> over(count);
         for (uint32_t& c : over)
             c = dice.Often(40) ? 0u : dice.Often(60) ? 0xFF000000u | dice.Colour()
@@ -432,6 +457,21 @@ TEST_CASE("A tile laid into the frame is that of the plain way", "[pixel_rows][h
         }
         layer.Lay(x, y, clip, drawn.data(), tile, frame.data(), w, foggy ? &fog : nullptr);
         REQUIRE((frame == want));
+    }
+}
+
+TEST_CASE("The cover of a line is kept for the same line only", "[pixel_rows][sprites]")
+{
+    namespace line = platform::smooth_line;
+    Dice dice;
+    for (int i = 0; i < 400; i++) {
+        const double x = dice(5);
+        line::Path path;
+        line::AddLines(line::Arc({ x + 9.5, 8.5 }, 6 + dice(2), 4, 0, 6.28), true, &path);
+        const RECT rect { static_cast<LONG>(dice(2)), 0, 24, 18 };
+        const double thickness = 1 + dice(2) * 0.5;
+        const int factor = dice.Often(50) ? 2 : 4;
+        REQUIRE((line::CoverKept(path, thickness, rect, factor) == line::Cover(path, thickness, rect, factor)));
     }
 }
 

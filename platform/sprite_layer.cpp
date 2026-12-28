@@ -63,6 +63,32 @@ namespace {
 
     bool Empty(const RECT& r) { return r.right <= r.left || r.bottom <= r.top; }
 
+    // Where each frame pixel of an axis is in the output, from to to - 1, and
+    // which of its finer pixels each of those output pixels shows, most a pixel.
+    struct Axis {
+        std::vector<LONG> from;
+        std::vector<LONG> to;
+        std::vector<uint8_t> finer;
+        size_t most = 0;
+    };
+    Axis AxisOf(float start, float scale, LONG first, LONG end, int count, LONG low, LONG high, int factor)
+    {
+        Axis a;
+        a.from.resize(static_cast<size_t>(count));
+        a.to.resize(static_cast<size_t>(count));
+        a.most = static_cast<size_t>(std::ceil(scale)) + 2;
+        a.finer.resize(static_cast<size_t>(count) * a.most);
+        for (LONG i = std::max<LONG>(first, 0); i < std::min<LONG>(end, count); i++) {
+            const size_t at = static_cast<size_t>(i);
+            const float origin = start + static_cast<float>(i - first) * scale;
+            a.from[at] = std::max(low, static_cast<LONG>(std::lround(origin)));
+            a.to[at] = std::min(high, static_cast<LONG>(std::lround(origin + scale)));
+            for (LONG o = a.from[at]; o < a.to[at]; o++)
+                a.finer[at * a.most + static_cast<size_t>(o - a.from[at])] = static_cast<uint8_t>(std::clamp(static_cast<int>((static_cast<float>(o) + 0.5f - origin) / scale * static_cast<float>(factor)), 0, factor - 1));
+        }
+        return a;
+    }
+
     // The pixels of row y that a creature changed: those its original frames
     // cover, which show the ground where the finer ones have nothing, and those
     // the finer ones do. Beyond them the pixel is as it was.
@@ -210,20 +236,15 @@ void Layer::AddPaintedRow(const RECT& rect, int row, int from, int to, const uin
             continue;
         const creature_pack::Paint* paint = fine + y * f * fineRow + x * f;
         const uint32_t was = before[i] & kRgb;
-        bool nothing = was == (after[i] & kRgb);
-        for (size_t s = 0; s < f * f && nothing; s++)
-            nothing = paint[s / f * fineRow + s % f].Nothing();
-        if (nothing)
+        if (was == (after[i] & kRgb) && pixel_rows::AllNothing(paint, fineRow, m_factor))
             continue;
         const size_t p = (static_cast<size_t>(rect.top) + y) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left) + x;
-        // Finer pixels already there show behind this one.
-        const bool behind = Behind(p, was);
-        uint32_t* o = m_fine.data() + p * f * f;
-        for (size_t s = 0; s < f * f; s++) {
-            const uint32_t ground = behind ? o[s] : was;
-            const uint32_t whole = paint[s / f * fineRow + s % f].Over(ground);
-            o[s] = visible[i] == 3 ? Mix(ground, whole, 128) : whole;
-        }
+        uint32_t* const o = m_fine.data() + p * f * f;
+        const bool half = visible[i] == 3;
+        // Finer pixels already there show behind this one, unless it hides them.
+        if ((!half && pixel_rows::AllHide(paint, fineRow, m_factor)) || !Behind(p, was))
+            std::fill_n(o, f * f, was);
+        pixel_rows::PaintBlock(o, paint, fineRow, m_factor, half);
         if (m_stamps[p] != m_stamp)
             m_touched.push_back(static_cast<uint32_t>(p));
         m_stamps[p] = m_stamp;
@@ -348,14 +369,20 @@ void Layer::AddLine(int frameW, int frameH, const RECT& rect, const std::vector<
         return;
     Fit(frameW, frameH);
     const size_t fineRow = static_cast<size_t>(w) * f;
+    std::vector<uint8_t> any(fineRow); // of the finer rows of a pixel's
     for (size_t i = 0; i < count; i++) {
         const uint8_t* const share = cover.data() + i / static_cast<size_t>(w) * f * fineRow + i % static_cast<size_t>(w) * f;
+        const size_t x = i % static_cast<size_t>(w);
+        if (x == 0) {
+            std::fill(any.begin(), any.end(), uint8_t { 0 });
+            for (size_t s = 0; s < f; s++) {
+                for (size_t b = 0; b < fineRow; b++)
+                    any[b] |= share[s * fineRow + b];
+            }
+        }
         const uint32_t was = before[i] & kRgb;
         // A pixel only the engine's line is in shows what is behind it.
-        bool nothing = was == (after[i] & kRgb);
-        for (size_t s = 0; s < f * f && nothing; s++)
-            nothing = share[s / f * fineRow + s % f] == 0;
-        if (nothing)
+        if (was == (after[i] & kRgb) && std::all_of(any.begin() + static_cast<ptrdiff_t>(x * f), any.begin() + static_cast<ptrdiff_t>((x + 1) * f), [](uint8_t a) { return a == 0; }))
             continue;
         const size_t p = (static_cast<size_t>(rect.top) + i / static_cast<size_t>(w)) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left) + i % static_cast<size_t>(w);
         const bool behind = Behind(p, was);
@@ -399,19 +426,20 @@ RECT Layer::Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels,
         for (const text::Placement& p : placements) {
             if (p.ui || p.sx <= 1.0f || p.sy <= 1.0f)
                 continue;
+            const Axis across = AxisOf(p.x, p.sx, p.frame.left, p.frame.right, m_w, std::max(p.clip.left, whole.left), std::min(p.clip.right, whole.right), f);
+            const Axis down = AxisOf(p.y, p.sy, p.frame.top, p.frame.bottom, m_h, std::max(p.clip.top, whole.top), std::min(p.clip.bottom, whole.bottom), f);
+            uint32_t rowAt = 0; // the last pixel's row, and its first one's index
+            LONG fy = 0;
             for (const uint32_t index : m_touched) {
-                const LONG fx = static_cast<LONG>(index % static_cast<uint32_t>(m_w));
-                const LONG fy = static_cast<LONG>(index / static_cast<uint32_t>(m_w));
+                if (index - rowAt >= static_cast<uint32_t>(m_w)) {
+                    fy = static_cast<LONG>(index / static_cast<uint32_t>(m_w));
+                    rowAt = static_cast<uint32_t>(fy) * static_cast<uint32_t>(m_w);
+                }
+                const LONG fx = static_cast<LONG>(index - rowAt);
                 if (m_stamps[index] != m_stamp || !Inside(p.frame, fx, fy)
                     || (frame[static_cast<size_t>(fy) * static_cast<size_t>(pitchPixels) + static_cast<size_t>(fx)] & kRgb) != m_expected[index])
                     continue;
-                const float x0 = p.x + static_cast<float>(fx - p.frame.left) * p.sx;
-                const float y0 = p.y + static_cast<float>(fy - p.frame.top) * p.sy;
-                RECT box;
-                box.left = std::max(std::max(p.clip.left, whole.left), static_cast<LONG>(std::lround(x0)));
-                box.top = std::max(std::max(p.clip.top, whole.top), static_cast<LONG>(std::lround(y0)));
-                box.right = std::min(std::min(p.clip.right, whole.right), static_cast<LONG>(std::lround(x0 + p.sx)));
-                box.bottom = std::min(std::min(p.clip.bottom, whole.bottom), static_cast<LONG>(std::lround(y0 + p.sy)));
+                const RECT box = { across.from[static_cast<size_t>(fx)], down.from[static_cast<size_t>(fy)], across.to[static_cast<size_t>(fx)], down.to[static_cast<size_t>(fy)] };
                 if (Empty(box))
                     continue;
                 bool covered = false;
@@ -421,12 +449,11 @@ RECT Layer::Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels,
                     continue;
                 const uint32_t* fine = m_fine.data() + static_cast<size_t>(index) * static_cast<size_t>(f * f);
                 for (LONG y = box.top; y < box.bottom; y++) {
-                    const int sy = std::clamp(static_cast<int>((static_cast<float>(y) + 0.5f - y0) / p.sy * static_cast<float>(f)), 0, f - 1);
+                    const int sy = down.finer[static_cast<size_t>(fy) * down.most + static_cast<size_t>(y - box.top)];
                     uint32_t* row = out->pixels.data() + static_cast<size_t>(y) * static_cast<size_t>(out->width);
-                    for (LONG x = box.left; x < box.right; x++) {
-                        const int sx = std::clamp(static_cast<int>((static_cast<float>(x) + 0.5f - x0) / p.sx * static_cast<float>(f)), 0, f - 1);
-                        row[x] = 0xFF000000u | fine[sy * f + sx];
-                    }
+                    const uint8_t* const sx = across.finer.data() + static_cast<size_t>(fx) * across.most;
+                    for (LONG x = box.left; x < box.right; x++)
+                        row[x] = 0xFF000000u | fine[sy * f + sx[x - box.left]];
                 }
                 Grow(&drawn, box);
             }

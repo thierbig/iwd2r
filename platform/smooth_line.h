@@ -32,5 +32,8 @@ RECT Bounds(const Path& path, double thickness);
 // Its cover of the factor x factor finer pixels of each pixel of rect, row by
 // row: 0 for none, 255 for all.
 std::vector<uint8_t> Cover(const Path& path, double thickness, const RECT& rect, int factor);
+// The same, kept for the next frame: the circle of a creature that stands
+// still is there again. For one thread; good until the next call.
+const std::vector<uint8_t>& CoverKept(const Path& path, double thickness, const RECT& rect, int factor);
 
 }

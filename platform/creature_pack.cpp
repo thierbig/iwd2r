@@ -810,20 +810,28 @@ void Spread(const Paints& coarse, const Paints& fine, int factor, int width, int
     const size_t f = static_cast<size_t>(factor);
     const size_t w = static_cast<size_t>(width);
     size_t wanted = 0;
-    for (size_t row = 0; row < static_cast<size_t>(height) * f; row++) {
-        const Paints::Span& span = fine.rows[row];
-        const Paint* const paints = fine.at.data() + row * static_cast<size_t>(fine.width);
-        uint8_t* const o = out->data() + row / f * w;
-        for (size_t x = static_cast<size_t>(span.from); x < static_cast<size_t>(span.to); x++) {
+    for (size_t y = 0; y < static_cast<size_t>(height); y++) {
+        size_t from = w;
+        size_t to = 0;
+        for (size_t row = y * f; row < (y + 1) * f; row++) {
+            const Paints::Span& span = fine.rows[row];
+            if (span.from < span.to) {
+                from = std::min(from, static_cast<size_t>(span.from) / f);
+                to = std::max(to, (static_cast<size_t>(span.to) + f - 1) / f);
+            }
+        }
+        const Paint* const paints = fine.at.data() + y * f * static_cast<size_t>(fine.width);
+        uint8_t* const o = out->data() + y * w;
+        for (size_t x = from; x < to; x++) {
 #ifdef IWD2R_SSE2
             // Inside the creature nothing is unknown.
-            while (f == 1 && x + 16 <= static_cast<size_t>(span.to) && _mm_movemask_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(o + x))) == 0)
+            while (x + 16 <= to && _mm_movemask_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(o + x))) == 0)
                 x += 16;
-            if (x == static_cast<size_t>(span.to))
+            if (x == to)
                 break;
 #endif
-            if (o[x / f] == kUnknown && !paints[x].Nothing()) {
-                o[x / f] = kWanted;
+            if (o[x] == kUnknown && !(factor == 1 ? paints[x].Nothing() : pixel_rows::AllNothing(paints + x * f, static_cast<size_t>(fine.width), factor))) {
+                o[x] = kWanted;
                 wanted++;
             }
         }

@@ -40,10 +40,10 @@ namespace plain {
             have[i] = (have[i] & kRgb) == want[i] ? from[i] & kRgb : have[i];
     }
 
-    void Darken(uint32_t* to, const uint32_t* from, const uint8_t* amounts, size_t count)
+    void Darken(uint32_t* to, const uint32_t* from, const uint8_t* amounts, size_t count, uint32_t top)
     {
         for (size_t i = 0; i < count; i++)
-            to[i] = map_layer::Darker(from[i] & kRgb, amounts[i]);
+            to[i] = map_layer::Darker(from[i] & kRgb, amounts[i]) | top;
     }
 
     void Compare(const Paint* paints, const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out, Found* found)
@@ -71,6 +71,17 @@ namespace plain {
             const uint32_t ground = before[i] & kRgb;
             const uint32_t whole = paints[i].Over(ground);
             after[i] = visible[i] == 3 ? HalfWay(ground, whole) : whole;
+        }
+    }
+
+    void PaintBlock(uint32_t* pixels, const Paint* paints, size_t stride, int n, bool half)
+    {
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                const uint32_t ground = *pixels & kRgb;
+                const uint32_t whole = paints[static_cast<size_t>(y) * stride + static_cast<size_t>(x)].Over(ground);
+                *pixels++ = half ? HalfWay(ground, whole) : whole;
+            }
         }
     }
 
@@ -174,11 +185,12 @@ void Take(uint32_t* have, const uint32_t* want, const uint32_t* from, size_t cou
     plain::Take(have + i, want + i, from + i, count - i);
 }
 
-void Darken(uint32_t* to, const uint32_t* from, const uint8_t* amounts, size_t count)
+void Darken(uint32_t* to, const uint32_t* from, const uint8_t* amounts, size_t count, uint32_t top)
 {
     const __m128i zero = _mm_setzero_si128();
     const __m128i rgb = _mm_set1_epi32(static_cast<int>(kRgb));
     const __m128i whole = _mm_set1_epi16(256);
+    const __m128i above = _mm_set1_epi32(static_cast<int>(top));
     size_t i = 0;
     for (; i + 16 <= count; i += 16) {
         const __m128i amount = Load(amounts + i);
@@ -188,10 +200,10 @@ void Darken(uint32_t* to, const uint32_t* from, const uint8_t* amounts, size_t c
             const __m128i c = _mm_and_si128(Load(from + i + 4 * j), rgb);
             const __m128i low = _mm_mullo_epi16(_mm_unpacklo_epi8(c, zero), _mm_sub_epi16(whole, _mm_unpacklo_epi8(four, zero)));
             const __m128i high = _mm_mullo_epi16(_mm_unpackhi_epi8(c, zero), _mm_sub_epi16(whole, _mm_unpackhi_epi8(four, zero)));
-            Store(to + i + 4 * j, _mm_packus_epi16(_mm_srli_epi16(low, 8), _mm_srli_epi16(high, 8)));
+            Store(to + i + 4 * j, _mm_or_si128(_mm_packus_epi16(_mm_srli_epi16(low, 8), _mm_srli_epi16(high, 8)), above));
         }
     }
-    plain::Darken(to + i, from + i, amounts + i, count - i);
+    plain::Darken(to + i, from + i, amounts + i, count - i, top);
 }
 
 void Compare(const Paint* paints, const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out, Found* found)
@@ -266,6 +278,22 @@ void PaintOver(const Paint* paints, const uint32_t* before, const uint8_t* visib
     plain::PaintOver(paints + i, before + i, visible + i, count - i, after + i);
 }
 
+void PaintBlock(uint32_t* pixels, const Paint* paints, size_t stride, int n, bool half)
+{
+    const __m128i zero = _mm_setzero_si128();
+    const __m128i rgb = _mm_set1_epi32(static_cast<int>(kRgb));
+    for (int y = 0; y < n; y++) {
+        for (int x = 0; x < n; x += 2) {
+            uint32_t* const two = pixels + y * n + x;
+            const __m128i ground = _mm_unpacklo_epi8(_mm_and_si128(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(two)), rgb), zero);
+            __m128i made = _mm_min_epi16(Over(ground, Load(paints + static_cast<size_t>(y) * stride + x)), _mm_set1_epi16(0xFF));
+            if (half)
+                made = _mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(ground, _mm_set1_epi16(127)), _mm_mullo_epi16(made, _mm_set1_epi16(129))), 8);
+            _mm_storel_epi64(reinterpret_cast<__m128i*>(two), _mm_and_si128(_mm_packus_epi16(made, zero), rgb));
+        }
+    }
+}
+
 void Average(Paint* out, const Paint* rows, size_t stride, int n, size_t count)
 {
     if (n != 2 && n != 4) {
@@ -290,20 +318,44 @@ void Average(Paint* out, const Paint* rows, size_t stride, int n, size_t count)
     }
 }
 
+bool AllNothing(const Paint* paints, size_t stride, int n)
+{
+    __m128i off = _mm_setzero_si128();
+    for (int y = 0; y < n; y++) {
+        for (int x = 0; x < n; x += 2)
+            off = _mm_or_si128(off, _mm_xor_si128(Load(paints + static_cast<size_t>(y) * stride + x), _mm_set1_epi16(256)));
+    }
+    // The first lane of each paint is what it keeps.
+    return (_mm_movemask_epi8(_mm_cmpeq_epi16(off, _mm_setzero_si128())) & 0x0303) == 0x0303;
+}
+
+bool AllHide(const Paint* paints, size_t stride, int n)
+{
+    __m128i keep = _mm_setzero_si128();
+    for (int y = 0; y < n; y++) {
+        for (int x = 0; x < n; x += 2)
+            keep = _mm_or_si128(keep, Load(paints + static_cast<size_t>(y) * stride + x));
+    }
+    return (_mm_movemask_epi8(_mm_cmpeq_epi16(keep, _mm_setzero_si128())) & 0x0303) == 0x0303;
+}
+
 void LayOver(uint32_t* to, const uint32_t* from, size_t count)
 {
     const __m128i zero = _mm_setzero_si128();
     size_t i = 0;
     for (; i + 4 <= count; i += 4) {
         const __m128i four = Load(from + i);
-        const int none = _mm_movemask_epi8(_mm_cmpeq_epi32(four, zero));
-        if (none == 0xFFFF)
+        if (_mm_movemask_epi8(_mm_cmpeq_epi32(four, zero)) == 0xFFFF)
             continue;
-        const __m128i full = _mm_cmpeq_epi32(_mm_srli_epi32(four, 24), _mm_set1_epi32(255));
-        if (_mm_movemask_epi8(full) == 0xFFFF)
-            Store(to + i, four);
-        else
-            plain::LayOver(to + i, from + i, 4);
+        // text::Over: of nothing at all it is what is there, of a full pixel
+        // that one. The quotient by 255 is exact for all of 16 bits but 65535.
+        const auto half = [](__m128i s, __m128i d) {
+            const __m128i a = _mm_shufflehi_epi16(_mm_shufflelo_epi16(s, _MM_SHUFFLE(3, 3, 3, 3)), _MM_SHUFFLE(3, 3, 3, 3));
+            const __m128i v = _mm_add_epi16(_mm_mullo_epi16(d, _mm_sub_epi16(_mm_set1_epi16(255), a)), _mm_set1_epi16(127));
+            return _mm_add_epi16(s, _mm_srli_epi16(_mm_add_epi16(_mm_add_epi16(v, _mm_set1_epi16(1)), _mm_srli_epi16(v, 8)), 8));
+        };
+        const __m128i under = Load(to + i);
+        Store(to + i, _mm_packus_epi16(half(_mm_unpacklo_epi8(four, zero), _mm_unpacklo_epi8(under, zero)), half(_mm_unpackhi_epi8(four, zero), _mm_unpackhi_epi8(under, zero))));
     }
     plain::LayOver(to + i, from + i, count - i);
 }
@@ -329,8 +381,30 @@ size_t Below16(const uint8_t* p, size_t count)
 
 #else
 
+bool AllNothing(const Paint* paints, size_t stride, int n)
+{
+    for (int y = 0; y < n; y++) {
+        for (int x = 0; x < n; x++) {
+            if (!paints[static_cast<size_t>(y) * stride + static_cast<size_t>(x)].Nothing())
+                return false;
+        }
+    }
+    return true;
+}
+
+bool AllHide(const Paint* paints, size_t stride, int n)
+{
+    uint32_t keep = 0;
+    for (int y = 0; y < n; y++) {
+        for (int x = 0; x < n; x++)
+            keep |= paints[static_cast<size_t>(y) * stride + static_cast<size_t>(x)].keep;
+    }
+    return keep == 0;
+}
+
+void PaintBlock(uint32_t* pixels, const Paint* paints, size_t stride, int n, bool half) { plain::PaintBlock(pixels, paints, stride, n, half); }
 void Take(uint32_t* have, const uint32_t* want, const uint32_t* from, size_t count) { plain::Take(have, want, from, count); }
-void Darken(uint32_t* to, const uint32_t* from, const uint8_t* amounts, size_t count) { plain::Darken(to, from, amounts, count); }
+void Darken(uint32_t* to, const uint32_t* from, const uint8_t* amounts, size_t count, uint32_t top) { plain::Darken(to, from, amounts, count, top); }
 void Compare(const Paint* paints, const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out, Found* found) { plain::Compare(paints, before, after, count, out, found); }
 void PaintOver(const Paint* paints, const uint32_t* before, const uint8_t* visible, size_t count, uint32_t* after) { plain::PaintOver(paints, before, visible, count, after); }
 void Average(Paint* out, const Paint* rows, size_t stride, int n, size_t count) { plain::Average(out, rows, stride, n, count); }

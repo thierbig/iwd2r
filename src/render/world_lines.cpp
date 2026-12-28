@@ -143,7 +143,7 @@ namespace {
         if (!Copy(pBack, rect, &after, false)) {
             return true;
         }
-        const std::vector<uint8_t> cover = line::Cover(path, thickness, rect, layer.Factor());
+        const std::vector<uint8_t>& cover = line::CoverKept(path, thickness, rect, layer.Factor());
         uint32_t colour = 0;
         if (rgbLine) {
             colour = static_cast<uint32_t>(GetRValue(*rgbLine)) << 16 | static_cast<uint32_t>(GetGValue(*rgbLine)) << 8 | GetBValue(*rgbLine);

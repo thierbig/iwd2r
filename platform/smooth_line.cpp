@@ -2,7 +2,9 @@
 #include "platform/smooth_line.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstring>
 
 namespace platform::smooth_line {
 
@@ -91,6 +93,27 @@ std::vector<uint8_t> Cover(const Path& path, double thickness, const RECT& rect,
         }
     }
     return cover;
+}
+
+const std::vector<uint8_t>& CoverKept(const Path& path, double thickness, const RECT& rect, int factor)
+{
+    struct Kept {
+        Path path;
+        double thickness = 0;
+        RECT rect = {};
+        int factor = 0;
+        std::vector<uint8_t> cover;
+    };
+    static std::array<Kept, 64> kept;
+    static size_t next = 0;
+    const auto same = [](const Segment& a, const Segment& b) { return std::memcmp(&a, &b, sizeof(Segment)) == 0; };
+    for (const Kept& k : kept) {
+        if (k.factor == factor && EqualRect(&k.rect, &rect) && std::memcmp(&k.thickness, &thickness, sizeof(double)) == 0 && std::equal(k.path.begin(), k.path.end(), path.begin(), path.end(), same))
+            return k.cover;
+    }
+    Kept& k = kept[next++ % kept.size()];
+    k = { path, thickness, rect, factor, Cover(path, thickness, rect, factor) };
+    return k.cover;
 }
 
 }
