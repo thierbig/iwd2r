@@ -106,6 +106,7 @@ def build(side, inp, pe, addrs, ctx):
     tbl = blk_alloc(0x28)
     b_list = blk_alloc(0x10)
     b_addr = blk_alloc(0x10)
+    b_addr2 = blk_alloc(0x10)
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'], [])
 
     # g_pChitin -> chitin fixture both sides.
@@ -132,6 +133,12 @@ def build(side, inp, pe, addrs, ctx):
     # hostent fixture: h_addr_list -> [b_addr, NULL], b_addr -> 0x0A000001.
     m.uc.mem_write(b_addr, p('<I', 0x0A000001))
     m.uc.mem_write(b_list, p('<II', b_addr, 0))
+    second = inp.get('second')
+    if second:
+        # two-entry h_addr_list: the code must take the FIRST entry
+        m.uc.mem_write(b_addr, p('<I', inp.get('addr', 0x0A000001)))  # lint: ok fake IP values, not addresses
+        m.uc.mem_write(b_list, p('<III', b_addr, b_addr2, 0))
+        m.uc.mem_write(b_addr2, p('<I', second))
 
     if side == 'ours':
         # Plant the winsock dispatch table (all slots self-point; called
@@ -141,18 +148,24 @@ def build(side, inp, pe, addrs, ctx):
             m.uc.mem_write(tbl + k, p('<I', tbl + k))
 
     resolved_off = ctx['off'][side]['m_bHostResolved']
-    flip = [{'nth': 1, 'addr': this + resolved_off, 'val': 1}] if inp.get('flip') else []
+    flip = [{'nth': int(inp['flip']), 'addr': this + resolved_off, 'val': 1}] if inp.get('flip') else []
+    if inp.get('started'):
+        # entry state m_bWSAStarted == TRUE: the WSAStartup arm is skipped
+        started_off = 0 if side == 'orig' else ctx['off'][side]['m_bWSAStarted']
+        m.uc.mem_write(this + started_off, b'\x01')
     # rets_writes values are (val, nbytes) at stride 4*j from the slot base —
     # hostent: +0 h_name, +4 h_aliases, +8 dword 0x00040002 (type 2, len 4),
     # +12 h_addr_list = b_list.
     hw = [] if inp.get('hnull') else [[(3, [(0, 4), (0, 4), (0x00040002, 4), (b_list, 4)])]]
     sw = [] if inp.get('wsafail') else [[(1, [(2, 2)])]]
+    sret = [inp.get('wsaret', 0)]      # WSAStartup return (the code ignores it)
+    task = int(str(inp.get('task', 0x00C0FF01)), 0)  # lint: ok fake task handle, not an address
 
     if side == 'orig':
         m.add_stub({'name': 'wsa_startup', 'kind': 'iat',
                     'addr': addrs['wsa_startup_orig'], 'conv': 'stdcall',
                     'nargs': 2, 'pop': 8, 'arg_masks': [None, 0],
-                    'rets': [0], 'rets_writes': sw})
+                    'rets': sret, 'rets_writes': sw})
         m.add_stub({'name': 'wsa_cleanup', 'kind': 'iat',
                     'addr': addrs['wsa_cleanup_orig'], 'conv': 'stdcall',
                     'nargs': 0, 'pop': 0, 'default': {'ret': 0}})
@@ -162,7 +175,7 @@ def build(side, inp, pe, addrs, ctx):
                     # callee pops 20 -- frame math compensates the drift.
                     'nargs': 7, 'pop': 20,
                     'arg_masks': [None, None, 0, 0, None, 0, 0],
-                    'rets': [0] if inp.get('hnull') else [0x00C0FF01],  # lint: ok fake IP value, not an address
+                    'rets': [0] if inp.get('hnull') else [task],
                     'rets_writes': hw})
         m.add_stub({'name': 'wsa_cancel', 'kind': 'iat',
                     'addr': addrs['cancel_orig'], 'conv': 'stdcall',
@@ -191,7 +204,7 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'wsa_startup', 'kind': 'code',
                     'addr': tbl + 0x00, 'conv': 'cdecl',
                     'nargs': 2, 'pop': 0, 'arg_masks': [None, 0],
-                    'rets': [0], 'rets_writes': sw})
+                    'rets': sret, 'rets_writes': sw})
         m.add_stub({'name': 'wsa_cleanup', 'kind': 'code',
                     'addr': tbl + 0x04, 'conv': 'cdecl',
                     'nargs': 0, 'pop': 0, 'default': {'ret': 0}})
@@ -209,7 +222,7 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': tbl + 0x20, 'conv': 'cdecl',
                     'nargs': 7, 'pop': 0,
                     'arg_masks': [None, None, 0, 0, None, 0, 0],
-                    'rets': [0] if inp.get('hnull') else [0x00C0FF01],  # lint: ok fake IP value, not an address
+                    'rets': [0] if inp.get('hnull') else [task],
                     'rets_writes': hw})
         m.add_stub({'name': 'cs_enter', 'kind': 'code',
                     'addr': addrs['csenter_int_ours'], 'conv': 'cdecl',
@@ -242,4 +255,18 @@ SETS = {
     'timeout': {},
     'resolved': {'flip': 1},
     'wnd-null': {'nohwnd': True},
+    # --- second read (Task 259) ---
+    # entry state m_bWSAStarted = 1: no WSAStartup call, resolved on the
+    # first sleep
+    'started-resolved': {'flip': 1, 'started': 1},
+    # entry state 1, never resolved: cancel, flag cleared, ret 0
+    'started-timeout': {'started': 1},
+    # resolved flag raised on the TENTH sleep (last try): loop exits resolved
+    'resolved-tenth': {'flip': 10},
+    # WSAStartup returns nonzero (ignored by the code), version ok
+    'start-ret-nonzero': {'flip': 1, 'wsaret': 0xFFFFFFFF},
+    # task handle with the sign bit set is nonzero -> poll loop
+    'task-neg': {'flip': 3, 'task': '0xFFFFFFFF'},
+    # h_addr_list with two entries: the first one is kept
+    'addr-first-of-two': {'flip': 1, 'second': 0x0B0B0B0B},
 }
