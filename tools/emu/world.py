@@ -2041,7 +2041,16 @@ BYTE_REFS = {('CGameSpriteGroupedSpellList::sub_726060', 3), ('CGameSprite::Remo
 
 # one function of the original, several of the same body in ours
 TWINS = {0x77F190: ('CResBitmap::Release',), 0x4022B0: ('CRes::Release',), 0x401BA0: ('CRes::Release',),
-         0x61D0E0: ('CUIControlButtonCharacterPortrait::SetPortrait',)}
+         0x61D0E0: ('CUIControlButtonCharacterPortrait::SetPortrait',),
+         # 0x7ACD60 is one shared setter in the exe (mov eax,[esp+4]; mov [ecx+0x28],eax;
+         # ret 4): CVidImage::SetTintColor (CUIControlButton::Render 0x4D52AE/0x4D52CA call it
+         # on the CVidImage base [esi+0x142] of m_cVidFont with RGB(180,180,180)/RGB(80,80,80))
+         # AND CAIObjectType::SetRadius (the script parser 0x41D3C0 calls it at 0x41DA60 on the
+         # local object with the sscanf'd third value).  Ours compiles the two roles as two
+         # functions; the sig DB (labelled(), first definition wins) binds the address to
+         # CAIObjectType::SetRadius, so ours' CVidImage::SetTintColor needs a twin stub to keep
+         # the call lanes aligned.
+         0x7ACD60: ('CVidImage::SetTintColor',)}
 
 
 VT_SEEN = {}
