@@ -1530,12 +1530,20 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     UTIL_ASSERT(bAttackProb[0] == TRUE || bAttackProb[1] == TRUE || bAttackProb[2] == TRUE);
 
     if (bAttackProb[0] != TRUE) {
+        // exe 0x6DC499..0x6DC52A (slot 0 block; 0x6DC52F slot 1, 0x6DC5D0
+        // slot 2): each not-armed row cancels TEN guarded cells in order
+        // Base, ShadowBase, WeaponBase (0x6DC4B7), ShieldBase, HelmetBase,
+        // Extend, ShadowExtend, WeaponExtend (0x6DC502), ShieldExtend,
+        // HelmetExtend.  The pRes != NULL guards come from the inlined
+        // CResHelper::CancelRequest (src/CRes.h).
         m_a1VidCellBase.CancelRequest();
         m_a1VidCellShadowBase.CancelRequest();
+        m_a1VidCellWeaponBase.CancelRequest();
         m_a1VidCellShieldBase.CancelRequest();
         m_a1VidCellHelmetBase.CancelRequest();
         m_a1VidCellExtend.CancelRequest();
         m_a1VidCellShadowExtend.CancelRequest();
+        m_a1VidCellWeaponExtend.CancelRequest();
         m_a1VidCellShieldExtend.CancelRequest();
         m_a1VidCellHelmetExtend.CancelRequest();
     }
@@ -1543,10 +1551,12 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     if (bAttackProb[1] != TRUE) {
         m_a2VidCellBase.CancelRequest();
         m_a2VidCellShadowBase.CancelRequest();
+        m_a2VidCellWeaponBase.CancelRequest();
         m_a2VidCellShieldBase.CancelRequest();
         m_a2VidCellHelmetBase.CancelRequest();
         m_a2VidCellExtend.CancelRequest();
         m_a2VidCellShadowExtend.CancelRequest();
+        m_a2VidCellWeaponExtend.CancelRequest();
         m_a2VidCellShieldExtend.CancelRequest();
         m_a2VidCellHelmetExtend.CancelRequest();
     }
@@ -1554,10 +1564,12 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     if (bAttackProb[2] != TRUE) {
         m_a3VidCellBase.CancelRequest();
         m_a3VidCellShadowBase.CancelRequest();
+        m_a3VidCellWeaponBase.CancelRequest();
         m_a3VidCellShieldBase.CancelRequest();
         m_a3VidCellHelmetBase.CancelRequest();
         m_a3VidCellExtend.CancelRequest();
         m_a3VidCellShadowExtend.CancelRequest();
+        m_a3VidCellWeaponExtend.CancelRequest();
         m_a3VidCellShieldExtend.CancelRequest();
         m_a3VidCellHelmetExtend.CancelRequest();
     }
