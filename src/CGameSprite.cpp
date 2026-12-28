@@ -4460,7 +4460,7 @@ void CGameSprite::OnActionButton(const CPoint& pt)
                 }
                 break;
             case 20:
-            case -1:
+            case 0xFF:
                 // A spell or item aimed at this sprite (`call 0x5BC450` at
                 // 0x6FFB27).
                 pGame->UseMagicOnObject(m_id);
@@ -38743,8 +38743,15 @@ void CGameSprite::sub_6F5330()
     CString sScope("GLOBAL");
 
     // The variable named sName set to 1, or incremented, then the message.
-    auto SetVariable = [&](BOOL bIncrement) {
+    // The exe builds the missing-variable CVariable on the heap in the first
+    // (_DEAD) arm only and deletes it after AddMessage: 0x6f556a push
+    // 0x54/call operator_new 0x7fc95b, ctor 0x452bd0 at 0x6f5588, SetName
+    // 0x452c60 at 0x6f55ac, m_intValue=1 at 0x6f55b1, AddKey at 0x6f55d1,
+    // operator_delete 0x7fc984 at 0x6f5662 after AddMessage 0x4f7500 at
+    // 0x6f565c; the KILL/death-variable/sFirst/sSecond arms use a stack one.
+    auto SetVariable = [&](BOOL bIncrement, BOOL bHeapVariable) {
         LONG nValue;
+        CVariable* pHeapVariable = NULL;
         CVariable* pVariable = pGame->GetVariables()->FindKey(sName);
         if (pVariable != NULL) {
             if (bIncrement) {
@@ -38753,6 +38760,12 @@ void CGameSprite::sub_6F5330()
                 pVariable->m_intValue = 1;
             }
             nValue = pVariable->m_intValue;
+        } else if (bHeapVariable) {
+            pHeapVariable = new CVariable;
+            pHeapVariable->SetName(sName);
+            pHeapVariable->m_intValue = 1;
+            pGame->m_variables.AddKey(*pHeapVariable);
+            nValue = pHeapVariable->m_intValue;
         } else {
             CVariable var;
             var.SetName(sName);
@@ -38763,12 +38776,13 @@ void CGameSprite::sub_6F5330()
 
         CMessage* message = new CMessageSetVariable(sName, sScope, nValue, FALSE, m_id, m_id, 0);
         g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+        delete pHeapVariable;
     };
 
     if (m_baseStats.field_295[0] != 0) {
         sName = m_scriptName;
         sName += "_DEAD";
-        SetVariable(FALSE);
+        SetVariable(FALSE, TRUE);
     }
 
     sub_6F50A0();
@@ -38777,12 +38791,12 @@ void CGameSprite::sub_6F5330()
         sName = "KILL_";
         sName += GetRaceString(GetAIType().m_nRace);
         sName += "_CNT";
-        SetVariable(TRUE);
+        SetVariable(TRUE, FALSE);
     }
 
     if (strcmp(sDeathVariable, "") != 0) {
         sName = sDeathVariable;
-        SetVariable(FALSE);
+        SetVariable(FALSE, FALSE);
     }
 
     if (strcmp(sKillVariables, "") != 0) {
@@ -38801,12 +38815,12 @@ void CGameSprite::sub_6F5330()
 
         if (strcmp(sFirst, "") != 0) {
             sName = sFirst;
-            SetVariable(TRUE);
+            SetVariable(TRUE, FALSE);
         }
 
         if (strcmp(sSecond, "") != 0) {
             sName = sSecond;
-            SetVariable(TRUE);
+            SetVariable(TRUE, FALSE);
         }
     }
 

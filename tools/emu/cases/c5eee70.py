@@ -1,8 +1,13 @@
 """0x5EEE70 CUIControlTextDisplayCharacterPortraits::OnItemSelected, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 8 of the 11
+6 sets, found by the search in that module; they reach 9 of the 11
 basic blocks of the original.
-No set reaches the assertion at 0x5EEE83. No set reaches 0x5EEEBC.
+'chitin-null' plants m_pEngineCharacter = 0 and fires the line-15169
+assertion body 0x5eee83.  The two misses are dead tails behind the
+noreturn UtilAssert 0x780c00: 0x5eee98 (add esp,0x10 after the
+pCharacter assert) and 0x5eeebc (add esp,0x10 + ret after the
+default-arm assert 0x5eeeb7; the default push block itself is
+reached via draw-2).
 """
 import world
 
@@ -14,6 +19,7 @@ SETS = {
     'draw-2': {'seed': 0},
     'draw-3': {'seed': 8},
     'draw-4': {'seed': 9},
+    'chitin-null': {'seed': 0, 'set': {'chitin.m_pEngineCharacter': 0}},
 }
 
 

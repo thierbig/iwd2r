@@ -854,6 +854,10 @@ CRes* CBaldurChitin::AllocResObject(int nType)
         return new CResText();
     case 1018:
         return new CResCHR();
+    case 1019:
+    case 1020:
+        // 0x4235C9, 0x423600: VVC and VEF.
+        return new CResBinary();
     case 1022:
         return new CResBIO();
     case 2050:

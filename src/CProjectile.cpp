@@ -2824,19 +2824,21 @@ CProjectile* CProjectile::DecodeProjectile(WORD nProjectileType, CGameAIBase* pS
         pProjectile = pArea;
         break;
     default:
-        if (static_cast<UINT>(nProjectileType - 1) > 0x181) {
-            // __FILE__: C:\Projects\Icewind2\src\Baldur\CProjectile.cpp
-            // __LINE__: 3127
-            UTIL_ASSERT(FALSE);
-        }
+        // Unconditional, as in the exe (0x528DEF: UtilAssert 0x780C00 at
+        // 0x528E00): the jump table 0x528E7C sends the in-range types 106,
+        // 107, 219-226, 259 and 265 here as well, and the assert runs before
+        // the fallback.
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\CProjectile.cpp
+        // __LINE__: 3127
+        UTIL_ASSERT(FALSE);
 
         // NOTE: the jump table at 0x528E7C (0x51EB93-0x528DEF) builds one
         // class per type, 2 to 386; every arm is ported above (the last gap,
         // type 45's CProjectile84D838, is the case above). The types 19, 39,
-        // 43, 44, 46, 58, 61, 62, 63, 99, 106, 107, 191, 219-226, 259, 265
-        // and 348 assert and then fall through to the fallback below in the
-        // original too, so this default path is the exe's (release builds
-        // drop the assert).
+        // 43, 44, 46, 58, 61, 62, 63, 99, 191 and 348 assert in their own
+        // inline arms and 106, 107, 219-226, 259 and 265 here, and all of
+        // them then fall through to the fallback below in the original too,
+        // so this default path is the exe's.
         (void)pSprite;
         (void)nUnknown;
         break;

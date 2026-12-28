@@ -18,10 +18,12 @@
 #include "CGameTrigger.h"
 #include "CImm.h"
 #include "CInfButtonArray.h"
+#include "CInfCursor.h"
 #include "CInfGame.h"
 #include "CInfinity.h"
 #include "CItem.h"
 #include "CMessage.h"
+#include "CObjectMarker.h"
 #include "CParticle.h"
 #include "CPathSearch.h"
 #include "CResCell.h"
@@ -2447,6 +2449,34 @@ TEST_CASE("travel: the disarm cursor on a detected trap sends the group to remov
 // beyond the travel distance (0x10000 by dy*dy*16/9 + dx*dx), an error
 // within it but off the region (RANGE_TRIGGER), an error for a region that
 // is gone; nothing is loaded.
+TEST_CASE("cursor: an area's object under a spell without its own picture shows the spell's cursor", "[uimisc][cursor][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CInfCursor* pCursor = g_pBaldurChitin->GetObjectCursor();
+    CObjectMarker object;
+
+    const SHORT nState = pGame->m_nState;
+    const BYTE nIcon = pGame->m_iconIndex;
+    pGame->m_nState = 1;
+
+    // 0x4C8005: 0xFF is no picture of its own.
+    pGame->m_iconIndex = 0xFF;
+    object.CGameObject::SetCursor(0);
+    CHECK(pCursor->m_nCurrentCursor == 20);
+    pGame->m_iconIndex = 36;
+    object.CGameObject::SetCursor(0);
+    CHECK(pCursor->m_nCurrentCursor == 36);
+
+    pGame->m_nState = nState;
+    pGame->m_iconIndex = nIcon;
+}
+
 TEST_CASE("travel: LeaveAreaName waits until the member stands on the region", "[uimisc][travel][data]")
 {
     if (DataDir() == nullptr) {

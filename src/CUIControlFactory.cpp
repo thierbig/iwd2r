@@ -67,6 +67,13 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
         }
     } else if (pPanel->m_pManager->m_cResRef == "GUIMOVIE") {
         switch (pPanel->m_nID) {
+        case 0:
+            // 0x76D727
+            switch (controlInfo->nID) {
+            case 14:
+                return new CUIControlButtonAI(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
+            }
+            break;
         case 1:
             // 0x76D661
             switch (controlInfo->nID) {
@@ -632,6 +639,10 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
                 return new CUIControlTextDisplay(pPanel, reinterpret_cast<UI_CONTROL_TEXTDISPLAY*>(controlInfo), TRUE);
             case 4:
                 return new CUIControlScrollBar(pPanel, reinterpret_cast<UI_CONTROL_SCROLLBAR*>(controlInfo));
+            default:
+                // __FILE__: C:\Projects\Icewind2\src\Baldur\UIControlButtons.cpp
+                // __LINE__: 1452
+                UTIL_ASSERT(FALSE);
             }
             break;
         case 10:
@@ -742,6 +753,7 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
             case 17:
                 return new CUIControlButtonAction(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
             }
+            break;
         case 4:
             switch (controlInfo->nID) {
             case 0:
@@ -1709,6 +1721,7 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
             case 10:
                 return new CUIControlButtonInventoryHistoryCancel(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
             }
+            break;
         case 7:
         case 8:
         case 9:
@@ -2264,7 +2277,7 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
             // 0x77385F
             switch (controlInfo->nID) {
             case 1:
-                return new CUIControlButtonCharacterPopupCancel(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo), 0);
+                return new CUIControlButtonCharacterPopupDone(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo), 0);
             case 2:
                 return new CUIControlTextDisplay(pPanel, reinterpret_cast<UI_CONTROL_TEXTDISPLAY*>(controlInfo), TRUE);
             case 3:
@@ -2549,6 +2562,10 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
             case 10:
             case 11:
                 return new CUIControlButtonMapNoteFlagChoice(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
+            default:
+                // __FILE__: C:\Projects\Icewind2\src\Baldur\UIControlButtons.cpp
+                // __LINE__: 5026
+                UTIL_ASSERT(FALSE);
             }
             break;
         case 50:
@@ -3312,13 +3329,18 @@ CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* cont
             }
             break;
         case 1:
+            // 0x775A30
             if (controlInfo->nID == 0) {
                 return new CUIControlTextDisplay(pPanel, reinterpret_cast<UI_CONTROL_TEXTDISPLAY*>(controlInfo), TRUE);
-            } else if (controlInfo->nID < CSCREENKEYMAPS_ERROR_BUTTONS + 1) {
+            } else if (controlInfo->nID < CSCREENKEYMAPS_ERROR_BUTTONS) {
                 return new CUIControlButtonKeymap(pPanel, reinterpret_cast<UI_CONTROL_BUTTON*>(controlInfo));
             }
             break;
         }
+    } else {
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\UIControlButtons.cpp
+        // __LINE__: 6310
+        UTIL_ASSERT(FALSE);
     }
 
     return NULL;

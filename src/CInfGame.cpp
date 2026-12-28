@@ -8392,10 +8392,16 @@ LONG CInfGame::sub_5BDFE0(SHORT nType)
                 continue;
             }
             if ((pSprite->GetDerivedStats()->m_generalState & STATE_DEAD) == 0) {
-                SHORT nDamage = pSprite->GetDerivedStats()->m_nMaxHitPoints - pSprite->GetBaseStats()->m_hitPoints;
+                // 0x5be49f/0x5be4a2 (and 0x5be5b0/0x5be5b3 for case 4): the
+                // compare takes the full 32-bit maxHP - hitPoints difference
+                // against the (SHORT)-truncated stored best (movsx edx,bx at
+                // 0x5be4a4/0x5be5b5); only the stored best is truncated to
+                // 16 bits (sub eax,ecx into ebx at 0x5be4ce/0x5be5df, re-read
+                // through movsx bx next round).
+                INT nDamage = pSprite->GetDerivedStats()->m_nMaxHitPoints - pSprite->GetBaseStats()->m_hitPoints;
                 if (nType == 3 ? nValue < nDamage : nDamage < nValue) {
                     nBest = GetCharacterId(nIndex);
-                    nValue = nDamage;
+                    nValue = static_cast<SHORT>(nDamage);
                 }
             }
             m_cObjectArray.ReleaseShare(GetCharacterId(nIndex), CGameObjectArray::THREAD_ASYNCH, INFINITE);

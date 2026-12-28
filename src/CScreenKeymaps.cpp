@@ -1350,7 +1350,7 @@ void CUIControlButtonKeymap::OnLButtonClick(CPoint pt)
         }
         break;
     case 1:
-        if (m_nID != 0 && m_nID < CSCREENKEYMAPS_ERROR_BUTTONS + 1) {
+        if (m_nID != 0 && m_nID < CSCREENKEYMAPS_ERROR_BUTTONS) {
             pKeymaps->OnErrorButtonClick(m_nID - 1);
         }
         break;

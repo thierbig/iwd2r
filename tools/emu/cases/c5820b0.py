@@ -251,4 +251,12 @@ SETS = {
     # sound untouched (no calls at all)
     'second-arrival-early': dict(arrived=7, same=0, pre_res=0,
                                  pre_loading=0, hit=1, x=0, y=0),
+    # the two halves of the cancel gate's bLoading test (0x582114 je
+    # 0x582129), each reached without the other: a stale pRes whose load
+    # flag is clear, and a set flag without a pRes -- neither cancels,
+    # both go straight to the re-request (hit -> Request + pRes store)
+    'stale-res-not-loading': dict(arrived=0, same=0, pre_res=1,
+                                  pre_loading=0, hit=1, x=0x315, y=0x420),
+    'loading-flag-no-res': dict(arrived=0, same=0, pre_res=0,
+                                pre_loading=1, hit=0, x=0x2B, y=0x5D),
 }
