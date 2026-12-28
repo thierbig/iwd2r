@@ -1,8 +1,12 @@
 """0x6A09B0 CUIControlButtonWorldMapWorldMap::OnLButtonDown, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 8 of the 10
+6 sets, found by the search in that module; they reach 9 of the 10
 basic blocks of the original.
-No set reaches the assertion at 0x6A0A0D.
+'worldmap-null' plants chitin.m_pEngineWorldMap = 0 (keeping
+draw-4's m_bActive/m_nMouseButtons guards open) so the
+pWorldMap != NULL assertion at 0x6A0A0D (line 4780) fires on both
+sides.  The last unreached block is the dead add esp,0x10 tail
+0x6A0A22 behind the noreturn UtilAssert 0x780C00, undrivable.
 """
 import world
 
@@ -14,6 +18,8 @@ SETS = {
     'draw-2': {'seed': 1},
     'draw-3': {'seed': 13},
     'draw-4': {'seed': 1, 'set': {'this.m_nMouseButtons': 3, 'this.m_bActive': 1}},
+    'worldmap-null': {'seed': 1, 'set': {'this.m_nMouseButtons': 3, 'this.m_bActive': 1,
+                                         'chitin.m_pEngineWorldMap': 0}},
 }
 
 
