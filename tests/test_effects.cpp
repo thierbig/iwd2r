@@ -1035,6 +1035,47 @@ TEST_CASE("check add gives SPIN108 the source's animal empathy save modifier", "
     delete pSprite;
 }
 
+TEST_CASE("an effect that removes the one after it leaves the walk on the third", "[effects][data]")
+{
+    REQUIRE_ENGINE();
+    CGameSprite* pSprite = MakeSprite();
+    CGameEffectList& list = pSprite->m_timedEffectList;
+    CGameEffect* pFirst = Make(CGAMEEFFECT_STR, 0, 1, 0);
+    CGameEffect* pThird = Make(CGAMEEFFECT_STR, 0, 3, 0);
+    list.AddTail(pFirst);
+    list.AddTail(Make(CGAMEEFFECT_POISON, 0, 2, 0));
+    list.AddTail(pThird);
+
+    // As HandleList stands while it resolves the first effect.
+    const auto start = [&list]() {
+        POSITION pos = list.GetHeadPosition();
+        list.m_posCurrent = pos;
+        list.GetNext(pos);
+        list.m_posNext = pos;
+    };
+
+    start();
+    list.RemoveAllOfType(pSprite, CGAMEEFFECT_POISON, list.m_posCurrent, -1);
+    REQUIRE(list.GetCount() == 2);
+    CHECK(list.m_posNext == list.GetTailPosition());
+
+    CGameEffect* pSecond = Make(CGAMEEFFECT_POISON, 0, 2, 0);
+    list.InsertBefore(list.GetTailPosition(), pSecond);
+    start();
+    REQUIRE(list.sub_4C0830(pSecond) == TRUE);
+    REQUIRE(list.GetCount() == 2);
+    CHECK(list.m_posNext == list.GetTailPosition());
+
+    // The last one gone: the walk ends.
+    start();
+    REQUIRE(list.sub_4C0830(pThird) == TRUE);
+    CHECK(list.m_posNext == NULL);
+    CHECK(list.GetHead() == pFirst);
+
+    list.m_posCurrent = NULL;
+    delete pSprite;
+}
+
 TEST_CASE("stoneskin's exhausted pool removes only its effect and later hits take full damage", "[effects][data]")
 {
     REQUIRE_ENGINE();
