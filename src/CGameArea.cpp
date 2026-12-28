@@ -6047,6 +6047,24 @@ void CGameArea::RemoveObject(POSITION posVertList, BYTE listType, LONG id)
     LeaveCriticalSection(&(g_pBaldurChitin->m_pEngineWorld->field_106));
 }
 
+// DEVIATION: Not in the original, where an object that leaves the area before
+// the next SortLists stays queued. Added to an area again in the same tick it
+// was then listed twice, or in both areas, with one position for the two:
+// taking it out left the other entry behind, and SortLists stops the game at
+// that entry (its assertion 8263) once the object is deleted.
+void CGameArea::WithdrawObject(LONG id)
+{
+    EnterCriticalSection(&(g_pBaldurChitin->m_pEngineWorld->field_106));
+    CTypedPtrList<CPtrList, int*>* pLists[] = { &m_lVertSortAdd, &m_lVertSortBackAdd, &m_lVertSortFlightAdd };
+    for (CTypedPtrList<CPtrList, int*>* pList : pLists) {
+        POSITION pos;
+        while ((pos = pList->Find(reinterpret_cast<int*>(static_cast<INT_PTR>(id)))) != NULL) {
+            pList->RemoveAt(pos);
+        }
+    }
+    LeaveCriticalSection(&(g_pBaldurChitin->m_pEngineWorld->field_106));
+}
+
 // 0x4774B0
 void CGameArea::OnLightningStrike()
 {

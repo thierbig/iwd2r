@@ -213,6 +213,7 @@ public:
     void OnFormationButtonUp(const CPoint& pt);
     void OnMouseMove(const CPoint& pt);
     void RemoveObject(POSITION posVertList, BYTE listType, LONG id);
+    void WithdrawObject(LONG id);
     void OnLightningStrike();
     void Render(CVidMode* pVidMode, INT nSurface);
     void SetDay();
