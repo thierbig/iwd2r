@@ -1,8 +1,10 @@
 """0x6A0500 CUIControlButtonWorldMapDone::~CUIControlButtonWorldMapDone, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 7 of the 8
-basic blocks of the original.
-No set reaches 0x6A0554 (CVidFont::~CVidFont).
+4 sets; they reach all 8 basic blocks of the original.
+0x6A0554 (the CVidFont::~CVidFont call at this+0x13e) is the je 0x6a0533 target
+behind the m_pText (CString* at this+0x13a) null-check; with m_pText non-null
+the block only runs as mid-TB fallthrough (never counts).  text-null pins it
+NULL so the je is taken and the delete is skipped on both sides.
 """
 import world
 
@@ -12,6 +14,8 @@ SETS = {
     'draw-0': {'seed': 0},
     'draw-1': {'seed': 1},
     'draw-2': {'seed': 2},
+    # 0x6A0554: je 0x6a0533 target behind the m_pText (this+0x13a) null-check.
+    'text-null': {'seed': 0, 'set': {'this.m_pText': 0}},
 }
 
 
