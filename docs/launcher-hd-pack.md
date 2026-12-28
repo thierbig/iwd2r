@@ -38,7 +38,7 @@ New files go to `packs/new/<part>/`, each under a temporary name until its hash 
 | A file is damaged on the way | It alone is fetched once more. Wrong twice: the part isn't changed, the other parts are |
 | Wrong or no signature, an older index | Nothing of it is used |
 | Not enough room | Said before the download. When the disk fills up later: said, and nothing is lost |
-| A file on the disk gets damaged later | Repair finds it, takes it away (the game then uses its own) and fetches it again |
+| A file on the disk gets damaged later | Repair finds it and takes it away (the game then uses its own); the next download brings it again |
 
 **Removing** a part takes its folder away first and deletes it then. Its settings go with it.
 

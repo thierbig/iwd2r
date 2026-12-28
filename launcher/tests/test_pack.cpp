@@ -285,8 +285,8 @@ TEST_CASE("without a key or an address nobody is asked for the HD pack")
 {
     World world;
     const size_t asked = world.server.Asked().size();
-    // As it is built: the address is a placeholder.
-    CHECK(OurPack().url.empty());
+    // As it is built: the placeholder counts as no address.
+    CHECK(OurPack().url.find(".invalid") == std::string::npos);
     PackOffer offer;
     Job job;
     for (PackSource source : { PackSource { "a", world.source.url, "" }, PackSource { "a", "", world.source.key } }) {

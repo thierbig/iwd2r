@@ -1470,7 +1470,7 @@ void App::DrawHdHome()
 {
     if (m_packs == Packs::None)
         return;
-    const auto line = [this](const std::string& text, const char* button, Kind kind = Kind::Stone) {
+    const auto line = [](const std::string& text, const char* button, Kind kind = Kind::Stone) {
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(text.c_str());
         ImGui::SameLine();
