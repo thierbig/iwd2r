@@ -1,7 +1,33 @@
 """0x660D00 CScreenSinglePlayer::TimerAsynchronousUpdate, in a made-up world (tools/emu/world.py).
 
-11 sets, found by the search in that module; they reach 98 of the 105
-basic blocks of the original. 66104d and 661051 dead shape (bError only 0 at 660ebb or 1 at 661077, 1 always paired with bFinishedCharacter=1 at 66107c so the outer test 66108f exits first); 6611a8 after assert 0x780c00 which ends the run; 6611da-6611f0 the OnCancelButtonClick while-loop, the stub cannot pop m_lPopupStack so once the top popup exists the loop is endless, never EQUAL.
+13 sets: the 11 found by the search in that module (draw-0 .. draw-10) and
+two written by hand (cancel-loop, main-click); they reach 102 of the 105
+basic blocks of the original, all EQUAL (draw-7 EQUAL(assert): its top popup
+has an id the switch does not know, assert 1195 at 661193).
+
+Not reached: 66104d and 661051 dead shape (bError only 0 at 660ebb or 1 at
+661077/66107c, 1 always paired with bFinishedCharacter=1 so the test 660f4e
+is never seen with bError set); 6611a8 after assert 0x780c00 which ends the run.
+
+CScreenSinglePlayer::OnCancelButtonClick and CScreenSinglePlayer::DismissPopup
+run for real on both sides. cancel-loop: the stack holds popup 3 under popup
+5, session open, not the host, field_45C == 1 and the main Done button is
+clickable, so the while loop 6611da-6611f0 runs two rounds: OnCancelButtonClick
+pops 5 (the panel below, 3, is shown and updated), the second round pops 3
+(the main panel is enabled again), then bDoMainButtonClick leads to
+OnMainDoneButtonClick. main-click: the arm after the loop for a screen without
+a popup (660d90-660dd2, UpdateMainPanel then the same test).
+
+The sets that enter the first-connected arm start with popup 6 on the stack
+(count 1, id 6): in the game SummonPopup(6) at 660e76 pushed it right before
+the loop, and DismissPopup on an empty stack reads the head node of an empty
+list (6616ed), which faults in the original. So that path is modelled from
+the state after SummonPopup(6), SummonPopup itself is a stub here.
+
+Not tested: the wait loop 6611da with a top popup of id 0, 6 or 10 (the
+OnCancelButtonClick arms that do not pop: the original loops forever), the
+retry loop of the first-connected arm beyond what the GetTickCount scripts of
+draw-0/3/6/9/10 reach, and any real session: every network callee is a stub.
 
 draw-3 is the game without a host (-1): the original hands m_nHostPlayer on
 as 255. Without the fixes (2caf72f7c, 138e8da77; earlier ab9ad646a) the sets
@@ -9,12 +35,13 @@ draw-4, draw-5, draw-3 differ.
 """
 import world
 
-CASE = world.case(0x660D00, 1442, 'CScreenSinglePlayer', 'CScreenSinglePlayer::TimerAsynchronousUpdate')
+CASE = world.case(0x660D00, 1442, 'CScreenSinglePlayer', 'CScreenSinglePlayer::TimerAsynchronousUpdate', real=('CScreenSinglePlayer::OnCancelButtonClick', 'CScreenSinglePlayer::DismissPopup'))
 
 SETS = {
     'draw-0': {'seed': 1, 'set': {
         'this.field_45C': 1,
-        'this.m_lPopupStack.count': 0,
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data.m_nID': 6,
         'chitin.cNetwork.m_nHostPlayer': 0,
         'chitin.cNetwork.m_bConnectionEstablished': 1,
         'PeekSpecificMessage#2.ret': 1,
@@ -437,6 +464,8 @@ SETS = {
         'GetTickCount#199.ret': 119500,
     }, 'fix': {}},
     'draw-2': {'seed': 2, 'set': {
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data.m_nID': 6,
         'MakePlayersVisible#0.ret': 1,
         'PeekSpecificMessage#5.ret': 1,
         'PeekSpecificMessage#6.ret': 1,
@@ -646,7 +675,8 @@ SETS = {
     }, 'fix': {}},
     'draw-3': {'seed': 1, 'set': {
         'this.field_45C': 1,
-        'this.m_lPopupStack.count': 0,
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data.m_nID': 6,
         'chitin.cNetwork.m_nHostPlayer': -1,
         'chitin.cNetwork.m_bConnectionEstablished': 1,
         'PeekSpecificMessage#2.ret': 1,
@@ -1917,7 +1947,7 @@ SETS = {
         'chitin.m_pObjectGame.m_multiplayerSettings.m_bArbitrationLockStatus': 1,
         'chitin.m_pObjectGame.m_multiplayerSettings.m_bArbitrationLockAllowInput': 1,
         'this.m_bLastLockAllowInput': 1,
-        'this.m_lPopupStack.count': 0,
+        'this.m_lPopupStack.count': 1,
         'this.m_lPopupStack.n0.data.m_nID': 6,
         'chitin.cNetwork.m_nHostPlayer': 0,
         'chitin.cNetwork.m_bConnectionEstablished': 1,
@@ -2161,7 +2191,7 @@ SETS = {
         'chitin.m_pObjectGame.m_multiplayerSettings.m_bArbitrationLockStatus': 1,
         'chitin.m_pObjectGame.m_multiplayerSettings.m_bArbitrationLockAllowInput': 1,
         'this.m_bLastLockAllowInput': 1,
-        'this.m_lPopupStack.count': 0,
+        'this.m_lPopupStack.count': 1,
         'this.m_lPopupStack.n0.data.m_nID': 6,
         'chitin.cNetwork.m_nHostPlayer': 0,
         'chitin.cNetwork.m_bConnectionEstablished': 1,
@@ -2395,6 +2425,31 @@ SETS = {
         'GetTickCount#197.ret': 118300,
         'GetTickCount#198.ret': 118900,
         'GetTickCount#199.ret': 119500,
+    }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
+    'cancel-loop': {'seed': 1, 'set': {
+        'this.field_45C': 1,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 0,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bArbitrationLockStatus': 0,
+        'this.m_lPopupStack.count': 2,
+        'this.m_lPopupStack.n0.data.m_nID': 3,
+        'this.m_lPopupStack.n1.data.m_nID': 5,
+        'chitin.cNetwork.m_bConnectionEstablished': 1,
+        'chitin.cNetwork.m_bIsHost': 0,
+        'IsMainDoneButtonClickable#0.ret': 1,
+        'MakePlayersVisible#0.ret': 0,
+    }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
+    # the arm after the loop for a screen without a popup (pPanel == NULL):
+    # session open, this side not the host, field_45C == 1 and the main Done
+    # button clickable, so the tick ends in OnMainDoneButtonClick
+    'main-click': {'seed': 1, 'set': {
+        'this.field_45C': 1,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bFirstConnected': 0,
+        'chitin.m_pObjectGame.m_multiplayerSettings.m_bArbitrationLockStatus': 0,
+        'this.m_lPopupStack.count': 0,
+        'chitin.cNetwork.m_bConnectionEstablished': 1,
+        'chitin.cNetwork.m_bIsHost': 0,
+        'IsMainDoneButtonClickable#0.ret': 1,
+        'MakePlayersVisible#0.ret': 0,
     }, 'fix': {'chitin.m_pObjectGame': 'CInfGame*'}},
 }
 
