@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <filesystem>
@@ -44,6 +45,9 @@ namespace {
     struct File {
         std::ifstream in;
         std::vector<Record> tiles;
+        // It is there but could not be opened: when to try again.
+        bool shut = false;
+        std::chrono::steady_clock::time_point retry;
     };
 
     struct Entry {
@@ -141,10 +145,12 @@ namespace {
                 m_wanted.pop_front();
                 m_busy = true;
                 hold.unlock();
-                std::shared_ptr<const Tile> tile = Read(key);
+                std::shared_ptr<const Tile> tile;
+                const bool answered = Read(key, &tile);
                 hold.lock();
                 m_busy = false;
-                m_done.emplace_back(key, std::move(tile));
+                if (answered)
+                    m_done.emplace_back(key, std::move(tile));
                 if (m_wanted.empty())
                     m_idle.notify_all();
             }
@@ -153,12 +159,25 @@ namespace {
         File& Open(const std::string& name)
         {
             const auto known = m_files.find(name);
-            if (known != m_files.end())
+            if (known != m_files.end() && (!known->second.shut || std::chrono::steady_clock::now() < known->second.retry))
                 return known->second;
             File& file = m_files[name];
-            file.in.open(m_folder / (name + ".HDT"), std::ios::binary);
-            if (!file.in)
+            const std::filesystem::path path = m_folder / (name + ".HDT");
+            file.in.clear();
+            file.in.open(path, std::ios::binary);
+            if (!file.in) {
+                // Most tile sets have none. One that something else holds for
+                // a moment must not cost the map for as long as the game runs.
+                std::error_code failed;
+                if (std::filesystem::exists(path, failed)) {
+                    if (!file.shut)
+                        std::cerr << "areas: " << name << ".HDT cannot be opened; it is tried again" << std::endl;
+                    file.shut = true;
+                    file.retry = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+                }
                 return file;
+            }
+            file.shut = false;
             std::array<unsigned char, kHeader> head {};
             file.in.read(reinterpret_cast<char*>(head.data()), kHeader);
             const size_t count = static_cast<size_t>(head[4]) | static_cast<size_t>(head[5]) << 8;
@@ -174,16 +193,18 @@ namespace {
             return file;
         }
 
-        // Null when the pack has no such tile.
-        std::shared_ptr<const Tile> Read(const Key& key)
+        // Null when the pack has no such tile. False when that is not known yet.
+        bool Read(const Key& key, std::shared_ptr<const Tile>* out)
         {
             const auto& [name, index, factor] = key;
             File& file = Open(name);
+            if (file.shut)
+                return false;
             if (index < 0 || static_cast<size_t>(index) >= file.tiles.size())
-                return nullptr;
+                return true;
             const Record& r = file.tiles[static_cast<size_t>(index)];
             if (r.size == 0 || r.size > kMaxTile)
-                return nullptr;
+                return true;
             std::vector<unsigned char> bytes(r.size);
             file.in.clear();
             file.in.seekg(static_cast<std::streamoff>(r.offset));
@@ -193,12 +214,13 @@ namespace {
             if (!file.in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))
                 || !ReadPng(std::move(bytes), &tile->pixels, &w, &h) || w != kTile * kScale || h != kTile * kScale) {
                 std::cerr << "areas: tile " << index << " of " << name << ".HDT is damaged" << std::endl;
-                return nullptr;
+                return true;
             }
             tile->factor = factor;
             if (factor != kScale)
                 tile->pixels = Shrink(tile->pixels, kTile * kScale, kScale / factor);
-            return tile;
+            *out = std::move(tile);
+            return true;
         }
 
         std::filesystem::path m_folder;
