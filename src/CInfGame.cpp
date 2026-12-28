@@ -7539,6 +7539,13 @@ void CInfGame::UseMagicOnGround(CPoint pt)
 {
     CAIAction action;
 
+    // DEVIATION: The caster may have died after the spell or item was chosen,
+    // and then nobody is selected. The original reads the first member of the
+    // empty group (0x5BBA5B) and stops there.
+    if (m_group.m_memberList.IsEmpty()) {
+        return;
+    }
+
     LONG nCharacterId = static_cast<LONG>(reinterpret_cast<INT_PTR>(m_group.m_memberList.GetHead()));
 
     CGameSprite* pSprite;
@@ -7635,6 +7642,11 @@ void CInfGame::UseMagicOnObject(LONG target)
 {
     CAIAction action;
     CAIObjectType targetType(0, 0, 0, 0, 0, 0, 0, 0, target, 0, 0);
+
+    // DEVIATION: As in UseMagicOnGround, nobody may be selected (0x5BC554).
+    if (m_group.m_memberList.IsEmpty()) {
+        return;
+    }
 
     LONG nCharacterId = static_cast<LONG>(reinterpret_cast<INT_PTR>(m_group.m_memberList.GetHead()));
 
