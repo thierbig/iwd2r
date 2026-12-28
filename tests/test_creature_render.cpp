@@ -23,7 +23,9 @@
 #include "CGameSave.h"
 #include "CGameTrigger.h"
 #include "CResWED.h"
+#include "CScreenMap.h"
 #include "CTiledObject.h"
+#include "CUIPanel.h"
 #include "CVidInf.h"
 #include "CVidPoly.h"
 #include "CWeather.h"
@@ -1935,4 +1937,32 @@ TEST_CASE("creature render: the circles are smooth beside a frame that did not c
     CHECK(on == off);
     CHECK(shown);
     CHECK(halves > 50);
+}
+
+// The control factory's panel 2 of GUIMAP (0x773BFE): every number from ten up
+// is a note's flag (0x773C0F). Without it the first note on the map screen
+// stopped the game (CUIControlButtonMapAreaMap::AddNote, "Invalid map note
+// control").
+TEST_CASE("map screen: a note gets its flag", "[mapscreen][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CUIPanel* pPanel = g_pBaldurChitin->m_pEngineMap->GetManager()->GetPanel(2);
+    REQUIRE(pPanel != NULL);
+    UI_CONTROL_BUTTON info = {};
+    info.base.nID = 4711;
+    std::memcpy(info.refBam, "FLAG1", 5);
+    pPanel->AddControl(&info.base);
+    CHECK(dynamic_cast<CUIControlButtonMapNote*>(pPanel->GetControl(4711)) != NULL);
+    CHECK(pPanel->RemoveControl(4711));
+    info.base.nID = 9;
+    pPanel->AddControl(&info.base);
+    CHECK(pPanel->GetControl(9) == NULL);
 }
