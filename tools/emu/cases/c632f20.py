@@ -1,10 +1,13 @@
 """0x632F20 CUIControlScrollBarInventoryGround::OnScroll, in a made-up world (tools/emu/world.py).
 
-7 sets: draw-0 to draw-2 found by the search in that module, the other
-four written by hand next to the original (task 258). Together they
+8 sets: draw-0 to draw-2 found by the search in that module, the other
+five written by hand next to the original (task 258). Together they
 reach 14 of the 16 basic blocks of the original.
 
 The hand-written sets:
+- invalid-index: FetchGroundPile answers INVALID_INDEX (-1): 0x632F8E
+  jumps to the return, nothing is scrolled and UpdateScrollBar is not
+  called.
 - slots-negative: GetNumGroundSlots answers -5, field_144 = 7,
   field_142 = 3: max(-5, 0) at 0x632FA9..0x632FB1 gives 0 and
   m_nTopGroundItem (+0x454) becomes 0.
@@ -43,6 +46,9 @@ SETS = {
         'GetNumGroundSlots#0.ret': 10,
         'this.field_144': 7,
         'this.field_142': 3,
+    }},
+    'invalid-index': {'seed': 0, 'set': {
+        'FetchGroundPile#0.ret': -1,
     }},
     'assert-inventory': {'seed': 0, 'set': {
         'chitin.m_pEngineInventory': 0,
