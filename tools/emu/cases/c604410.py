@@ -1,8 +1,13 @@
 """0x604410 CUIControlButtonConnectionSerialBaudRate::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-10 sets, found by the search in that module; they reach 20 of the 25
+12 sets, found by the search in that module; they reach 22 of the 25
 basic blocks of the original.
-No set reaches the assertion at 0x60443B. No set reaches 0x6044C2, 0x6044F9.
+Missed: 0x604450 and 0x6044DF are dead add esp,0x10 tails behind the two
+noreturn UtilAssert calls 0x780C00 (ids 8395/8368). 0x6044F9 is the
+popup-stack-empty arm of the inlined GetTopPopup: the original then reads
+GetTopPopup()->m_nID with no NULL check, so taking it faults at [NULL+0x20]
+on both sides and no pin (raw-cell or member-name through the connection
+pointer) reaches it.
 """
 import world
 
@@ -18,6 +23,10 @@ SETS = {
     'draw-6': {'seed': 23, 'set': {'this.m_nID': 8}},
     'draw-7': {'seed': 31, 'set': {'this.m_nID': 5}},
     'draw-8': {'seed': 5, 'set': {'this.m_nID': 4}},
+    # m_pEngineConnection NULL -> UtilAssert 8395 at 0x60443B
+    'assert-manager': {'seed': 1, 'set': {'chitin.m_pEngineConnection': 0}},
+    # case 11 -> 256000 arm at 0x6044C2
+    'baud-256k': {'seed': 1, 'set': {'this.m_nID': 11}},
     'draw-9': {'seed': 7, 'set': {'this.m_nID': 4}},
 }
 
