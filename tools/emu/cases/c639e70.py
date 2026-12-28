@@ -2,7 +2,9 @@
 
 5 sets, found by the search in that module; they reach 13 of the 15
 basic blocks of the original.
-Every block is reached.
+The 2 misses are dead `add esp,0x10` tails 0x639EDD / 0x639EFC behind the
+noreturn UtilAsserts 0x780C00 at lines 1178 / 1187 -- the search's
+EQUAL(assert) sets already drive both assert arms themselves.
 """
 import world
 
