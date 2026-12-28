@@ -854,7 +854,7 @@ void CSpawn::Read(CMemINISection* pSection)
         SpawnFlags |= SPAWN_KEY_CONTROLLED;
 
         // NOTE: Uninline.
-        if (GetINIKey(pSection, SpecVarIncKey, sValue)) {
+        if (GetINIKey(pSection, SpecVarValueKey, sValue)) {
             field_136 = iwd2r_atol(sValue);
         } else {
             field_136 = 0;
@@ -1057,7 +1057,7 @@ void CSpawn::Read(CMemINISection* pSection)
     }
 
     // NOTE: Uninline.
-    if (GetINIKey(pSection, DeathGoodKey, sValue)) {
+    if (GetINIKey(pSection, DeathLawKey, sValue)) {
         mDeathLawModifier = iwd2r_atol(sValue);
         SpawnFlags |= SPAWN_MODIFIES_LAW;
     }
@@ -1212,7 +1212,7 @@ void CSpawn::Read(CMemINISection* pSection)
     }
 
     // NOTE: Uninline.
-    if (GetINIKey(pSection, CanSeeKey, sValue)) {
+    if (GetINIKey(pSection, ViewPortKey, sValue)) {
         SpawnFlags |= SPAWN_CHECK_VIEW_PORT;
     }
 

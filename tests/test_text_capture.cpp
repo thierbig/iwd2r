@@ -137,6 +137,30 @@ TEST_CASE("text_layer_tags", "[text]")
         REQUIRE(layer.Size() == 1);
         REQUIRE(layer.Glyphs()[0].tag == message);
     }
+    SECTION("text drawn again keeps its tags for the other surface of the flip chain")
+    {
+        // A line's first tag depends on what was there before it; that is
+        // forgotten between the drawings into the two surfaces.
+        const uint8_t before = layer.Add(At(R(0, 0, 10, 12)));
+        for (int i = 1; i < 5000; i++)
+            layer.Add(At(R(i * 20, 0, i * 20 + 10, 12)));
+        const uint8_t first = layer.Add(At(R(5, 0, 15, 12)));
+        REQUIRE(first != before);
+        const uint32_t serial = layer.Glyphs().back().serial;
+        for (int frame = 0; frame < 1802; frame++)
+            layer.Presented({ serial });
+        REQUIRE(layer.Size() == 1);
+        std::vector<text::Glyph> kept;
+        REQUIRE(layer.Add(At(R(5, 0, 15, 12)), &kept) == first);
+        REQUIRE(kept.empty());
+        REQUIRE(layer.Size() == 1);
+        // Another character there is another glyph.
+        text::Glyph other = At(R(5, 0, 15, 12));
+        other.codepoint = 'x';
+        layer.Add(other);
+        REQUIRE(layer.Size() == 1);
+        REQUIRE(layer.Glyphs()[0].serial != serial);
+    }
     SECTION("an empty box is not kept")
     {
         REQUIRE(layer.Add(At(R(5, 5, 5, 9))) == 0);
