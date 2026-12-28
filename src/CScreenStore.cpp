@@ -6534,7 +6534,10 @@ void CUIControlScrollBarStoreBuyDrinksDrink::OnScrollDown()
     // __LINE__: 10083
     UTIL_ASSERT(pStore != NULL);
 
-    INT nNewTopDrinkItem = max(min(pStore->m_nTopDrinkItem + 1, pStore->GetNumDrinkItems() - 8), 0);
+    // 0x67F7A1..0x67F7BD: the max-clamp guards the BOUND -- min(sum, max(count - 8, 0)),
+    // not the result.  Clamping the result instead swallowed a negative sum that the exe
+    // keeps (its inlined SetTopDrinkItem range assert then fires, 0x67F7C9 jl -> 0x67F7CF).
+    INT nNewTopDrinkItem = min(pStore->m_nTopDrinkItem + 1, max(pStore->GetNumDrinkItems() - 8, 0));
     if (nNewTopDrinkItem != pStore->m_nTopDrinkItem) {
         // NOTE: Uninline.
         pStore->SetTopDrinkItem(nNewTopDrinkItem);
@@ -6578,7 +6581,8 @@ void CUIControlScrollBarStoreBuyDrinksDrink::OnPageDown(DWORD nLines)
     UTIL_ASSERT(pStore != NULL);
 
     INT nStep = nStep = min(nLines, 7);
-    INT nNewTopDrinkItem = max(min(pStore->m_nTopDrinkItem + nStep, pStore->GetNumDrinkItems() - 8), 0);
+    // 0x67F9D2..0x67F9EE: bound-clamped (see 0x67F7A1 note above).
+    INT nNewTopDrinkItem = min(pStore->m_nTopDrinkItem + nStep, max(pStore->GetNumDrinkItems() - 8, 0));
     if (nNewTopDrinkItem != pStore->m_nTopDrinkItem) {
         // NOTE: Uninline.
         pStore->SetTopDrinkItem(nNewTopDrinkItem);
@@ -6686,7 +6690,8 @@ void CUIControlScrollBarStoreStore::OnScrollDown()
     // __LINE__: 10359
     UTIL_ASSERT(pStore != NULL);
 
-    INT nNewTopStoreItem = max(min(pStore->m_nTopStoreItem + 1, pStore->GetNumStoreItems() - 6), 0);
+    // 0x67FD8B..0x67FDA7: bound-clamped (see 0x67F7A1 note above).
+    INT nNewTopStoreItem = min(pStore->m_nTopStoreItem + 1, max(pStore->GetNumStoreItems() - 6, 0));
     if (nNewTopStoreItem != pStore->m_nTopStoreItem) {
         // NOTE: Uninline.
         pStore->SetTopStoreItem(nNewTopStoreItem);
@@ -6730,7 +6735,8 @@ void CUIControlScrollBarStoreStore::OnPageDown(DWORD nLines)
     UTIL_ASSERT(pStore != NULL);
 
     INT nStep = nStep = min(nLines, 5);
-    INT nNewTopStoreItem = max(min(pStore->m_nTopStoreItem + nStep, pStore->GetNumStoreItems() - 6), 0);
+    // 0x67FF9C..0x67FFB8: bound-clamped (see 0x67F7A1 note above).
+    INT nNewTopStoreItem = min(pStore->m_nTopStoreItem + nStep, max(pStore->GetNumStoreItems() - 6, 0));
     if (nNewTopStoreItem != pStore->m_nTopStoreItem) {
         // NOTE: Uninline.
         pStore->SetTopStoreItem(nNewTopStoreItem);
@@ -6838,7 +6844,8 @@ void CUIControlScrollBarStoreIdentify::OnScrollDown()
     // __LINE__: 10635
     UTIL_ASSERT(pStore != NULL);
 
-    INT nNewTopIdentifyItem = max(min(pStore->m_nTopIdentifyItem + 1, pStore->GetNumIdentifyItems() - 6), 0);
+    // 0x68034B..0x680367: bound-clamped (see 0x67F7A1 note above).
+    INT nNewTopIdentifyItem = min(pStore->m_nTopIdentifyItem + 1, max(pStore->GetNumIdentifyItems() - 6, 0));
     if (nNewTopIdentifyItem != pStore->m_nTopIdentifyItem) {
         // NOTE: Uninline.
         pStore->SetTopIdentifyItem(nNewTopIdentifyItem);
@@ -6990,7 +6997,8 @@ void CUIControlScrollBarStoreGroup::OnScrollDown()
     // __LINE__: 10909
     UTIL_ASSERT(pStore != NULL);
 
-    INT nNewTopGroupItem = max(min(pStore->m_nTopGroupItem + 1, pStore->GetNumGroupItems() - 6), 0);
+    // 0x6808DE..0x6808F8: bound-clamped (see 0x67F7A1 note above).
+    INT nNewTopGroupItem = min(pStore->m_nTopGroupItem + 1, max(pStore->GetNumGroupItems() - 6, 0));
     if (nNewTopGroupItem != pStore->m_nTopGroupItem) {
         // NOTE: Uninline.
         pStore->SetTopGroupItem(nNewTopGroupItem);
@@ -7034,7 +7042,8 @@ void CUIControlScrollBarStoreGroup::OnPageDown(DWORD nLines)
     UTIL_ASSERT(pStore != NULL);
 
     INT nStep = nStep = min(nLines, 5);
-    INT nNewTopGroupItem = max(min(pStore->m_nTopGroupItem + nStep, pStore->GetNumGroupItems() - 6), 0);
+    // 0x680A9C..0x680AB5: bound-clamped (see 0x67F7A1 note above).
+    INT nNewTopGroupItem = min(pStore->m_nTopGroupItem + nStep, max(pStore->GetNumGroupItems() - 6, 0));
     if (nNewTopGroupItem != pStore->m_nTopGroupItem) {
         // NOTE: Uninline.
         pStore->SetTopGroupItem(nNewTopGroupItem);
@@ -7142,7 +7151,8 @@ void CUIControlScrollBarStoreSpell::OnScrollDown()
     // __LINE__: 11186
     UTIL_ASSERT(pStore != NULL);
 
-    INT nNewTopSpellItem = max(min(pStore->m_nTopSpellItem + 1, pStore->GetNumSpellItems() - 6), 0);
+    // 0x680DFB..0x680E17: bound-clamped (see 0x67F7A1 note above).
+    INT nNewTopSpellItem = min(pStore->m_nTopSpellItem + 1, max(pStore->GetNumSpellItems() - 6, 0));
     if (nNewTopSpellItem != pStore->m_nTopSpellItem) {
         // NOTE: Uninline.
         pStore->SetTopSpellItem(nNewTopSpellItem);
@@ -7186,7 +7196,8 @@ void CUIControlScrollBarStoreSpell::OnPageDown(DWORD nLines)
     UTIL_ASSERT(pStore != NULL);
 
     INT nStep = nStep = min(nLines, 5);
-    INT nNewTopSpellItem = max(min(pStore->m_nTopSpellItem + nStep, pStore->GetNumSpellItems() - 6), 0);
+    // 0x68100C..0x681028: bound-clamped (see 0x67F7A1 note above).
+    INT nNewTopSpellItem = min(pStore->m_nTopSpellItem + nStep, max(pStore->GetNumSpellItems() - 6, 0));
     if (nNewTopSpellItem != pStore->m_nTopSpellItem) {
         // NOTE: Uninline.
         pStore->SetTopSpellItem(nNewTopSpellItem);
