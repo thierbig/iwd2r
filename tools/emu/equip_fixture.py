@@ -13,10 +13,15 @@ table; ours-side names are map symbols, exe-side are the vanilla VAs):
   - ClearColorEffects is virtual: the object gets a synthetic vtable whose
     slot 0x94 holds one STUB_PAGE pocket on both sides, recorded under the
     common name 'CGameAnimationType::ClearColorEffects' (thiscall 1 arg).
-  - exe inlines CVidCell::SetResRef into CResHelper<CResCell>/<CResCellHeader>
-    calls (0x4428A0/0x442990, 3 args); ours calls CVidCell::SetResRef
-    (4 args).  All three are inline_ok stubs (the calls are compiler-shape
-    traffic; no dereference).
+  - exe inlines CVidCell::SetResRef into EquipWeapon as two out-of-line
+    CResHelper<CResCell>/<CResCellHeader>::SetResRef calls (0x4428A0/
+    0x442990, 3 args) plus a NATIVE tail per call site (pRes!=NULL guard,
+    pRes->m_bCacheHeader = m_header.cResRef == "" via 0x78ABB0,
+    m_bDoubleSize = bDoubleSize); ours calls CVidCell::SetResRef (4 args).
+    The two helper calls are effect-free inline_ok stubs on the exe side;
+    ours' one stub is a callable action (_cv_setresref_ours) that
+    reproduces the native tail's two writes so the armed-cell states
+    compare.
   - CString/CResRef temporaries: exe 0x7FA83C/0x7FCE63/0x7FCDFD (stdcall-pop
     0xC), 0x7FCC1A dtor, 0x7FCD07 operator=; ours CString::operator+ /
     operator= / dtor, CResRef ctors.  All inline_ok; operator= copies the
@@ -141,6 +146,56 @@ def set_member_cstr(m, off, data_ptr):
     m.uc.mem_write(m.this_addr + off, struct.pack('<I', data_ptr))
 
 
+def _cv_setresref_ours(m, raw):
+    """Callable stand-in for ours' CVidCell::SetResRef (src/CVidCell.cpp:4493).
+
+    The exe INLINES CVidCell::SetResRef into EquipWeapon: two out-of-line
+    helper-level SetResRef calls (0x4428A0 cell helper / 0x442990 header
+    helper -- stubbed effect-free on the exe side above) followed by a
+    NATIVE tail at every call site, e.g. 0x6D886E..0x6D887F:
+
+        cmp DWORD PTR [ecx+0xA8],ebx   ; pRes != NULL guard
+        je skip
+        push 0x8C5CF8                  ; ""
+        lea ecx,[ecx+0xBC]             ; &m_header.cResRef
+        call 0x78ABB0                  ; CResRef::operator==(char const*)
+        mov ecx,DWORD PTR [ecx+0xA8]
+        mov DWORD PTR [ecx+0x7E],eax   ; pRes->m_bCacheHeader = result
+        skip:
+        mov DWORD PTR [ecx+0xD6],ebx   ; m_bDoubleSize = bDoubleSize
+
+    ours' real body runs the same tail after its two helper SetResRefs
+    (src/CVidCell.cpp:4496-4500), but the whole function is stubbed here,
+    so this action reproduces the tail's observable writes or the states
+    diverge by pRes+0x7E on every armed cell.  The helper-level effects
+    (pRes/cResRef/bLoading updates inside 0x4428A0/0x442990) stay absent
+    on BOTH sides, mirroring the exe-side stubs.  pRes layout per
+    src/CRes.h pack(2) CResHelper: bLoading +0, pRes +4, cResRef +8, so
+    on a CVidCell this: pRes = this+0xA8, header cResRef = this+0xBC,
+    m_bDoubleSize = this+0xD6.
+    """
+    uc = m.uc
+    this, bdouble = raw[0], raw[2]
+    pres = struct.unpack('<I', uc.mem_read(this + 0xA8, 4))[0]
+    if pres:
+        # CResRef::operator==(char const*) 0x78ABB0: 8-byte case-insensitive
+        # compare; against "" every non-zero ref byte mismatches the
+        # literal's NUL, all-zero matches.
+        eq = 1
+        for i in range(8):
+            c = uc.mem_read(this + 0xBC + i, 1)[0]
+            if 0x41 <= c <= 0x5A:
+                c += 0x20
+            if c != 0:
+                eq = 0
+                break
+        uc.mem_write(pres + 0x7E, struct.pack('<I', eq))
+        m._rec_write(pres + 0x7E, 4, eq)
+    uc.mem_write(this + 0xD6, struct.pack('<I', bdouble & 0xFFFFFFFF))
+    m._rec_write(this + 0xD6, 4, bdouble & 0xFFFFFFFF)
+    return 0, None
+
+
 def add_common_stubs(m, side, addrs, inp, assert_noreturn=True):
     """Install every helper stub on one side."""
     # virtual ClearColorEffects
@@ -179,7 +234,8 @@ def add_common_stubs(m, side, addrs, inp, assert_noreturn=True):
     else:
         m.add_stub({'name': 'CVidCell::SetResRef', 'kind': 'code',
                     'addr': addrs['setres_ours'], 'conv': 'thiscall',
-                    'nargs': 4, 'pop': 16, 'inline_ok': True})
+                    'nargs': 4, 'pop': 16, 'inline_ok': True,
+                    'action': _cv_setresref_ours})
         m.add_stub({'name': 'CResRef::CResRef', 'kind': 'code',
                     'addr': addrs['resrefstr_ours'], 'conv': 'thiscall',
                     'nargs': 1, 'pop': 4, 'ret': 'ecx', 'inline_ok': True})
