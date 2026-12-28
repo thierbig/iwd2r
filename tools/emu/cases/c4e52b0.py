@@ -1,8 +1,20 @@
 """0x4E52B0 CUIControlScrollBar::Render, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 59 of the 62
-basic blocks of the original.
-No set reaches 0x4E52EA, 0x4E5315, 0x4E563C.
+5 sets, found by the search in that module; they reach 61 of the 62
+basic blocks of the original. 0x4E5315 and 0x4E563C were listed as
+unreached by an older docstring but are reached by the current sets.
+The one miss, 0x4E52EA, is GetCurrentVideoMode's pActiveEngine == NULL
+arm (inlined: 0x4e52ca mov eax,[chitin+0x3c4]; 0x4e52db test eax,eax;
+0x4e52df je 0x4e52ea -> [esp+0xc] = 0), which feeds CVidInf::BKLock
+(0x79DD50) a NULL this at 0x4e53e4. Ours NULL-guards identically
+(src/CChitin.cpp:2505, called at src/CUIControlScrollBar.cpp:370).
+Pinning chitin.pActiveEngine to 0 provably runs the arm on both sides
+(a --one trace showed BKLock receiver 0x0 on both sides with matching
+records through BKUnlock and ret 1), but the block counter never
+credits the block even in that clean run, and on most runs the orig
+side dies at the BKLock call under this pin ("instruction budget
+exhausted" -> the NULL no-contract verdict), so the pin cannot ship
+as a stable case set and the honest count stays 61/62.
 
 Without the fix (0x4E5376, 0x4E558C: the track's transparent pixels and its
 bottom) the sets draw-0, draw-1, draw-3, draw-4 differ.
