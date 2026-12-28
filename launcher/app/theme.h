@@ -37,7 +37,8 @@ void BeginPanel(const char* id, float width = 0, float height = 0);
 void EndPanel();
 
 // A row that can be picked: a title, a line below it and a word at the right.
-bool Choice(const char* id, const std::string& title, const std::string& line, const std::string& word, const ImVec4& wordColor, bool chosen, bool enabled);
+// Width 0 takes all there is.
+bool Choice(const char* id, const std::string& title, const std::string& line, const std::string& word, const ImVec4& wordColor, bool chosen, bool enabled, float width = 0);
 
 void Title(const char* text);
 void Heading(const char* text);

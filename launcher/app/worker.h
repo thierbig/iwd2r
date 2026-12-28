@@ -6,12 +6,42 @@
 #include "launcher/core/result.h"
 
 #include <atomic>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 
 namespace launcher {
+
+// How fast a job goes and how long it still takes, from its last seconds.
+class Pace {
+public:
+    // Now and then while the job runs. seconds is any clock's.
+    void Note(const Progress& progress, double seconds)
+    {
+        if (progress.doing != m_doing || (!m_marks.empty() && progress.done < m_marks.back().second)) {
+            m_doing = progress.doing;
+            m_marks.clear();
+        }
+        if (!m_marks.empty() && seconds - m_marks.back().first < 0.5)
+            return;
+        m_marks.emplace_back(seconds, progress.done);
+        while (seconds - m_marks.front().first > 10)
+            m_marks.pop_front();
+    }
+    // Bytes in a second; 0 while it isn't known.
+    double Speed() const
+    {
+        const double time = m_marks.empty() ? 0 : m_marks.back().first - m_marks.front().first;
+        return time < 2 ? 0 : static_cast<double>(m_marks.back().second - m_marks.front().second) / time;
+    }
+
+private:
+    std::string m_doing;
+    std::deque<std::pair<double, uint64_t>> m_marks;
+};
 
 class Worker {
 public:

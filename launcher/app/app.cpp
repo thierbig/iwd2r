@@ -92,6 +92,17 @@ namespace {
         return report.code == Code::Ok || (report.code == Code::HasIwd2ee && canIwd2ee);
     }
 
+    // "about 5 minutes".
+    std::string TimeText(double seconds)
+    {
+        const auto many = [](int count, const char* what) { return "about " + std::to_string(count) + " " + what + (count == 1 ? "" : "s"); };
+        if (seconds < 50)
+            return "less than a minute";
+        if (seconds < 90 * 60)
+            return many(std::max(1, static_cast<int>(seconds / 60 + 0.5)), "minute");
+        return many(static_cast<int>(seconds / 3600 + 0.5), "hour");
+    }
+
     // Other mods than IWD2EE: the player has to say yes.
     bool NeedsYes(const GameReport& report)
     {
@@ -145,6 +156,135 @@ void App::AfterOpen()
         Look();
     }
     LookForUpdate();
+    LookForPack();
+    m_placeWanted = m_launcher->PackWaits();
+}
+
+void App::LookForPack()
+{
+    m_packLooker.Finish();
+    m_packWords.clear();
+    m_packNotes.clear();
+    if (!m_launcher->HasPack() || !m_settings.lookForUpdates) {
+        m_packs = m_launcher->HasPack() ? Packs::Off : Packs::None;
+        NotePack();
+        return;
+    }
+    m_packs = Packs::Looking;
+    NotePack();
+    auto offer = std::make_shared<PackOffer>();
+    m_packLooker.Start([this, offer](Job& job) { return m_launcher->LookForPack(job, *offer); },
+        [this, offer](const Result& result) {
+            m_packs = result.Good() ? Packs::Known : Packs::Trouble;
+            m_packWords = result.message;
+            m_offer = result.Good() ? *offer : PackOffer();
+            m_packNotes = m_offer.index.notes;
+            NotePack();
+        });
+}
+
+// The rows of the pack's page. What the player marked there stays.
+void App::NotePack()
+{
+    const std::vector<PackRow> before = m_packRows;
+    const std::vector<InstalledPart> installed = m_launcher->Pack().Installed();
+    m_packRows.clear();
+    for (const PackPart& part : m_offer.index.parts) {
+        const auto bytes = m_offer.bytes.find(part.id);
+        m_packRows.push_back({ part, false, false, bytes == m_offer.bytes.end() ? 0 : bytes->second });
+    }
+    for (const InstalledPart& there : installed) {
+        auto row = std::find_if(m_packRows.begin(), m_packRows.end(), [&](const PackRow& one) { return one.part.id == there.part.id; });
+        if (row == m_packRows.end())
+            row = m_packRows.insert(m_packRows.end(), { there.part, false, false, 0 });
+        row->here = true;
+    }
+    // At first: what is here or on its way, or everything.
+    const std::vector<std::string> coming = m_launcher->Pack().Unfinished();
+    for (PackRow& row : m_packRows) {
+        row.want = row.here || (installed.empty() && coming.empty()) || std::find(coming.begin(), coming.end(), row.part.id) != coming.end();
+        for (const PackRow& old : before) {
+            if (old.part.id == row.part.id)
+                row.want = old.want;
+        }
+    }
+    m_packLeft = m_launcher->Pack().UnfinishedBytes();
+    m_packFree = m_system.FreeSpace(FromUtf8(m_root));
+}
+
+bool App::PackWanted() const
+{
+    return std::any_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.want != row.here || (row.want && row.bytes > 0); });
+}
+
+void App::OpenHd(bool choosing)
+{
+    m_choosingPack = choosing;
+    m_message.clear();
+    m_notice.clear();
+    m_page = Page::Hd;
+}
+
+void App::ApplyPack()
+{
+    std::vector<std::string> remove;
+    for (const PackRow& row : m_packRows) {
+        if (row.here && !row.want)
+            remove.push_back(row.part.id);
+    }
+    if (!remove.empty()) {
+        ChangePack(remove);
+        return;
+    }
+    std::vector<std::string> fetch;
+    for (const PackRow& row : m_packRows) {
+        if (row.want && row.bytes > 0)
+            fetch.push_back(row.part.id);
+    }
+    FetchPack(fetch);
+}
+
+void App::FetchPack(const std::vector<std::string>& parts)
+{
+    if (parts.empty() || m_packer.Running() || m_offer.index.parts.empty())
+        return;
+    m_message.clear();
+    m_packer.Start([this, parts, index = m_offer.index](Job& job) { return m_launcher->FetchPack(index, parts, job); },
+        [this](const Result& result) {
+            m_placeWanted = m_launcher->PackWaits();
+            if (!result.Good() && result.code != Code::Stopped)
+                m_message = result.message;
+            NotePack();
+        });
+}
+
+// Takes parts out, or puts in what was fetched.
+void App::ChangePack(const std::vector<std::string>& remove)
+{
+    m_afterChange = m_page;
+    m_page = Page::Changing;
+    m_placeWanted = false;
+    m_worker.Start([this, remove](Job& job) { return remove.empty() ? m_launcher->PlacePack(job) : m_launcher->RemovePack(remove, job); },
+        [this, remove](const Result& result) {
+            const std::string before = m_message;
+            if (m_afterChange == Page::Home)
+                GoHome();
+            else
+                m_page = m_afterChange;
+            m_settings = m_launcher->CurrentSettings();
+            NotePack();
+            if (!result.Good()) {
+                m_message = result.message;
+            } else if (remove.empty()) {
+                m_message = before; // of a part that didn't come
+                m_notice = before.empty() ? "The HD pack is in place." : std::string();
+            }
+            // What was removed is gone; the rest of the choice comes now.
+            if (result.Good() && !remove.empty() && PackWanted())
+                ApplyPack();
+            else
+                LookForPack();
+        });
 }
 
 void App::LookForUpdate()
@@ -318,6 +458,9 @@ void App::Install()
             m_adding = false;
             m_notice = "Everything is in place. Have fun.";
             GoHome();
+            if (m_getPack)
+                ApplyPack();
+            m_getPack = false;
         });
 }
 
@@ -400,6 +543,7 @@ void App::Repair()
     m_notice.clear();
     m_brokenIwd2ee = false;
     m_brokenProgram = false;
+    m_brokenPack = false;
     m_page = Page::Repairing;
     m_worker.Start(
         [this](Job& job) {
@@ -422,6 +566,15 @@ void App::Repair()
                     m_repair.lost.push_back(from + name);
                 m_brokenIwd2ee = m_brokenIwd2ee || (game == Game::Iwd2ee && result.code == Code::Damaged);
             }
+            // Not while its files come and go.
+            if (!m_packer.Running() && !m_launcher->Pack().Installed().empty()) {
+                const Result pack = m_launcher->CheckPack(job, m_repair);
+                if (pack.code == Code::Stopped)
+                    return pack;
+                m_brokenPack = pack.code == Code::Damaged;
+                if (all.Good())
+                    all = pack;
+            }
             const Result program = m_launcher->CheckProgram(job);
             m_brokenProgram = program.code == Code::Damaged;
             if (m_brokenProgram)
@@ -434,6 +587,8 @@ void App::Repair()
             m_repairResult = result;
             if (m_brokenProgram)
                 LookForUpdate();
+            if (m_brokenPack)
+                LookForPack();
             if (result.code == Code::Stopped)
                 GoHome();
             else
@@ -452,6 +607,10 @@ void App::ChangeRoot(const std::string& folder)
         return;
     }
     m_looker.Finish();
+    m_packLooker.Finish();
+    m_packer.Finish();
+    m_offer = PackOffer();
+    m_packRows.clear();
     m_launcher.reset();
     OpenRoot(root);
 }
@@ -460,6 +619,16 @@ void App::Poll()
 {
     m_worker.Poll();
     m_looker.Poll();
+    m_packLooker.Poll();
+    m_packer.Poll();
+    m_packBusy = m_packer.Running();
+    if (m_packBusy) {
+        m_packProgress = m_packer.Now();
+        m_pace.Note(m_packProgress, static_cast<double>(SDL_GetTicks()) / 1000);
+        m_packSpeed = m_pace.Speed();
+    }
+    if (m_placeWanted && !m_packBusy && !m_worker.Running() && (m_page == Page::Home || m_page == Page::Hd))
+        ChangePack({});
     std::vector<std::pair<std::string, bool>> answers;
     {
         const std::lock_guard<std::mutex> guard(m_inbox->mutex);
@@ -475,8 +644,11 @@ void App::Poll()
 
 bool App::Close()
 {
-    if (!m_worker.Running())
+    // A download goes on where it was the next time.
+    if (!m_worker.Running()) {
+        m_packer.Finish();
         return true;
+    }
     // The game keeps going, and its end is still worth writing down.
     if (m_page == Page::Running) {
         m_quitAfter = true;
@@ -562,6 +734,12 @@ void App::Draw(float width, float height)
         break;
     case Page::Pack:
         DrawPack();
+        break;
+    case Page::Hd:
+        DrawHd();
+        break;
+    case Page::Changing:
+        DrawChanging();
         break;
     case Page::Copying:
         DrawCopying();
@@ -943,10 +1121,39 @@ void App::DrawPack()
     BeginPage("HD pack", "Question 3 of 3", U(kFooter));
     Say("New pictures for the old game: creatures, maps, portraits and movies in high resolution, made by fans.");
     Gap(4);
-    if (Choice("without", "Play without it", "The download is coming. You can add the pack later under Settings.", "", kGood, !m_havePack, true))
+    const bool known = m_packs == Packs::Known;
+    if (Choice("without", "Play without it", known ? "You can add it at any time." : m_packs == Packs::None ? "The download is coming. You can add the pack later."
+                                                                                                            : "Its page doesn't answer right now. You can add the pack later.",
+            "", kGood, !m_havePack && !m_getPack, true)) {
         m_havePack = false;
-    if (Choice("have", "I have the pack already", "Pick its folder, the one with areas, movies, chapters and portraits in it.", "", kGood, m_havePack, true))
+        m_getPack = false;
+    }
+    if (known) {
+        uint64_t all = 0;
+        uint64_t chosen = 0;
+        for (const PackRow& row : m_packRows) {
+            all += row.part.download;
+            chosen += row.want ? row.part.download : 0;
+        }
+        if (Choice("get", "Download it", "It comes while you play the game already, and goes in when you quit.", SizeText(m_getPack ? chosen : all), kGold, m_getPack, true)) {
+            m_getPack = true;
+            m_havePack = false;
+            if (chosen == 0) {
+                for (PackRow& row : m_packRows)
+                    row.want = true;
+            }
+        }
+        if (m_getPack) {
+            ImGui::Indent(U(50));
+            if (Button("Choose the parts"))
+                OpenHd(true);
+            ImGui::Unindent(U(50));
+        }
+    }
+    if (Choice("have", "I have the pack already", "Pick its folder, the one with areas, movies, chapters and portraits in it.", "", kGood, m_havePack, true)) {
         m_havePack = true;
+        m_getPack = false;
+    }
     if (m_havePack) {
         Gap(2);
         FolderField("pack", m_settings.hdPack);
@@ -1147,11 +1354,18 @@ void App::DrawHome()
     }
     EndPanel();
     DrawUpdates();
-    StartFooter(U(530));
+    StartFooter(U(710));
+    ImGui::BeginDisabled(m_packs == Packs::None);
+    if (Button("HD pack", WideButton()))
+        OpenHd(false);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
     if (Button("Settings", WideButton())) {
         m_message.clear();
         m_notice.clear();
         m_settings = m_pictures ? m_settings : m_launcher->CurrentSettings();
+        m_packFrom = !m_settings.hdPack.empty() || !m_settings.creaturePack.empty() ? 2 : m_settings.usePack ? 1
+                                                                                                             : 0;
         m_page = Page::Settings;
     }
     ImGui::SameLine();
@@ -1165,7 +1379,7 @@ void App::DrawHome()
 void App::DrawUpdates()
 {
     BeginPanel("updates");
-    const char* const words[] = { "Updates and the HD pack as a download come with the first release.", "The look for updates is switched off in Settings.", "Looking for updates...", "Up to date.", "", "" };
+    const char* const words[] = { m_packs == Packs::None ? "Updates and the HD pack as a download come with the first release." : "Updates come with the first release.", "The look for updates is switched off in Settings.", "Looking for updates...", "Up to date.", "", "" };
     ImGui::AlignTextToFramePadding();
     if (m_updates == Updates::Trouble) {
         Small(m_updateWords);
@@ -1192,6 +1406,7 @@ void App::DrawUpdates()
         if (Link("Everything that changed"))
             OpenLink("https://" + (m_pictures ? OurReleases() : m_launcher->Releases()).page + "/releases");
     }
+    DrawHdHome();
     EndPanel();
 }
 
@@ -1236,6 +1451,198 @@ void App::DrawSwitching()
     if (Button(m_otherOlder ? "Go back" : "Use it", WideButton(), Kind::Green))
         SwitchVersion();
     ImGui::EndDisabled();
+}
+
+// "1.2 GB of 4.6 GB, 12 MB a second, about 5 minutes left"
+std::string App::PackPace() const
+{
+    const Progress& now = m_packProgress;
+    if (now.total == 0)
+        return " ";
+    std::string text = SizeText(now.done) + " of " + SizeText(now.total);
+    if (m_packSpeed >= 1 && now.done < now.total)
+        text += ", " + SizeText(static_cast<uint64_t>(m_packSpeed)) + " a second, " + TimeText(static_cast<double>(now.total - now.done) / m_packSpeed) + " left";
+    return text;
+}
+
+// One line on the first page.
+void App::DrawHdHome()
+{
+    if (m_packs == Packs::None)
+        return;
+    const auto line = [this](const std::string& text, const char* button, Kind kind = Kind::Stone) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(text.c_str());
+        ImGui::SameLine();
+        ImGui::PushID("hd");
+        const bool pressed = Button(button, ImVec2(0, 0), kind);
+        ImGui::PopID();
+        return pressed;
+    };
+    uint64_t update = 0;
+    bool here = false;
+    for (const PackRow& row : m_packRows) {
+        here = here || row.here;
+        update += row.here ? row.bytes : 0;
+    }
+    if (m_packBusy) {
+        const Progress& now = m_packProgress;
+        const int percent = now.total == 0 ? 0 : static_cast<int>(static_cast<double>(now.done) * 100 / static_cast<double>(now.total));
+        const std::string left = m_packSpeed >= 1 && now.done < now.total ? ", " + TimeText(static_cast<double>(now.total - now.done) / m_packSpeed) + " left" : "";
+        if (line("The HD pack is coming: " + std::to_string(percent) + "%" + left + ".", "Show"))
+            OpenHd(false);
+    } else if (m_packs == Packs::Known && m_packLeft > 0 && !m_offer.index.parts.empty()) {
+        if (line("The HD pack's download was stopped.", "Go on"))
+            FetchPack(m_launcher->Pack().Unfinished());
+    } else if (m_packs == Packs::Known && update > 0) {
+        if (line("New HD pictures are out: " + SizeText(update) + ".", "Download", Kind::Green)) {
+            std::vector<std::string> parts;
+            for (const PackRow& row : m_packRows) {
+                if (row.here && row.bytes > 0)
+                    parts.push_back(row.part.id);
+            }
+            FetchPack(parts);
+        }
+    } else if (m_packs == Packs::Known && !here) {
+        if (line("Maps, creatures and more in high resolution:", "Get the HD pack"))
+            OpenHd(false);
+    } else if (m_packs == Packs::Known) {
+        ImGui::TextUnformatted("The HD pack is up to date.");
+    } else if (m_packs == Packs::Trouble) {
+        Small(m_packWords);
+    }
+}
+
+void App::DrawHd()
+{
+    BeginPage("HD pack", m_choosingPack ? "Question 3 of 3" : nullptr, U(kFooter));
+    Small("New pictures for the old game, made by fans. What you leave out stays as it was in the original.");
+    if (m_packs == Packs::Looking && m_packRows.empty()) {
+        Gap(20);
+        Say("Looking for the HD pack...");
+        Bar(-1, U(22));
+    } else if (m_packs != Packs::Known) {
+        BeginPanel("trouble");
+        Say(m_packs == Packs::Off ? "The look for updates is switched off in Settings, so nothing new can be fetched." : m_packWords.empty() ? "One moment..."
+                                                                                                                                             : m_packWords,
+            m_packs == Packs::Trouble ? kBad : kText);
+        if (m_packs == Packs::Trouble && Button("Try again"))
+            LookForPack();
+        EndPanel();
+    }
+    const float gap = U(12);
+    const float column = (ImGui::GetContentRegionAvail().x - gap) / 2;
+    ImGui::BeginDisabled(m_packBusy);
+    for (size_t i = 0; i < m_packRows.size(); ++i) {
+        PackRow& row = m_packRows[i];
+        if (i % 2 == 1)
+            ImGui::SameLine(0, gap);
+        const bool update = row.here && row.bytes > 0;
+        const std::string word = row.here && !row.want ? "Will be removed" : update ? "Update, " + SizeText(row.bytes)
+            : row.here                                                              ? "Installed"
+                                                                                    : SizeText(row.part.bytes);
+        if (i == 0)
+            FocusIfNew();
+        if (Choice(row.part.id.c_str(), row.part.name, row.part.about, word, row.here && !row.want ? kBad : update ? kGold
+                    : row.here                                                                                     ? kGood
+                                                                                                                   : kDim,
+                row.want, true, column)
+            && !m_packBusy)
+            row.want = !row.want;
+    }
+    ImGui::EndDisabled();
+    Gap(2);
+    DrawHdState();
+    StartFooter(U(m_choosingPack ? 170.0f : 350.0f));
+    if (m_choosingPack) {
+        const bool none = std::none_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.want; });
+        if (Button("Done", WideButton(), Kind::Green)) {
+            m_getPack = !none;
+            m_page = Page::Pack;
+        }
+        return;
+    }
+    if (Button("Back", WideButton())) {
+        // Marks that weren't used are forgotten.
+        m_packRows.clear();
+        NotePack();
+        GoHome();
+    }
+    ImGui::SameLine();
+    if (m_packBusy) {
+        ImGui::BeginDisabled(m_packer.Stopping());
+        if (Button(m_packer.Stopping() ? "Stopping..." : "Stop", WideButton()))
+            m_packer.Stop();
+        ImGui::EndDisabled();
+        return;
+    }
+    const bool remove = std::any_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here && !row.want; });
+    const bool fetch = std::any_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.want && row.bytes > 0; });
+    ImGui::BeginDisabled(!PackWanted() || m_worker.Running());
+    if (Button(fetch && remove ? "Change" : remove ? "Remove"
+                                                   : "Download",
+            WideButton(), Kind::Green))
+        ApplyPack();
+    ImGui::EndDisabled();
+}
+
+// Below the parts: what comes, or what the marks would do.
+void App::DrawHdState()
+{
+    BeginPanel("state");
+    if (m_packBusy) {
+        const Progress& now = m_packProgress;
+        Say(now.doing + "...");
+        Bar(now.total == 0 ? -1.0f : static_cast<float>(static_cast<double>(now.done) / static_cast<double>(now.total)), U(26));
+        Small(PackPace(), kText);
+        Small("You can play meanwhile: new parts go in when you quit the game. Stopped, the download goes on later where it was.");
+        EndPanel();
+        return;
+    }
+    uint64_t fetch = 0;
+    uint64_t remove = 0;
+    for (const PackRow& row : m_packRows) {
+        fetch += row.want ? row.bytes : 0;
+        remove += row.here && !row.want ? row.part.bytes : 0;
+    }
+    if (!m_message.empty())
+        Say(m_message, kBad);
+    else if (!m_notice.empty())
+        Say(m_notice, kGood);
+    std::string text = fetch > 0 ? "To download: " + SizeText(fetch) + ". " : "";
+    text += remove > 0 ? "To remove: " + SizeText(remove) + ". " : "";
+    if (text.empty())
+        text = m_packs != Packs::Known ? "" : std::all_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; }) ? "Everything is here. "
+                                                                                                                                             : "Mark the parts you want. ";
+    Say(text + SizeText(m_packFree) + " are free on this disk.");
+    if (m_packLeft > 0) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted((SizeText(m_packLeft) + " of a stopped download are here and count for it.").c_str());
+        ImGui::SameLine();
+        if (Button("Throw them away")) {
+            m_launcher->DropPackDownload();
+            NotePack();
+        }
+    }
+    if (!m_packNotes.empty() && fetch > 0) {
+        for (size_t i = 0; i < std::min<size_t>(3, m_packNotes.size()); ++i)
+            Small("- " + m_packNotes[i], kText);
+    }
+    Settings settings = m_settings;
+    settings.TurnOnHd(m_desktop);
+    if (!settings.ShowsHd(m_desktop))
+        Small("Your game runs at " + std::to_string(settings.width != 0 ? settings.width : m_desktop.width) + " x " + std::to_string(settings.height != 0 ? settings.height : m_desktop.height) + ". HD maps and creatures have no room there: they need 1600 x 1200 or more. The HD interface shows with Settings, Interface at 2 times. Movies and chapter screens always do.", kGold);
+    EndPanel();
+}
+
+void App::DrawChanging()
+{
+    BeginPage("HD pack", nullptr, 0);
+    Gap(100);
+    const std::string doing = NowDoing().doing;
+    Say(doing.empty() ? "One moment..." : doing + "...");
+    Bar(-1, U(22));
+    ImGui::EndChild();
 }
 
 void App::DrawSettings()
@@ -1293,17 +1700,28 @@ void App::DrawSettings()
     BeginPanel("pictures", column);
     Heading("Pictures");
     ImGui::Checkbox("Smooth creatures", &m_settings.smoothCreatures);
-    Small("HD pack's folder (empty for none)");
-    FolderField("hd", m_settings.hdPack);
-    Small("Creature pack's folder (empty for none)");
-    FolderField("creatures", m_settings.creaturePack);
-    Small("Smooth creatures, HD creatures and HD maps show when the world is near, on a screen of 1600 x 1200 or larger.");
+    ImGui::Checkbox("Zoom with the mouse wheel", &m_settings.zoom);
+    const bool fetched = std::any_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; });
+    std::vector<std::string> packs { "Off", "On" };
+    if (!fetched)
+        packs[1] = "On, once it is downloaded";
+    packs.push_back("From my own folders");
+    Row("HD pack", at);
+    Combo("##pack", packs, m_packFrom);
+    if (m_packFrom == 2) {
+        Small("Maps, interface, portraits, movies:");
+        FolderField("hd", m_settings.hdPack);
+        Small("Creatures (empty for none):");
+        FolderField("creatures", m_settings.creaturePack);
+    }
+    if (!m_settings.ShowsHd(m_desktop))
+        Small("With this screen and these sizes the game shows no smooth or HD creatures and no HD maps. They need 1600 x 1200 or more, and the world near.");
     EndPanel();
-    if (m_updates != Updates::None) {
+    if (m_updates != Updates::None || m_packs != Packs::None) {
         BeginPanel("look", column);
         Heading("Updates");
         ImGui::Checkbox("Look for a newer version at the start", &m_settings.lookForUpdates);
-        Small("The launcher then asks " + (m_pictures ? OurReleases() : m_launcher->Releases()).page + " and says nothing about you. It installs nothing by itself.");
+        Small("The launcher then asks " + (m_pictures ? OurReleases() : m_launcher->Releases()).page + (m_packs == Packs::None ? "" : " and the HD pack's page") + " and says nothing about you. It installs nothing by itself.");
         EndPanel();
     }
     ImGui::EndGroup();
@@ -1349,11 +1767,18 @@ void App::DrawSettings()
     FocusIfNew();
     if (Button("Save", WideButton(), Kind::Green)) {
         const bool look = m_settings.lookForUpdates;
+        if (m_packFrom != 2) {
+            m_settings.hdPack.clear();
+            m_settings.creaturePack.clear();
+            m_settings.usePack = m_packFrom == 1;
+        }
         const Result result = m_launcher->SaveSettings(m_settings);
         m_message = result.message;
         if (result.Good()) {
             if (look != (m_updates != Updates::Off))
                 LookForUpdate();
+            if (look != (m_packs != Packs::Off))
+                LookForPack();
             m_notice = "Saved.";
             GoHome();
         }
@@ -1384,7 +1809,7 @@ void App::DrawRepaired()
     Gap(20);
     if (!m_repairResult.Good()) {
         Say(m_repairResult.message, kBad);
-        if (m_repair.lost.size() > (m_brokenProgram ? 1u : 0u) && !m_brokenIwd2ee)
+        if (m_repair.lost.size() > (m_brokenProgram ? 1u : 0u) && !m_brokenIwd2ee && !m_brokenPack)
             Small("Put your original game back in order (install it again, or repair it in GOG Galaxy), then repair here once more.");
     } else if (m_repair.repaired.empty()) {
         Say("All " + std::to_string(m_repair.checked) + " files are as they should be.", kGood);
@@ -1395,7 +1820,12 @@ void App::DrawRepaired()
         Small(name, kText);
     for (const std::string& name : m_repair.lost)
         Small(name + ": still damaged", kBad);
-    StartFooter(U(m_brokenIwd2ee ? 420.0f : 170.0f));
+    StartFooter(U((m_brokenIwd2ee ? 420.0f : 170.0f) + (m_brokenPack ? 180.0f : 0.0f)));
+    if (m_brokenPack) {
+        if (Button("HD pack", WideButton()))
+            OpenHd(false);
+        ImGui::SameLine();
+    }
     if (m_brokenIwd2ee) {
         if (Button("Install IWD2EE again", ImVec2(U(240), U(44))))
             AddGameCopy(Game::Iwd2ee, true);

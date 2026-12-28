@@ -307,9 +307,9 @@ void EndPanel()
     ImGui::EndChild();
 }
 
-bool Choice(const char* id, const std::string& title, const std::string& line, const std::string& word, const ImVec4& wordColor, bool chosen, bool enabled)
+bool Choice(const char* id, const std::string& title, const std::string& line, const std::string& word, const ImVec4& wordColor, bool chosen, bool enabled, float wanted)
 {
-    const float width = ImGui::GetContentRegionAvail().x;
+    const float width = wanted > 0 ? wanted : ImGui::GetContentRegionAvail().x;
     const float left = U(50);
     const float pad = U(11);
     ImGui::PushFont(nullptr, kSmallSize);
