@@ -16,6 +16,12 @@
 #include <windows.h>
 // windows.h first: dbghelp.h needs its types.
 #include <dbghelp.h>
+#elif defined(__APPLE__)
+#include <execinfo.h>
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
+#include <pthread.h>
+#include <pthread/stack_np.h>
 #else
 #include <dirent.h>
 #include <execinfo.h>
@@ -137,6 +143,100 @@ namespace {
 
 #else
 
+#ifdef __APPLE__
+    constexpr int kMaxFrames = 64;
+
+    // A leaf can have no frame of its own. Always keep the interrupted PC.
+    // On both Mac ABIs the frame points at the previous FP and saved return
+    // address. Read through Mach so a bad frame just ends this backtrace.
+    int Capture(thread_t thread, void* (&frames)[kMaxFrames]) noexcept
+    {
+#if defined(__arm64__)
+        arm_thread_state64_t state;
+        mach_msg_type_number_t size = ARM_THREAD_STATE64_COUNT;
+        if (thread_get_state(thread, ARM_THREAD_STATE64, reinterpret_cast<thread_state_t>(&state), &size) != KERN_SUCCESS || size != ARM_THREAD_STATE64_COUNT)
+            return 0;
+        uintptr_t fp = arm_thread_state64_get_fp(state);
+        const uintptr_t sp = arm_thread_state64_get_sp(state);
+        frames[0] = reinterpret_cast<void*>(arm_thread_state64_get_pc(state));
+#else
+        x86_thread_state64_t state;
+        mach_msg_type_number_t size = x86_THREAD_STATE64_COUNT;
+        if (thread_get_state(thread, x86_THREAD_STATE64, reinterpret_cast<thread_state_t>(&state), &size) != KERN_SUCCESS || size != x86_THREAD_STATE64_COUNT)
+            return 0;
+        uintptr_t fp = state.__rbp;
+        const uintptr_t sp = state.__rsp;
+        frames[0] = reinterpret_cast<void*>(state.__rip);
+#endif
+        int count = 1;
+        while (count < kMaxFrames && fp >= sp && fp % alignof(uintptr_t) == 0) {
+            alignas(16) uintptr_t record[2];
+            mach_vm_size_t copied = 0;
+            if (mach_vm_read_overwrite(mach_task_self(), fp, sizeof(record), reinterpret_cast<mach_vm_address_t>(record), &copied) != KERN_SUCCESS || copied != sizeof(record))
+                break;
+            uintptr_t pc;
+            const uintptr_t next = pthread_stack_frame_decode_np(reinterpret_cast<uintptr_t>(record), &pc);
+            if (!pc)
+                break;
+            frames[count++] = reinterpret_cast<void*>(pc);
+            if (next <= fp)
+                break;
+            fp = next;
+        }
+        return count;
+    }
+
+    void TraceThread(std::FILE* f, thread_t thread)
+    {
+        std::fprintf(f, "\nthread %u (Mach port):\n", thread);
+        std::fflush(f);
+        void* frames[kMaxFrames];
+        const kern_return_t suspended = thread_suspend(thread);
+        if (suspended != KERN_SUCCESS) {
+            std::fprintf(f, "thread_suspend failed: %d\n", suspended);
+            return;
+        }
+        // The stopped thread may own a loader, stdio or heap lock.
+        // Only collect addresses until we have resumed it.
+        const int n = Capture(thread, frames);
+        const kern_return_t resumed = thread_resume(thread);
+        if (resumed != KERN_SUCCESS) {
+            std::fprintf(f, "thread_resume failed: %d\n", resumed);
+            return;
+        }
+        if (n)
+            backtrace_symbols_fd(frames, n, fileno(f));
+        else
+            std::fprintf(f, "thread_get_state failed\n");
+    }
+
+    void TraceThreads(std::FILE* f)
+    {
+        thread_act_array_t threads = nullptr;
+        mach_msg_type_number_t count = 0;
+        const kern_return_t result = task_threads(mach_task_self(), &threads, &count);
+        if (result != KERN_SUCCESS) {
+            std::fprintf(f, "task_threads failed: %d\n", result);
+            return;
+        }
+        // task_threads gives us a send right per thread, even for ourselves.
+        // A thread can exit after enumeration. Its port then becomes a dead
+        // name, so a failed suspend cannot target a replacement thread.
+        const thread_t self = pthread_mach_thread_np(pthread_self());
+        const auto deadline = Clock::now() + std::chrono::seconds(1);
+        for (mach_msg_type_number_t i = 0; i < count; ++i) {
+            if (Clock::now() >= deadline) {
+                std::fprintf(f, "thread list truncated after 1 s\n");
+                break;
+            }
+            if (threads[i] != self)
+                TraceThread(f, threads[i]);
+        }
+        for (mach_msg_type_number_t i = 0; i < count; ++i)
+            mach_port_deallocate(mach_task_self(), threads[i]);
+        mach_vm_deallocate(mach_task_self(), reinterpret_cast<mach_vm_address_t>(threads), count * sizeof(*threads));
+    }
+#else
     // The handler's target: the report's fd, and the flag it sets when its
     // thread's backtrace is written.
     std::atomic<int> g_fd { -1 };
@@ -183,6 +283,7 @@ namespace {
         g_done.store(1);
         errno = saved;
     }
+#endif
 
     void Report(int n, const Stalled& what, long long stalledMs)
     {
@@ -196,6 +297,10 @@ namespace {
         RunHook(f);
         std::fprintf(f, "backtraces, one thread at a time (the watchdog's own thread left out):\n");
         std::fflush(f);
+#ifdef __APPLE__
+        TraceThreads(f);
+        std::fprintf(f, "\nend of report\n");
+#else
         const int fd = ::fileno(f);
         g_fd.store(fd);
         const long self = static_cast<long>(::syscall(SYS_gettid));
@@ -222,6 +327,7 @@ namespace {
         }
         g_fd.store(-1);
         WriteStr(fd, "\nend of report\n");
+#endif
         std::fclose(f);
         std::fprintf(stderr, "hang: %s for %lld ms; backtraces in %s\n", what.log, stalledMs, txt.c_str());
         std::fflush(stderr);
@@ -350,7 +456,7 @@ void Start()
             g_dir += '/';
     }
     g_epoch = Clock::now();
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
     struct sigaction sa = {};
     sa.sa_handler = TraceHandler;
     sigemptyset(&sa.sa_mask);
