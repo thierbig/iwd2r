@@ -228,40 +228,45 @@ void Layer::AddGlow(int frameW, int frameH, const RECT& rect, const std::vector<
         const int y0 = std::max(p.top, 0);
         const int x1 = std::min(p.left + p.width, w * f);
         const int y1 = std::min(p.top + p.height, h * f);
+        if (x0 >= x1)
+            continue;
+        const pixel_rows::Rule rule = p.Rule();
+        // The rows of the picture in one of the frame, 0 where it has none.
+        const int firstX = x0 / f;
+        const int endX = (x1 + f - 1) / f;
+        const size_t across = static_cast<size_t>(endX - firstX) * static_cast<size_t>(f);
+        m_rows.resize(across * static_cast<size_t>(f));
         for (int y = y0; y < y1;) {
             const int fy = y / f;
             const int endY = std::min((fy + 1) * f, y1);
-            for (int x = x0; x < x1;) {
-                const int fx = x / f;
-                const int endX = std::min((fx + 1) * f, x1);
+            std::fill(m_rows.begin(), m_rows.end(), 0u);
+            for (; y < endY; y++)
+                std::copy_n(p.Row(x0, y, x1 - x0, &m_mirrored), x1 - x0, m_rows.begin() + static_cast<ptrdiff_t>(y - fy * f) * static_cast<ptrdiff_t>(across) + (x0 - firstX * f));
+            for (int fx = firstX; fx < endX; fx++) {
                 const size_t i = static_cast<size_t>(fy) * static_cast<size_t>(w) + static_cast<size_t>(fx);
-                if (visible[i] != 1 && visible[i] != 3) {
-                    x = endX;
+                if (visible[i] != 1 && visible[i] != 3)
                     continue;
-                }
-                uint32_t* const o = m_fine.data() + at(fx, fy) * cell;
-                for (int sy = y; sy < endY; sy++) {
-                    for (int sx = x; sx < endX; sx++) {
-                        const uint32_t pixel = p.At(sx, sy);
-                        if (pixel == 0)
-                            continue;
-                        if (state[i] == Untouched) {
-                            const uint32_t was = before[i] & kRgb;
-                            state[i] = Behind(at(fx, fy), was) ? Fine : Flat;
-                            if (state[i] == Flat)
-                                std::fill_n(o, cell, was);
-                        }
-                        uint32_t& to = o[(sy - fy * f) * f + sx - fx * f];
-                        const uint32_t whole = p.Over(to, pixel);
-                        if (whole != (to & kRgb)) {
-                            to = visible[i] == 3 ? Mix(to, whole, 128) : whole;
-                            state[i] = Drawn;
-                        }
+                uint32_t block[16];
+                uint32_t any = 0;
+                const uint32_t* from = m_rows.data() + static_cast<size_t>(fx - firstX) * static_cast<size_t>(f);
+                for (int sy = 0; sy < f; sy++, from += across) {
+                    for (int sx = 0; sx < f; sx++) {
+                        block[sy * f + sx] = from[sx];
+                        any |= from[sx];
                     }
                 }
-                x = endX;
+                if (any == 0)
+                    continue;
+                uint32_t* const o = m_fine.data() + at(fx, fy) * cell;
+                if (state[i] == Untouched) {
+                    const uint32_t was = before[i] & kRgb;
+                    state[i] = Behind(at(fx, fy), was) ? Fine : Flat;
+                    if (state[i] == Flat)
+                        std::fill_n(o, cell, was);
+                }
+                if (pixel_rows::PutOver(o, block, cell, rule, visible[i] == 3))
+                    state[i] = Drawn;
             }
-            y = endY;
         }
     }
     for (int y = 0; y < h; y++) {
@@ -288,32 +293,18 @@ void Layer::AddChange(int frameW, int frameH, const RECT& rect, const std::vecto
     if (before.size() < count || after.size() < count)
         return;
     Fit(frameW, frameH);
-    const size_t f = static_cast<size_t>(m_factor);
-    const size_t across = static_cast<size_t>(w) * f;
-    const std::vector<int16_t> change = glow::EnlargeChange(before, after, w, h, m_factor);
-    for (size_t i = 0; i < count; i++) {
+    const size_t cell = static_cast<size_t>(m_factor) * static_cast<size_t>(m_factor);
+    glow::EnlargeChange(before, after, w, h, m_factor, [&](size_t i, const int16_t* add) {
         const size_t x = i % static_cast<size_t>(w);
         const size_t y = i / static_cast<size_t>(w);
-        const int16_t* const from = change.data() + (y * f * across + x * f) * 3;
         const uint32_t was = before[i] & kRgb;
-        bool nothing = was == (after[i] & kRgb);
-        for (size_t sy = 0; sy < f && nothing; sy++)
-            nothing = std::all_of(from + sy * across * 3, from + sy * across * 3 + f * 3, [](int16_t v) { return v == 0; });
-        if (nothing)
-            continue;
         const size_t p = (static_cast<size_t>(rect.top) + y) * static_cast<size_t>(m_w) + static_cast<size_t>(rect.left) + x;
-        const bool behind = Behind(p, was);
-        uint32_t* const o = m_fine.data() + p * f * f;
-        for (size_t s = 0; s < f * f; s++) {
-            const int16_t* const add = from + (s / f * across + s % f) * 3;
-            const uint32_t ground = behind ? o[s] : was;
-            uint32_t v = 0;
-            for (int c = 0; c < 3; c++)
-                v = v << 8 | static_cast<uint32_t>(std::clamp(static_cast<int>(ground >> (16 - 8 * c) & 0xFF) + add[c], 0, 255));
-            o[s] = v;
-        }
+        uint32_t* const o = m_fine.data() + p * cell;
+        if (!Behind(p, was))
+            std::fill_n(o, cell, was);
+        pixel_rows::Add(o, add, cell);
         Stamp(p, after[i] & kRgb);
-    }
+    });
 }
 
 void Layer::AddPainted(int frameW, int frameH, const RECT& rect, const std::vector<uint32_t>& before, const std::vector<uint32_t>& after,

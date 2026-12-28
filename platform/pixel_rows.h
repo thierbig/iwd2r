@@ -13,6 +13,7 @@
 
 namespace platform::creature_pack {
 struct Paint;
+enum class Blend;
 }
 
 namespace platform::pixel_rows {
@@ -63,7 +64,33 @@ uint32_t Alike(const uint32_t* have, const uint32_t* want, size_t count);
 // not.
 size_t Below16(const uint8_t* p, size_t count);
 
+// Which of count pixels have another colour in after: 1 or 0 each, and how many.
+size_t Differ(const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out);
+// Rows of a curve, four numbers a pixel. Down: to is the sum of four rows,
+// stride numbers apart, by their weights. Across: every step-th pixel of to is
+// the rounded sum of a pixel of from and the three after it by theirs.
+void CurveDown(float* to, const float* from, size_t stride, const float* weights, size_t count);
+void CurveAcross(int16_t* to, size_t step, const float* from, const float* weights, size_t count);
+// The four numbers a pixel (blue, green, red, 0) are added to it.
+void Add(uint32_t* to, const int16_t* add, size_t count);
+
+// How the engine puts a pixel of an effect over the ground (glow::Picture).
+struct Rule {
+    creature_pack::Blend blend {};
+    int trans = 0; // 0 to 256
+    bool skipDark = false;
+};
+// Each of count pixels that is not 0 goes over to's by the rule, with half set
+// half of it. One that it leaves as it is keeps its X. Whether any changed.
+bool PutOver(uint32_t* to, const uint32_t* pixels, size_t count, const Rule& rule, bool half);
+
 namespace plain {
+    size_t Differ(const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out);
+    void CurveDown(float* to, const float* from, size_t stride, const float* weights, size_t count);
+    void CurveAcross(int16_t* to, size_t step, const float* from, const float* weights, size_t count);
+    void Add(uint32_t* to, const int16_t* add, size_t count);
+    uint32_t Over(uint32_t ground, uint32_t pixel, const Rule& rule);
+    bool PutOver(uint32_t* to, const uint32_t* pixels, size_t count, const Rule& rule, bool half);
     void Take(uint32_t* have, const uint32_t* want, const uint32_t* from, size_t count);
     void Darken(uint32_t* to, const uint32_t* from, const uint8_t* amounts, size_t count, uint32_t top);
     void Compare(const Paint* paints, const uint32_t* before, const uint32_t* after, size_t count, uint8_t* out, Found* found);
