@@ -1141,7 +1141,10 @@ void CVidFont::RenderCharacters(const CString& sString, INT x, INT y, CVidFontRe
                 nTextureIndex++;
             }
 
-            if (node->m_aTextureIds[nTextureIndex] != nTextureId) {
+            // 0x7a19dd/0x7a1a26: when the scan runs past all eight first-glyph
+            // slots (nTextureIndex == 8) the original jumps over the bind lane
+            // (`cmp esi,8 / je 0x7a1b7d`) and reads no ninth texture id.
+            if (nTextureIndex != 8 && node->m_aTextureIds[nTextureIndex] != nTextureId) {
                 nTextureId = node->m_aTextureIds[nTextureIndex];
                 g_pChitin->cVideo.field_13E = nTextureId;
                 CVideo3d::glBindTexture(GL_TEXTURE_2D, nTextureId);
