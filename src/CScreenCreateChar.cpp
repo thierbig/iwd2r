@@ -10257,9 +10257,13 @@ void CUIControlButtonCharGenMemorizedArcaneSpellSelection::SetSpell(CResRef cRes
                 m_iconResRef.CopyToString(sIconResRef);
                 sIconResRef.SetAt(sIconResRef.GetLength() - 1, 'B');
                 m_iconResRef = sIconResRef;
-
-                SetToolTipStrRef(cSpell.GetGenericName(), -1, -1);
             }
+
+            // The exe (0x62046d `je 0x6204bf`) guards ONLY the icon block
+            // with `pRes != NULL`; the tooltip refresh runs even when the
+            // spell failed to load. GetGenericName() is total (see its
+            // pRes == NULL arm).
+            SetToolTipStrRef(cSpell.GetGenericName(), -1, -1);
 
             cSpell.Release();
         } else {
@@ -10427,9 +10431,15 @@ void CUIControlButtonCharGenMemorizedDivineSpellSelection::SetSpell(CResRef cRes
                 m_iconResRef.CopyToString(sIconResRef);
                 sIconResRef.SetAt(sIconResRef.GetLength() - 1, 'B');
                 m_iconResRef = sIconResRef;
-
-                SetToolTipStrRef(cSpell.GetGenericName(), -1, -1);
             }
+
+            // The exe (0x620d2d `je 0x620d7f`) guards ONLY the icon block
+            // with `pRes != NULL`; the tooltip refresh runs even when the
+            // spell failed to load. GetGenericName() is total (see its
+            // pRes == NULL arm).  (Unlike the arcane twin, the exe has no
+            // else-arm for an empty resRef: 0x620de6 is just the sIconResRef
+            // destructor tail.)
+            SetToolTipStrRef(cSpell.GetGenericName(), -1, -1);
 
             cSpell.Release();
         }
