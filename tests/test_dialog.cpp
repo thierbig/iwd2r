@@ -252,6 +252,13 @@ TEST_CASE("dialog: Hedron's opening conversation shows three responses and ends 
     }
     CHECK(bAnyHolds);
 
+    // Nobody is spoken to between two areas.
+    CGameArea* pArea = pCharacter->m_pArea;
+    pCharacter->m_pArea = NULL;
+    CHECK(pHedron->StartDialog(pCharacter) == CGameAIBase::ACTION_ERROR);
+    pCharacter->m_pArea = pArea;
+    CHECK(dialog.field_54 == 0);
+
     BOOL bStarted = pWorld->StartDialog(pCharacter, pHedron, FALSE, FALSE);
     REQUIRE(bStarted);
 

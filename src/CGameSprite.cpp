@@ -28890,6 +28890,14 @@ SHORT CGameSprite::StartDialog(CGameSprite* pTarget)
         return ACTION_ERROR;
     }
 
+    // iwd2r: DEVIATION. One who is between two areas (LeaveAreaLUA took it out
+    // of the old one, the new one is not loaded yet) has no area; the original
+    // reads that area's scroll state from address zero when the dialog opens
+    // (CScreenWorld::StartDialog).
+    if (pTarget->GetArea() == NULL) {
+        return ACTION_ERROR;
+    }
+
     if ((m_derivedStats.m_generalState & STATE_CHARMED) != 0) {
         return ACTION_ERROR;
     }
