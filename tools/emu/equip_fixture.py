@@ -305,6 +305,16 @@ def plant_cells(m, side, ctx, inp, a, fake_cell, cell_members,
     """Plant optional per-CString values, base pointer, fake current cell,
     and optional CRes::pRes on the cancel cell members."""
     off = ctx['off'][side]
+    # SetResRef clears a cell's m_bDoubleSize (+0xD6): set in the state the
+    # writes are replayed on (at ours' offsets, as the field map gives them),
+    # it shows WHICH cell each BAM goes to. The stubs' call list does not:
+    # CharacterOld::EquipArmor gave the "E" BAMs to the Base cells and was
+    # EQUAL.
+    init = bytearray(m.this_init)
+    for name, at in ctx['off']['ours'].items():
+        if 'VidCell' in name and not name.startswith('m_currentVidCell'):
+            struct.pack_into('<I', init, at + 0xD6, 7)
+    m.this_init = bytes(init)
     if 'cstrings' in inp:
         for name, text in inp['cstrings'].items():
             data = cstr_data(m, text)

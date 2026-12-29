@@ -5,6 +5,7 @@
 #include "CGameAnimationTypeAmbient.h"
 #include "CGameAnimationTypeAmbientStatic.h"
 #include "CGameAnimationTypeCharacter.h"
+#include "CGameAnimationTypeCharacterOld.h"
 #include "CGameAnimationTypeFlying.h"
 #include "CGameAnimationTypeMonster.h"
 #include "CGameAnimationTypeMonsterAnkheg.h"
@@ -1460,6 +1461,39 @@ TEST_CASE("door: its bounding rectangles end one past the file's", "[render][dat
         CHECK(pDoor->m_rOpenBounding == CRect(e.open.left, e.open.top, e.open.right + 1, e.open.bottom + 1));
         CHECK(pDoor->m_rClosedBounding == CRect(e.closed.left, e.closed.top, e.closed.right + 1, e.closed.bottom + 1));
     }
+}
+
+// CGameAnimationTypeCharacterOld::EquipArmor (0x6D4FC0) gives the "E" BAMs,
+// which hold pictures for the facings past DIR_NNE only, to the Extend cells
+// (+0x59A, +0x74E, +0x902). Ours gave them to the Base cells, so a figure
+// that had put on a robe or armour drew nothing for the other facings and
+// the game stopped with "CMNK1G1E.BAM is corrupted": the yuan-ti's students
+// in AR6050.
+TEST_CASE("creature render: a figure of the old kind has a picture for every facing once it wears armour", "[render][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    const BOOL mirrorBefore = CGameAnimationType::MIRROR_BAM;
+    CGameAnimationType::MIRROR_BAM = FALSE;
+    BYTE colors[16] = {};
+    std::unique_ptr<CGameAnimationType> pAnimation(CGameAnimationType::SetAnimationType(0x6402, colors, 0));
+    auto* pMonk = dynamic_cast<CGameAnimationTypeCharacterOld*>(pAnimation.get());
+    REQUIRE(pMonk != nullptr);
+    pMonk->EquipArmor('1', colors);
+    CHECK(pMonk->m_g1VidCellBase.GetResRef() == "CMNK1G1");
+    CHECK(pMonk->m_w2VidCellBase.GetResRef() == "CMNK1W2");
+    CHECK(pMonk->m_caVidCellBase.GetResRef() == "CMNK1CA");
+    CHECK(pMonk->m_g1VidCellExtend.GetResRef() == "CMNK1G1E");
+    CHECK(pMonk->m_w2VidCellExtend.GetResRef() == "CMNK1W2E");
+    CHECK(pMonk->m_caVidCellExtend.GetResRef() == "CMNK1CAE");
+    for (SHORT facing = 0; facing < 16; facing += 2) {
+        INFO("facing " << facing);
+        pMonk->ChangeDirection(facing);
+        CHECK(pMonk->m_currentVidCell->GetFrame(FALSE));
+    }
+    CGameAnimationType::MIRROR_BAM = mirrorBefore;
 }
 
 // CGameAnimationTypeCharacter::Render (0x6CD400), facing 3 to 7 (south
