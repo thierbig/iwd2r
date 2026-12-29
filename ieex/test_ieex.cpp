@@ -213,6 +213,126 @@ TEST_CASE("exe offsets land on this build's members: the key-table walk")
     kt.DestroyTable(&dimm);
 }
 
+namespace {
+// Bytes that differ in every plain member of a `c` at `host`; pointers, lists
+// and vectors stay empty.
+void fill_plain(const ClassInfo* c, std::uint8_t* host, std::uint8_t& next);
+void fill_plain(const TypeDesc* t, std::uint8_t* host, std::uint8_t& next)
+{
+    if (t->kind == Kind::Scalar || t->kind == Kind::Opaque) {
+        for (std::uint32_t i = 0; i < t->host_size; ++i)
+            host[i] = next = static_cast<std::uint8_t>(next * 5 + 77);
+    } else if (t->kind == Kind::Array && t->elem) {
+        for (std::uint32_t i = 0; i < t->count; ++i)
+            fill_plain(t->elem, host + std::size_t(i) * t->elem->host_size, next);
+    } else if (t->kind == Kind::Class && find_class(t->key)) {
+        fill_plain(find_class(t->key), host, next);
+    }
+}
+void fill_plain(const ClassInfo* c, std::uint8_t* host, std::uint8_t& next)
+{
+    for (std::uint32_t i = 0; i < c->member_count; ++i)
+        fill_plain(c->members[i].type, host + c->members[i].host_off, next);
+}
+} // namespace
+
+namespace {
+std::uint64_t holes(Runtime& r)
+{
+    std::uint64_t n = 0;
+    for (const LogEntry* e : r.log().entries())
+        if (e->kind == "padding-read" || e->kind == "field-unmapped")
+            n += e->count;
+    return n;
+}
+} // namespace
+
+// Vas::read32 and read_cstring keep what a class has at each offset; read8
+// walks its members every time.
+TEST_CASE("a whole dword is its four bytes, at every offset of every class")
+{
+    std::uint8_t next = 1;
+    std::size_t wrong = 0;
+    std::size_t text = 0;
+    std::string first;
+    for (std::size_t i = 0; i < class_count(); ++i) {
+        const ClassInfo* c = class_at(i);
+        Options o;
+        Runtime r(o);
+        // Two in a row: an array's second element has the same layout.
+        std::vector<std::uint64_t> memory((std::size_t(c->host_size) * 2 + 7) / 8);
+        auto* host = reinterpret_cast<std::uint8_t*>(memory.data());
+        fill_plain(c, host, next);
+        fill_plain(c, host + c->host_size, next);
+        const Addr a = r.vas().map_object(host, c, "", 2);
+        for (std::uint32_t off = 0; off < c->w32_size * 2; ++off) {
+            std::uint32_t bytes = 0;
+            for (int b = 0; b < 4; ++b)
+                bytes |= std::uint32_t(r.vas().read8(a + off + b)) << (8 * b);
+            // Asked twice: worked out, then kept. What it counts in the log is
+            // what the bytes counted.
+            const std::uint64_t noted = holes(r);
+            const std::uint32_t whole = r.vas().read32(a + off);
+            const std::uint32_t again = r.vas().read32(a + off);
+            const std::uint64_t whole_noted = holes(r) - noted;
+            for (int b = 0; b < 8; ++b)
+                r.vas().read8(a + off + b % 4);
+            if (whole != bytes || again != bytes || whole_noted != holes(r) - noted - whole_noted) {
+                if (wrong++ == 0)
+                    first = c->name + std::string("+") + std::to_string(off);
+            }
+            std::string name;
+            for (int b = 0; b < 8 && r.vas().read8(a + off + b); ++b)
+                name.push_back(static_cast<char>(r.vas().read8(a + off + b)));
+            text += r.vas().read_cstring(a + off, 8) != name;
+        }
+    }
+    INFO(first);
+    CHECK(wrong == 0);
+    CHECK(text == 0);
+}
+
+// A freed block is used again for the next one of its size, empty.
+TEST_CASE("the Lua's freed blocks read nothing and come back empty")
+{
+    Options o;
+    Runtime r(o);
+    Vas& v = r.vas();
+    const Addr a = v.alloc(4, RegionKind::Heap, "a");
+    const Addr b = v.alloc(4, RegionKind::Heap, "b");
+    v.write32(a, 0x11223344);
+    v.write32(b, 0x55667788);
+    CHECK(v.free(a));
+    CHECK_FALSE(v.free(a));
+    CHECK(v.read32(a) == 0);
+    CHECK(v.to_host(a) == nullptr);
+    CHECK(v.read32(b) == 0x55667788);
+    CHECK(v.read32(b + 4) == 0); // past its end
+    CHECK(v.alloc(9, RegionKind::Heap, "c") == a); // rounds to the same room
+    CHECK(v.read32(a) == 0);
+    v.write32(a + 5, 0x01020304);
+    CHECK(v.read32(a + 5) == 0x01020304);
+    // Another size gets its own.
+    CHECK(v.free(b));
+    const Addr d = v.alloc(0x30, RegionKind::Heap, "d");
+    CHECK(d != b);
+    CHECK(v.alloc(1, RegionKind::Heap, "e") == b);
+    // More than the table of blocks holds.
+    const Addr big = v.alloc(0x3000000, RegionKind::Heap, "big");
+    const Addr after = v.alloc(8, RegionKind::Heap, "after");
+    v.write32(after, 7);
+    v.write32(big + 0x2FFFFFC, 8);
+    CHECK(v.read32(after) == 7);
+    CHECK(v.read32(big + 0x2FFFFFC) == 8);
+    CHECK(v.free(big));
+    CHECK(v.read32(big) == 0);
+    CHECK(v.read32(after) == 7);
+    CHECK(v.alloc(0x3000000, RegionKind::Heap, "big") == big);
+    CHECK(v.read32(big + 0x2FFFFFC) == 0);
+    v.write32(big + 0x10, 9);
+    CHECK(v.to_view(v.to_host(big + 0x10), nullptr) == big + 0x10);
+}
+
 // Vas::object_at is what an engine call's adapter (engine_host.cpp) makes of
 // an address the Lua passes: only that class's objects, never a cast.
 TEST_CASE("an address of another class is no object of the asked one")
