@@ -23,13 +23,33 @@ op=="" and 0x78AD40 op=), the out-of-line m_header.SetResRef 0x442990
 (cell+0xD6) = FALSE -- and each m_bExplodeCellNActive flag (+0x2F6/+0x3D4)
 set from `ref != ""` (0x40F940/0x78AB40).
 
-The case drives the ctor with BOTH refs EMPTY, which is the row's stated
-shape: with `cNewResRef == ""` the CResHelper block takes its
-pRes = NULL / cResRef = "" arm on both sides and 0x442990 early-outs on its
-own equal compare -- no CDimm::GetResObject, no CRes::Request, no resource
-demand, so nothing of the CResHelper chain has to be stubbed or faked and
-the standing asm waiver for the inlined helper names (docs/evidence/
-52F260.md parity_waiver) is exercised as written, not worked around.
+The five original sets (set1-set5) drive the ctor with BOTH refs EMPTY,
+the row's stated shape: with `cNewResRef == ""` the CResHelper block takes
+its pRes = NULL / cResRef = "" arm on both sides and 0x442990 early-outs on
+its own equal compare -- no CDimm::GetResObject, no CRes::Request, no
+resource demand, so nothing of the CResHelper chain had to be stubbed or
+faked and the standing asm waiver for the inlined helper names
+(docs/evidence/52F260.md parity_waiver) is exercised as written, not worked
+around.
+
+Second read (Task 259), whole listing 0x52F260-0x52F5CF against the source
+again: same, no src change. The paragraph above was a gap, not a virtue: the
+shape the game itself uses (both DecodeProjectile types carry real BAM
+resrefs) never ran -- the compare, the CancelRequest call, GetResObject and
+its found / missing arms, the m_bCacheHeader store were NOT TESTED. Sets 6-14
+run them: CDimm::GetResObject, CRes::Request and CRes::CancelRequest stubbed
+BOTH sides by map name (the ref BYTES behind the const reference, the type
+1000 / 1100 and the warn flag compared; one CRes object per cell on the
+compared heap lane so the m_bCacheHeader store into it is a final-state claim;
+the cell's pRes and bLoading at entry seeded where the CancelRequest guard
+needs them) and per set: found, missing, the CancelRequest arm, its two
+skipping terms (old resource not loading, old ref empty), new == old, mixed
+answers per call (call order cell 1 body, cell 1 header, cell 2 body, cell 2
+header on both sides). The exe hands GetResObject a copy of the ref it made
+on its stack, ours the argument itself: no alias here (both are the ctor's
+own parameters), so that pointer slot is masked and the 8 bytes behind it
+compared instead. Still not tested here: the real CDimm / CRes bodies (ours
+takes locks the exe does not).
 
 Ours (src/CProjectile.cpp:3455): the same store set through the family ILTs;
 the base ctor (CResRef by value after 70b66941e) and the shadow CVidCell
@@ -91,7 +111,18 @@ CASE = {
               # ours' `= ""` zeroes the ref through the CRT memset import (the
               # exe's VC6 static CRT does the same stores inline); the 8-byte
               # CResRef compares compile to direct comparisons in both images
-              'memset_ours': ('import', 'memset')},
+              'memset_ours': ('import', 'memset'),
+              # the CResHelper chain the NON-EMPTY refs reach (frozen names:
+              # CDimm.cpp:1735, CRes.cpp:171, CRes.cpp:56)
+              'gchitin_orig': 0x8CF6D8,
+              'gchitin_ours': ('map', 'g_pChitin'),
+              'gro_orig': 0x786DF0,
+              'gro_ours': ('map',
+                           '?GetResObject@CDimm@@QAEPAVCRes@@ABVCResRef@@GH@Z'),
+              'req_orig': 0x77E610,
+              'req_ours': ('map', '?Request@CRes@@QAEHXZ'),
+              'cancel_orig': 0x77E370,
+              'cancel_ours': ('map', '?CancelRequest@CRes@@QAEHXZ')},
     'returns': 'void',
 }
 
@@ -104,6 +135,8 @@ def build(side, inp, pe, addrs, ctx):
     ref_a = blk_alloc(8)                   # cMissileRef bytes, shared layout
     ref_b = blk_alloc(8)                   # cExplodeRef bytes
     ntype = blk_alloc(4)                   # SHORT nType, pushed as a dword
+    chitin = blk_alloc(0x400)              # g_pChitin: cDimm at +0x542
+    oldres = blk_alloc(0x90)               # the cell's pRes at entry
 
     # Both sides take the two CResRefs BY REFERENCE and the SHORT on the
     # stack -- three dwords, `ret 0xC`.  (The exe's prologue settles it:
@@ -115,14 +148,22 @@ def build(side, inp, pe, addrs, ctx):
     blocks = [('a', ref_a, 8, 'ref'), ('b', ref_b, 8, 'ref'),
               ('type', ntype, 4, 'val')]
     m = Machine(side, pe, addrs[side], 'thiscall', this, size, blocks)
+    # CDimm::GetResObject's results, on the compared heap lane: the
+    # m_bCacheHeader store (res+0x7E) is a final-state claim.  One object
+    # per cell (1 = cell 1, 2 = cell 2) so the two stores cannot hide
+    # each other; a set's gro_rets lists the answer per call (0 = no such
+    # resource in the game).
+    fakeres = {1: m.preseed_heap(0x90, b'', 0),
+               2: m.preseed_heap(0x90, b'', 0)}
 
     def seed(addr, fmt, *vals):
         m.uc.mem_write(addr, struct.pack(fmt, *vals))
 
-    # Empty refs both sides: the CResRef bytes stay zero (the no-demand arm).
-    # set2 additionally seeds a non-empty fire sound and a non-empty cell-1
-    # resref -- the `m_fireSoundRef = ""` store and the cell compare arm then
-    # run on real bytes (a skipped store or a wrong compare flips the delta).
+    # The two refs are the set's bytes (empty in set1-set5: the no-demand
+    # arm). set2 additionally seeds a non-empty fire sound and a non-empty
+    # cell-1 resref -- the `m_fireSoundRef = ""` store and the cell compare
+    # arm then run on real bytes (a skipped store or a wrong compare flips
+    # the delta).
     seed(ref_a, '<8s', inp['missile'])
     seed(ref_b, '<8s', inp['explode'])
     seed(ntype, '<I', inp['nType'] & 0xFFFF)
@@ -133,12 +174,15 @@ def build(side, inp, pe, addrs, ctx):
     seed(this + off['m_animation'], '<I', ctx['sent']['vidcell'])
     seed(this + off['m_shadow'], '<I', ctx['sent']['shadow'])
     seed(this + off['m_fireSoundRef'], '<8s', inp['fire'])
+    m.uc.mem_write(addrs['gchitin_' + side], struct.pack('<I', chitin))
     # the cell's embedded CResHelper<CResCell> (bLoading/pRes/cResRef at
     # cell+0xA4/+0xA8/+0xAC): pRes and bLoading stay 0, the cResRef is the
-    # seeded 8 bytes -- empty in every set but set2, whose non-empty ref
-    # makes the helper compare unequal so the pRes=NULL/`cResRef = ""` arm
-    # runs (and its CancelRequest arm stays skipped by pRes == 0 on both
-    # sides, the same real condition)
+    # seeded 8 bytes -- the set's OLD ref: empty in set1 and set3-set7 and
+    # set13 (new == old == empty in set1 and set3-set5); set2's and set14's
+    # non-empty old ref makes the helper compare unequal so the
+    # pRes=NULL/`cResRef = ""` arm run (their CancelRequest arm skipped by
+    # pRes == 0, the real condition); sets 8-12 give the old ref together
+    # with the cell's pRes and bLoading at entry (below)
     cell1 = off['m_explodeCell1']
     if side == 'orig':
         cellresref = 0xAC        # exe: m_explodeCell1 + 0xAC == this+0x3A6
@@ -148,6 +192,11 @@ def build(side, inp, pe, addrs, ctx):
         pdb = Path(pe.path).with_suffix('.pdb')
         cellresref = layout.our_offsets(pdb, 'CVidCell')['cResRef'][0]
     seed(this + cell1 + cellresref, '<8s', inp['cellref'])
+    # ... and the cell's pRes / bLoading at entry (cell+0xA8 / cell+0xA4 in
+    # both images: ours' PDB 168/164): the CancelRequest guard's other terms
+    if inp.get('cellres'):
+        seed(this + cell1 + 0xA8, '<I', oldres)
+        seed(this + cell1 + 0xA4, '<I', inp['cellload'])
 
     def stub(name, addr, conv, nargs, pop, masks=None, **kw):
         d = {'name': name, 'kind': 'code', 'addr': addr, 'conv': conv,
@@ -185,9 +234,28 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': addrs['memset_ours'], 'conv': 'cdecl',
                     'nargs': 3, 'pop': 0, 'action': 'fill',
                     'inline_ok': True})
+    # the CResHelper chain, stubbed BOTH sides by map name (their bodies
+    # are other rows and ours' CDimm/CRes take the locks the exe does not):
+    # GetResObject arguments compared in full (ref bytes, type, warn),
+    # Request/CancelRequest receivers = the planted CRes blocks
+    gro = {'name': 'CDimm::GetResObject', 'kind': 'code',
+           'addr': addrs['gro_' + side], 'conv': 'thiscall', 'nargs': 3,
+           'pop': 12, 'default': {'ret': 0},
+           # `const CResRef&`: the exe points at its stack temp copy of the
+           # argument, ours at the argument itself (no alias here: both are
+           # the ctor's own parameters) -- the pointer slot is masked and
+           # the 8 BYTES behind it compared
+           'arg_masks': [None, 0, None, None],
+           'arg_dwords': {1: [0, 4]}}
+    if inp.get('gro_rets'):
+        gro['rets'] = [fakeres.get(v, 0) for v in inp['gro_rets']]
+    m.add_stub(gro)
+    stub('CRes::Request', addrs['req_' + side], 'thiscall', 0, 0, ret=0)
+    stub('CRes::CancelRequest', addrs['cancel_' + side], 'thiscall', 0, 0,
+         ret=0)
     # ours' real CVidCell::SetResRef / CResHelper<...>::SetResRef COMDATs stay
     # REAL (the exe inlines them -- docs/evidence/52F260.md parity_waiver);
-    # with empty refs both take the same no-demand arms on real bytes.
+    # they take the same arms on real bytes, empty refs or not.
     return m
 
 
@@ -209,4 +277,51 @@ SETS = {
     # decoder's nType 0x400/0x410 family values
     'set5-type-400': dict(missile=b'', explode=b'', fire=b'', cellref=b'',
                           nType=0x400, speed=0x2AAB),
+    # ---- second read (Task 259): the NON-EMPTY refs, the shape the game
+    # itself uses (both DecodeProjectile types carry real BAM resrefs).  The
+    # five sets above never reach the CResHelper demand block: with `new ==
+    # old == ""` its compare skips it.  Blocks: chitin/fakeres/oldres.
+    # both refs real, every GetResObject answers a CRes: pRes = res,
+    # bLoading = 1, CRes::Request, cResRef = new, for the cell and its
+    # m_header (type 1100); m_bCacheHeader = (header ref == "") = 0
+    'set6-refs-found': dict(missile=b'SKULLTRP', explode=b'SSKULL  ',
+                            fire=b'', cellref=b'', nType=96, speed=0x100,
+                            gro_rets=[1, 1, 2, 2]),
+    # the BAM is not in the game: GetResObject -> NULL clears both helpers
+    # (pRes 0, ref "") while the Active flags still follow `new != ""`
+    'set7-refs-missing': dict(missile=b'SKULLTRP', explode=b'SSKULL  ',
+                              fire=b'', cellref=b'', nType=100, speed=1,
+                              gro_rets=[0, 0, 0, 0]),
+    # the CancelRequest arm: the cell holds a loading res under another ref
+    'set8-cancel-arm': dict(missile=b'SKULLTRP', explode=b'', fire=b'',
+                            cellref=b'OLDRES  ', cellres=1, cellload=1,
+                            nType=96, speed=0x100, gro_rets=[1, 1]),
+    # CancelRequest then the request fails
+    'set9-cancel-then-missing': dict(missile=b'SKULLTRP', explode=b'',
+                                     fire=b'', cellref=b'OLDRES  ',
+                                     cellres=1, cellload=1, nType=96,
+                                     speed=0x100, gro_rets=[0, 0]),
+    # pRes held but bLoading 0: the guard's third term skips CancelRequest
+    'set10-res-not-loading': dict(missile=b'SKULLTRP', explode=b'',
+                                  fire=b'', cellref=b'OLDRES  ',
+                                  cellres=1, cellload=0, nType=96,
+                                  speed=0x100, gro_rets=[1, 1]),
+    # pRes held but the old ref empty: the guard's second term skips it
+    'set11-res-empty-ref': dict(missile=b'SKULLTRP', explode=b'', fire=b'',
+                                cellref=b'', cellres=1, cellload=1,
+                                nType=96, speed=0x100, gro_rets=[1, 1]),
+    # new == old (non-empty): the cell's own compare skips the whole block
+    # (pRes/bLoading/cResRef untouched), m_header still demands
+    'set12-same-ref': dict(missile=b'OLDRES  ', explode=b'', fire=b'',
+                           cellref=b'OLDRES  ', cellres=1, cellload=1,
+                           nType=96, speed=0x100, gro_rets=[1]),
+    # per-call GetResObject answers: cell1 yes, its header no, cell2 no,
+    # its header yes (call order and the two m_bCacheHeader stores)
+    'set13-mixed': dict(missile=b'SKULLTRP', explode=b'SSKULL  ', fire=b'',
+                        cellref=b'', nType=100, speed=0x40,
+                        gro_rets=[1, 0, 0, 2]),
+    # only the explode ref real, fire sound set: cell 1 clears, cell 2 demands
+    'set14-explode-only': dict(missile=b'', explode=b'SSKULL  ',
+                               fire=b'EFF_P22A', cellref=b'SPFLMARR',
+                               nType=100, speed=7, gro_rets=[2, 2]),
 }
