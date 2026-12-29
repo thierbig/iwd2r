@@ -2,7 +2,7 @@
 address: 0x4EDCA0
 name: CtrlAltDelete_AddSpellClass
 kind: trace
-trace_source: emu c4edca0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:1d0a3c83113a9f1c297477044443123f06cf5331be82710f394b8335f2eee4f4 at:26a6c1ecddfc sets=3 equal=3
+trace_source: emu c4edca0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:39eae5c44705b5ab50c01af2aa0b54e27711fc356c3e14d067321d24ab875717 at:298365b462cf sets=12 equal=12
 parity_waiver: "asm lints 2026-12-11 port1: body unchanged since it landed; this change only split its // 0xADDR marker onto its own line (cb9510cfa), which made the checker treat it as touched. The flagged callees are the standing CString member spellings (CString_Destruct/operator=), the UTIL_ASSERT expansion (CUtil::UtilAssert) and inlined ctors; the lints (narrow Format literals, sub_ names) predate this change and are left for a dedicated cleanup."
 ghidra_version: 12.1.4
 ---
@@ -68,8 +68,18 @@ covered by tests/test_cluaconsole.cpp [clua].
 - `ok`: EQUAL
 - `retry`: EQUAL
 - `bard`: EQUAL
+- `sorcerer`: EQUAL
+- `deny-fail-continue`: EQUAL
+- `empty-party`: EQUAL
+- `highest-zero`: EQUAL
+- `empty-bucket`: EQUAL
+- `two-members-fail-then-ok`: EQUAL
+- `two-entries-count-five`: EQUAL
+- `two-members-retry`: EQUAL
+- `count-wrap`: EQUAL
 
 Case module: tools/emu/cases/c4edca0.py
+
 
 ## Notes
 
@@ -137,3 +147,20 @@ only (GetSpellsAtLevel always answers the same list, so a wrong choice
 between its three calls shows only through the call order, which is
 recorded). The callees are stand-ins that record their
 receiver and arguments; what the function writes is compared byte by byte.
+
+## Emulation
+
+- `ok`: EQUAL
+- `retry`: EQUAL
+- `bard`: EQUAL
+- `sorcerer`: EQUAL
+- `deny-fail-continue`: EQUAL
+- `empty-party`: EQUAL
+- `highest-zero`: EQUAL
+- `empty-bucket`: EQUAL
+- `two-members-fail-then-ok`: EQUAL
+- `two-entries-count-five`: EQUAL
+- `two-members-retry`: EQUAL
+- `count-wrap`: EQUAL
+
+Case module: tools/emu/cases/c4edca0.py
