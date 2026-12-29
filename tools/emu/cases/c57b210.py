@@ -15,20 +15,24 @@ direction to +0x1DC; SetSequenceDirection(NULL) 0x579860; ReleaseDeny;
 GetSourcePosition(m_sourceId, &m_pos, 1) 0x52A640.  tick % m_clearPeriod
 == 1 clears the struck set (inlined); tick % m_strikePeriod == 1: a
 strike target absent from the set is struck (slot 0x8C) and inserted
-(inlined), then GatherTargets (slot 0x88).  Exact position, distance
+(_Insert 0x55C510), then GatherTargets (slot 0x88).  Exact position, distance
 (CUtil_Hypotenuse + 0.5, __ftol), segments and steps; SetCoordinates.
 
 Fixture: chitin -> game seam and dual-planted target object as c578ab0
 (game/chitin/object are aux blobs, per-side offsets from the PDB).  The
-struck std::set (exe VC6 at +0x2B6, NIL global 0x8E28C8; ours MSVC) is
-planted equal on both sides and the finds run REAL.  Not driven (the
-std::set representation family, c57be80 / c57c510): the strike arm's
-insert of a NEW id and the clear arm -- the exe inlines VC6 tree surgery
-(0x57B47A-0x57B4FA, 0x57B571-0x57B653) that has no counterpart call to
-pair with ours' MSVC tree; the strike arm is driven with the target
-already struck (find hit: Strike skipped, GatherTargets runs).  The exe
-faults on a zero m_speed (0x57B724) or a segment count wrapping to 0
-(0x57B73F); ours guards both, so no set drives them.  returns 'void'.
+struck std::set (exe VC6 at +0x2B6, NIL global 0x8E28C8; ours MSVC at the
+same offset) is planted with the SAME content in each side's own layout
+and everything runs REAL: the finds, the insert of a NEW id (exe: the
+out-of-line _Insert 0x55C510, called at 0x57B5C3 / 0x57B602 / 0x57B638;
+ours: the MSVC insert) and the clear (exe: inlined erase 0x57B47A-0x57B4FA;
+ours: _Erase_tree).  operator new / delete are stubbed with a node arena
+common to both sides (0x14-byte slots, the same slot numbers).  The set is
+compared BY CONTENT at return (in-order walk, size) and the node new /
+delete order by slot; the raw stores into the set member and the node
+arena are dropped from the write lists (tree representation only: VC6
+and MSVC balance differently).  Not driven: a zero m_speed (0x57B724) or
+a segment count wrapping to 0 (0x57B73F) -- the exe faults there, ours
+guards both (NOTE), so no set drives them.  returns 'void'.
 """
 
 import struct
@@ -75,6 +79,10 @@ CASE = {
         'setcoords_ours': ('map', '?SetCoordinates@CSound@@QAEXHHH@Z'),
         'chitin_orig': 0x8CF6DC,
         'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+        'new_orig': 0x7FC95B,
+        'new_ours': ('map', '??2@YAPAXI@Z'),
+        'delete_orig': 0x7FC984,
+        'delete_ours': ('map', '??3@YAXPAXI@Z'),
     },
     'returns': 'void',
 }
@@ -105,35 +113,142 @@ def aux_alloc(size):
     return out
 
 
-def _plant_vc6(m, blk_alloc, setaddr, ids):
+# Node arena (inside the aux map): slot N is the same address on both sides,
+# so the planted nodes AND the blocks operator new hands out during the run
+# can be named by slot.  Slot 0 = the nil node, slot 1 = the head node.
+NODE_LO, NODE_SZ, NODE_STEP = AUX_LO + 0x1C000, 0x1000, 0x40
+
+
+def node_new(m, st):
+    """One zeroed node block from the arena (st['next'] = next free slot),
+    counted live in st."""
+    assert (st['next'] + 1) * NODE_STEP <= NODE_SZ, 'node arena full'
+    at = NODE_LO + NODE_STEP * st['next']
+    st['next'] += 1
+    m.uc.mem_write(at, bytes(NODE_STEP))
+    st['live'].add(at)
+    return at
+
+
+def node_idx(a):
+    return (a - NODE_LO) // NODE_STEP
+
+
+def _shape(m, st, ids, nil):
+    """Head node and nodes for the ids.  Chain form (values in rising order):
+    the next id is this one's right child, or with 'L' its parent; an id is a
+    value (black node), (value, 'r') for a red one, or (value, 'r' | 'b', 'L').
+    Tree form: (value, parent value | None, 'L' | 'R', 'r' | 'b') for every
+    node.  Colour 0 red, 1 black on both sides; the tree must be a valid
+    red-black tree (black root, no red parent above a red child)."""
+    head = node_new(m, st)
+    nodes = [node_new(m, st) for _ in ids]
+    n = len(nodes)
+    left, right, parent = [nil] * n, [nil] * n, [head] * n
+    if n and isinstance(ids[0], tuple) and len(ids[0]) == 4:
+        vals = [e[0] for e in ids]
+        for i, (v, pv, sd, c) in enumerate(ids):
+            if pv is not None:
+                j = vals.index(pv)
+                parent[i] = nodes[j]
+                if sd == 'L':
+                    left[j] = nodes[i]
+                else:
+                    right[j] = nodes[i]
+        col = [0 if e[3] == 'r' else 1 for e in ids]
+    else:
+        ent = [(v, 1, 'R') if isinstance(v, int) else
+               (v[0], 0 if v[1] == 'r' else 1, v[2] if len(v) > 2 else 'R') for v in ids]
+        for i in range(n - 1):
+            if ent[i + 1][2] == 'L':         # the next node is this one's parent
+                parent[i], left[i + 1] = nodes[i + 1], nodes[i]
+            else:                            # the next node is this one's right child
+                right[i], parent[i + 1] = nodes[i + 1], nodes[i]
+        col = [e[1] for e in ent]
+    return head, nodes, left, right, parent, col
+
+
+def _plant_vc6(m, st, setaddr, ids):
+    """VC6 set {head @+4, multi @+8, size @+0xC}; node {left, parent, right,
+    value @+0xC, colour @+0x10 (0 red, 1 black)}; nil = the node the global
+    0x8E28C8 points at (black)."""
     p = struct.pack
-    nil = blk_alloc(0x20)
-    m.uc.mem_write(nil, p('<III', nil, nil, nil))
+    nil = node_new(m, st)
+    m.uc.mem_write(nil, p('<IIIII', nil, nil, nil, 0, 1))
     m.uc.mem_write(EXE_NIL, p('<I', nil))
-    head = blk_alloc(0x20)
-    nodes = [blk_alloc(0x20) for _ in ids]
-    for i, (n, v) in enumerate(zip(nodes, ids)):
-        parent = nodes[i - 1] if i else head
-        right = nodes[i + 1] if i + 1 < len(nodes) else nil
-        m.uc.mem_write(n, p('<IIII', nil, parent, right, v))
-    root = nodes[0] if nodes else nil
+    head, nodes, left, right, parent, col = _shape(m, st, ids, nil)
+    for v, n, l, r, pt, c in zip(ids, nodes, left, right, parent, col):
+        m.uc.mem_write(n, p('<IIIII', l, pt, r, v[0] if isinstance(v, tuple) else v, c))
+    root = next((n for n, pt in zip(nodes, parent) if pt == head), nil)
     m.uc.mem_write(head, p('<III', nodes[0] if nodes else head, root,
                            nodes[-1] if nodes else head))
     m.uc.mem_write(setaddr + 4, p('<IiI', head, 0, len(ids)))
 
 
-def _plant_msvc(m, blk_alloc, setaddr, ids):
+def _plant_msvc(m, st, setaddr, ids):
+    """MSVC set {head @+0, size @+4}; node {left, parent, right, colour @+0xC
+    (0 red, 1 black), isnil byte @+0xD, value @+0x10}; nil = the head node."""
     p = struct.pack
-    head = blk_alloc(0x20)
-    nodes = [blk_alloc(0x20) for _ in ids]
-    for i, (n, v) in enumerate(zip(nodes, ids)):
-        parent = nodes[i - 1] if i else head
-        right = nodes[i + 1] if i + 1 < len(nodes) else head
-        m.uc.mem_write(n, p('<IIIBBxxI', head, parent, right, 1, 0, v))
-    root = nodes[0] if nodes else head
+    node_new(m, st)                 # the exe's nil slot: keeps the slots equal
+    head, nodes, left, right, parent, col = _shape(m, st, ids, NODE_LO + NODE_STEP)
+    assert head == NODE_LO + NODE_STEP
+    for v, n, l, r, pt, c in zip(ids, nodes, left, right, parent, col):
+        m.uc.mem_write(n, p('<IIIBBxxI', l, pt, r, c, 0, v[0] if isinstance(v, tuple) else v))
+    root = next((n for n, pt in zip(nodes, parent) if pt == head), head)
     m.uc.mem_write(head, p('<IIIBB', nodes[0] if nodes else head, root,
                            nodes[-1] if nodes else head, 1, 1))
     m.uc.mem_write(setaddr, p('<II', head, len(ids)))
+
+
+def _struck_lane(m, side, setaddr, st):
+    """At return: the struck set is read back BY CONTENT -- in order, not
+    sorted, so a broken tree shows -- and the node blocks operator new handed
+    out / operator delete took back are listed by slot.  The raw stores into
+    the set member and into the node arena are dropped from the write stream
+    first (tree representation only, VC6 against MSVC nodes; the contract of
+    the string lane).  Nothing else is dropped."""
+    def u32(a):
+        return struct.unpack('<I', m.uc.mem_read(a, 4))[0]
+
+    def struck():
+        if side == 'orig':
+            head, size, nil = u32(setaddr + 4), u32(setaddr + 0xC), u32(EXE_NIL)
+
+            def stop(n):
+                return n == nil
+
+            def val(n):
+                return u32(n + 0xC)
+            span = 16
+        else:
+            head, size = u32(setaddr), u32(setaddr + 4)
+
+            def stop(n):
+                return m.uc.mem_read(n + 0xD, 1)[0] != 0
+
+            def val(n):
+                return u32(n + 0x10)
+            span = 8
+        out, chain, n = [], [], u32(head + 4)
+        while not stop(n) or chain:
+            while not stop(n):
+                assert n not in chain and len(chain) < 64, 'struck tree is no tree'
+                chain.append(n)
+                n = u32(n)
+            n = chain.pop()
+            out.append(val(n))
+            n = u32(n + 8)
+        lo = setaddr - m.this_addr
+        m.writes[:] = [w for w in m.writes if not (
+            (w[0] == 'this' and lo <= w[1] < lo + span)
+            or (w[0] == 'other' and NODE_LO <= w[1] < NODE_LO + NODE_SZ))]
+        return ['struck', [size] + out]
+
+    def nodes():
+        return ['nodes', [st['new'], st['del'],
+                          sorted(node_idx(a) for a in st['live'])]]
+    m.at_end.append(struck)
+    m.at_end.append(nodes)
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -180,17 +295,19 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(off['m_nSegments'], p('<B', 9))
     m.set_this(off['m_deltaZ'], p('<i', 77))
     m.set_this(off['m_tickCount'], p('<i', inp.get('tick', 4)))
-    m.set_this(off['m_strikePeriod'], p('<i', 3))
+    m.set_this(off['m_strikePeriod'], p('<i', inp.get('speriod', 3)))
     m.set_this(off['m_clearPeriod'], p('<i', 60))
-    m.set_this(off['m_strikeTarget'], p('<i', 0x2002))
+    m.set_this(off['m_strikeTarget'], p('<i', inp.get('starget', 0x2002)))
     m.set_this(off['m_posExactX'], p('<i', -1))
     m.set_this(off['m_deltaX'], p('<ii', -2, -3))
 
     struck = inp.get('struck', [0x2002])
+    st = {'next': 0, 'new': [], 'del': [], 'live': set()}   # node arena, this machine
+    setaddr = this + off['m_struckTargets']
     if side == 'orig':
-        _plant_vc6(m, blk_alloc, this + off['m_struckTargets'], struck)
+        _plant_vc6(m, st, setaddr, struck)
     else:
-        _plant_msvc(m, blk_alloc, this + off['m_struckTargets'], struck)
+        _plant_msvc(m, st, setaddr, struck)
 
     m.uc.mem_write(addrs['chitin_' + side], p('<I', chitin))
     if side == 'orig':
@@ -272,11 +389,40 @@ def build(side, inp, pe, addrs, ctx):
          default={'writes': [(1, list(gsp))]})
     stub('CSound::SetCoordinates', addrs['setcoords_' + side], 3, 12,
          arg_masks=[0, None, None, None])
+
+    def op_new(m, raw):
+        st['new'].append(raw[0])
+        return node_new(m, st), ['node new', [raw[0]]]
+
+    def op_delete(m, raw):
+        at = raw[0]
+        assert at in st['live'], 'operator delete on a block that is not live'
+        st['live'].remove(at)
+        st['del'].append(node_idx(at))
+        return 0, ['node delete', [st['del'][-1]]]
+
+    # The set helpers run REAL: the exe's _Insert (out-of-line) and inlined
+    # erase and ours' MSVC insert / _Erase_tree ask the allocator for 0x14-byte
+    # nodes.  Ours' delete is the sized one (two args).
+    stub('operator new', addrs['new_' + side], 1, 0, conv='cdecl', action=op_new)
+    stub('operator delete', addrs['delete_' + side], 2 if side == 'ours' else 1, 0,
+         conv='cdecl', action=op_delete)
+    _struck_lane(m, side, setaddr, st)
     return m
 
 
 def _s(**kw):
     return dict(kw)
+
+
+# A valid red-black tree of 9: black root 0x800, red 0x400 under it on the
+# left with black 0x200 left and black 0x600 right of it, 0x600 holding two
+# red children; black 0xC00 right of the root with two red children.
+_CASCADE = [(0x200, 0x400, 'L', 'b'), (0x400, 0x800, 'L', 'r'),
+            (0x500, 0x600, 'L', 'r'), (0x600, 0x400, 'R', 'b'),
+            (0x700, 0x600, 'R', 'r'), (0x800, None, 'L', 'b'),
+            (0xA00, 0xC00, 'L', 'r'), (0xC00, 0x800, 'R', 'b'),
+            (0xE00, 0xC00, 'R', 'r')]
 
 
 SETS = {
@@ -296,4 +442,37 @@ SETS = {
     'N-negative-deltas': _s(gsp=(900, 1200), speed=7),
     'O-one-segment': _s(speed=2000),
     'P-life-1': _s(life=1, tick=-1),
+    # ++tick first: tick 3 -> 4 % 3 == 1 strikes (the default 4 never
+    # does); tick 0 / 60 / 120 -> 1 / 61 / 121 hits the clear period.  Strike
+    # arm with the target ABSENT (Strike + a real insert, every rebalance
+    # case) and the clear arm on a non-empty set: both run the real tree code;
+    # the set is compared by content (_struck_lane).
+    'Q-strike-new-id-empty-set': _s(struck=[], tick=3),
+    'R-strike-new-id-at-end': _s(struck=[0x100, 0x300, 0x500], tick=3),
+    'S-strike-new-id-in-middle': _s(struck=[0x100, 0x300, 0x500], starget=0x400,
+                                   tick=3),
+    'T-strike-new-id-smallest': _s(struck=[0x2003, 0x3000], tick=3),
+    'U-struck-in-middle': _s(struck=[0x100, 0x2002, 0x300], tick=3),
+    'V-strike-red-right-parent': _s(struck=[0x300, (0x500, 'r')], starget=0x700, tick=3),
+    'W-strike-red-left-parent': _s(struck=[(0x300, 'r'), (0x500, 'b', 'L')],
+                                   starget=0x100, tick=3),
+    'AC-strike-zigzag-right-left': _s(struck=[0x300, (0x500, 'r')], starget=0x400, tick=3),
+    'AD-strike-zigzag-left-right': _s(struck=[(0x300, 'r'), (0x500, 'b', 'L')],
+                                      starget=0x400, tick=3),
+    'AE-strike-red-uncle-recolour': _s(struck=[(0x100, 'r'), (0x200, 'b', 'L'),
+                                                (0x300, 'r')],
+                                       starget=0x400, tick=3),
+    'AF-strike-red-uncle-mirror': _s(struck=[(0x100, 'r'), (0x200, 'b', 'L'),
+                                             (0x300, 'r')],
+                                     starget=0x50, tick=3),
+    # Recolour, then the loop goes round AGAIN (the recoloured grandparent
+    # hangs under a red node) and ends in a double rotation.
+    'AG-strike-recolour-cascade': _s(struck=_CASCADE, starget=0x780, tick=3),
+    'AH-strike-cascade-mirror': _s(struck=_CASCADE, starget=0x480, tick=3),
+    'X-clear-then-strike': _s(struck=[0x2002, 0x3000, 0x4000], tick=0),
+    'Y-clear-only': _s(struck=[0x2002, 0x3000, 0x4000], tick=60, speriod=7),
+    'Z-clear-empty': _s(struck=[], tick=60, speriod=7),
+    'AA-negative-tick': _s(struck=[0x2002, 0x3000], tick=-6),
+    'AB-clear-long-chain': _s(struck=[0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70],
+                              tick=120, speriod=60),
 }
