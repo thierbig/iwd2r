@@ -2,6 +2,21 @@
 
 122 sets, found by the search in that module; they reach 260 of the 260
 basic blocks of the original.
+
+Full side-by-side read 2026-12-28: the sets prove arm selection and call
+counts only -- the PlayGUISound stub captures no args, and the exe pushes
+BSS resref globals (zero-filled at emu time), so WHICH string plays is
+provable only statically.  Done: all 116 itemtype->string arms match
+(jump tables 0x62c20c/0x62c374 -> push <global> per arm, static-init
+push <literal>; mov ecx,<global>; call 0x78a990 resolves every global),
+defaults it2/12/13/28/39/58 -> GAM_21B/GAM_21A, odd arms 20/57/69/59/
+70/71/72/73 match, anim arm (60-68) routing matches byte-for-byte
+(GetAnimationType on pOldItem 0x62b7fc / pNewItem 0x62bd14; low byte
+& 0xFF via byte tables 0x62c33c/0x62c4a4: 'A'/'a' -> nested high-byte
+switch [esp+0x9] re-read, 'W'/'w' -> cloak, else generic; ja-default
+outside 'A'..'w' -> generic; nested '2'/'3'/'4'/default = G_Lethr/
+G_Chain/G_Plate/generic per side).  Exe quirk kept: old case 4 plays
+"G_Boot1" (ours' RESREF_SOUND_BOOT2 name is misleading, string matches).
 """
 import world
 
