@@ -2,12 +2,12 @@
 sort, share each id, tell every other object to stop.
 
 exe (end 0x463b23, listing /tmp/task-89-t3b5/x4637B0.txt; ours
-src/CGameAIBase.cpp:6815, evidence docs/evidence/4637B0.md).  Shape,
+src/CGameAIBase.cpp:6910, evidence docs/evidence/4637B0.md).  Shape,
 verified instruction-by-instruction against the listing: empty list
 (`mov eax,[ebp+0x12]` m_pArea@0x12; `mov eax,[eax+0x99a]` =
 m_lVertSort@0x992 + 8 = CList m_pNodeTail; test -> je 0x463b07) returns
-word ds:0x8485C4 (ACTION_DONE, 0xffff) with ZERO calls.  Loop head
-0x463adc: GetPrev (node pPrev@4 advances, data@8 = the id; self id
+word ds:0x8485C4 (ACTION_DONE, 0xffff) with ZERO calls.  Loop: continue target
+0x463adc (test pos -> head 0x4637f0).  Head 0x4637f4: GetPrev (node pPrev@4 advances, data@8 = the id; self id
 `cmp ebx,[ebp+0x5c]` m_id@0x5C -> je loop head, NO GetShare).  GetShare
 0x599A50: ecx=[0x8cf6dc]+0x1c54 game (chitin m_pObjectGame inline), then
 lea ecx,[eax+0x372c] (m_cObjectArray), push -1 (INFINITE), push &pObject
@@ -26,11 +26,18 @@ still runs with NULL), AddMessage 0x4f7500 via lea ecx,[chitin+0x4980]
 5x CString_Destruct 0x7fcc1a behind `test al,1`; AddMessage#2 0x463ab5;
 ReleaseShare 0x463aba (shared by the type-fail jump AND the message
 fallthrough -- release happens outside the type-if, matching ours
-src/CGameAIBase.cpp:6846).  The pObject!=NULL guard (0x46385f je
+src/CGameAIBase.cpp:6947).  The pObject!=NULL guard (0x46385f je
 0x4638b8) skips ONLY the ClearActions message -- dead code in practice
 (GetShare SUCCESS always stores a pointer) and unreachable through the
-stub (a SUCCESS ret without a rets_write would leave both sides'
-uninitialized locals garbage), so it is documented, not driven.
+stub -- and it cannot be driven at all: the virtual GetObjectType
+call (mov eax,[ecx] 0x463843, call [eax+4] 0x463845) dereferences
+pObject BEFORE `test edi,edi` 0x46385d, so a NULL *pObject after
+SUCCESS reads address 0 on both sides (ours dereferences in the same
+order: GetObjectType call, then the guard, src/CGameAIBase.cpp:6934
+and :6936).  Probed 2026-12-29 with a SUCCESS ret whose rets_write
+stores 0 through &pObject (build() keeps the node flag 'nullp' for
+it): the original dies with UC_ERR_READ_UNMAPPED at eip=0x463843
+before ours is run.  Dead on both sides; the probe set is not kept.
 
 Stubbed:
     IAT lstrlenA   orig-only inline_ok bind of the unbound IAT slot
@@ -84,24 +91,28 @@ then); the current build's pdb agrees with ours' compiled accessor
 again, and a future stale-pdb regression now fails loudly in the call
 args instead of silently passing.
 
-KNOWN-DIVERGENCE (full-pass sets type1-full / type49-full /
-boundary-id-max-full / multi-node-full, kept on purpose): when the type
-check passes both sides emit BOTH messages into bump-heap blocks, and
-the payload layout diverges -- CAIObjectType stride ours 64 (0x40) vs
-exe 60 (0x3c), CAIAction ours 228 (0xe4) vs exe 214 (0xd6)
-(CMessageAddAction 0xf0 vs 0xe2, iwd2r.pdb vs this listing), plus ours'
-compat string members vs VC6 CString.  final_state compares heap blocks
-per address, so bytes from msg+0xc onward differ -> permanent DIFF.
-CAIObjectType/CAIAction are Bart's-lane classes: recorded, NOT copied,
-and NOT masked away -- stubbing the payload constructors to force an
-EQUAL would step around exactly the difference the brief says to
-record.  Everything before msg+0xc (vtable zap, caller/target ids) and
-every branch arm around the payload (empty, self-skip, share-miss,
-type-fail, new-null) is EQUAL.
+PAYLOAD (full-pass sets type1-full / type49-full / boundary-id-max-full
+/ multi-node-full / multi-node-full-full): when the type check passes
+both sides emit BOTH messages into bump-heap blocks and every byte of
+both messages is compared: EQUAL(state), 207 changed cells on the
+original's heap against 211 on ours' (final state, not the write
+order).  So the inlined CMessageAddAction build (vtable, caller =
+this->m_id at +8, target = pObject->m_id at +4, CAIAction default ctor
+at +0xc 0x463a04, operator= 0x405090 with NO_ACTION / (-1,-1) / 0 /
+-1 / 0) is read again by every full set.  HISTORY, not a difference any
+more: until the layout pins landed (sizeof(CAIObjectType) == 0x3C and
+sizeof(CAIAction) == 0xD6, the static_asserts at the end of
+src/CAIObjectType.h and src/CAIAction.h) ours' CAIObjectType was 0x40
+and CAIAction 0xE4 (CMessageAddAction 0xF0 vs 0xE2), and these sets
+were DIFF from msg+0xc on -- recorded 2026-12-06 as 9 EQUAL + 4 DIFF
+and never masked.  The stubs are the same today; nothing was hidden to
+turn them.
 
-MEASURED (oracle emu, 2026-12-06): 9 EQUAL + the four documented DIFFs
-above (calls 5/5 everywhere on the full sets; only the heap payload
-write sequence diverges); see docs/evidence/4637B0.md.
+MEASURED (oracle emu, 2026-12-29): 19 sets, all EQUAL -- the 13 of
+2026-12-06 and 6 added by reading (self id in the middle of the walk,
+two rounds through the pass with NULL news, TYPE_AIBASE pass without
+the payload, one past TYPE_SPRITE, two full rounds, full round then
+self skip); see docs/evidence/4637B0.md.
 """
 
 import struct
@@ -261,7 +272,7 @@ def build(side, inp, pe, addrs, ctx):
           'arg_masks': [None, None, 0xFF, 0, None]}
     if hits:
         gs['rets'] = [0] * len(hits)
-        gs['rets_writes'] = [[(2, [pobj])] for _ in hits]
+        gs['rets_writes'] = [[(2, [0 if n.get('nullp') else pobj])] for n in hits]
     m.add_stub(gs)
     m.add_stub({'name': 'CGameObjectArray::ReleaseShare', 'kind': 'code',
                 'addr': addrs['releaseshare_' + side], 'conv': 'thiscall',
@@ -293,11 +304,11 @@ SETS = {
     # type pass with operator new returning NULL: AddMessage(NULL, 0)
     # twice, no heap writes
     'new-null': dict(nodes=[_n('h', 0x1001, 49)], new_null=True),
-    # full pass, TYPE_SPRITE: both messages allocated -> DOCUMENTED DIFF
+    # full pass, TYPE_SPRITE: both messages allocated, payload compared
     'type49-full': dict(nodes=[_n('h', 0x1001, 49)]),
-    # full pass, TYPE_AIBASE -> DOCUMENTED DIFF
+    # full pass, TYPE_AIBASE -> payload compared
     'type1-full': dict(nodes=[_n('h', 0x1002, 1)]),
-    # boundary id 0x7fffffff through the full path -> DOCUMENTED DIFF
+    # boundary id 0x7fffffff through the full path -> payload compared
     'boundary-id-max-full': dict(id=1,
                                  nodes=[_n('h', 0x7FFFFFFF, 49)]),
     # negative ids: this m_id = -1, entry -2, type fail -> EQUAL
@@ -308,8 +319,30 @@ SETS = {
     # miss -- exercises the pPrev continuation
     'multi-node-walk': dict(nodes=[_n('h', 0x2001, 5),
                                    _n('m', 0x2002, 0)]),
-    # tail full pass (DOCUMENTED DIFF), head type-fail -> walk continues
+    # tail full pass, head type-fail -> walk continues
     # after allocations
     'multi-node-full': dict(nodes=[_n('h', 0x3001, 49),
                                    _n('h', 0x3002, 5)]),
+    # added 2026-12-29 by reading: self id in the MIDDLE of the walk
+    # (tail type-fail + release, then the skip, then a share miss) -- the
+    # skip must advance to pPrev like any other round
+    'self-skip-mid': dict(id=0x65,
+                          nodes=[_n('h', 0x2001, 5), _n('m', 0x65, 0),
+                                 _n('m', 0x2002, 0)]),
+    # second round through the type pass without the payload: two hits
+    # (TYPE_SPRITE, TYPE_AIBASE), operator new NULL both times ->
+    # GetShare/GetObjectType/AddMessage(NULL,0) x2/ReleaseShare twice
+    'two-new-null': dict(nodes=[_n('h', 0x1001, 49), _n('h', 0x1002, 1)],
+                         new_null=True),
+    # TYPE_AIBASE (1) pass without the payload
+    'new-null-type1': dict(nodes=[_n('h', 0x1002, 1)], new_null=True),
+    # one past TYPE_SPRITE: 0x32 -> release, no messages
+    'type50-fail': dict(nodes=[_n('h', 0x1001, 0x32)]),
+    # two FULL rounds (TYPE_SPRITE then TYPE_AIBASE, different ids): the
+    # inlined ctor code clobbers ebx/ebp and reloads them (0x463a23,
+    # 0x463a27) -- the second round must use the new id and the same this
+    'multi-node-full-full': dict(nodes=[_n('h', 0x3001, 49), _n('h', 0x3002, 1)]),
+    # full round, then the head entry is this object's own id: `this`
+    # reloaded after the ctor code must still match (skip, no GetShare)
+    'full-then-self-skip': dict(nodes=[_n('h', 0x3001, 49), _n('m', 0x65, 0)]),
 }

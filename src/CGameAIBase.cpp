@@ -6729,8 +6729,10 @@ SHORT CGameAIBase::GlobalBitGlobal()
 
             message = new CMessageSetVariable(sDestName, sDestScope, pVariable->m_intValue, FALSE, m_id, m_id, 0);
         } else {
-            // The original news the variable here and leaks it; a stack
-            // variable outlives the AddKey copy the same way.
+            // The original news the variable here and deletes it after the
+            // AddMessage copy (jmp 0x46958C to 0x4699A7, operator delete
+            // 0x7FC984 at 0x4699C3); only a bad op leaves it behind.  A
+            // stack variable does the same.
             CVariable var;
             var.SetName(sDestName);
             if (!CombineGlobalBit(var.m_intValue, nSrc, m_curAction.m_specificID)) {
