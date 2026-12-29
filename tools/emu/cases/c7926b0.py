@@ -192,7 +192,7 @@ CASE = {
 }
 
 W = dict(cmdline=b'AR1000 -w', bpp=32, fs=0, initapp=1, ids=0x2F,
-         f1932=0, disp=1, peeks=(1,), ss=(0, 0))
+         f1932=0, disp=1, peeks=(1,), getmsgs=(0,), ss=(0, 0))
 SETS = {
     's1-happy':          dict(W),
     's2-fs-skip':        dict(W, fs=1),
@@ -202,6 +202,13 @@ SETS = {
     's6-bpp-fail':       dict(W, bpp=8),             # 0x8 -> MessageBoxA arm
     's7-ss-restore':     dict(W, ss=(1, 1)),
     's8-empty-cmd':      dict(W, cmdline=b''),
+    # task 263: a DELIVERED message.  s1-s8 all had GetMessageA return 0
+    # on its first call, so TranslateMessage/DispatchMessageA and the
+    # outer-loop re-entry (back to Peek) never ran on either side --
+    # "the loop only ran once is not tested".  s9: msg 1 delivered,
+    # translated + dispatched, loop re-enters, second Peek, then
+    # GetMessageA 0 breaks; tail still returns the planted wParam.
+    's9-message-dispatched': dict(W, peeks=(1, 1), getmsgs=(1, 0)),
 }
 
 MSG_WPARAM = 0x5A5A5A5A        # GetMessageA materializes msg.wParam (slot +2)
@@ -372,12 +379,16 @@ def build(side, inp, pe, addrs, ctx):
                 'rets': list(inp['peeks'])})
     # rets_writes (NOT spec-level 'writes', which nothing reads) fill
     # stack_args[0] = &msg: hwnd=0, message=0x77, wParam=MSG_WPARAM -- the
-    # planted dword both tails return
+    # planted dword both tails return.  rets_writes is lockstep with rets:
+    # one write entry per call so a delivered message (s9) materializes
+    # msg.wParam too (same dword every call, so extra fills are no-ops).
     m.add_stub({'name': 'GetMessageA',
                 'kind': 'iat' if side == 'orig' else 'code',
                 'addr': addrs['getmsg_' + side], 'conv': 'cdecl',
-                'nargs': 4, 'pop': 16 if side == 'orig' else 0, 'rets': [0],
-                'rets_writes': [[(0, [(0, 4), (0x77, 4), (MSG_WPARAM, 4)])]]})
+                'nargs': 4, 'pop': 16 if side == 'orig' else 0,
+                'rets': list(inp['getmsgs']),
+                'rets_writes': [[(0, [(0, 4), (0x77, 4), (MSG_WPARAM, 4)])]
+                                for _ in inp['getmsgs']]})
     m.add_stub({'name': 'TranslateMessage',
                 'kind': 'iat' if side == 'orig' else 'code',
                 'addr': addrs['translate_' + side], 'conv': 'cdecl',

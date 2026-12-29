@@ -112,8 +112,12 @@ def build(side, inp, pe, addrs, ctx):
 
     stub('rand', addrs['rand_' + side], 'cdecl', 0, 0,
          rets=list(inp['rand_rets']), default={'ret': 0})
+    new_kw = {}
+    if inp.get('new_rets'):
+        # task 263: scripted rets exhaust to 0, so one 0 fails every news.
+        new_kw['rets'] = list(inp['new_rets'])
     stub('operator new', addrs['new_' + side], 'cdecl', 1, 0,
-         arg_masks=[0], default={'ret': particle})
+         arg_masks=[0], default={'ret': particle}, **new_kw)
     stub('CParticle::CParticle', addrs['particle_' + side], 'thiscall',
          10, 40, ret='ecx', default={'ret': 0})
     stub('CPtrList::AddTail', addrs['addtail_' + side], 'thiscall',
@@ -163,4 +167,10 @@ SETS = {
     # clamped bounds: y - posZ negative and x small; negative posZ too
     's11-clamp-bounds': _s('clamp', 11, 20, 100, 150, 20, 5000, gravity=77),
     's12-neg-posz': _s('neg', 12, 500, 500, -40, 10, 10, gravity=-5),
+    # task 263: operator new fails on every call.  exe 0x51d21a je
+    # 0x51d259 skips the CParticle ctor and AddTails null; ours must
+    # null-check its new the same way.  rand still runs twice per
+    # iteration, gravity still walks 50..180 in every loop.
+    's13-new-null': _s('nullnew', 13, 100, 100, 40, 100, 300,
+                       new_rets=(0,)),
 }

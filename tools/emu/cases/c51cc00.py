@@ -10,7 +10,22 @@ FXRenderClippingPolys / FXUnlock / FXBltFrom. ours: same pipeline. Known
 fix: ours stored ApplyFadeAmount's result to pParticle->m_rgbColor
 (0x597fd9) before the bright call; the exe keeps it in eax and makes a
 single store mov [edi+6],eax at 0x51cdb7 -- fixed in
-src/CGameObject84D624.cpp (intermediate kept in the local, line 381).
+src/CGameObject84D624.cpp (intermediate kept in a local, the rgbFaded
+one since the second fix below). Second fix (task 263, found by
+reading, then made visible): the exe
+saves the ORIGINAL colour before the fade call (mov [esp+0x10],ecx at
+0x51cd85) and restores THAT after FXRender (mov eax,[esp+0x10] at
+0x51cdd8 + mov [edi+6],eax at 0x51cddc); ours restored the clobbered
+local (the fade result) instead, compounding the per-frame fade tint
+into the stored colour. The landed sets could not see it: the particle
+blocks were plain blk_alloc, and final_state replays only
+this/arg/heap -- writes to BLK_LO blocks are the dropped 'other'
+region, so the part+6 restore read as EQUAL(state). The part blocks
+are now preseed_heap (compared heap region; both sides bump from the
+same base so addresses stay identical) and s01/s05/s06 reproduced the
+DIFF (orig restores C0, ours FADE_RET) until the src fix; s07
+(empty list) adds the exe's empty-list skip je 0x51cde5 / ours'
+never-entered while, neither previously reached.
 
 Fixture notes (waivers):
 - exe inlines the PointToTile math (x/32 + (y/32)*width as int16,
@@ -166,14 +181,18 @@ def build(side, inp, pe, addrs, ctx):
 
     # particle list: 0xC nodes (pNext+0, pPrev+4, data+8), head list+4,
     # tail +8, count +0xC (exe walks [this+0x76] = list+4); colours at
-    # part+6, exe's own displacement
-    parts = [blk_alloc(0x30) for _ in inp['parts']]
+    # part+6, exe's own displacement.  The part blocks are preseed_heap
+    # (compared heap region): the post-FXRender colour restore writes
+    # part+6 on both sides and that write must be visible to the
+    # compare -- plain blk_alloc blocks are the dropped 'other' region.
+    parts = [m.preseed_heap(0x30, b'\0' * 6 + pack('<I', p['color'])
+                            + b'\0' * 0x26, 0)
+             for p in inp['parts']]
     nodes = [blk_alloc(0xC) for _ in inp['parts']]
     for i, (node, part, p) in enumerate(zip(nodes, parts, inp['parts'])):
         nxt = nodes[i + 1] if i + 1 < len(nodes) else 0
         prv = nodes[i - 1] if i > 0 else 0
         m.uc.mem_write(node, pack('<III', nxt, prv, part))
-        m.uc.mem_write(part + 6, pack('<I', p['color']))
     lst = off['m_particleList']
     if nodes:
         m.set_this(lst + 4, pack('<I', nodes[0]))
@@ -287,4 +306,7 @@ SETS = {
     's05-shower': _s('shower', wtype=2),
     # explosion arm: blit y -= 50
     's06-explosion': _s('explosion', wtype=4),
+    # zero particles: exe's empty-list skip (je 0x51cde5), ours' while
+    # never entered; the FX tail still runs after the skipped loop
+    's07-empty-list': _s('empty', n_parts=0),
 }
