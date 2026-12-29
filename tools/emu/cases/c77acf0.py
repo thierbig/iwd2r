@@ -14,6 +14,9 @@ SETS = {
     'draw-2': {'seed': 7, 'set': {'chitin.pActiveEngine': '&chitin.m_pEngineInventory'}},
     'draw-3': {'seed': 5, 'set': {'chitin.pActiveEngine': '&chitin.m_pEngineWorld'}},
     'draw-4': {'seed': 9, 'set': {'chitin.pActiveEngine': '&chitin.m_pEngineWorld'}},
+    # The Map (+0x1c74) compare had no positive: only Inventory was exercised
+    # among the 2nd/3rd gate compares, so a dropped 3rd compare was masked.
+    'draw-5': {'seed': 11, 'set': {'chitin.pActiveEngine': '&chitin.m_pEngineMap'}},
 }
 
 
