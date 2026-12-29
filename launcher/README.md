@@ -60,7 +60,7 @@ It is installed on a clean copy of the game, with `iwd2.exe` in it because the i
 
 Each release brings one ZIP file per system and `iwd2r-release.txt`: the version, the save format, what changed, and every file with its size and SHA-256, signed with our key (Ed25519). `core/release.h` describes it. Nothing is read from it before the signature is verified, and nothing is used that isn't on it, byte for byte.
 
-- The public half of the key is `IWD2R_RELEASE_KEY` in `CMakeLists.txt`. **It is empty until the first release**; the launcher then looks for nothing and says so.
+- The public half of the key is `IWD2R_RELEASE_KEY` in `CMakeLists.txt`. The owner keeps the private half outside of the repository. A build without a key looks for nothing and says so.
 - At the start the launcher asks for `releases/latest/download/iwd2r-release.txt` on GitHub, on a thread of its own: Play works at once. The request holds nothing but the address. Settings can switch it off.
 - A version older than the newest installed one is never offered, signed or not.
 - An update goes to `versions/<version>.new/`, is checked there, gets its name, and is played as soon as `state.json` names it. An end between any two of these steps leaves the old version. It needs the locks of both games, so nothing changes while one runs.

@@ -3,12 +3,11 @@
 # shares no code with the engine and starts it as a separate program.
 
 # Where new versions come from and the public half of the key their lists are
-# signed with, 64 hexadecimal digits (core/release.h). Without a key the
-# launcher doesn't look for updates. The first release brings it:
-# tools/release_pack.py says how.
+# signed with, 64 hexadecimal digits (core/release.h); the owner has the other
+# half. Without a key the launcher doesn't look for updates.
 set(IWD2R_RELEASE_PAGE "github.com/thierbig/iwd2r" CACHE STRING "The page with our releases")
 set(IWD2R_RELEASE_URL "https://${IWD2R_RELEASE_PAGE}/releases" CACHE STRING "Their address; another one only for a try with a server of your own")
-set(IWD2R_RELEASE_KEY "" CACHE STRING "The public key of our releases")
+set(IWD2R_RELEASE_KEY "49cbc02b348687221d1e8dfc7346c5bc684bd09635fcc7e02096112dbdd2acdc" CACHE STRING "The public key of our releases")
 
 # The HD pack's own page and key, in the same way (core/pack.h). The address is
 # a placeholder until the pack is out; pipeline/pack_release.py in
