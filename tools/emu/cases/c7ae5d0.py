@@ -12,10 +12,16 @@ translucency statics (DAT_008bac8c shadows, DAT_009064f4 brightness
 gate) are all short-circuited by flag bits 2/4/0x200 == 0, so the
 body reads the bpp short at g_pChitin+0x7ea (the embedded cVideo
 struct's first field) and blits by depth.  bpp 0x20 ->
-Blt8To32(pDest + ((nWidth>>2)*(nX - frame.centerX) - frame.centerY +
-nY) * 4, nWidth, dwFlags, 0xff); the resource is released and
-m_pFrame cleared (the this+0xD0 write is the clear witness in
-final_state).
+Blt8To32(pDest + ((nWidth>>2)*(arg4 - [frame+6]) - [frame+4] + arg3)
+* 4, nWidth, dwFlags, 0xff) (exe 0x7aea21-0x7aea49); the resource is
+released and m_pFrame cleared (the this+0xD0 write is the clear
+witness in final_state).  Ours names arg3 nRefPointX / frame+4
+nCenterX and arg4 nRefPointY / frame+6 nCenterY (FRAMEENTRY,
+src/ChDataTypes.h) -- the same blob bytes feed the same terms on both
+sides.  2026-12-29 set fix: the blob used to carry cy/cx at +8/+0xA
+where nothing reads them (both sides read +4/+6, which stayed 0), so
+the centre terms were dead inputs and a swapped-field read was
+invisible; the fixture now plants cx at +4 and cy at +6.
 
 Carve-outs (documented, undriven):
 - bpp 0x10/0x18 arms: ours Blt8To16/Blt8To24 take CPoint&/CRect& by
@@ -149,9 +155,12 @@ def build(side, inp, pe, addrs, ctx):
     m.set_arg('dwFlags', 0, pack('<I', inp['flags']))
     m.set_arg('nTrans', 0, pack('<I', inp['ntrans']))
     m.uc.mem_write(this + off['m_pframe'], pack('<I', frame))
-    # CVidCell frame blob: +0/+2 cell w/h shorts, +4 center Y, +6 center X
-    m.uc.mem_write(frame, pack('<4H2h', 24, 16, 0, 0,
-                               inp['cy'], inp['cx']))
+    # CVidCell frame blob: +0/+2 cell w/h shorts; +4/+6 are the centre
+    # shorts both sides subtract (exe: +6 from the pitch-scaled arg4
+    # term, +4 from the arg3 term; ours: nCenterX@+4, nCenterY@+6).
+    # +8 = FRAMEENTRY nOffset dword, left 0.
+    m.uc.mem_write(frame, pack('<4H2h', 24, 16,
+                               inp['cx'], inp['cy'], 0, 0))
     # g_pChitin -> chitin blob, bpp short at chitin+0x7ea (cVideo.m_nBpp)
     m.uc.mem_write(addrs['gchitin_' + side], pack('<I', chitin))
     m.uc.mem_write(chitin + off['bpp'], pack('<h', inp['bpp']))
