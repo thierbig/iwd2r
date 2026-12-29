@@ -403,7 +403,7 @@ BOOLEAN CGameSpy::sub_4D0F40(unsigned long nAddress, unsigned short nPort, const
         memcpy(pBuffer + sValidate.GetLength(), chars, 8);
 
         if (m_pResponse != NULL) {
-            if (m_nResponseLength + nLength >= 0x546) {
+            if (m_nResponseLength + static_cast<DWORD>(nLength) >= 0x546) {
                 sub_4D0C70(nAddress, nPort);
             }
             memcpy(m_pResponse + m_nResponseLength, pBuffer, nLength);
