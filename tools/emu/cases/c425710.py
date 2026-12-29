@@ -34,6 +34,8 @@ CASE = {
         ('CCacheStatus::Update', 'update', 'thiscall',
          ['u8', 'u32', 'u32', 'u32', 'u8', 'u32', 'u8', 'u32', 'u8', 'u8', 'u32']),
         ('CProgressBar::Initialize', 'init', 'thiscall', []),
+        # the gamepad's copy of the world is dropped with the loading screen
+        ('gamepad::ForgetWorld', 'forget', 'cdecl', [], 'ours only'),
     ],
     'extra': {
         'gchitin': 0x8CF6D8,
@@ -42,6 +44,7 @@ CASE = {
         'update_ours': ('map', '?Update@CCacheStatus@@QAEXEHHHEHEHEEI@Z'),
         'init': 0x78BB60,
         'init_ours': ('map', '?Initialize@CProgressBar@@QAEXXZ'),
+        'forget_ours': ('map', '?ForgetWorld@gamepad@platform@@YAXXZ'),
     },
 }
 build = accessor.builder(CASE)

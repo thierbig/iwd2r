@@ -42,7 +42,8 @@ arguments on needs a table, not a hand-written fixture.  Its CASE carries:
            A fifth item, 'quiet', leaves the call out of the stream (library
            plumbing); it answers its receiver.  'end' ends the run there
            (an assertion, which our compiler takes as not returning), and so
-           does the name 'UtilAssert' without it.
+           does the name 'UtilAssert' without it.  'ours only' is a call the exe
+           does not have (iwd2r's own); it is left out of the stream.
   lists    {label: (object, exe offset, (our member path))}: CPtrList members.  The
            set gives the elements; the links are planted, both builds' own list
            code runs, and the elements are read back at the end.
@@ -226,6 +227,8 @@ def _build(case, side, inp, pe, addrs, ctx):
     times = {}
 
     def callee(name, key, conv, kinds, quiet=None):
+        if quiet == 'ours only' and side == 'orig':
+            return
         if name == 'UtilAssert' and quiet != 'end':     # the run ends there, on both sides
             m.add_stub({'name': name, 'kind': 'code', 'addr': at(key), 'conv': conv, 'nargs': 0,
                         'pop': 0, 'noreturn': True})
@@ -237,6 +240,8 @@ def _build(case, side, inp, pe, addrs, ctx):
         this = ['addr'] if conv == 'thiscall' else []
 
         def action(_m, raw):
+            if quiet == 'ours only':
+                return 0, None
             if quiet == 'quiet':
                 return raw[0], None
             for i, (k, v) in enumerate(zip(this + kinds, raw)):
