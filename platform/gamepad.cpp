@@ -151,12 +151,16 @@ namespace {
     {
         Runtime& r = R();
         if (r.active.load()) {
+            // The pad is gone: a wheel it held open, a tap or a held button
+            // must not count as let go when it is back. The mode stays.
+            const Mode mode = r.mapper.mode();
+            r.mapper.Reset();
+            r.mapper.setMode(mode);
             r.dialogScroll.store(0);
             ForgetWorld();
         }
         r.active.store(false);
         r.cursorOwned.store(false);
-        r.mapper.ReleasePointer();
         for (const int vk : r.lastDown)
             r.keys[static_cast<size_t>(vk)].store(0);
         r.lastDown.clear();

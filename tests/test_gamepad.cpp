@@ -1680,6 +1680,28 @@ TEST_CASE("gamepad: a virtual pad of the control channel is read as a real one",
     CHECK_FALSE(view.active);
 }
 
+TEST_CASE("gamepad: a pad pulled out with a wheel open picks nothing when it is back", "[gamepad]")
+{
+    ControllerGuard guard;
+    platform::gamepad::SetEnabled(true);
+    PadFrame("plug");
+    REQUIRE(PadFound());
+    // The left stick to the right on the quick action wheel: SPECIAL (V).
+    PadFrame("leftstick=1 leftx=1");
+    OverlayView view;
+    platform::gamepad::OverlayViewSnapshot(&view);
+    REQUIRE(view.wheel == platform::gamepad::Wheel::QuickAction);
+    REQUIRE(view.wheelSelection == 2);
+    PadFrame("unplug");
+    CHECK(GetAsyncKeyState('V') == 0);
+    PadFrame("plug");
+    REQUIRE(PadFound());
+    platform::gamepad::OverlayViewSnapshot(&view);
+    CHECK(view.wheel == platform::gamepad::Wheel::None);
+    CHECK(GetAsyncKeyState('V') == 0);
+    PadFrame("unplug");
+}
+
 namespace {
 
 int g_reads = 0;
