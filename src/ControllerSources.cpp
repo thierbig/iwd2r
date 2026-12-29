@@ -197,6 +197,10 @@ void ReadWorldForGamepad(World* out)
         out->leaderIndex = 0;
     const LONG leaderId = groupLeader != CGameObjectArray::INVALID_INDEX ? groupLeader : (count > 0 ? game->m_characterPortraits[out->leaderIndex] : CGameObjectArray::INVALID_INDEX);
 
+    // The area is read on the world screen only: on the loading screen it is
+    // still being built or taken down by the AI thread.
+    if (!out->worldActive)
+        return;
     if (game->m_visibleArea >= CINFGAME_MAX_AREAS)
         return;
     CGameArea* area = game->m_gameAreas[game->m_visibleArea];
