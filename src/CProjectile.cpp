@@ -4323,8 +4323,9 @@ CProjectileArea850384::CProjectileArea850384()
 // compares the caster against the projectile's id, not the source sprite's).
 // On its first tick and every hundredth after it re-shares its source,
 // re-centres on it and strikes every sprite the dual gather finds that it
-// has not struck yet — one secondary each. The every-tick tail then keeps
-// the source discipline: gone or dead source, RemoveSelf.
+// has not struck yet — one secondary each; a round whose source share
+// fails returns at once. The every-tick tail then keeps the source
+// discipline: gone or dead source, RemoveSelf.
 void CProjectileArea850384::AIUpdate()
 {
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
@@ -4334,8 +4335,8 @@ void CProjectileArea850384::AIUpdate()
         return;
     }
 
-    // DEVIATION: The original reads m_sourceId again after RemoveSelf, which
-    // has deleted this projectile by then.
+    // NOTE: The exe loads the source id into edi before either RemoveSelf
+    // too (0x5753CA, 0x5755FB): reading it once, here, is the same.
     const LONG nSourceId = m_sourceId;
 
     if (++m_nTicks % 100 == 1) {
@@ -4422,6 +4423,11 @@ void CProjectileArea850384::AIUpdate()
             pGame->GetObjectArray()->ReleaseShare(nSourceId,
                 CGameObjectArray::THREAD_ASYNCH,
                 INFINITE);
+        } else {
+            // NOTE: A round whose source share fails ends the update here
+            // (0x57538E -> 0x5753F3): no second share and no RemoveSelf on
+            // this tick.
+            return;
         }
     }
 
