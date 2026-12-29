@@ -65,6 +65,31 @@ would only normalize identical addresses.
 
 Returns 'void' -- the slot/new-block/period writes and the presence
 or absence of the operator new record carry the verdict.
+
+Second read (2026-12-29), 0x7AD280-0x7AD399 against src/CVidCell.cpp:67-100:
+same, no src change (range test `cmp di,[NUM_RANGES]; jb` 0x7AD288-0x7AD28F
+is the unsigned USHORT nRangeId < 7; the switch masks to 16 bits 0x7AD2AE
+with unsigned `ja` 0x7AD2B6; table 0x7AD388 = tints/adds/lights/adds; each
+arm tests the slot, calls new(4), stores it, RELOADS the slot, stores the
+dword colour and the byte period -- the source reloads too).  UtilAssert
+0x780C00 ends in the virtual ShutDown call 0x780C67 and `jmp 0x7E9BB9`
+(_purecall): it never returns, so the exe-only `add esp,0x10` continuations
+0x7AD2A7 and 0x7AD37E are dead code (the two blocks no set reaches; ours,
+declared noreturn, has no continuation at all).  CASE GAP closed: the slot
+blocks were standalone blk_alloc blocks, a region final_state never
+replays, so `*slot = rgbAffectColor` (0x7AD2EB/0x7AD327/0x7AD35D) was
+carried by the write sequence only -- a side skipping it read EQUAL(state),
+not DIFF.  Both blocks now sit inside the emu `this` (0x110 = new block,
+0x114 = pre-existing block), seeded with garbage, this_init re-snapshotted
+after the seeds.  Proof: a different content given to ONE side's new block
+reads EQUAL on all 23 new-path sets (both store the colour over it) and
+DIFF on the 6 reuse sets (the cell is compared); a one-sided stale colour
+in the reused block reads EQUAL on all 6 reuse sets; a one-sided seed in an
+unwritten cell reads DIFF on all 29 non-assert sets.  Six more sets: BYTE
+truncation with a non-zero low byte (0x1FF -> 0xFF, one per arm), a stale
+block overwritten with 0 and with 0xDEADBEEF, type 3 on a fresh slot at
+range 6.  29 -> 35 sets, 35 EQUAL, 17/19 blocks.  NOT TESTED: a failing
+operator new (throws), the real UtilAssert body.
 """
 
 CASE = {
