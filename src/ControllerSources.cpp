@@ -12,6 +12,7 @@
 #include "mfc.h"
 
 #include "CBaldurChitin.h"
+#include "CBaldurEngine.h"
 #include "CGameArea.h"
 #include "CGameContainer.h"
 #include "CGameDoor.h"
@@ -21,13 +22,20 @@
 #include "CInfGame.h"
 #include "CInfinity.h"
 #include "CScreenWorld.h"
+#include "CUIControlBase.h"
+#include "CUIControlButton.h"
+#include "CUIControlTextDisplay.h"
+#include "CUIManager.h"
+#include "CUIPanel.h"
 #include "platform/gamepad.h"
 #include "render/world_zoom.h"
 
 #include <cmath>
+#include <cstdint>
 
 namespace {
 
+using platform::gamepad::ControlRect;
 using platform::gamepad::Target;
 using platform::gamepad::TargetKind;
 using platform::gamepad::World;
@@ -151,10 +159,12 @@ void CollectTargets(CInfGame* game, CGameArea* area, CInfinity* infinity, const 
             } else if (object->m_objectType == CGameObject::TYPE_TRIGGER) {
                 const CGameTrigger* trigger = static_cast<const CGameTrigger*>(object);
                 // CGameTrigger::IsOver: type 0 is a trap or a script area
-                // the player never sees; 0x100 switches a trigger off.
+                // the player never sees; 0x100 switches a trigger off. Type
+                // 2 is a travel trigger (the EXIT prompt), type 1 info (LOOK).
                 if (trigger->m_triggerType == 0 || (trigger->m_dwFlags & 0x100) != 0)
                     continue;
-                AddTarget(infinity, clear, object, TargetKind::Trigger, out);
+                AddTarget(infinity, clear, object,
+                    trigger->m_triggerType == 2 ? TargetKind::TravelTrigger : TargetKind::InfoTrigger, out);
             } else if (object->m_objectType == CGameObject::TYPE_SPRITE) {
                 if (IsPartyMember(game, id))
                     continue;
@@ -168,6 +178,121 @@ void CollectTargets(CInfGame* game, CGameArea* area, CInfinity* infinity, const 
     game->EndListManipulation(area);
 }
 
+// The active non-world screen's focusable controls: the active, enabled
+// buttons on its active, enabled panels, in the manager's list order. Their
+// rectangles are in engine screen pixels (panel origin plus control origin),
+// the click path CScreen*::OnLButtonDown uses. Read under the manager's render
+// lock: the AI thread removes controls (map notes) while the frame is drawn.
+// In the replay mode nothing runs here.
+void CollectFocusControls(CBaldurChitin* chitin, World* out)
+{
+    CBaldurEngine* active = chitin->GetActiveEngine();
+    if (!active)
+        return;
+    out->menuId = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(active));
+    CUIManager* manager = active->GetManager();
+    if (!manager || !manager->m_bInitialized || manager->m_bHidden)
+        return;
+    CSingleLock renderLock(&manager->field_36, TRUE);
+    POSITION panelPos = manager->m_lPanels.GetHeadPosition();
+    while (panelPos != NULL) {
+        CUIPanel* panel = manager->m_lPanels.GetNext(panelPos);
+        if (!panel || !panel->m_bActive || !panel->m_bEnabled)
+            continue;
+        POSITION pos = panel->m_lControls.GetHeadPosition();
+        while (pos != NULL) {
+            CUIControlBase* control = panel->m_lControls.GetNext(pos);
+            if (!control || !control->m_bActive)
+                continue;
+            CUIControlButton* button = dynamic_cast<CUIControlButton*>(control);
+            if (!button || !button->m_bEnabled || !button->m_bValid)
+                continue;
+            if (control->m_size.cx <= 0 || control->m_size.cy <= 0)
+                continue;
+            ControlRect rect;
+            rect.x = panel->m_ptOrigin.x + control->m_ptOrigin.x;
+            rect.y = panel->m_ptOrigin.y + control->m_ptOrigin.y;
+            rect.width = control->m_size.cx;
+            rect.height = control->m_size.cy;
+            rect.panelId = static_cast<uint32_t>(panel->m_nID);
+            rect.controlId = static_cast<uint32_t>(control->m_nID);
+            out->controls.push_back(rect);
+        }
+    }
+}
+
+// What can be picked in the conversation on the world screen: the visible
+// lines of the dialog display that carry a reply number, and the Continue or
+// End Dialog button (panel 9) when it is up. The lines are read from the
+// display under its own lock, as CUIControlTextDisplay::Render does. The
+// dialog's entries are not touched: the AI thread deletes them when the next
+// conversation starts (CGameDialogSprite::ClearMarshal).
+void CollectDialogOptions(CScreenWorld* world, World* out)
+{
+    const CGameDialogSprite& dialog = world->m_internalLoadedDialog;
+    if (!dialog.field_54 || !dialog.m_waitingForResponse)
+        return;
+    CUIManager* manager = world->GetManager();
+    if (!manager || !manager->m_bInitialized || manager->m_bHidden)
+        return;
+    CUIControlTextDisplay* display = world->m_pActiveDialogDisplay;
+    if (!display || !display->m_pPanel || !display->m_plstStrings)
+        return;
+    if (!display->m_pPanel->m_bActive || !display->m_bActive)
+        return;
+
+    out->dialogActive = true;
+    out->dialogId = (static_cast<uint64_t>(dialog.m_currentEntryIndex) << 32)
+        ^ static_cast<uint64_t>(static_cast<uint32_t>(dialog.m_talkerIndex));
+
+    {
+        CSingleLock lock(&display->field_A8E, TRUE);
+        const int top = display->field_5A;
+        const int visible = display->field_A6A;
+        const int fontHeight = display->m_nFontHeight > 0 ? display->m_nFontHeight : 1;
+        const int originX = display->m_pPanel->m_ptOrigin.x + display->m_ptOrigin.x;
+        const int originY = display->m_pPanel->m_ptOrigin.y + display->m_ptOrigin.y;
+        bool first = true;
+        POSITION pos = display->m_plstStrings->GetHeadPosition();
+        for (int row = 0; pos != NULL; ++row) {
+            const POSITION at = pos;
+            CDisplayString* line = display->m_plstStrings->GetNext(pos);
+            // The first line of an item that can be picked; the reply behind
+            // the Continue button is an item without text.
+            if (!line || line->GetMarker() == -1 || line->GetBossPos() != at || line->GetString().IsEmpty())
+                continue;
+            if (first) {
+                // The same entry said again has new lines.
+                out->dialogId ^= static_cast<uint64_t>(reinterpret_cast<uintptr_t>(at)) << 8;
+                first = false;
+            }
+            if (row < top || row >= top + visible)
+                continue;
+            ControlRect rect;
+            rect.x = originX;
+            // The line OnButtonLClick (0x4E2550) finds under a click.
+            rect.y = originY + (row - top) * fontHeight - display->field_A62;
+            rect.width = display->m_size.cx;
+            rect.height = fontHeight;
+            out->dialogOptions.push_back(rect);
+        }
+    }
+
+    CSingleLock renderLock(&manager->field_36, TRUE);
+    CUIPanel* panel = manager->GetPanel(9);
+    CUIControlBase* button = panel && panel->m_bActive ? panel->GetControl(0) : nullptr;
+    if (button && button->m_bActive && button->m_size.cx > 0 && button->m_size.cy > 0) {
+        ControlRect rect;
+        rect.x = panel->m_ptOrigin.x + button->m_ptOrigin.x;
+        rect.y = panel->m_ptOrigin.y + button->m_ptOrigin.y;
+        rect.width = button->m_size.cx;
+        rect.height = button->m_size.cy;
+        rect.panelId = static_cast<uint32_t>(panel->m_nID);
+        rect.controlId = static_cast<uint32_t>(button->m_nID);
+        out->dialogOptions.push_back(rect);
+    }
+}
+
 void ReadWorldForGamepad(World* out)
 {
     CBaldurChitin* chitin = g_pBaldurChitin;
@@ -175,6 +300,10 @@ void ReadWorldForGamepad(World* out)
         return;
     // Drive mode only acts while the world screen is the active engine.
     out->worldActive = chitin->m_pEngineWorld != nullptr && chitin->GetActiveEngine() == chitin->m_pEngineWorld;
+    if (!out->worldActive)
+        CollectFocusControls(chitin, out);
+    if (out->worldActive && chitin->m_pEngineWorld)
+        CollectDialogOptions(chitin->m_pEngineWorld, out);
     CInfGame* game = chitin->m_pObjectGame;
     if (!game)
         return;

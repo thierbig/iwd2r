@@ -34,7 +34,7 @@ namespace {
 
         void Shutdown() override
         {
-            for (Sheet* const s : { &ui_, &text_ }) {
+            for (Sheet* const s : { &ui_, &text_, &overlay_ }) {
                 if (s->texture)
                     SDL_DestroyTexture(s->texture);
                 *s = {};
@@ -196,6 +196,7 @@ namespace {
         // off (and put back after: the mouse maps through it).
         void DrawText(const text::Overlay& overlay) override { Blend(text_, overlay); }
         void DrawUi(const text::Overlay& overlay) override { Blend(ui_, overlay); }
+        void DrawOverlay(const text::Overlay& overlay) override { Blend(overlay_, overlay); }
 
         void Blend(Sheet& s, const text::Overlay& overlay)
         {
@@ -366,6 +367,7 @@ namespace {
         int worldHeight_ = 0;
         Sheet ui_; // DrawUi
         Sheet text_; // DrawText
+        Sheet overlay_; // DrawOverlay
     };
 
 }
