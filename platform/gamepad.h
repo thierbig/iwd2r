@@ -46,7 +46,8 @@
 // (platform/gamepad_overlay.h); on a non-world screen the active panels'
 // focusable controls form the focus table that the stick and D-pad walk, and
 // while a world conversation waits for a reply the cursor jumps to the first
-// option.
+// visible option, and stepping to an option scrolled out of view scrolls the
+// dialog text through the display's own page scroll.
 #pragma once
 
 #include "compat/win_types.h"
@@ -137,6 +138,9 @@ struct ControlRect {
     int height = 0;
     uint32_t panelId = 0xFFFFFFFFu;
     uint32_t controlId = 0xFFFFFFFFu;
+    // For a dialog option: the display row its first line is on, -1 for the
+    // Continue / End Dialog button (always on screen).
+    int row = -1;
 };
 
 // The next control in direction (dx, dy), one of -1, 0 or 1 each, from the
@@ -198,12 +202,20 @@ struct World {
     std::vector<ControlRect> controls;
     uint64_t menuId = 0;
     // The world screen's conversation options while the engine waits for a
-    // reply: the engine screen rectangles of the visible option lines, in
-    // order (empty when no dialog is up). dialogId changes with the entry,
-    // resetting the picked option.
+    // reply: the numbered player replies in display order, including those
+    // scrolled out of view, followed by the Continue / End Dialog button
+    // when one is active (empty when no dialog is up). dialogId changes with
+    // the entry, resetting the picked option.
     std::vector<ControlRect> dialogOptions;
     uint64_t dialogId = 0;
     bool dialogActive = false;
+    // The dialog text display's scroll window: the first visible row
+    // (CUIControlTextDisplay::field_5A), the number of visible rows
+    // (field_A6A) and the total row count. An option whose row is outside
+    // [dialogTopRow, dialogTopRow + dialogVisibleRows) is off screen.
+    int dialogTopRow = 0;
+    int dialogVisibleRows = 0;
+    int dialogRowCount = 0;
 };
 
 // The drive-mode cone: the best target within maxRange of the leader and
@@ -241,6 +253,9 @@ struct Output {
     // Dialog option picked this frame (index into World::dialogOptions), or
     // -1 when no dialog is up.
     int dialogOption = -1;
+    // Dialog text scroll this frame in rows: positive scrolls down (later
+    // rows, CUIControlTextDisplay::OnPageDown), negative up.
+    int dialogScroll = 0;
     // The radial wheel held open this frame and its highlighted entry (-1
     // until the stick picks one).
     Wheel radial = Wheel::None;
@@ -319,6 +334,10 @@ private:
 // thread while pumping the window, with out->wantTargets already set.
 using WorldReader = void (*)(World* world);
 void SetWorldReader(WorldReader reader);
+// Applies a dialog text scroll (Output::dialogScroll) on the main thread
+// through the engine's text display scroll, under its own lock.
+using DialogScroller = void (*)(int rows);
+void SetDialogScroller(DialogScroller scroller);
 
 // Polls SDL and advances the controller. Called from platform::window::
 // PumpEvents on the main thread; a no-op unless Enabled() and not in the

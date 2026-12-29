@@ -104,6 +104,7 @@ namespace {
         std::vector<int> lastDown;
         Mapper mapper;
         WorldReader reader = nullptr;
+        DialogScroller dialogScroller = nullptr;
         SDL_Gamepad* pad = nullptr;
         bool haveClock = false;
         std::chrono::steady_clock::time_point last;
@@ -241,6 +242,8 @@ namespace {
             }
         }
         const Output out = r.mapper.Update(pad, dt, world);
+        if (out.dialogScroll != 0 && r.dialogScroller)
+            r.dialogScroller(out.dialogScroll);
         PublishOverlay(world, out);
         Publish(out);
         EnqueueWheel(out);
@@ -358,6 +361,8 @@ void SetEnabled(bool enabled)
 bool Enabled() { return g_enabled.load(); }
 
 void SetWorldReader(WorldReader reader) { R().reader = reader; }
+
+void SetDialogScroller(DialogScroller scroller) { R().dialogScroller = scroller; }
 
 void OverlayViewSnapshot(OverlayView* out)
 {
@@ -701,7 +706,8 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
         }
 
         if (dialogUp) {
-            if (!dialogWasActive_ || world.dialogId != lastDialogId_) {
+            const bool dialogReset = !dialogWasActive_ || world.dialogId != lastDialogId_;
+            if (dialogReset) {
                 lastDialogId_ = world.dialogId;
                 dialogIndex_ = 0;
                 dialogStickDir_ = 0;
@@ -717,6 +723,55 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
             const int count = static_cast<int>(world.dialogOptions.size());
             if (dialogIndex_ < 0 || dialogIndex_ >= count)
                 dialogIndex_ = 0;
+
+            // A numbered reply is on screen when its first row lies in the
+            // display's visible window; the Continue / End Dialog button
+            // (row -1) always is.
+            auto optionVisible = [&](int index) {
+                const ControlRect& option = world.dialogOptions[static_cast<size_t>(index)];
+                if (option.row < 0)
+                    return true;
+                if (world.dialogVisibleRows <= 0)
+                    return false;
+                return option.row >= world.dialogTopRow
+                    && option.row < world.dialogTopRow + world.dialogVisibleRows;
+            };
+            // Rows to scroll the dialog text to bring the option on screen:
+            // positive down (OnPageDown), negative up (OnPageUp), bounded by
+            // the display's last page.
+            auto scrollToOption = [&](int index) {
+                const ControlRect& option = world.dialogOptions[static_cast<size_t>(index)];
+                if (option.row < 0 || world.dialogVisibleRows <= 0)
+                    return 0;
+                const int top = world.dialogTopRow;
+                const int visible = world.dialogVisibleRows;
+                int maxTop = world.dialogRowCount - visible;
+                if (maxTop < 0)
+                    maxTop = 0;
+                int newTop = top;
+                if (option.row < top)
+                    newTop = option.row;
+                else if (option.row >= top + visible)
+                    newTop = option.row - visible + 1;
+                newTop = std::min(std::max(newTop, 0), maxTop);
+                return newTop - top;
+            };
+
+            int scroll = 0;
+            if (dialogReset) {
+                // Start on the first option that is on screen, like the old
+                // jump to the first visible reply row.
+                int first = 0;
+                for (int i = 0; i < count; ++i) {
+                    if (optionVisible(i)) {
+                        first = i;
+                        break;
+                    }
+                }
+                dialogIndex_ = first;
+                scroll = scrollToOption(dialogIndex_);
+            }
+
             int step = 0;
             if (Rising(pad.dpadDown, prev_.dpadDown)) {
                 step = 1;
@@ -754,12 +809,17 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
                 if (next != dialogIndex_) {
                     dialogIndex_ = next;
                     ownsPointer_ = true;
+                    scroll = scrollToOption(dialogIndex_);
                 }
             }
             const ControlRect& option = world.dialogOptions[static_cast<size_t>(dialogIndex_)];
+            // The read side recomputes the row's rectangle on the next frame
+            // with the new top row; place the cursor where it will be now.
+            const float scrolledY = option.y - static_cast<float>(scroll * option.height);
             cursorX_ = option.x + option.width * 0.5f;
-            cursorY_ = option.y + option.height * 0.5f;
+            cursorY_ = scrolledY + option.height * 0.5f;
             out.dialogOption = dialogIndex_;
+            out.dialogScroll = scroll;
             out.focus = -1;
             if (Rising(pad.a, prev_.a))
                 tap(VK_LBUTTON);
