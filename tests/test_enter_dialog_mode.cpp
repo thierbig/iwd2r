@@ -6,8 +6,8 @@
 #include "CMessage.h"
 #include "CMultiplayerSettings.h"
 #include "CNetwork.h"
-#include "CScreenSinglePlayer.h"
 #include "CScreenWorld.h"
+#include "CUIControlFactory.h"
 #include "CUIControlTextDisplay.h"
 #include "CUIManager.h"
 #include "CUIPanel.h"
@@ -198,7 +198,7 @@ TEST_CASE("enter dialog mode: Run moves the world screen into dialog", "[dialog]
 
     // The portrait button is disabled and shows the speaker's small
     // portrait (SetPortrait, 0x64F930).
-    CUIControlButtonSinglePlayerPortrait* pPortrait = static_cast<CUIControlButtonSinglePlayerPortrait*>(pDialogPanel->GetControl(11));
+    CUIControlButtonMultiPlayerPortrait* pPortrait = static_cast<CUIControlButtonMultiPlayerPortrait*>(pDialogPanel->GetControl(11));
     CHECK(pPortrait->m_bEnabled == FALSE);
     CHECK(std::memcmp(pPortrait->m_portraitResRef.GetResRef(),
               pSprite->GetBaseStats()->m_portraitSmall,

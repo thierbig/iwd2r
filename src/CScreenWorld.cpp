@@ -3556,7 +3556,7 @@ BOOL CScreenWorld::StartDialog(CGameSprite* pCharacter, CGameSprite* pTarget, BO
             // __LINE__: 4508
             UTIL_ASSERT(pPanel != NULL);
 
-            CUIControlButtonSinglePlayerPortrait* pPortrait = static_cast<CUIControlButtonSinglePlayerPortrait*>(pPanel->GetControl(11));
+            CUIControlButtonMultiPlayerPortrait* pPortrait = static_cast<CUIControlButtonMultiPlayerPortrait*>(pPanel->GetControl(11));
 
             // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenWorld.cpp
             // __LINE__: 4511
