@@ -2,7 +2,9 @@
 
 14 sets, found by the search in that module; they reach 23 of the 24
 basic blocks of the original.
-Every block is reached.
+The one miss 0x61a8ad (add esp,0x10 / or ecx,-1) is the dead tail behind
+the noreturn UtilAssert 0x780c00 of the switch default arm -- unreachable
+in the exe itself. Assert arm driven (m_nID=36) as EQUAL(assert).
 """
 import world
 
