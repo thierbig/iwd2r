@@ -1917,7 +1917,7 @@ void CVidInf::LoadFogOWarSurfaces(const CString& a2)
                 field_174 = TRUE;
 
                 // __FILE__: C:\Projects\Icewind2\src\chitin\ChVideo.cpp
-                // __LINE__: 8995
+                // __LINE__: 8985
                 UTIL_ASSERT(surfaceDesc.lpSurface != NULL);
 
                 if (bSurfaceLocked) {

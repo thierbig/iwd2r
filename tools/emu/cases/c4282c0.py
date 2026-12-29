@@ -17,7 +17,11 @@ trio); case 4 spellbook 0x1C80, case 7 map 0x1C74, case 8 character
 chapter via helper 0x428620 called 2/2/4 times at the clamps/mid path
 (`test eax,eax` lower clamp, `cmp ecx,[0x84C4E4]-1` upper, NUM_CHAPTERS
 read FROM MEMORY), store `mov [journal+0x442],eax` (CGameJournal::
-m_nChapter), then the trio; case 9 options 0x1C78 -- trio, byte store
+m_nChapter), then the trio; the clamp ORDER is exe min(max(0,f),NUM-1)
+(fixed in ours -- the old max(min(f,NUM-1),0) called the getter a
+different number of times and stored a different chapter under VC6's
+double-evaluating macros: s15 chrets [-5,0,100,7] DIFFed calls 6/5
+store 100/0 pre-fix); case 9 options 0x1C78 -- trio, byte store
 `mov byte [options+0xE92],0` (m_bFromMainMenu), then SEL; case 13 --
 `mov ecx,[0x8CF6D8]` (g_pChitin); provider gate `mov eax,[0x85E65C]
 (SERV_PROV_NULL, read FROM MEMORY) vs `mov edx,[ecx+0x96e]`
@@ -97,6 +101,8 @@ Sets -- defaults btn per name, chapter=3, optseed=0xAA:
                            StartSinglePlayer(2), SEL
   s13 btn 6 guard          journal screen IS active: guard je, zero calls
   s14 btn 13 guard         SP screen IS active: guard je, zero calls
+  s15 btn 6 chrets         mixed GetCurrentChapter rets [-5,0,100,7]:
+                           clamp ORDER probe (exe re-calls in max else-arm)
 """
 
 import struct
@@ -281,10 +287,16 @@ def build(side, inp, pe, addrs, ctx):
     # 0 store observable; journal/SP stores are the runtime detectors
     m.uc.mem_write(opt + o_frommain, struct.pack('<B', inp.get('optseed', 0xAA)))
 
-    m.add_stub({'name': 'CInfGame::GetCurrentChapter', 'kind': 'code',
-                'addr': addrs['curchap_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'arg_masks': [None],
-                'default': {'ret': inp.get('chapter', 3)}})
+    chap = {'name': 'CInfGame::GetCurrentChapter', 'kind': 'code',
+            'addr': addrs['curchap_' + side], 'conv': 'thiscall',
+            'nargs': 0, 'pop': 0, 'arg_masks': [None],
+            'default': {'ret': inp.get('chapter', 3)}}
+    if inp.get('chrets'):
+        # scripted per-call rets (exhaust to 0) expose the clamp evaluation
+        # ORDER: exe = min(max(0,f),NUM-1) (re-calls in the max's else arm,
+        # 0x428367 jge / 0x4283af), ours was max(min(f,NUM-1),0).
+        chap['rets'] = list(inp['chrets'])
+    m.add_stub(chap)
     m.add_stub({'name': 'CScreenInventory::UnPauseGame', 'kind': 'code',
                 'addr': addrs['unpause_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'arg_masks': [None]})
@@ -319,4 +331,10 @@ SETS = {
     's12-single-player': dict(btn=13),
     's13-journal-guard': dict(btn=6, guard='journal'),
     's14-sp-guard': dict(btn=13, guard='sp'),
+    # mixed per-call GetCurrentChapter rets: the clamp ORDER diverges.
+    # exe min(max(0,f),6): c1=-5 -> 0 (1 call), 0<6 -> re-eval max: c2=0
+    # (>=0, jge taken) -> c3=100 -> store 100.  3 calls.
+    # ours max(min(f,6),0) (pre-fix): c1=-5 < 6 -> c2=0 (2 calls),
+    # 0 > 0 false -> store 0.  2 calls, store 0.  DIFF (order bug).
+    's15-journal-mixed': dict(btn=6, chrets=[-5, 0, 100, 7]),
 }
