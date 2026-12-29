@@ -238,7 +238,9 @@ def compare(case, table, before, after):
 # What changes by itself from one moment to the next.
 RESTLESS = re.compile(r'field_(44A|54C|70F\w|72E\w)$|m_canBeSeen|m_rand|AUCounter'
                       r'|m_lastRegen|m_nBounceC|m_noActionC|CommandPause'
-                      r'|m_modalCounter|m_tempStats')
+                      r'|m_modalCounter|m_tempStats'
+                      # which of its armour's sounds comes next, by chance
+                      r'|animation\.field_3F2|m_sndArmor\[\d\]\.cResRef')
 
 
 LISTS = ('timed', 'equipped', 'made', 'effects')
