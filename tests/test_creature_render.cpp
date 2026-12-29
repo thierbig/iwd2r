@@ -41,6 +41,8 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -51,6 +53,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <thread>
 #include <typeinfo>
 #include <vector>
 
@@ -2036,6 +2039,70 @@ TEST_CASE("map screen: a note gets its flag", "[mapscreen][data]")
     info.base.nID = 9;
     pPanel->AddControl(&info.base);
     CHECK(pPanel->GetControl(9) == NULL);
+}
+
+namespace {
+
+// Asks for the lock on a thread of its own; whether it came within 200 ms.
+bool LockIsFree(CCriticalSection& section)
+{
+    auto got = std::make_shared<std::atomic<bool>>(false);
+    std::thread([&section, got] {
+        section.Lock(INFINITE);
+        *got = true;
+        section.Unlock();
+    }).detach();
+    for (int i = 0; i < 100 && !*got; i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    return *got;
+}
+
+CUIControlButtonMapAreaMap* AreaMapControl()
+{
+    return dynamic_cast<CUIControlButtonMapAreaMap*>(g_pBaldurChitin->m_pEngineMap->GetManager()->GetPanel(2)->GetControl(2));
+}
+
+}
+
+// The main thread takes the manager's lock and then the map's. Changing the map
+// took them the other way round when a note was removed on the way.
+TEST_CASE("map screen: another map waits for the manager's lock without holding the map's", "[mapscreen][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CScreenMap* pScreen = g_pBaldurChitin->m_pEngineMap;
+    CUIControlButtonMapAreaMap* pMap = AreaMapControl();
+    REQUIRE(pMap != NULL);
+    for (const bool bForget : { false, true }) {
+        INFO((bForget ? "an area is deleted" : "another map"));
+        pMap->m_pArea = bForget ? world.pArea : NULL;
+        std::atomic<bool> done = false;
+        pScreen->GetManager()->field_36.Lock(INFINITE);
+        std::thread game([&] {
+            if (bForget) {
+                pScreen->ForgetArea(world.pArea);
+            } else {
+                pMap->SetMap(world.pArea);
+            }
+            done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        CHECK_FALSE(done);
+        CHECK(LockIsFree(pMap->m_critSect));
+        pScreen->GetManager()->field_36.Unlock();
+        game.join();
+        CHECK(pMap->m_pArea == (bForget ? NULL : world.pArea));
+    }
+    pMap->SetMap(NULL);
+    pMap->m_pArea = NULL;
 }
 
 // The same on the map screen (render/map_screen.h), into the interface's layer.

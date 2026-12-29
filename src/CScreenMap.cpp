@@ -841,7 +841,8 @@ void CScreenMap::ForgetArea(CGameArea* pArea)
         pVisible = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
     }
 
-    // The main thread draws the map under this lock.
+    // The main thread draws the map under these locks, taken in this order.
+    CSingleLock managerLock(&(m_cUIManager.field_36), TRUE);
     CSingleLock renderLock(&(pMapControl->m_critSect), FALSE);
     renderLock.Lock(INFINITE);
     pMapControl->SetMap(pVisible);
@@ -2018,6 +2019,11 @@ void CUIControlButtonMapAreaMap::SetMap(CGameArea* pArea)
     // NOTE: Unused.
     CResRef v1;
 
+    // iwd2r: DEVIATION. The manager's lock first, as CUIManager::Render takes
+    // them. A note that is removed below (CUIPanel::RemoveControl) needs it, and
+    // asking for it with the map's lock held stops both threads when the main
+    // thread is on its way to draw the map.
+    CSingleLock managerLock(&(m_pPanel->m_pManager->field_36), TRUE);
     CSingleLock renderLock(&m_critSect, FALSE);
     renderLock.Lock(INFINITE);
 
