@@ -84,6 +84,8 @@ the full tail); set17 does the same for loop-2's GetDeny (deny arm
 skipped, ChangeControl still fires); set6/set13 are the F1/F3
 regression lanes (obj rpid 0x2A must produce no deny/ChangeControl
 records; m_nCharacters=2 must produce exactly two GetShare calls).
+set18 drives the loop-2 nCharacterId == -1 silent continue (0x59c25d
+je 0x59c27e) and the loop-1 NULL bucket head (0x59bf68 je 0x59c0c2).
 """
 import struct
 from pathlib import Path
@@ -406,4 +408,13 @@ SETS = {
                                   nchars=1, charids=[0x777],
                                   rpid=0x1234, roid=0x888, objtype=49,
                                   gcbp=1, gpid=0x1234, deny=[1]),
+    # loop-2 empty-slot escape: nCharacterId == -1 with rc != SUCCESS
+    # takes the silent continue (exe 0x59c25d cmp esi,0xffffffff / je
+    # 0x59c27e -- no assert), mirroring ours' "if (nCharacterId != -1)"
+    # guard; loop 1 in the same lane drives the NULL bucket head
+    # (narraysz=1, empty chain -> exe 0x59bf68 je 0x59c0c2 straight to
+    # the increment).  One GetShare record (-1, rc=1) per side, then
+    # TRUE.
+    'set18-loop2-charid-minus1': dict(W, entries=[], nchars=1,
+                                      charids=[0xFFFFFFFF], share=[1]),
 }

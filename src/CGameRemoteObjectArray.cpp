@@ -607,6 +607,15 @@ BOOL CGameRemoteObjectArray::ChangeControlOnLoadArea(CGameArea* pArea)
     m_pnControlsAreaChangedFirstObject[m_nControlsAreaChanged] = static_cast<SHORT>(pArea->m_nFirstObject);
     m_nControlsAreaChanged++;
 
+    // NOTE: The exe exits this loop with jne against the saved
+    // lastObjectID (0x59BF11 cmp cx,[esp+0x1c] / 0x59BF1A jne) -- a
+    // while-(!=) walk that would wrap the 16-bit cursor past
+    // lastObjectID if firstObject ever started above it.  That corner
+    // is unreachable: m_nAreaFirstObject is only ever 0, -1, or
+    // clamped DOWN to m_nNextObjectId-1 when objects are created
+    // (CGameObjectArray AddObject), so `<` agrees with the exe on
+    // every reachable input and keeps ours clear of a signed-SHORT
+    // wrap.
     for (SHORT objectID = static_cast<SHORT>(pArea->m_nFirstObject); objectID < lastObjectID; objectID++) {
         LONG localObjectID = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->FindObjectId(objectID);
         if (localObjectID != -1) {
