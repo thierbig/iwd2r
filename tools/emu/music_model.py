@@ -479,16 +479,20 @@ def plant(m, data):
 
 
 def songs(m, table):
-    """A jump list: [{name, sections, tags, list}], then the empty last entry."""
+    """A jump list: [{name, sections, tags, list}], then the empty last entry.
+    'null' names the pointer fields that stay empty ('section', 'tag', 'file'):
+    what a song whose file was missing has after musicLoadSongList."""
     def names(rows):
         return b''.join(r.encode().ljust(8, b'\0') for r in rows)
     out = b''
     for s in table:
         n = len(s['sections'])
+        null = s.get('null', ())
         out += s['name'].encode().ljust(8, b'\0') + struct.pack(
-            '<IIIIi', plant(m, b'file\0'),
+            '<IIIIi', 0 if 'file' in null else plant(m, b'file\0'),
             plant(m, bytes(v & 0xFF for v in s['list'])) if s['list'] else 0,
-            plant(m, names(s.get('tags') or [''] * n)), plant(m, names(s['sections'])), n)
+            0 if 'tag' in null else plant(m, names(s.get('tags') or [''] * n)),
+            0 if 'section' in null else plant(m, names(s['sections'])), n)
     return plant(m, out + b'\0' * 0x1C)
 
 
@@ -659,6 +663,8 @@ def libc(m, addrs):
     zeroed here: the original leaves the last byte of a section name as malloc
     gave it, ours clears it."""
     def alloc(mm, n):
+        if n > 0x10000000:            # no 32-bit process hands out that much
+            return 0, ['failed']      # (a negative count, doubled in the product)
         p = mm._bump(n)
         put(mm, p, b'\0' * n)
         return p, [str(n)]
