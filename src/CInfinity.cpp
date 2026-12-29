@@ -4177,6 +4177,7 @@ DWORD CInfinity::RenderMessageScreen(CVidMode* pNewVidMode, INT nSurface)
     // labelInfo.nTextFlags at 0x5D2640) — 0x40 | 0x4 | 0x2 |
     // TYPE_WORD_WRAP (0x100) = 0x146.  The exe never writes those
     // addresses (whole-image grep: reads only), so the fold is stable.
+    labelInfo.nTextFlags = 0x146;
 
     CUIManager manager;
     manager.m_bDoubleSize = g_pBaldurChitin->field_4A2C;
