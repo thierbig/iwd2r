@@ -8,8 +8,10 @@ groups of three encrypted bytes into four 6-bit characters each via the
 base64 table helper (0x4D06D0), and appends "\validate\<8 chars>" (18
 bytes: operator new[len+8] off temp2's nDataLength, GetBuffer + inline
 rep movs copy, then the two base64 dword stores) to m_pResponse at
-m_nResponseLength -- flushing through sub_4D0C70 first when
-cursor+18 >= 0x546, and always flushing with the query id at the end.
+m_nResponseLength -- flushing through sub_4D0C70 first when the UNSIGNED
+sum cursor+18 is at least 0x546 (`add eax,edx; cmp eax,0x546; jb`,
+0x4D116B..0x4D1172; ours compared signed until 98bebe4d0), and always
+flushing with the query id at the end.
 Returns FALSE only when operator new fails (frees m_pResponse), TRUE
 otherwise (pChallenge NULL takes the same flush tail immediately).
 
@@ -26,7 +28,9 @@ fills every slot with the side's own GetGameSpyCode stub address
 Stub roster: GetGameSpyCode (thiscall, &temp1 pushed -> 'store_arg'
 plants the key CString data pointer, arg masked) is compared -- it is
 the virtual-call witness; sub_4D0C70 flush callee compared (K/G raw,
-called 1x ok/newfail/nochal, 2x flush); operator new (exe 0x7FC95B
+called 1x ok/edge533/noresp/newfail/nochal, 2x flush/edge534/signed; its
+stub keeps the one thing the caller reads back -- m_nResponseLength := 0,
+as the real one does at 0x4D0D6C -- via 'store_this'); operator new (exe 0x7FC95B
 cdecl pop 0; ours ??_U@YAPAXI@Z -- new BYTE[]) compared with raw size
 arg and per-set rets -> the control-flow driver (0x4D10DE / 0x611c89
 jne).  GetBuffer (exe 0x7FCFFE nMin=len vs ours 0x903060 nMin=0; arg
@@ -38,11 +42,35 @@ shared-empty pointer load), memcpy IAT thunk ('copy'), and the /GS
 cookie check (keep_eax, c408720 precedent).  ours' operator delete is
 delete[] (??_V@YAXPAX@Z) vs the exe's scalar 0x7FC984 -- inline_ok.
 
+m_pResponse's buffer is the first preseed_heap allocation: in the heap
+region the bytes of the append are replayed into the compared end state.
+A blk_alloc block is the 'other' region, which the end state never sees --
+until 2026-12-29 the appended answer was not compared at all (a different
+key on our side stayed EQUAL; now six sets DIFF).
+
 Sets: ok (challenge 01..06, cursor 0 -> append 18 bytes, TRUE), flush
 (cursor 0x540 so 0x540+18 >= 0x546 -> the extra sub_4D0C70 call before
-the append), newfail (operator new -> NULL -> m_pResponse freed, FALSE),
-nochal (pChallenge NULL -> straight to the tail flush, TRUE, no virtual
-call and no new[]).
+the append), edge534 (0x534+18 == 0x546: flushes first; the compare is
+`cmp eax,0x546 / jb`, unsigned, 0x4D116D), edge533 (0x545: no flush),
+noresp (m_pResponse NULL with a challenge: 0x4D1160 skips the append and
+the first flush, tail flush, TRUE), shortkey (code "AB": strlen 2, the
+schedule divides by 2 at 0x4D0585, key bytes 2..5 unused), ff (challenge
+FF FF FF 00 00 00), newfail (operator new -> NULL -> m_pResponse freed,
+FALSE), nochal (pChallenge NULL -> straight to the tail flush, TRUE, no
+virtual call and no new[]), signed (cursor 0x80000000: the unsigned sum
+0x80000012 flushes, the stub's reset puts the append at 0 and the cursor
+at 18; with the signed compare ours skipped the flush and wrote to
+m_pResponse + 0x80000000: ERROR UC_ERR_WRITE_UNMAPPED before 98bebe4d0).
+
+Not tested: 0x4D103F (zero fill for a third group: ebp is at most 5
+there, dead in the exe); the bodies of GetGameSpyCode and sub_4D0C70
+(stubbed both sides); the stack locals (RC4 state, XORed data) are not
+part of the compared state, only the appended bytes are; a code shorter
+than six is read as six bytes by the exe and padded with zeros by ours
+(NOTE in the source); the flush stub only resets the length (the real
+one also sends and zeroes the 0x578 bytes); no caller can produce a
+cursor with the sign bit set (every append flushes at 0x546), the signed
+set is exactness only.
 """
 
 CASE = {
@@ -97,13 +125,18 @@ def build(side, inp, pe, addrs, ctx):
     keycstr = blk_alloc(0x18)          #   dead ECX -- block covers it)
     valcstr = blk_alloc(0x20)
     newbuf = blk_alloc(0x20)           # operator new result
-    respbuf = blk_alloc(0x578)         # m_pResponse reply buffer
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'], [
         ('nAddress', a_addr, 4, 'val'),
         ('nPort', a_port, 4, 'val'),
         ('pChallenge', a_chal, 8,
          'val' if inp.get('nochal') else 'ref'),
     ])
+    # m_pResponse reply buffer, the first heap allocation so both sides get
+    # the same address: in the heap region the bytes the append writes are
+    # replayed into the compared end state (a blk_alloc block is the 'other'
+    # region, which the end state never sees -- the appended answer was not
+    # compared at all before)
+    respbuf = m.preseed_heap(0x578, b'\xAA' * 0x578, 0)
     a = lambda n: addrs[n + '_orig' if side == 'orig' else n + '_ours']
 
     keydata = keycstr + 12
@@ -112,16 +145,16 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(a_port, p('<I', 0x1F90))
     # key CString: GetGameSpyCode's answer "IWDTST" + NUL; the bodies read
     # the bytes and nDataLength at [ptr-8] (ours bounds the copy by it).
-    m.uc.mem_write(keycstr, p('<III', 1, 6, 8) + b'IWDTST\x00')
+    key = inp.get('key', b'IWDTST')     # GetGameSpyCode's answer
+    m.uc.mem_write(keycstr, p('<III', 1, len(key), 8) + key + b'\x00')
     # "\validate\" CString planted by the ctor stubs; [ptr-8] = 10 drives
     # the new[] size (10+8 = 18) on both sides.
     m.uc.mem_write(valcstr, p('<III', 1, 10, 11) + b'\\validate\\\x00')
     if inp.get('nochal'):
         m.uc.mem_write(a_chal, b'\x00' * 8)   # dword read as pChallenge = NULL
     else:
-        m.uc.mem_write(a_chal, bytes([1, 2, 3, 4, 5, 6, 0, 0]))
+        m.uc.mem_write(a_chal, inp.get('chal', bytes([1, 2, 3, 4, 5, 6])) + b'\x00\x00')
     m.uc.mem_write(newbuf, b'\xAA' * 0x20)     # scratch: copy overwrites it
-    m.uc.mem_write(respbuf, b'\xAA' * 0x578)   # reply buffer pattern
 
     # g_pChitin -> fake chitin whose self-referential vtable fills every
     # slot with the side's own GetGameSpyCode stub address; the indirect
@@ -140,8 +173,8 @@ def build(side, inp, pe, addrs, ctx):
         o_pres = off['m_pResponse'][0]
     else:
         o_rlen, o_pres = 0x16, 0x22
-    m.uc.mem_write(this + o_rlen, p('<I', 0x540 if inp.get('flush') else 0))
-    m.uc.mem_write(this + o_pres, p('<I', respbuf))
+    m.uc.mem_write(this + o_rlen, p('<I', inp.get('rlen', 0x540 if inp.get('flush') else 0)))
+    m.uc.mem_write(this + o_pres, p('<I', 0 if inp.get('noresp') else respbuf))
 
     # compared stubs
     m.add_stub({'name': 'CChitin::GetGameSpyCode', 'kind': 'code',
@@ -149,9 +182,13 @@ def build(side, inp, pe, addrs, ctx):
                 'arg_masks': [0],                # &temp1 differs per side
                 'action': 'store_arg', 'val': keydata, 'sref': 0,
                 'inline_ok': True})  # ret=&temp1 is a per-side local
+    # the real flush (0x4D0D6C) sends the buffer, then sets m_nResponseLength
+    # back to 0 -- the stub keeps that part: the caller re-reads the length
+    # after the call (0x4D118B) to place the append
     m.add_stub({'name': 'CGameSpy::sub_4D0C70', 'kind': 'code',
                 'addr': a('flush'), 'conv': 'thiscall', 'nargs': 2,
                 'pop': 8, 'arg_masks': [None, None],
+                'action': 'store_this', 'stores': [(o_rlen, 4, 0)],
                 'default': {'ret': 1}})
     m.add_stub({'name': 'op_new', 'kind': 'code',
                 'addr': a('new'), 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
@@ -194,6 +231,22 @@ def build(side, inp, pe, addrs, ctx):
 SETS = {
     'ok': {},
     'flush': {'flush': True},
+    # 0x534 + 18 == 0x546: the unsigned `cmp eax,0x546 / jb` (0x4D116D) flushes first
+    'edge534': {'rlen': 0x534},
+    # 0x533 + 18 == 0x545: one less does not flush, the append ends at 0x545
+    'edge533': {'rlen': 0x533},
+    # m_pResponse == NULL with a challenge: 0x4D1160 je skips the append and
+    # the first flush, the tail flush still runs
+    'noresp': {'noresp': True},
+    # a two-byte game code: strlen(key) = 2 (0x4D0FE2 loop stops at the NUL),
+    # key bytes 2..5 are never used by the schedule (idiv by 2 at 0x4D0585)
+    'shortkey': {'key': b'AB'},
+    # challenge with the high bits set: the 3->4 split's shifts over 0xFF
+    'ff': {'chal': bytes([0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00])},
+    # the cursor with its sign bit set: the exe's compare is unsigned, so the
+    # flush runs and the append lands at 0; a signed compare would skip the
+    # flush and append at +0x80000000
+    'signed': {'rlen': 0x80000000},
     'newfail': {'newfail': True},
     'nochal': {'nochal': True},
 }
