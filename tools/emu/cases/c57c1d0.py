@@ -40,6 +40,25 @@ set-scripted (target share, then source share).  GetShare/ReleaseShare/
 CheckLOS/AddMessage/GetSourcePosition/CResRef ctor/operator=/IsTargetImmune/
 FeedBackImmuneToResource and the fake vtable GetObjectType/GetPos all
 compare.  returns 'void'.
+
+Second read (task 259), whole listing 0x57C1D0-0x57C520 against the source
+(src/CProjectile.cpp:5429): same, no src change.  Ticked: single GetShare
+(target) with the bare miss return 0x57C4F9, TYPE_AIBASE gate 0x57C23D,
+TYPE_SPRITE gate, IsTargetImmune == TRUE as a byte compare with 1
+(0x57C273 `cmp al,bl`, bl = 1), FeedBackImmuneToResource(victim,
+this+0x18A), source GetShare miss releasing only the target, GetSourcePosition
+(m_sourceId, &origin, 1), CheckLOS(m_pArea, &origin, GetPos slot +0x1C,
+m_terrainTable +0xD0, 0), initial == TRUE ("EffAS1" 0x8AF548, else "EffAS2"
+0x8AF538) and the third argument 1, the effect loop (CResRef("SpWi217"),
+operator= on effect+0x90, new 0x10, inline CMessageAddEffect {+4 target,
++8 m_sourceId, +0xC effect}, AddMessage(msg, 0)), list teardown (call
+0x55BB40 in the EffAS1 copy, inlined erase walk in the EffAS2 copy), both
+ReleaseShare calls in the tail.  CASE GAP closed: the EffAS2 arm only ever
+ran with an empty list (B-effas2), so its own copy of the effect loop
+(0x57C40C-0x57C471) never executed -> K-effas2-two (initial 0, two
+effects) and L-effas2-two (initial byte 2: not TRUE, one effect).  NOT
+run: operator new answering NULL (0x57C39B, 0x57C453-0x57C455) -- out of
+memory only.
 """
 
 import struct
@@ -286,4 +305,7 @@ SETS = {
     'H-source-miss': _s(share=[0, 2]),
     'I-los-fail': _s(los=0),
     'J-one-effect': _s(neff=1),
+    # Second read: the EffAS2 arm with effects (its own copy of the loop)
+    'K-effas2-two': _s(initial=0, neff=2),
+    'L-effas2-two': _s(initial=2, neff=1),
 }
