@@ -57,6 +57,9 @@ CProjectile::CProjectile()
     m_callBackProjectile = CGameObjectArray::INVALID_INDEX;
     m_bHasHeight = FALSE;
     m_bTrackTargetHeight = FALSE;
+    // NOTE: the original leaves m_targetPos (+0xC8) uninitialized here (the
+    // 850F9C ctor's inlined copy stores +0xC4 only, 0x57CBB4); ours' CPoint
+    // default ctor zeroes it.
     m_bSparkle = FALSE;
     m_fireSoundRef = "";
     m_loopFireSound = FALSE;
