@@ -106,7 +106,18 @@ carries the same verdict shape.
 SETS seed m_speed with the *2 edges (0 -> 0; 3 -> 6; WORD 0x8000
 self-wraps to 0x0000 AND doubles as the missing-store detector -- a
 skipped ours store would leave the seeded 0x8000 against the exe's 0;
-0xFFFF -> 0xFFFE; 0x4000 -> 0x8000, the wrap into SHORT-negative).
+0xFFFF -> 0xFFFE; 0x4000 -> 0x8000, the wrap into SHORT-negative).  Set 6 (second read,
+2026-12-29) starts the WHOLE object as 0xA5: the ctor has no branch and no
+loop (0x52E230-0x52E356 read instruction by instruction against
+src/CProjectile.cpp:3443 -- every store, call and constant the same), so
+the only thing sets 1-5 could not see was a store of 0 that one side
+leaves out (blk_alloc zero-fills the object): field_1BE, field_1C2,
+field_1D4, m_trailTick and the eight zero resref bytes of the real op=
+0x78AD40 are now proven on both sides (final_state replays onto
+this_init, which is re-snapshotted after the fill; a one-sided fill is a
+DIFF).  Not tested: the base ctor 0x52CCE0 body (stubbed, records the two
+resref dwords), the callee bodies of SequenceSet/SetRange/SetPalette,
+the SEH unwind.
 """
 
 import struct
@@ -161,9 +172,20 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(size)
     m = Machine(side, pe, addrs[side], 'thiscall', this, size, [])
     off = ctx['off'][side]
+    # set6: every byte of the object starts 0xA5 before the ctor runs
+    # (blk_alloc zero-fills, so a zero store one side leaves out -- the four
+    # FALSE/0 members, the trail tick, the eight zero resref bytes of the
+    # real op= 0x78AD40 -- was invisible in sets 1-5); m_speed, m_animation
+    # and the planted chain are written over it below
+    if inp.get('seed'):
+        m.set_this(0, b'\xa5' * size)
     m.set_this(off['m_speed'], struct.pack('<H', inp['speed'] & 0xFFFF))
     m.set_this(off['m_animation'],
                struct.pack('<I', ctx['sent']['vidcell']))
+    # final_state replays the write log onto the this_init snapshot taken in
+    # Machine.__init__ (all zero): re-snapshot after the fill, else the seed
+    # is invisible to the compare
+    m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
     # master-bitmap chain (c5319a0/c52fc20): task-76b layout rule -- no
     # ours-side member offset hard-coded.  The exe inline is `mov
     # ecx,[g_chitin]; mov ecx,[ecx+0x1C54]; add ecx,0x3672`; ours runs the
@@ -220,4 +242,6 @@ SETS = {
     'set3-speed-neg': dict(speed=-32768),
     'set4-speed-max': dict(speed=0xFFFF),   # -1 as SHORT: 0xFFFE after *2
     'set5-speed-wrap': dict(speed=0x4000),  # wraps to 0x8000 (SHORT-neg)
+    # whole object 0xA5: every store of the ctor must land on both sides
+    'set6-seed-a5': dict(speed=0x2A, seed=0xA5),   # 0x2A -> 0x54
 }
