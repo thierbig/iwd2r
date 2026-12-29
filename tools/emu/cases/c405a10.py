@@ -77,6 +77,30 @@ Fixture note: ours-side offsets (CAIGroup list head/count, sprite
 direction, object id, chitin members) are read live from the PDB via
 layout; nothing hard-codes an ours-side offset.  The exe-side offsets
 are frozen listing literals.
+
+Full side-by-side read 2026-12-28: the count=4 table sets only ever
+read table words [0..3]; the exe jump table at 0x405DCC is NOT
+base-ascending -- decoded entries map ftype1->0x405CC3 (base
+0x847A08), ftype2->0x405CB5 (0x8479EC), ftype3->0x405D01 (0x847A94),
+ftype4->0x405CDB (0x847A40), ftype5->0x405CF3 (0x847A78),
+ftype6->0x405CE9 (0x847A5C), ftype7->0x405CCD (0x847A24),
+ftype8->0x405D0F (0x847AB0), ftype9->0x405D19 (0x847ACC),
+ftype10->0x405D35 (0x847B04), ftype11->0x405D27 (0x847AE8),
+ftype12->0x405C23 (gd-collect) -- and a static read of all 11 rdata
+tables (stride 0x1C) matches ours' FORMATION_*_FACE words [0..11]
+one-for-one, so the undriven words [4..11] are covered too.  Exe
+table words 12-13 per 0x1C stride are never read (table arm runs only
+for index < 12, max read base+22).  Also verified: both bail paths
+(NULL head 0x405A53 / leader not SUCCESS 0x405AAD) jump straight to
+0x405DC0 returning the leaked faces; member-arm GetShare failure
+continues (jne 0x405D72 both at 0x405B9D and 0x405C76, no store, no
+ReleaseShare); rotation adds the /360 quotient in 16 bits (add dx
+0x405BF0/0x405D5A == ours' SHORT truncation) then signed mod 16
+(and 0x8000000F + dec/or/inc) == ours' SHORT % 16; tail order is
+leader ReleaseShare 0x405DAE THEN pids free behind NULL test
+0x405DB3-0x405DB8 (ebx reloaded from the this-backup slot 0x405D85,
+not the walked pointer); count<=0 skips to the same tail via
+0x405B36.  No DIFF, no src change.
 """
 
 import struct
