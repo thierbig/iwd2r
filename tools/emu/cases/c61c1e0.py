@@ -1,8 +1,11 @@
 """0x61C1E0 CUIControlButtonCharGenRaceSelection::CUIControlButtonCharGenRaceSelection, in a made-up world (tools/emu/world.py).
 
-10 sets, found by the search in that module; they reach 17 of the 18
-basic blocks of the original.
-Every block is reached.
+10 sets, found by the search in that module; they reach 17 of the
+18 basic blocks of the original.
+The one miss 0x61C2A0 (`add esp,0x10` / `or eax,-1` behind the
+noreturn UtilAssert 0x780c00 - the switch's default arm, line
+12727) never executes: UtilAssert does not return, so the exe
+itself cannot reach it.
 """
 import world
 
