@@ -3,7 +3,11 @@
 
 #include "CBaldurChitin.h"
 #include "CGameArea.h"
+#include "CGameContainer.h"
+#include "CGameDoor.h"
+#include "CGameObjectArray.h"
 #include "CGameSprite.h"
+#include "CGameTrigger.h"
 #include "CInfGame.h"
 #include "engine_world.h"
 #include "platform/data_dir.h"
@@ -70,6 +74,36 @@ Target MakeTarget(TargetKind kind, int x, int y, int screenX, int screenY, bool 
     target.screenY = screenY;
     target.inView = inView;
     return target;
+}
+
+bool HasTargetAt(const World& world, TargetKind kind, const CPoint& pos)
+{
+    for (const Target& target : world.targets) {
+        if (target.kind == kind && target.x == pos.x && target.y == pos.y)
+            return true;
+    }
+    return false;
+}
+
+// The first object of `type` on one of the area's lists for which `accept`
+// holds (the tests' lookup, as test_creature_render's FindObject).
+template <class T, class F>
+T* FindAreaObject(CGameArea* area, BYTE type, F accept)
+{
+    CGameObjectArray* objects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    for (CTypedPtrList<CPtrList, int*>* list : { &area->m_lVertSort, &area->m_lVertSortBack, &area->m_lVertSortFlight }) {
+        POSITION pos = list->GetHeadPosition();
+        while (pos != NULL) {
+            const LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+            CGameObject* object = NULL;
+            if (objects->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &object, INFINITE) == CGameObjectArray::SUCCESS) {
+                objects->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+                if (object && object->GetObjectType() == type && accept(static_cast<T*>(object)))
+                    return static_cast<T*>(object);
+            }
+        }
+    }
+    return NULL;
 }
 
 }
@@ -363,6 +397,47 @@ TEST_CASE("gamepad: drive mode moves the leader and activates the target", "[gam
     CHECK(HasKey(out, VK_LBUTTON));
 }
 
+TEST_CASE("gamepad: drive mode only acts while the world screen is active", "[gamepad]")
+{
+    Mapper mapper;
+    World world = BaseWorld(); // leader at (300,300), facing east
+    world.worldActive = false; // e.g. the inventory or character record is up
+    world.targets.push_back(MakeTarget(TargetKind::Door, 360, 300, 460, 300));
+    mapper.setMode(Mode::Drive);
+
+    // On another screen the pad behaves as in tactical mode: the left stick
+    // moves the virtual cursor and A clicks where it sits, not the door.
+    PadState pad;
+    pad.lx = 1.0f;
+    Output out = mapper.Update(pad, 0.1f, world);
+    CHECK(out.mode == Mode::Tactical);
+    CHECK(out.target == -1);
+    CHECK(out.cursorX == 480);
+    CHECK(out.cursorY == 300);
+
+    pad = PadState();
+    pad.a = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.mode == Mode::Tactical);
+    CHECK(out.target == -1);
+    CHECK(out.cursorX == 480);
+    CHECK(out.cursorY == 300);
+    CHECK(HasKey(out, VK_LBUTTON));
+
+    // The stored mode is still Drive; back on the world screen it acts again.
+    CHECK(mapper.mode() == Mode::Drive);
+    mapper.Update(PadState(), 0.016f, world);
+    world.worldActive = true;
+    pad = PadState();
+    pad.a = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.mode == Mode::Drive);
+    CHECK(out.target == 0);
+    CHECK(out.cursorX == 460);
+    CHECK(out.cursorY == 300);
+    CHECK(HasKey(out, VK_LBUTTON));
+}
+
 TEST_CASE("gamepad: the virtual cursor and synthetic keys reach GetCursorPos and GetAsyncKeyState", "[gamepad]")
 {
     ControllerGuard guard;
@@ -370,19 +445,34 @@ TEST_CASE("gamepad: the virtual cursor and synthetic keys reach GetCursorPos and
     World world = BaseWorld();
     world.partySize = 1;
 
+    // A pad lying there does not own the pointer: the mouse still gets
+    // GetCursorPos.
+    POINT point = { -1, -1 };
+    platform::gamepad::StepTest(PadState(), 0.016f, world);
+    CHECK_FALSE(platform::gamepad::VirtualCursor(&point));
+
+    // A stick takes the pointer for the pad.
     PadState pad;
     pad.lx = 1.0f;
     platform::gamepad::StepTest(pad, 0.1f, world);
-    POINT point = { -1, -1 };
     REQUIRE(GetCursorPos(&point));
     CHECK(point.x == 480);
     CHECK(point.y == 300);
 
+    // The real mouse moving gives the pointer back, and an idle pad does not
+    // take it again.
+    platform::gamepad::MouseMoved();
+    CHECK_FALSE(platform::gamepad::VirtualCursor(&point));
+    platform::gamepad::StepTest(PadState(), 0.016f, world);
+    CHECK_FALSE(platform::gamepad::VirtualCursor(&point));
+
     // The press reports down plus the first-poll bit once; a held key then
-    // reports 0x8000; after release it is 0.
+    // reports 0x8000; after release it is 0. A button also takes the pointer
+    // back.
     pad = PadState();
     pad.a = true;
     platform::gamepad::StepTest(pad, 0.016f, world);
+    CHECK(platform::gamepad::VirtualCursor(&point));
     CHECK(GetAsyncKeyState(VK_LBUTTON) == -32767);
     CHECK(GetAsyncKeyState(VK_LBUTTON) == -32768);
     pad = PadState();
@@ -440,6 +530,7 @@ TEST_CASE("gamepad: a synthetic click reaches the engine's input poll", "[gamepa
     CHECK(world.hasLeaderScreen);
     CHECK(world.view.right > world.view.left);
     CHECK(world.view.bottom > world.view.top);
+    CHECK(world.worldActive);
 
     ControllerGuard guard;
     platform::gamepad::SetEnabled(true);
@@ -448,7 +539,10 @@ TEST_CASE("gamepad: a synthetic click reaches the engine's input poll", "[gamepa
     world.leaderScreenX = screen.cx / 2;
     world.leaderScreenY = screen.cy / 2;
 
+    // A button (the left-stick click) takes the pointer for the pad; the
+    // virtual cursor starts at the view's centre.
     PadState pad;
+    pad.ls = true;
     platform::gamepad::StepTest(pad, 0.016f, world);
     POINT point = { -1, -1 };
     REQUIRE(GetCursorPos(&point));
@@ -480,4 +574,136 @@ TEST_CASE("gamepad: a synthetic click reaches the engine's input poll", "[gamepa
     g_pBaldurChitin->m_bFullscreen = savedFullscreen;
     g_pBaldurChitin->m_bEngineActive = savedEngineActive;
     g_pBaldurChitin->m_bReInitializing = savedReinitializing;
+}
+
+TEST_CASE("gamepad: drive-mode targets leave out hidden, off and unexplored things", "[gamepad][data]")
+{
+    if (engine_world::DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(engine_world::StartEngine(error));
+    INFO(error);
+    engine_world::FramePump pump;
+    std::vector<BYTE> cre = engine_world::FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* sprite = engine_world::NewGameInStartArea(cre);
+    REQUIRE(sprite != NULL);
+    CInfGame* game = g_pBaldurChitin->GetObjectGame();
+    CGameArea* area = game->GetVisibleArea();
+    REQUIRE(area != NULL);
+    CVisibilityMap& vis = area->m_visibility;
+    REQUIRE(vis.m_pMap != NULL);
+
+    auto tileOf = [&](const CGameObject* object) {
+        return static_cast<LONG>(vis.PointToTile(object->m_pos));
+    };
+    CGameDoor* door = FindAreaObject<CGameDoor>(area, CGameObject::TYPE_DOOR, [](CGameDoor* d) {
+        return (d->m_dwFlags & 0x80) == 0;
+    });
+    REQUIRE(door != NULL);
+    const LONG doorTile = tileOf(door);
+    CGameContainer* container = FindAreaObject<CGameContainer>(area, CGameObject::TYPE_CONTAINER, [&](CGameContainer* c) {
+        return tileOf(c) != doorTile;
+    });
+    REQUIRE(container != NULL);
+    const LONG containerTile = tileOf(container);
+    CGameTrigger* region = FindAreaObject<CGameTrigger>(area, CGameObject::TYPE_TRIGGER, [&](CGameTrigger* t) {
+        const LONG tile = tileOf(t);
+        return t->m_triggerType != 0 && (t->m_dwFlags & 0x100) == 0 && tile != doorTile && tile != containerTile;
+    });
+    REQUIRE(region != NULL);
+    const LONG regionTile = tileOf(region);
+    CGameTrigger* trap = FindAreaObject<CGameTrigger>(area, CGameObject::TYPE_TRIGGER, [&](CGameTrigger* t) {
+        const LONG tile = tileOf(t);
+        return t->m_triggerType == 0 && (t->m_dwFlags & 0x100) == 0 && tile != doorTile && tile != containerTile && tile != regionTile;
+    });
+    REQUIRE(trap != NULL);
+    const LONG trapTile = tileOf(trap);
+
+    const BOOLEAN doorWasExplored = vis.IsTileExplored(doorTile);
+    const BOOLEAN containerWasExplored = vis.IsTileExplored(containerTile);
+    const BOOLEAN regionWasExplored = vis.IsTileExplored(regionTile);
+    const BOOLEAN trapWasExplored = vis.IsTileExplored(trapTile);
+    const DWORD doorFlags = door->m_dwFlags;
+    const DWORD regionFlags = region->m_dwFlags;
+
+    auto readTargets = [&]() {
+        const SIZE screen = platform::present::ScreenSize();
+        World world;
+        world.width = screen.cx;
+        world.height = screen.cy;
+        world.view = { 0, 0, world.width, world.height };
+        CHECK(platform::gamepad::ReadWorldTest(&world, true));
+        CHECK(world.worldActive);
+        return world;
+    };
+    const TargetKind containerKind = container->m_nPileVidCell > 0 ? TargetKind::Loot : TargetKind::Container;
+
+    // Put the chosen objects' tiles in the explored part of the map so each
+    // exclusion is by its own flag and not by fog.
+    vis.SetTileExplored(doorTile);
+    vis.SetTileExplored(containerTile);
+    vis.SetTileExplored(regionTile);
+    vis.SetTileExplored(trapTile);
+
+    // A visible door and an explored container are targets.
+    door->m_dwFlags = doorFlags & ~0x80u;
+    World world = readTargets();
+    const bool doorVisible = HasTargetAt(world, TargetKind::Door, door->m_pos);
+    const bool containerVisible = HasTargetAt(world, containerKind, container->m_pos);
+    const bool triggerVisible = HasTargetAt(world, TargetKind::Trigger, region->m_pos);
+    // A type-0 trigger is a trap or a script area the player never sees.
+    const bool trapExcluded = !HasTargetAt(world, TargetKind::Trigger, trap->m_pos);
+
+    // A secret door (0x80) without the found flag (0x100) is invisible; with
+    // the found flag it is a target again.
+    door->m_dwFlags = (doorFlags | 0x80u) & ~0x100u;
+    world = readTargets();
+    const bool doorHiddenExcluded = !HasTargetAt(world, TargetKind::Door, door->m_pos);
+    door->m_dwFlags = doorFlags | 0x80u | 0x100u;
+    world = readTargets();
+    const bool doorFoundIncluded = HasTargetAt(world, TargetKind::Door, door->m_pos);
+    door->m_dwFlags = doorFlags & ~0x80u;
+
+    // A trigger switched off (0x100) is not a target.
+    region->m_dwFlags = regionFlags | 0x100u;
+    world = readTargets();
+    const bool triggerOffExcluded = !HasTargetAt(world, TargetKind::Trigger, region->m_pos);
+    region->m_dwFlags = regionFlags;
+
+    // Things on unexplored tiles are not targets either.
+    vis.SetTileUnexplored(doorTile);
+    world = readTargets();
+    const bool doorUnexploredExcluded = !HasTargetAt(world, TargetKind::Door, door->m_pos);
+    vis.SetTileExplored(doorTile);
+    vis.SetTileUnexplored(containerTile);
+    world = readTargets();
+    const bool containerUnexploredExcluded = !HasTargetAt(world, containerKind, container->m_pos);
+
+    // Restore everything the test changed.
+    door->m_dwFlags = doorFlags;
+    region->m_dwFlags = regionFlags;
+    auto restoreTile = [&](LONG tile, BOOLEAN wasExplored) {
+        if (wasExplored)
+            vis.SetTileExplored(tile);
+        else
+            vis.SetTileUnexplored(tile);
+    };
+    restoreTile(doorTile, doorWasExplored);
+    restoreTile(containerTile, containerWasExplored);
+    restoreTile(regionTile, regionWasExplored);
+    restoreTile(trapTile, trapWasExplored);
+
+    CHECK(doorVisible);
+    CHECK(containerVisible);
+    CHECK(triggerVisible);
+    CHECK(trapExcluded);
+    CHECK(doorHiddenExcluded);
+    CHECK(doorFoundIncluded);
+    CHECK(triggerOffExcluded);
+    CHECK(doorUnexploredExcluded);
+    CHECK(containerUnexploredExcluded);
 }

@@ -89,6 +89,9 @@ namespace {
         // Published to the engine's input thread (GetCursorPos /
         // GetAsyncKeyState). The main thread writes, the AI thread reads.
         std::atomic<bool> active { false };
+        // True while the pad owns the pointer (a stick or button was used
+        // since the mouse last moved); see Mapper::Update and MouseMoved.
+        std::atomic<bool> cursorOwned { false };
         std::atomic<int> cursorX { 0 };
         std::atomic<int> cursorY { 0 };
         // Per virtual key: bit 0 down, bit 1 pressed since the last read.
@@ -119,6 +122,8 @@ namespace {
     {
         Runtime& r = R();
         r.active.store(false);
+        r.cursorOwned.store(false);
+        r.mapper.ReleasePointer();
         for (const int vk : r.lastDown)
             r.keys[static_cast<size_t>(vk)].store(0);
         r.lastDown.clear();
@@ -129,6 +134,7 @@ namespace {
         Runtime& r = R();
         r.cursorX.store(out.cursorX);
         r.cursorY.store(out.cursorY);
+        r.cursorOwned.store(out.cursorOwned);
         bool now[256] = {};
         for (const Key& key : out.keys) {
             if (key.down && key.vk > 0 && key.vk < 256)
@@ -142,9 +148,11 @@ namespace {
         for (int vk = 1; vk < 256; ++vk) {
             if (!now[vk])
                 continue;
-            const unsigned char cur = r.keys[static_cast<size_t>(vk)].load();
-            const unsigned char next = static_cast<unsigned char>(1 | ((cur & 1) != 0 ? (cur & 2) : 2));
-            r.keys[static_cast<size_t>(vk)].store(next);
+            std::atomic<unsigned char>& slot = r.keys[static_cast<size_t>(vk)];
+            // Only a new press writes; a key already down needs no store, so
+            // the input thread's clear of the fresh bit cannot be undone.
+            if ((slot.load() & 1) == 0)
+                slot.store(3);
             r.lastDown.push_back(vk);
         }
         r.active.store(true);
@@ -340,6 +348,7 @@ void Mapper::Reset()
 {
     mode_ = Mode::Tactical;
     initialized_ = false;
+    ownsPointer_ = false;
     cursorX_ = 0.0f;
     cursorY_ = 0.0f;
     prev_ = PadState();
@@ -351,6 +360,8 @@ void Mapper::Reset()
 Mode Mapper::mode() const { return mode_; }
 
 void Mapper::setMode(Mode mode) { mode_ = mode; }
+
+void Mapper::ReleasePointer() { ownsPointer_ = false; }
 
 Output Mapper::Update(const PadState& pad, float dt, const World& world)
 {
@@ -372,10 +383,22 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
         tapMs_[vk] = std::max(tapMs_[vk], value);
     };
 
+    // The last device that moved owns the pointer: any stick or button
+    // takes it for the pad until the real mouse moves (MouseMoved).
+    const bool padUsed = pad.lx != 0.0f || pad.ly != 0.0f || pad.rx != 0.0f || pad.ry != 0.0f
+        || pad.lt != 0.0f || pad.rt != 0.0f || pad.a || pad.b || pad.x || pad.y
+        || pad.lb || pad.rb || pad.back || pad.start || pad.ls || pad.rs
+        || pad.dpadUp || pad.dpadDown || pad.dpadLeft || pad.dpadRight;
+    if (padUsed)
+        ownsPointer_ = true;
+
     // Mode and the buttons both modes share.
     if (Rising(pad.back, prev_.back))
         mode_ = mode_ == Mode::Tactical ? Mode::Drive : Mode::Tactical;
-    out.mode = mode_;
+    // Drive mode only acts while the world screen is the active engine; on
+    // any other screen the pad behaves as in tactical mode.
+    const Mode activeMode = mode_ == Mode::Drive && !world.worldActive ? Mode::Tactical : mode_;
+    out.mode = activeMode;
     if (Rising(pad.start, prev_.start))
         tap(VK_SPACE);
     if (Rising(pad.x, prev_.x))
@@ -420,7 +443,7 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
     }
 
     int target = -1;
-    if (mode_ == Mode::Tactical) {
+    if (activeMode == Mode::Tactical) {
         cursorX_ += pad.lx * static_cast<float>(world.width) * dt;
         cursorY_ += pad.ly * static_cast<float>(world.height) * dt;
         cursorX_ = Clamp(cursorX_, 0.0f, static_cast<float>(std::max(world.width - 1, 0)));
@@ -496,7 +519,7 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
 
     out.cursorX = static_cast<int>(std::lround(cursorX_));
     out.cursorY = static_cast<int>(std::lround(cursorY_));
-    out.cursorOwned = true;
+    out.cursorOwned = ownsPointer_;
     prev_ = pad;
     return out;
 }
@@ -542,10 +565,17 @@ bool ReadWorldTest(World* world, bool targets)
     return true;
 }
 
+void MouseMoved()
+{
+    Runtime& r = R();
+    r.mapper.ReleasePointer();
+    r.cursorOwned.store(false);
+}
+
 bool VirtualCursor(POINT* point)
 {
     Runtime& r = R();
-    if (!point || !r.active.load())
+    if (!point || !r.active.load() || !r.cursorOwned.load())
         return false;
     point->x = r.cursorX.load();
     point->y = r.cursorY.load();

@@ -14,10 +14,13 @@
 #include "CBaldurChitin.h"
 #include "CGameArea.h"
 #include "CGameContainer.h"
+#include "CGameDoor.h"
 #include "CGameObjectArray.h"
 #include "CGameSprite.h"
+#include "CGameTrigger.h"
 #include "CInfGame.h"
 #include "CInfinity.h"
+#include "CScreenWorld.h"
 #include "platform/gamepad.h"
 #include "render/world_zoom.h"
 
@@ -29,23 +32,53 @@ using platform::gamepad::Target;
 using platform::gamepad::TargetKind;
 using platform::gamepad::World;
 
-// The object an id names: CGameObjectArray::GetShare's THREAD_ASYNCH lookup
-// without the call (no share taken, as StateDumpSources' ObjectById).
-CGameObject* ObjectById(CBaldurChitin* chitin, LONG id)
-{
-    CInfGame* game = chitin->m_pObjectGame;
-    if (!game)
-        return nullptr;
-    const CGameObjectArray& objects = game->m_cObjectArray;
-    const SHORT index = static_cast<SHORT>((id >> 16) & 0x7FFF);
-    if (id == -1 || objects.m_nMaxArrayIndex < index || (id & 0x8000) != 0
-        || objects.m_nNextObjectId <= static_cast<SHORT>(id) || !objects.m_pArray) {
-        return nullptr;
+// A CGameObject held under a THREAD_1 share, the CGameArea::Render pattern:
+// GetShare in a loop while it says DENIED, read under the share, ReleaseShare
+// when done. The AI thread may delete objects, so a bare array pointer is not
+// safe here (unlike the state dump, which runs with the engine stopped).
+class SharedObject {
+public:
+    SharedObject(CGameObjectArray* objects, LONG id)
+        : objects_(objects)
+        , id_(id)
+    {
+        if (!objects_ || id_ == CGameObjectArray::INVALID_INDEX || !objects_->m_pArray)
+            return;
+        BYTE rc;
+        do {
+            rc = objects_->GetShare(id_, CGameObjectArray::THREAD_1, &object_, INFINITE);
+        } while (rc == CGameObjectArray::DENIED);
+        shared_ = rc == CGameObjectArray::SUCCESS;
+        if (!shared_)
+            object_ = nullptr;
     }
-    const CGameObjectArrayEntry& entry = objects.m_pArray[index];
-    if (entry.m_objectId != static_cast<SHORT>(id))
-        return nullptr;
-    return entry.m_objectPtr;
+
+    ~SharedObject()
+    {
+        if (shared_)
+            objects_->ReleaseShare(id_, CGameObjectArray::THREAD_1, INFINITE);
+    }
+
+    SharedObject(const SharedObject&) = delete;
+    SharedObject& operator=(const SharedObject&) = delete;
+
+    CGameObject* get() const { return object_; }
+
+private:
+    CGameObjectArray* objects_;
+    LONG id_;
+    CGameObject* object_ = nullptr;
+    bool shared_ = false;
+};
+
+// The engine's explored (fog) state for the object's tile, as the door and
+// container highlights and the state dump's explored count read it.
+bool IsExplored(CGameArea* area, const CPoint& pos)
+{
+    CVisibilityMap& visibility = area->m_visibility;
+    if (!visibility.m_pMap)
+        return false;
+    return visibility.IsTileExplored(visibility.PointToTile(pos)) != FALSE;
 }
 
 bool IsPartyMember(CInfGame* game, LONG id)
@@ -93,22 +126,34 @@ void AddTarget(CInfinity* infinity, const CRect& clear, const CGameObject* objec
     out->targets.push_back(target);
 }
 
-void CollectTargets(CBaldurChitin* chitin, CInfGame* game, CGameArea* area, CInfinity* infinity, const CRect& clear, World* out)
+void CollectTargets(CInfGame* game, CGameArea* area, CInfinity* infinity, const CRect& clear, World* out)
 {
+    CGameObjectArray* objects = &game->m_cObjectArray;
     game->BeginListManipulation(area);
     for (CTypedPtrList<CPtrList, int*>* list : { &area->m_lVertSort, &area->m_lVertSortBack, &area->m_lVertSortFlight }) {
         POSITION pos = list->GetHeadPosition();
         while (pos != NULL) {
             const LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
-            CGameObject* object = ObjectById(chitin, id);
-            if (!object)
+            SharedObject shared(objects, id);
+            CGameObject* object = shared.get();
+            if (!object || !IsExplored(area, object->m_pos))
                 continue;
             if (object->m_objectType == CGameObject::TYPE_DOOR) {
+                const CGameDoor* door = static_cast<const CGameDoor*>(object);
+                // CGameDoor::SetCursor: 0x80 is a secret door, 0x100 says it
+                // has been found; an unfound secret door is invisible.
+                if ((door->m_dwFlags & 0x80) != 0 && (door->m_dwFlags & 0x100) == 0)
+                    continue;
                 AddTarget(infinity, clear, object, TargetKind::Door, out);
             } else if (object->m_objectType == CGameObject::TYPE_CONTAINER) {
                 const CGameContainer* container = static_cast<const CGameContainer*>(object);
                 AddTarget(infinity, clear, object, container->m_nPileVidCell > 0 ? TargetKind::Loot : TargetKind::Container, out);
             } else if (object->m_objectType == CGameObject::TYPE_TRIGGER) {
+                const CGameTrigger* trigger = static_cast<const CGameTrigger*>(object);
+                // CGameTrigger::IsOver: type 0 is a trap or a script area
+                // the player never sees; 0x100 switches a trigger off.
+                if (trigger->m_triggerType == 0 || (trigger->m_dwFlags & 0x100) != 0)
+                    continue;
                 AddTarget(infinity, clear, object, TargetKind::Trigger, out);
             } else if (object->m_objectType == CGameObject::TYPE_SPRITE) {
                 if (IsPartyMember(game, id))
@@ -128,6 +173,8 @@ void ReadWorldForGamepad(World* out)
     CBaldurChitin* chitin = g_pBaldurChitin;
     if (!chitin)
         return;
+    // Drive mode only acts while the world screen is the active engine.
+    out->worldActive = chitin->m_pEngineWorld != nullptr && chitin->GetActiveEngine() == chitin->m_pEngineWorld;
     CInfGame* game = chitin->m_pObjectGame;
     if (!game)
         return;
@@ -166,23 +213,28 @@ void ReadWorldForGamepad(World* out)
         out->view.bottom = clear.bottom;
     }
 
-    CGameObject* object = ObjectById(chitin, leaderId);
-    CGameSprite* leader = object && object->m_objectType == CGameObject::TYPE_SPRITE ? static_cast<CGameSprite*>(object) : nullptr;
-    if (leader) {
-        out->hasLeader = true;
-        out->leaderX = leader->m_pos.x;
-        out->leaderY = leader->m_pos.y;
-        out->facing = leader->m_nDirection;
-        const CPoint screen = ScreenPoint(infinity, leader->m_pos);
-        if (screen.x >= clear.left && screen.x < clear.right && screen.y >= clear.top && screen.y < clear.bottom) {
-            out->hasLeaderScreen = true;
-            out->leaderScreenX = screen.x;
-            out->leaderScreenY = screen.y;
+    bool hasLeader = false;
+    {
+        SharedObject shared(&game->m_cObjectArray, leaderId);
+        CGameObject* object = shared.get();
+        CGameSprite* leader = object && object->m_objectType == CGameObject::TYPE_SPRITE ? static_cast<CGameSprite*>(object) : nullptr;
+        if (leader) {
+            hasLeader = true;
+            out->hasLeader = true;
+            out->leaderX = leader->m_pos.x;
+            out->leaderY = leader->m_pos.y;
+            out->facing = leader->m_nDirection;
+            const CPoint screen = ScreenPoint(infinity, leader->m_pos);
+            if (screen.x >= clear.left && screen.x < clear.right && screen.y >= clear.top && screen.y < clear.bottom) {
+                out->hasLeaderScreen = true;
+                out->leaderScreenX = screen.x;
+                out->leaderScreenY = screen.y;
+            }
         }
     }
-    if (!out->wantTargets || !leader)
+    if (!out->wantTargets || !hasLeader || !out->worldActive)
         return;
-    CollectTargets(chitin, game, area, infinity, clear, out);
+    CollectTargets(game, area, infinity, clear, out);
 }
 
 const bool g_worldReaderRegistered = (platform::gamepad::SetWorldReader(&ReadWorldForGamepad), true);

@@ -128,6 +128,11 @@ struct World {
     int leaderScreenY = 0;
     // CGameSprite::m_nDirection, 0..15 (0 south, 4 west, 8 north, 12 east).
     int facing = 0;
+    // True when the world screen (CScreenWorld) is the engine's active
+    // screen. The reader sets it; drive mode only acts while it is true, and
+    // on any other screen the pad behaves as in tactical mode. Default true
+    // so pure mapping tests need not fill it in.
+    bool worldActive = true;
     // True when the runtime asked for targets (drive mode). The reader skips
     // the area walk otherwise.
     bool wantTargets = false;
@@ -169,11 +174,15 @@ public:
     void Reset();
     Mode mode() const;
     void setMode(Mode mode);
+    // The real mouse moved: the pad gives the pointer back until a stick or
+    // button is used again.
+    void ReleasePointer();
     Output Update(const PadState& pad, float dt, const World& world);
 
 private:
     Mode mode_ = Mode::Tactical;
     bool initialized_ = false;
+    bool ownsPointer_ = false;
     float cursorX_ = 0.0f;
     float cursorY_ = 0.0f;
     PadState prev_;
@@ -192,9 +201,15 @@ void SetWorldReader(WorldReader reader);
 // replay mode.
 void Pump();
 
+// The real mouse moved (or was clicked): the last device that moved owns the
+// pointer, so the mouse takes it back from the pad until a stick or button
+// on the pad is used again. Called on the main thread from platform/window.
+void MouseMoved();
+
 // The virtual cursor read by platform/window.cpp's GetCursorPos (AI thread).
-// False when no pad is active, so the real mouse is used. When true, *point
-// is the pad's cursor; the controller then owns the pointer.
+// False when no pad is active or the mouse owns the pointer, so the real
+// mouse is used. When true, *point is the pad's cursor; the pad owns the
+// pointer.
 bool VirtualCursor(POINT* point);
 
 // The synthetic state of vk read by GetAsyncKeyState: 0x8000 while down plus

@@ -286,6 +286,12 @@ void Translate(const SDL_Event& e, bool& displayChanged)
     using platform::window::EnqueueMessage;
     if (platform::replay::Active() && ReplayDrops(e))
         return;
+    // The last device that moved owns the pointer: the real mouse takes it
+    // back from the optional pad (platform/gamepad.h).
+    if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_WHEEL)
+        platform::gamepad::MouseMoved();
+    if (e.type == SDL_EVENT_MOUSE_MOTION)
+        return;
     WindowRecord* rec = S().current;
     const SDL_WindowID id = rec ? SDL_GetWindowID(rec->window) : 0;
 
