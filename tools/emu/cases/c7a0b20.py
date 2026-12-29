@@ -1,23 +1,29 @@
 """CVidFont::LoadToTexture -- 0x7A0B20 (exe) vs ours.
 
-exe 0x7A0B20 (108 instrs, ret 4): loads the font BAM into up to 8 256x256
+exe 0x7A0B20 (281 instrs, ret 4): loads the font BAM into up to 8 256x256
 RGBA textures.
 
-  early:  if (m_bLoaded) ret 1; if (!m_posRegistryList) ret 2;
-          node = REGISTRY.GetAt(m_posRegistryList); if (REGISTRY empty) ret 2;
+  early:  if (!m_posRegistryList) ret 2; registry count 0: ret 2; node =
+          list head, NULL: ret 2; scan the 12 registry flag bytes (all
+          set: ret 2), the first clear one is taken and set;
           if (!bDemanded) Demand() ON this->pRes(+0xA8) (ret tested, not
           stored); GetFontHeight/GetBaseLineHeight;
   setup:  nSeq = node->GetNumberSequences(); widths = new int[nSeq];
           coords = new POINT[nSeq]; if (m_bPaletteChanged(+0xCC)) fill
-          rgbTempPal white (SSE) else SetPalette(pal,256,0)+Realize(static,32,0,0,255);
+          rgbTempPal 1..255 white (entry 0 = 0) else
+          SetPalette(pal,256,0)+Realize(static,32,0,0,255);
           pData = new int[0x40000]; SetRect; zero pData
-  loop:   FrameSet(nSeq); for each glyph i: SequenceSet(i);
-          size = GetCurrentFrameSize(&pt, 0); w = widths[i];
-          pt.y -= frame->nCenterY (+6, FRAMEENTRY); Blt8To32(pData, pitch,
-          pt, rClip, 0, {0,0}, 0); x += w; on x-wrap y += h; on y-overflow
-          node->m_aFirstGlyph[nTexture] = i; CreateTexture(this+8, pData,
-          &node->texSize); repeat while nTexture < 8; success: node->bLoaded
-          (+8) = 1, restore m_bDoubleSize(+0xD6), ret 1.
+  loop:   texture id = 0x315 + slot*8 + n (0x7a0cf9), zero pData; while
+          glyph < nSeq: SequenceSet(glyph) (fail: cleanup, ret 2);
+          FrameSet(0); size = GetCurrentFrameSize(&size, 1); w[glyph] = cx;
+          if (x + cx > 256) { x = 0; y += h; if (y >= cy) { firstGlyph[n] =
+          --glyph (the glyph is redone in the next texture); break; } }
+          coords[glyph] = (x, y - baseLine); if (m_pFrame NULL) GetFrame(1),
+          FALSE: no blit; Blt8To32(pData, pitch, (x, y - nCenterY), rClip, 0,
+          {0,0}, 0); m_pFrame = NULL; x += cx; glyph++.  Then
+          CreateTexture(this+8, pData, &node->texSize); next texture while
+          n < 8 (head check: glyph >= nSeq leaves the loop); success:
+          node->bLoaded (+8) = 1, restore m_bDoubleSize(+0xD6), ret 1.
   fail:   clears byte_8FB974[n], frees widths/coords/pData, ret 2;
           Release() iff !bDemanded.
 
@@ -38,14 +44,28 @@ matches the row).  Same structure; deltas absorbed in the case:
     both inline_ok under one name.
   * ours-only __security_check_cookie and /sdl ___report_rangecheckfailure
     guards never fire (allocs succeed, n < 12) -- inline_ok/tripwire.
-  * UTIL_ASSERT(nIndex < 12) cold block never fires on either side (free
-    tripwire, unstubbed).
+  * UTIL_ASSERT for a NULL staging buffer (exe 0x7a0cc3, UtilAssert line
+    521) never fires on either side (free tripwire, unstubbed); the NULL
+    result of the coords allocation (0x7a0c21) is out-of-memory only.
+  * GetFrame (vtable slot 0x18) is only asked when m_pFrame is NULL
+    (0x7a0da5): without 'getframe' the planted frame short-circuits it.
+    'getframe' 0 = no blit at all (s14), 1 = blit per glyph, the exe's
+    m_pFrame = NULL store (0x7a0dff) makes every glyph ask (s15).
+  * image lane, compared byte-wise after the run: the 12 flag bytes
+    (input nflags) and rgbTempPal (prefilled 0xA5 both sides; 'palchg' 1 =
+    the m_bPaletteChanged fill arm, every entry compared -- the FIX:
+    exe 0x7a0c45 keeps entry 0 black, ours filled it white).
+  * not tested: SetPalette/Realize are stubs (args only; 0x7BF390/0x7BF150
+    have their own cases); the exe masks the GetNumberSequences result
+    with 0xFF (0x7a0beb) where the callee already returns a BYTE
+    (0x7adf9f), so no set can drive the mask against ours' SHORT.
   * compared pairs: CResCell::Demand (THE flip: ret block vs ret 0 in s4) /
     Release / CVidFont::GetFontHeight / GetBaseLineHeight /
-    CVidCell::GetNumberSequences / SequenceSet (THE flip: rets [1,0] in
-    s2/s3 vs default 1) / FrameSet / GetCurrentFrameSize (writes the CSize
-    at slot 0 -- exe sret vs ours CSize& is the same pointer arg) /
-    CVidFont::CreateTexture / CVidPalette::SetPalette / CVidPalette::Realize
+    CVidCell::GetNumberSequences (at most 255: it is a BYTE) / SequenceSet
+    (THE flip: rets [1,0] in s2/s3, a later call via sfail_at in s17) /
+    FrameSet / GetCurrentFrameSize (writes the CSize at slot 0 -- exe sret
+    vs ours CSize& is the same pointer arg) / CVidFont::CreateTexture /
+    CVidPalette::SetPalette / CVidPalette::Realize
     (arg 1 masked: exe rgbTempPal 0x9064F8 vs ours' own palette static) /
     CVidCell::Blt8To32 (7 args incl. pitch 1024 both sides).
   * preseeded heap lanes (identical per-side order -> equal tokens): the
@@ -60,8 +80,12 @@ matches the row).  Same structure; deltas absorbed in the case:
 
 import struct
 
-# fake vtable slot target: CVidCell::GetFrame vcall (exe 0x7a0db4)
-STUB_GETFRAME = 0x61000000 + 0x100
+# fake vtable slot target: CVidCell::GetFrame vcall (exe 0x7a0db4).
+# Well above the stub page's low 0x200: an iat stub's magic address is
+# STUB_PAGE + 0x10 * (1 + stubs so far), and a magic equal to this address
+# replaced the GetFrame spec in the stub dict (SetRect's nargs/pop then ran
+# on the GetFrame call -> write through address 1 -> WRITE_UNMAPPED)
+STUB_GETFRAME = 0x61000000 + 0x800
 
 CASE = {
     'name': 'CVidFont::LoadToTexture',
@@ -74,8 +98,17 @@ CASE = {
     'members': (),
     'field_mapped': False,
     'returns': 'u32',
+    # image-globals lane: the 12 slot flags and the palette the fill arm
+    # writes are re-read after the run and compared byte-wise per side
+    'image': [
+        {'name': 'CVidFont::byte_8FB974', 'orig': 0x8FB974, 'size': 12,
+         'ours': ('map', '?byte_8FB974@CVidFont@@2PAEA')},
+        {'name': 'CVidImage::rgbTempPal', 'orig': 0x9064F8, 'size': 0x400,
+         'ours': ('map', '?rgbTempPal@CVidImage@@2PAIA')},
+    ],
     'extra': {
         'byte_flags_ours': ('map', '?byte_8FB974@CVidFont@@2PAEA'),
+        'rgbpal_ours': ('map', '?rgbTempPal@CVidImage@@2PAIA'),
         'registry_ours': ('map', '?REGISTRY@CVidFont@@2V?$CTypedPtrList@VCPtrList@@PAVCVidFontRegistryEntry@@@@A'),
         'memset_ours': ('map', '_memset'),
         'delarr_ours': ('map', '??_V@YAXPAX@Z'),
@@ -170,6 +203,90 @@ SETS = {
         'fw': 16, 'fh': 16, 'seqfail': 0, 'demandfail': 0,
         'pos0': 0, 'count': 1,
     },
+    # ---- the loops' later rounds and the arms no set above turns ----------
+    # all 12 slots taken: the scan runs 12 rounds, ret 2 before anything else
+    's9-flags-full': {
+        'demanded': 1, 'nseq': 4, 'ws': [16, 16, 16, 16],
+        'fw': 16, 'fh': 16, 'seqfail': 0, 'demandfail': 0,
+        'pos0': 0, 'count': 1, 'nflags': 12,
+    },
+    # slots 0..2 taken (third font of the game): nIndex 3 -> texture id
+    # 789 + 8*3 = 813, slot 3 set and kept
+    's10-flags-3-set': {
+        'demanded': 1, 'nseq': 4, 'ws': [16, 16, 16, 16],
+        'fw': 16, 'fh': 16, 'seqfail': 0, 'demandfail': 0,
+        'pos0': 0, 'count': 1, 'nflags': 3,
+    },
+    # slots 0..10 taken (last free slot): texture ids 877..880
+    's11-flags-11-set': {
+        'demanded': 0, 'nseq': 6, 'ws': [16, 16, 16, 16, 16, 16],
+        'fw': 16, 'fh': 16, 'seqfail': 0, 'demandfail': 0,
+        'pos0': 0, 'count': 1, 'nflags': 11,
+    },
+    # m_bPaletteChanged: rgbTempPal filled white (alpha = index), no
+    # SetPalette / Realize
+    's12-palette-changed': {
+        'demanded': 1, 'nseq': 4, 'ws': [16, 16, 16, 16],
+        'fw': 16, 'fh': 16, 'seqfail': 0, 'demandfail': 0,
+        'pos0': 0, 'count': 1, 'palchg': 1,
+    },
+    # same arm on the fail path (palette kept white, ret 2)
+    's13-palette-changed-seqset-fail': {
+        'demanded': 0, 'nseq': 4, 'ws': [16, 16, 16, 16],
+        'fw': 16, 'fh': 16, 'seqfail': 1, 'demandfail': 0,
+        'pos0': 0, 'count': 1, 'palchg': 1,
+    },
+    # m_pFrame NULL and FrameSet plants nothing: GetFrame(TRUE) answers 0 ->
+    # no blit, the glyph still gets its width / coords and x advances
+    's14-getframe-fail': {
+        'demanded': 1, 'nseq': 4, 'ws': [16, 16, 16, 16],
+        'fw': 16, 'fh': 16, 'seqfail': 0, 'demandfail': 0,
+        'pos0': 0, 'count': 1, 'getframe': 0,
+    },
+    # GetFrame(TRUE) answers 1 and plants the frame -> blit every glyph
+    's15-getframe-ok': {
+        'demanded': 1, 'nseq': 4, 'ws': [16, 16, 16, 16],
+        'fw': 16, 'fh': 16, 'seqfail': 0, 'demandfail': 0,
+        'pos0': 0, 'count': 1, 'getframe': 1,
+    },
+    # 8 texture rounds: 16 glyphs a row at cx 16, 2 rows a texture at h 128
+    # (the 33rd glyph only breaks the round and is redone in the next), so
+    # textures 1..7 place 7*32 = 224 glyphs and the 225th is alone in
+    # texture 8: the loop stops at 8, bLoaded set, ret 1.  225 is also the
+    # ceiling: the exe's GetNumberSequences reads the BAM header's BYTE
+    # (0x7adf9f), so the stub may not return more
+    's16-eight-textures': {
+        'demanded': 1, 'nseq': 225, 'ws': [16] * 225,
+        'fw': 16, 'fh': 128, 'seqfail': 0, 'demandfail': 0,
+        'pos0': 0, 'count': 1,
+    },
+    # SequenceSet fails in the SECOND texture round (call 34, glyph 33):
+    # m_aFirstGlyph[0] already written, slot cleared, ret 2
+    's17-seqset-fail-round-2': {
+        'demanded': 0, 'nseq': 40, 'ws': [16] * 40,
+        'fw': 16, 'fh': 128, 'sfail_at': 33, 'demandfail': 0,
+        'pos0': 0, 'count': 1, 'nflags': 5,
+    },
+    # glyph 100 wide: a wrap after two glyphs (x 100, 200, then 300 > 256)
+    # and the y-overflow break on the third row
+    's18-wide-glyphs': {
+        'demanded': 1, 'nseq': 10, 'ws': [100] * 10,
+        'fw': 100, 'fh': 128, 'seqfail': 0, 'demandfail': 0,
+        'pos0': 0, 'count': 1,
+    },
+    # Demand fails with slots 0..1 taken: only slot 2 is cleared
+    's19-demand-fail-flags-2': {
+        'demanded': 0, 'nseq': 4, 'ws': [16, 16, 16, 16],
+        'fw': 16, 'fh': 16, 'seqfail': 0, 'demandfail': 1,
+        'pos0': 0, 'count': 1, 'nflags': 2,
+    },
+    # no sequence at all: three empty arrays, no texture round, bLoaded
+    # set, ret 1
+    's20-nseq-0': {
+        'demanded': 0, 'nseq': 0, 'ws': [],
+        'fw': 16, 'fh': 16, 'seqfail': 0, 'demandfail': 0,
+        'pos0': 0, 'count': 1,
+    },
 }
 
 EXE_OFF = {'pos': 0x4F4, 'dbl': 0xD6, 'pframe': 0xD0, 'palchg': 0xCC,
@@ -211,6 +328,10 @@ def build(side, inp, pe, addrs, ctx):
     m = Machine(side, pe, addrs[side], 'thiscall', this, size,
                 [('bDemanded', dblk, 4, 'val')])
     m.set_arg('bDemanded', 0, p('<I', inp['demanded']))
+    # the optional switches default to 0 / 1
+    inp = dict(inp)
+    inp['seqfail'] = inp.get('seqfail', 0)
+    inp['demandfail'] = inp.get('demandfail', 0)
 
     # ---- compared heap lanes (order matters: keep identical) ----
     nseq = inp['nseq']
@@ -236,16 +357,20 @@ def build(side, inp, pe, addrs, ctx):
 
     m.set_this(off['pos'], p('<I', 0 if inp['pos0'] else posb))
     m.set_this(off['dbl'], p('<I', 1))                    # m_bDoubleSize
-    m.set_this(off['pframe'], p('<I', frame))             # m_pFrame
-    m.set_this(off['palchg'], p('<I', 0))                 # m_bPaletteChanged
+    # m_pFrame: planted unless the set drives the GetFrame arm
+    gf = inp.get('getframe')
+    m.set_this(off['pframe'], p('<I', 0 if gf is not None else frame))
+    m.set_this(off['palchg'], p('<I', inp.get('palchg', 0)))   # m_bPaletteChanged
     m.set_this(off['pres'], p('<I', pres))                # pRes: Demand rcvr
-    # fake CVidCell vtable (c7b1f70 pattern): exe 0x7a0db4 call [eax+0x18] =
+    # fake CVidCell vtable (c7b1f70 pattern): exe 0x7a0db4 call [edx+0x18] =
     # GetFrame(bDemanded=1) (src/CVidCell.h:61 slot 0x18); all-slots fill so
     # ours' slot order is absorbed; ret 1 -> blit path (test eax,eax at 0x7a0db7)
     vtblk = blk_alloc(0x100)
     for _i in range(0x40):
         m.uc.mem_write(vtblk + 4 * _i, p('<I', STUB_GETFRAME))
     m.set_this(0, p('<I', vtblk))
+    # nCenterY 3 in the planted frame (nCenterX stays 0)
+    m.uc.mem_write(frame + 4, p('<h', 0))
     # (0x7a0b83 mov ecx,[ebp+0xa8]; 0x7a0c80 mov edx,[ecx+0x6a])
 
     # image-lane statics: flag array zeroed, registry count per set
@@ -255,8 +380,13 @@ def build(side, inp, pe, addrs, ctx):
     else:
         flags = addrs['byte_flags_ours']
         cnt = addrs['registry_ours'] + 0xC
-    m.uc.mem_write(flags, b'\0' * 12)
+    # slots 0..nflags-1 taken before the call (the later fonts of a game)
+    nflags = inp.get('nflags', 0)
+    m.uc.mem_write(flags, b'\1' * nflags + b'\0' * (12 - nflags))
     m.uc.mem_write(cnt, p('<I', inp['count']))
+    # rgbTempPal starts as the same garbage on both sides: a fill, and the
+    # absence of one, both show in the image lane
+    m.uc.mem_write(0x9064F8 if orig else addrs['rgbpal_ours'], b'\xa5' * 0x400)
 
     def _s(**kw):
         sp = {'kind': 'code', 'conv': 'thiscall'}
@@ -295,9 +425,14 @@ def build(side, inp, pe, addrs, ctx):
         opdel_addr = None
 
     # ---- compared callees ----
+    # a set with 'getframe' starts with m_pFrame NULL and FrameSet plants
+    # nothing, so every glyph asks GetFrame: 0 (no blit) or 1 with the frame
+    # planted (blit).  The store lands in the compared this-lane.
     m.add_stub(_s(name='CVidCell::GetFrame (vtable)', addr=STUB_GETFRAME,
                   nargs=1, pop=4, arg_masks=[None, None],
-                  default={'ret': 1}))
+                  **({'action': 'store_this', 'ret': 1,
+                      'stores': [(off['pframe'], 4, frame)]} if gf else {}),
+                  default={'ret': 1 if gf is None else gf}))
     # THE control-flow-driving ret #1: Demand succeeds (s1/s2/s3/s7/s8) vs
     # fails (s4, early ret 2)
     m.add_stub(_s(name='CResCell::Demand', addr=demand_addr,
@@ -317,9 +452,14 @@ def build(side, inp, pe, addrs, ctx):
                   default={'ret': nseq}))
     # THE control-flow-driving ret #2: rets [1, 0] -> the SECOND SequenceSet
     # call fails (s2/s3); default 1 elsewhere
+    # the call that fails: 'seqfail' = the 2nd call (s2/s3/s13), 'sfail_at' =
+    # the (0-based) nth call (a later texture round)
+    sfail = inp.get('sfail_at', 1 if inp['seqfail'] else None)
+    assert not ('sfail_at' in inp and inp['seqfail']), \
+        'sfail_at and seqfail are exclusive'
     m.add_stub(_s(name='CVidCell::SequenceSet', addr=seqset_addr,
                   nargs=1, pop=4, arg_masks=[None, 0xFFFF],
-                  rets=[1, 0] if inp['seqfail'] else None,
+                  rets=None if sfail is None else [1] * sfail + [0],
                   default={'ret': 1}))
     # exe zeroes m_pCurrentFrame after each blt (0x7a0dff mov [ebp+0xd0],0)
     # and FrameSet re-plants it per glyph row: action store_this writes
@@ -327,19 +467,29 @@ def build(side, inp, pe, addrs, ctx):
     # tracked this-lane -> compared)
     m.add_stub(_s(name='CVidCell::FrameSet', addr=frameset_addr,
                   nargs=1, pop=4, arg_masks=[None, 0xFFFF],
-                  action='store_this', stores=[(0xD0, 4, frame)],
+                  **({} if gf is not None else
+                     {'action': 'store_this',
+                      'stores': [(off['pframe'], 4, frame)]}),
                   ret=1, default={'ret': 1}))
     # exe returns CSize by value (sret = stack arg 0); ours takes CSize&
-    # -- same pointer arg, same writes
+    # -- same pointer arg, same writes.  'fsz' scripts a size per glyph
+    # (rets_writes, lockstep with the call counter); without it every glyph
+    # has (fw, fh).  Every texture round after the first redoes one glyph
+    # (firstGlyph = --nSequence), so pad the script: an exhausted script
+    # leaves the exe's reused CSize slot stale and ours' fresh one at 0.
+    fsz = inp.get('fsz') or [(inp['fw'], inp['fh'])] * max(inp['nseq'], 1)
+    fsz = fsz + [fsz[-1]] * 16
     m.add_stub(_s(name='CVidCell::GetCurrentFrameSize', addr=gcurfs_addr,
                   nargs=2, pop=8, arg_masks=[None, 0, 0xFF],
-                  default={'ret': 1, 'writes': [
-                      (0, [(inp['fw'], 4), (inp['fh'], 4)])]}))
-    # &pt / &rClip / &ptSrc are per-side STACK addresses -> masked; pData
+                  rets_writes=[[(0, [cx, cy])] for cx, cy in fsz],
+                  ret=1, default={'ret': 1}))
+    # &pt / &rClip / &ptSrc are per-side STACK addresses -> their pointer
+    # tokens masked, the POINTED-TO dwords compared (arg_dwords); pData
     # (heap) and pitch (int value) compare for real
     m.add_stub(_s(name='CVidCell::Blt8To32', addr=blt_addr,
                   nargs=7, pop=28,
                   arg_masks=[None, None, None, 0, 0, None, 0, None],
+                  arg_dwords={3: [0, 4], 4: [0, 4, 8, 12], 6: [0, 4]},
                   default={'ret': 1}))
     m.add_stub(_s(name='CVidFont::CreateTexture', addr=crtex_addr,
                   nargs=3, pop=12, arg_masks=[None] * 4, default={'ret': 0}))
@@ -381,8 +531,11 @@ def build(side, inp, pe, addrs, ctx):
                       addr=addrs['scc_ours'], conv='cdecl', nargs=0, pop=0,
                       rets=[0], keep_eax=True, inline_ok=True))
     else:
-        # exe-only inline SetRect (import thunk); ours inlines it
+        # exe-only SetRect (import thunk); ours inlines it.  Emulated
+        # (write_args), so rClip holds (0,0,256,256) and the rect Blt8To32
+        # receives is compared by content
         m.add_stub(_s(name='SetRect', kind='iat', addr=EXE['setrect_iat'],
-                      nargs=5, pop=20, default={'ret': 1}, inline_ok=True))
+                      nargs=5, pop=20, action='write_args', ret=1,
+                      default={'ret': 1}, inline_ok=True))
 
     return m
