@@ -32,9 +32,9 @@ Stub waivers, none hiding a semantic diff:
   zeroed on BOTH sides (Unicorn zero-fill), so pRes/cResRef/bLoading are zero
   and the CANCEL arm of SetResRef is skipped identically by the exe's inline
   guard (pRes == 0 je at 0x52f7cf) and ours' real `pRes != NULL` guard -- that
-  arm is undrivable without a real CSound ctor (CSound's own row) and is
-  documented here, not dodged: it is skipped by the same real condition on
-  both sides.
+  arm is not reached by set1/set2 (CSound's own row owns its ctor): it is
+  skipped by the same real condition on both sides.  Second read: the ctor
+  stub plants the helper fields now (set5*), so the arm is driven.
 - GetResObject stubbed BOTH sides, arg_masks [0, 0, None, None]: index 0 this
   (exe reads g_pChitin global 0x8cf6d8 -> cDimm+0x542; ours reads its own
   zeroed g_pChitin -- garbage interior this, absorbed); index 1 is the temp
@@ -94,6 +94,31 @@ earlier and even on the allocation-failure arm.  The port now spells the
 exe's order out in src/CProjectile.cpp (::operator new, NULL check, rands
 inside it, placement-new ctor) -- the case here did not change.
 
+Second read (Task 259): the whole listing against the source, start to end.
+Same everywhere: the CSound and CString("") locals (0x52F783, 0x52F79A), the
+temp CResRef from the member (0x52F7B2), the inlined SetResRef beside ours'
+out-of-line CResHelper::SetResRef (same res ref -> nothing, je 0x52F7C9;
+CancelRequest only for pRes != NULL, cResRef != "" and bLoading, tested in
+that order 0x52F7CF/0x52F7D3/0x52F7E7; empty name -> pRes = NULL, cResRef =
+"" 0x52F808..0x52F81F; GetResObject(&temp, 4, 1) 0x52F836; nothing returned
+-> pRes = NULL, cResRef = "" 0x52F83F..0x52F856; else pRes, bLoading = TRUE,
+Request, cResRef = temp 0x52F858..0x52F879), SetFireForget(TRUE), SetChannel
+(14, m_pArea), Play(m_pos.x, m_pos.y, 0, 0), rand() % 16 + 10 chunks
+(0x52F8AE..0x52F8C1), each round operator new, the NULL check 0x52F8F7,
+rand() % 3 -> rise 3 * rem + 3 (0x52F943), rand() % 11 - 5 for y then x,
+the ten ctor arguments in our order (0x52F947..0x52F978), the counter
+0x52F97D, the two dtors.  The DWORD/BYTE written at 0x52F793/0x52F7AA is the
+unwind state variable (stack top), not a colour value: the 7-byte colour
+buffer the ctor receives is the never-written [esp+0xAC] of 0x52F96D, so the
+NOTE in the source stands.  11 new sets, all EQUAL(layout): the empty name,
+GetResObject returning nothing, the CancelRequest arm and its truth table
+(each term false once), the same res ref held (nothing at all), CancelRequest
+into a failed get and into an empty name, operator new failing every round
+(no rands but the first), and 25 chunks.  Distinct exe block starts 28 -> 37;
+the only jump target never taken is 0x52F996 (chunks == 0: rand() is never
+negative on either side).  Not tested (second read): 0x52F996; the callee
+bodies (all stubs); the exe's CSound ctor and dtor bodies.
+
 Report: EQUAL(layout) -- the observable call/argument surface matches
 call-for-call after the ordering fix; the residual delta the differ folds
 into "layout" is the documented drift set (this_size 0x4B8 exe / ours live,
@@ -133,6 +158,8 @@ CASE = {
         'getres_ours': ('map', '?GetResObject@CDimm@@QAEPAVCRes@@ABVCResRef@@GH@Z'),
         'req_orig': 0x77E610,
         'req_ours': ('map', '?Request@CRes@@QAEHXZ'),
+        'cancel_orig': 0x77E370,
+        'cancel_ours': ('map', '?CancelRequest@CRes@@QAEHXZ'),
         'rnd_orig': 0x7E8160,
         'rnd_ours': ('map', '?iwd2r_rand@@YAHXZ'),
         'newop_orig': 0x7FC95B,
@@ -152,12 +179,14 @@ CASE = {
 
 
 def build(side, inp, pe, addrs, ctx):
+    import layout
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO                    # same block addresses both sides
     this = blk_alloc(CASE['this_size'])    # zero-filled
     area = blk_alloc(0x20)                 # m_pArea pointee (compared)
     fakeres = blk_alloc(0x10)              # GetResObject's success return
     chunk = blk_alloc(0x100)               # shared operator-new return
+    oldres = blk_alloc(0x10)               # the sound's held resource (planted)
     namebuf = blk_alloc(0x10)              # compat CString header + data
 
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
@@ -192,8 +221,23 @@ def build(side, inp, pe, addrs, ctx):
         d.update(kw)
         m.add_stub(d)
 
+    # second read: the local as a REUSED sound would look -- pRes held, a
+    # res ref, a load flag.  The helper's three members sit at +4/+8/+0xC in
+    # the exe (listing 0x52F816 pRes, 0x52F85A/0x52F85E pRes/bLoading,
+    # 0x52F812 cResRef) and, read live from the build PDB, in ours.
+    ho = ({'bLoading': 4, 'pRes': 8, 'cResRef': 0xC} if side == 'orig'
+          else {k: v[0] for k, v in
+                layout.our_offsets(ctx['pdb'], 'CSound').items()})
+
+    def csnd_ctor(mach, raw):
+        t = raw[0]
+        seed(t + ho['bLoading'], '<I', inp.get('snd_loading', 0))
+        seed(t + ho['pRes'], '<I', oldres if inp.get('snd_res') else 0)
+        seed(t + ho['cResRef'], '<8s', inp.get('snd_ref', b''))
+        return (0, None)
+
     stub('CSound::CSound', addrs['csndctor_' + side], 'thiscall', 0, 0,
-         [0], ret=0)
+         [0], action=csnd_ctor)
     stub('CSound::~CSound', addrs['csnddtor_' + side], 'thiscall', 0, 0,
          [0], ret=0)
     stub('CString::CString', addrs['strctor_' + side], 'thiscall', 1, 4,
@@ -208,13 +252,15 @@ def build(side, inp, pe, addrs, ctx):
          [0], ret=0)                       # x, y, 0, 0 compare
     stub('CDimm::GetResObject', addrs['getres_' + side], 'thiscall', 3, 12,
          [0, 0, None, None],               # garbage this + stack temp&
-         default={'ret': fakeres})         # 4 and 1 compare in full
+         default={'ret': fakeres if inp.get('getres', 1) else 0})
+    stub('CRes::CancelRequest', addrs['cancel_' + side], 'thiscall', 0, 0,
+         [0], ret=0)                      # the held resource compares
     stub('CRes::Request', addrs['req_' + side], 'thiscall', 0, 0, ret=0)
     stub('iwd2r_rand', addrs['rnd_' + side], 'cdecl', 0, 0,
          rets=inp['rand_rets'], default={'ret': 0})
     stub('operator new', addrs['newop_' + side], 'cdecl', 1, 0,
          [0],                              # CGameChunk size drift 0x100/0x10C
-         default={'ret': chunk})
+         default={'ret': chunk if not inp.get('newnull') else 0})
     stub('CGameChunk::CGameChunk', addrs['chunkctor_' + side], 'thiscall',
          10, 40,
          [None,        # this chunk block (compared)
@@ -268,4 +314,58 @@ SETS = {
                                     (2, 2, 4), (1, 8, 11), (0, 6, 1),
                                     (2, 7, 5), (1, 1, 3), (0, 10, 8),
                                     (2, 4, 2), (1, 9, 6), (0, 3, 10)])),
+
+    # ---- second read (Task 259): the inlined SetResRef's other arms, the
+    # allocation failure and the loop's top count ----
+    # the name is empty: 0x52F806 je NOT taken -> 0x52F808: pRes = NULL,
+    # cResRef = ""; no GetResObject, no Request
+    'set3-empty-name': dict(
+        name=b'', nType=96, posx=6, posy=10, posz=-4,
+        rand_rets=_rand_script(0, [(0, 3, 7)] * 10)),
+    # GetResObject gives nothing: 0x52F83D jne not taken -> pRes = NULL,
+    # cResRef = "", no Request
+    'set4-getres-null': dict(
+        name=b'EFF_M01', nType=96, posx=6, posy=10, posz=-4, getres=0,
+        rand_rets=_rand_script(0, [(0, 3, 7), (2, 9, 1), (1, 5, 5),
+                                   (0, 10, 2), (2, 4, 8), (1, 7, 0),
+                                   (0, 2, 10), (2, 6, 3), (1, 8, 6),
+                                   (0, 1, 4)])),
+    # pRes != NULL && cResRef != "" && bLoading: CancelRequest first
+        'set5-cancel': dict(name=b'EFF_M01', nType=96, posx=6, posy=10, posz=-4,
+                        snd_res=1, snd_ref=b'EFF_OLD\0', snd_loading=1,
+                        rand_rets=_rand_script(3, [(0, 3, 7)] * 13)),
+    # the same three terms, one false at a time: no CancelRequest
+    'set5a-nores': dict(name=b'EFF_M01', nType=96, posx=6, posy=10, posz=-4,
+                        snd_ref=b'EFF_OLD\0', snd_loading=1,
+                        rand_rets=_rand_script(3, [(0, 3, 7)] * 13)),
+    'set5b-emptyref': dict(name=b'EFF_M01', nType=96, posx=6, posy=10,
+                           posz=-4, snd_res=1, snd_loading=1,
+                           rand_rets=_rand_script(3, [(0, 3, 7)] * 13)),
+    'set5c-noloading': dict(name=b'EFF_M01', nType=96, posx=6, posy=10,
+                            posz=-4, snd_res=1, snd_ref=b'EFF_OLD\0',
+                            snd_loading=0,
+                            rand_rets=_rand_script(3, [(0, 3, 7)] * 13)),
+    # the sound already holds this very res ref: 0x52F7C9 je 0x52F87E --
+    # no CancelRequest, no GetResObject, no Request, no assignment
+    'set6-same': dict(name=b'EFF_M01', nType=96, posx=6, posy=10, posz=-4,
+                      snd_res=1, snd_ref=b'EFF_M01\0', snd_loading=1,
+                      rand_rets=_rand_script(3, [(0, 3, 7)] * 13)),
+    # CancelRequest, then nothing to get; and CancelRequest into an empty name
+    'set5-cancel-nullget': dict(name=b'EFF_M01', nType=96, posx=6, posy=10,
+                                posz=-4, getres=0, snd_res=1,
+                                snd_ref=b'EFF_OLD\0', snd_loading=1,
+                                rand_rets=_rand_script(3, [(0, 3, 7)] * 13)),
+    'set5-cancel-emptyname': dict(name=b'', nType=96, posx=6, posy=10,
+                                  posz=-4, snd_res=1, snd_ref=b'EFF_OLD\0',
+                                  snd_loading=1,
+                                  rand_rets=_rand_script(3, [(0, 3, 7)] * 13)),
+    # operator new fails every round: 0x52F8F7 je 0x52F97D -- the body
+    # and its three rands are skipped, the counter still runs down
+    'set7-new-null': dict(name=b'EFF_M01', nType=96, posx=6, posy=10,
+                          posz=-4, newnull=1, rand_rets=[0]),
+    # 15 % 16 + 10 = 25 chunks
+    'set8-max-chunks': dict(
+        name=b'EFF_M01', nType=100, posx=-3, posy=42, posz=-18,
+        rand_rets=_rand_script(15, [(i % 3, i % 11, (7 * i) % 11)
+                                    for i in range(25)])),
 }
