@@ -1,0 +1,6 @@
+bin/
+obj/
+dist/
+shots/
+server.ready
+*.log
