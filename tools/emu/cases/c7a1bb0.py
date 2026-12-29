@@ -279,7 +279,7 @@ SET_LIST = [
     # ---- flag / demand / palette edge values.
     dict(BASE, key='demanded-2', demanded=2),
     dict(BASE, key='demand-gate-empty', demanded=0, text=b''),
-    dict(BASE, key='pal1-realize-bg', palchg=2, pbg=0x00EEEEEE),
+    dict(BASE, key='pal1-realize-bg', palchg=2, pbg=0x00EEEEEE),  # lint: ok
     dict(BASE, key='flags-max', flags=0xFFFFFF00),
     dict(BASE, key='flags-min', flags=0),
     dict(BASE, key='g924-bpp8', f924=1, bpp=8),
