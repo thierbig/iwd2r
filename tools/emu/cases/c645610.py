@@ -6,7 +6,7 @@ of the 23 basic blocks of the original.
 'panel-null'/'control-null' pin the pure GetPanel(2)/GetControl(arg0) lookups
 to NULL and fire the guards at 0x645638 (exe __LINE__ 4067, ours
 CScreenMap.cpp 2232) and 0x645666 (4071, ours 2238); 'dup' repeats an id
-already in field_7BE (0x23ab0100) and takes the duplicate early return at
+already in field_7BE (5) and takes the duplicate early return at
 0x64574E in the FIRST round.
 'round2-break' (list count 2, ids 5 and 9, the control found by 9 pinned to
 m_nID 7 = arg0) takes that return in the SECOND round: GetControl 5, ids
@@ -41,7 +41,7 @@ SETS = {
     'draw-3': {'seed': 17},
     'panel-null': {'seed': 0, 'set': {P: 0}},
     'control-null': {'seed': 0, 'set': {P + '.GetControl(0x7)': 0}},
-    'dup': {'seed': 0, 'set': {'arg0': 0x23ab0100}},
+    'dup': {'seed': 0, 'set': {'arg0': 5, 'this.field_7BE.n0.data': 5}},
     'round2-break': {'seed': 0, 'set': {'arg0': 7, 'this.field_7BE.count': 2, 'this.field_7BE.n0.data': 5,
                                         'this.field_7BE.n1.data': 9, P + '.GetControl(0x9).m_nID': 7}},
     'round3-add-other-null': {'seed': 0, 'set': {'arg0': 7, 'this.field_7BE.count': 3, 'this.field_7BE.n0.data': 5,
