@@ -71,17 +71,26 @@ formulation (pt.y vs centerRow, 4*y/3 rounding) coincides numerically
 with the exe's signed gates.
 
 KNOWN-DIVERGENCES (documented, not stepped around):
-- assert conditions: the exe asserts &center non-NULL (msg 0x7b1) at
-  0x46d162 AND the m_animation pointer non-NULL (msg 0x844) at 0x46d30b;
-  ours asserts terrainTable non-NULL (msg 0x57a, CGameArea.cpp:1402) and
-  has no animation-pointer assert (embedded object).  None of these arms
-  is reachable in these sets (all pointers planted non-NULL); the
-  divergences are in the ported source and recorded here, not masked.
+- assert conditions: the exe asserts terrainTable non-NULL (id 0x7b1 =
+  line 1969; reads the terrain arg [esp+0x10] at 0x46d147 -- NOT &center,
+  that earlier wording was wrong, corrected 2026-12-29 against the
+  listing) AND the m_animation pointer non-NULL (id 0x844) at 0x46d30b;
+  ours asserts terrainTable non-NULL too (same condition, so no
+  divergence there) and has no animation-pointer assert (embedded
+  object).  None of these arms is reachable in these sets (all pointers
+  planted non-NULL); the remaining divergence is in the ported source
+  and recorded here, not masked.
 - pointer-vs-embedded m_animation and virtual-vs-direct GetAboveGround
   (Bart-lane CGameSprite/CGameAnimation properties); the port calls
   GetAnimation()->GetAboveGround() faithfully on both sides.
-- Same-shape abs() dy check remains in ours' GetCountInRange (0x46D390)
-  -- latent divergence, out of scope for this row (report note).
+- NOT a divergence (earlier note was a misdiagnosis, corrected
+  2026-12-29 against /tmp/w-p3-emu-w123/46d390.txt): the exe's
+  GetCountInRange (0x46D390) genuinely abs-gates |dy| (0x46d43e) AND
+  |dx| (0x46d44d) with no break -- both skip to the release at
+  0x46d48c and the walk continues.  Ours keeps abs(dy) and drops the
+  separate |dx| gate, which the circle test implies (dx^2+dy^2 <=
+  range^2 already bounds |dx| and |dy| by range), so both sides count
+  identically; no early exit exists on either side.
 
 UNDROIVABLE, excluded: the assert arms themselves (NULL center /
 NULL terrainTable / NULL m_animation) -- each side faults in its own
