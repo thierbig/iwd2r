@@ -1286,9 +1286,9 @@ TEST_CASE("AR3000 loads with its ice trolls regenerating", "[effects][data][ar30
 
     int iceTrolls = 0;
     int regenerating = 0;
-    for (ObjectIds list : ObjectIds::Sorted(pArea)) {
-        while (list.HasNext()) {
-            LONG id = list.NextId();
+    for (ObjectIds objects : ObjectIds::Sorted(pArea)) {
+        while (objects.HasNext()) {
+            LONG id = objects.NextId();
             CGameObject* pObject;
             if (pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) != CGameObjectArray::SUCCESS) {
                 continue;
