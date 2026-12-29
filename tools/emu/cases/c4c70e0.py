@@ -19,13 +19,17 @@ then receiver [eax+0x82] = m_override (exe embeds it at chitin+0x1D06
 ??Remove@CTlkFileOverride@@ visible on BOTH sides (strref compared),
 strRes member ctor/dtors (CString szText + CSound cSound) inline_ok.
 
-UB arm documented, no set: empty list (head NULL) reads the
-UNINITIALIZED pEntry.  exe artifact: edi = nIndex; ours artifact:
-esi = [ebp-0x7C] garbage.  Both are UB reads of an uninitialized
-local -- different garbage by codegen accident, not copied; no set
-covers this arm.  The assert line itself IS pinned by
-set4-null-entry (a real node whose data pointer is NULL ->
-UTIL_ASSERT(pEntry != NULL) fires on both sides without touching UB).
+UB arm: empty list (head NULL) leaves pEntry untouched.  exe
+artifact: edi = the nIndex ARG passed through (0x4c717b) -- a
+deterministic arg-as-pointer deref, not an uninitialized read; ours
+(pre-2026-12-29) read an uninitialized local [ebp-0x7C].  Only
+nIndex 0 is set-representable (both sides then assert 899 -- see
+set5-empty-list); nIndex != 0 derefs [nIndex+0xc] on the exe ->
+unmapped, stays uncovered.  ours now initializes pEntry = NULL so
+no lane reads an uninitialized local.  The assert line itself is
+also pinned by set4-null-entry (a real node whose data pointer is
+NULL -> UTIL_ASSERT(pEntry != NULL) fires on both sides without
+touching UB).
 
 Sets:
   set1-revert     : chapter 2, 2 entries (0x5001, 0x5002), nIndex 1,
@@ -38,6 +42,13 @@ Sets:
   set4-null-entry : chapter 5, one node with data == NULL, nIndex 0 ->
                     assert 899 noreturn UtilAssert both sides, expr
                     cstr compared
+  set5-empty-list : chapter 6, NO nodes, nIndex 0 -> exe's exhausted
+                    walk passes the ARG through as pEntry (edi =
+                    [esp+0x84] = 0 at 0x4c717b) so test edi,edi fails
+                    -> assert 899; ours (pEntry = NULL init) asserts
+                    899 the same way.  index != 0 on an empty list
+                    stays uncovered: exe derefs [nIndex+0xc] (arg as
+                    pointer, unmapped) -- UB, unrepresentable.
 """
 
 import struct
@@ -58,6 +69,7 @@ SETS = {
                             wtype=0, hit=True),
     'set4-null-entry': dict(chapter=5, refs=[0x5005], index=0,
                             null_data=True),
+    'set5-empty-list': dict(chapter=6, refs=[], index=0),
 }
 
 CASE = {
