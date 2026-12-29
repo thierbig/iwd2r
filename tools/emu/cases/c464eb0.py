@@ -13,8 +13,8 @@ Semantics (exe fully disassembled, ours is the port):
     the ctor is stubbed on both sides -- see stubbing shape].
   target type 0x31 (TYPE_SPRITE): pGame = [chitin+0x1C54] (GetObjectGame
     inlined exe / real call ours); GetCharacterPortraitNum(target id
-    [target+0x5C]) real on both sides (zeroed game -> -1 -> FeedBack
-    skipped, undriven here); new CMessageAddItem(*pItem, this id,
+    [target+0x5C]) is a stub on both sides (-1 skips FeedBack, any
+    other value reaches FeedBack); new CMessageAddItem(*pItem, this id,
     target id) -- exe INLINES the ctor body (0x4E7840 CItem copy +
     0x4E8350 + word/dword copies), ours CALLS its compiled ctor; both
     run real, unhooked; CMessageHandler::AddMessage(chitin+0x4980,
@@ -61,15 +61,34 @@ Stubbing shape (c511f40 stub-by-map orchestration):
     counts + wear/flags zeros compare, `ret` 'ecx' = item.
   - GetCharacterPortraitNum is stubbed ret 0xFFFF (-1) on both sides:
     the fake zeroed CInfGame cannot host the real portrait-table walk
-    (the exe faulted inside it), and -1 is the skip arm -- FeedBack is
-    never entered, undriven (needs a populated CInfGame portrait
-    table).  'vptr_norm' normalizes the message vtable the exe inline
+    (the exe faulted inside it).  In four sets -1 is the skip arm.  The
+    set 'sprite-feedback' draws 0x2A instead: then FeedBack is reached
+    (0x46500E) and its call is compared strictly: id 3 (the exe's word
+    [0x8518C2], ours' CInfGame::FEEDBACK_ITEMGAINED), value 0, TRUE.
+    FeedBack itself is a stub: its body (0x5C2630) is not run.
+  - the CResRef handed to FindKey and to the CItem ctor is compared
+    by content (arg_dwords on FindKey's pointer, unmasked by-value
+    dwords on the ctor) since task 260; before, both were masked to 0,
+    so a lookup of the wrong string could not have shown.
+  Read again (task 260), 0x464EB0 .. 0x4650FE against ours (line for
+  line: the NULL test 0x464EDA, FindKey 0x464F18 with 1005 / TRUE and
+  the NULL -> ERROR test 0x464F38, operator new(0xEE) 0x464F43, the
+  CItem ctor arguments 0x464F8D..0x464F99, the type tests 0x464FD2 /
+  0x4650CB, the inlined CMessageAddItem ctor 0x465038..0x465091,
+  AddMessage(NULL... FALSE) 0x465095..0x4650AC, AddDisposableItem
+  0x4650BE, PlaceItemInBlankSlot(item, TRUE, 0x7FFF) 0x4650CF..0x4650D9,
+  the three returns 0x8485CA / 0x8485C4): no difference.
+  Not reached: the two failed-new arms.  A NULL item makes the exe
+  jump to 0x464FB5, which zeroes the target register and dies on
+  [ebp+4] at 0x464FCF (a null read; ours' new never returns NULL).  A
+  NULL message (0x465093) is handed to AddMessage as a null pointer;
+  ours' new never returns NULL either.
+  'vptr_norm' normalizes the message vtable the exe inline
     CMessageAddItem ctor writes (0x847B40/0x848BE8) against ours'
     own-image vptr.
   - exe ACTION statics 0x8485C4 (ffff) / 0x8485CA (fffe) planted for
     determinism; ours folds the same immediates.
-  - undriven: the operator-new fail arms (exe falls through with a null
-    item -- UB, unreachable in ours), the FeedBack arm, and the CItem
+  - undriven: the operator-new fail arms (see above) and the CItem
     member-plan internals (both stubbed; the observable contract --
     sizes, ctor args, downstream item/message handoffs -- compares).
 
@@ -115,6 +134,8 @@ CASE = {
         'portrait_orig': 0x5AF4E0,
         'portrait_ours': ('map',
                           '?GetCharacterPortraitNum@CInfGame@@QAEFH@Z'),
+        'feedback_orig': 0x5C2630,
+        'feedback_ours': ('map', '?FeedBack@CInfGame@@QAEXFHE@Z'),
         'strdtor_orig': 0x7FCC1A,
         'strdtor_ours': ('map', '??1CString@@QAE@XZ'),
         'memcpy_ours': ('import', 'memcpy'),
@@ -156,6 +177,13 @@ SETS = {
     'null-target': {'ttype': 0x00, 'find': 1, 'res': 'XXXX99',
                     'sid': 0, 'sid2': 0, 'sid3': 0,
                     'tid': 0, 'myid': 0, 'tgt': 0},
+    # FindKey hit, sprite target with a known portrait (portrait != -1):
+    # the FeedBack arm (0x46500E, word [0x8518C2] = 3, 0, TRUE), then the
+    # message as in sprite-done.  Added by reading (task 260): the old
+    # sets only ever drew -1 from the portrait stub.
+    'sprite-feedback': {'ttype': 0x31, 'find': 1, 'res': 'bow01xyz',
+                        'sid': 0x13, 'sid2': 11, 'sid3': 7,
+                        'tid': 0x2222, 'myid': 0x1111, 'portrait': 0x2A},
 }
 
 
@@ -221,6 +249,9 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CDimmKeyTable::FindKey', 'kind': 'code',
                 'addr': addrs['findkey_' + side], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12, 'arg_masks': [0, 0, None, None],
+                # the CResRef the call looks up: its two dwords (task 260;
+                # they were masked to 0 before, so the name was not compared)
+                'arg_dwords': {1: [0, 4]},
                 'default': {'ret': entry if inp['find'] else 0}})
     m.add_stub({'name': 'operator new', 'kind': 'code',
                 'addr': addrs['alloc_' + side], 'conv': 'cdecl',
@@ -250,12 +281,23 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CItem::CItem(CResRef, WORD, WORD, WORD, int, DWORD)',
                 'kind': 'code', 'addr': addrs['itemctor_' + side],
                 'conv': 'thiscall', 'nargs': 7, 'pop': 28,
-                'arg_masks': [0, 0, 0, None, None, None, None, None],
+                # the by-value CResRef (slots 1, 2) is compared since task
+                # 260: it was masked to 0 before.
+                'arg_masks': [0, None, None, None, None, None, None, None],
                 'ret': 'ecx'})
     m.add_stub({'name': 'CInfGame::GetCharacterPortraitNum', 'kind': 'code',
                 'addr': addrs['portrait_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'arg_masks': [0, None],
-                'default': {'ret': 0xFFFF}})
+                'default': {'ret': inp.get('portrait', 0xFFFF)}})
+    if inp.get('portrait', 0xFFFF) != 0xFFFF:
+        # FeedBack(SHORT id, LONG value, BOOLEAN force): the exe pushes the
+        # id zero-extended (xor eax,eax; mov ax,[0x8518C2] 0x465001) and
+        # TRUE as 1; a SHORT / BOOLEAN parameter is compared at its width.
+        m.add_stub({'name': 'CInfGame::FeedBack', 'kind': 'code',
+                    'addr': addrs['feedback_' + side], 'conv': 'thiscall',
+                    'nargs': 3, 'pop': 12,
+                    'arg_masks': [0, 0xFFFF, None, 0xFF],
+                    'default': {'ret': 0}})
     m.add_stub({'name': 'CString::~CString', 'kind': 'code',
                 'addr': addrs['strdtor_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'default': {'ret': 0},
