@@ -1,7 +1,9 @@
 """0x4CB820 CGameText::SetPositionInView, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 22 of the 23
-basic blocks of the original.
+7 sets, found by the search in that module; they reach 23 of the 23
+basic blocks of the original.  draw-6 plants chitin.pActiveEngine = 0 so
+the inlined ternary's pVidMode-NULL arm (0x4CB83D) counts; it must keep
+m_vidCell.pRes set (the pRes == NULL arm dereferences pVidMode).
 """
 import world
 
@@ -14,6 +16,7 @@ SETS = {
     'draw-3': {'seed': 4, 'set': {'this.m_vidCell.pRes': 0}},
     'draw-4': {'seed': 1},
     'draw-5': {'seed': 2},
+    'draw-6': {'seed': 0, 'set': {'chitin.pActiveEngine': 0}},
 }
 
 
