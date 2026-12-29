@@ -221,64 +221,74 @@ void CollectFocusControls(CBaldurChitin* chitin, World* out)
     }
 }
 
-// The visible dialog reply lines on the world screen, in reply order, as the
-// engine's CUIControlTextDisplay lays them out: each visible CDisplayString
-// row is m_nFontHeight high from the control's top plus field_A62, and the
-// reply's m_displayPosition points at its first row. Only the numbered player
-// replies (flags 0x1) are options.
+// What can be picked in the conversation on the world screen: the visible
+// lines of the dialog display that carry a reply number, and the Continue or
+// End Dialog button (panel 9) when it is up. The lines are read from the
+// display under its own lock, as CUIControlTextDisplay::Render does. The
+// dialog's entries are not touched: the AI thread deletes them when the next
+// conversation starts (CGameDialogSprite::ClearMarshal).
 void CollectDialogOptions(CScreenWorld* world, World* out)
 {
-    CGameDialogSprite& dialog = world->m_internalLoadedDialog;
+    const CGameDialogSprite& dialog = world->m_internalLoadedDialog;
     if (!dialog.field_54 || !dialog.m_waitingForResponse)
-        return;
-    const DWORD entryIndex = dialog.m_currentEntryIndex;
-    if (entryIndex >= static_cast<DWORD>(dialog.m_dialogEntries.GetSize()))
-        return;
-    CGameDialogEntry* entry = dialog.m_dialogEntries[static_cast<INT>(entryIndex)];
-    if (!entry)
-        return;
-    CUIControlTextDisplay* display = world->m_pActiveDialogDisplay;
-    if (!display || !display->m_pPanel || !display->m_plstStrings)
         return;
     CUIManager* manager = world->GetManager();
     if (!manager || !manager->m_bInitialized || manager->m_bHidden)
+        return;
+    CUIControlTextDisplay* display = world->m_pActiveDialogDisplay;
+    if (!display || !display->m_pPanel || !display->m_plstStrings)
         return;
     if (!display->m_pPanel->m_bActive || !display->m_bActive)
         return;
 
     out->dialogActive = true;
-    out->dialogId = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(entry))
-        ^ (static_cast<uint64_t>(dialog.m_currentEntryIndex) << 32)
-        ^ static_cast<uint64_t>(dialog.m_talkerIndex);
+    out->dialogId = (static_cast<uint64_t>(dialog.m_currentEntryIndex) << 32)
+        ^ static_cast<uint64_t>(static_cast<uint32_t>(dialog.m_talkerIndex));
 
-    const int top = display->field_5A;
-    const int visible = display->field_A6A;
-    const int fontHeight = display->m_nFontHeight > 0 ? display->m_nFontHeight : 1;
-    const int originX = display->m_pPanel->m_ptOrigin.x + display->m_ptOrigin.x;
-    const int originY = display->m_pPanel->m_ptOrigin.y + display->m_ptOrigin.y;
-    const int width = display->m_size.cx;
-
-    CSingleLock lock(&display->field_A8E, TRUE);
-    for (INT i = 0; i < entry->GetSize(); ++i) {
-        const CGameDialogReply* reply = entry->GetAt(i);
-        if (!reply || (reply->m_flags & 0x1) == 0 || reply->m_displayPosition == NULL)
-            continue;
-        int row = -1;
+    {
+        CSingleLock lock(&display->field_A8E, TRUE);
+        const int top = display->field_5A;
+        const int visible = display->field_A6A;
+        const int fontHeight = display->m_nFontHeight > 0 ? display->m_nFontHeight : 1;
+        const int originX = display->m_pPanel->m_ptOrigin.x + display->m_ptOrigin.x;
+        const int originY = display->m_pPanel->m_ptOrigin.y + display->m_ptOrigin.y;
+        bool first = true;
         POSITION pos = display->m_plstStrings->GetHeadPosition();
-        for (int r = 0; pos != NULL; ++r) {
-            if (pos == reply->m_displayPosition) {
-                row = r;
-                break;
+        for (int row = 0; pos != NULL; ++row) {
+            const POSITION at = pos;
+            CDisplayString* line = display->m_plstStrings->GetNext(pos);
+            // The first line of an item that can be picked; the reply behind
+            // the Continue button is an item without text.
+            if (!line || line->GetMarker() == -1 || line->GetBossPos() != at || line->GetString().IsEmpty())
+                continue;
+            if (first) {
+                // The same entry said again has new lines.
+                out->dialogId ^= static_cast<uint64_t>(reinterpret_cast<uintptr_t>(at)) << 8;
+                first = false;
             }
-            display->m_plstStrings->GetNext(pos);
+            if (row < top || row >= top + visible)
+                continue;
+            ControlRect rect;
+            rect.x = originX;
+            // The line OnButtonLClick (0x4E2550) finds under a click.
+            rect.y = originY + (row - top) * fontHeight - display->field_A62;
+            rect.width = display->m_size.cx;
+            rect.height = fontHeight;
+            out->dialogOptions.push_back(rect);
         }
-        if (row < 0 || row < top || row >= top + visible)
-            continue;
+    }
+
+    CSingleLock renderLock(&manager->field_36, TRUE);
+    CUIPanel* panel = manager->GetPanel(9);
+    CUIControlBase* button = panel && panel->m_bActive ? panel->GetControl(0) : nullptr;
+    if (button && button->m_bActive && button->m_size.cx > 0 && button->m_size.cy > 0) {
         ControlRect rect;
-        rect.x = originX;
-        rect.y = originY + display->field_A62 + (row - top) * fontHeight;
-        rect.width = width;
-        rect.height = fontHeight;
+        rect.x = panel->m_ptOrigin.x + button->m_ptOrigin.x;
+        rect.y = panel->m_ptOrigin.y + button->m_ptOrigin.y;
+        rect.width = button->m_size.cx;
+        rect.height = button->m_size.cy;
+        rect.panelId = static_cast<uint32_t>(panel->m_nID);
+        rect.controlId = static_cast<uint32_t>(button->m_nID);
         out->dialogOptions.push_back(rect);
     }
 }

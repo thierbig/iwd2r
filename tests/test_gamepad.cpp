@@ -11,7 +11,10 @@
 #include "CGameTrigger.h"
 #include "CInfGame.h"
 #include "CScreenOptions.h"
+#include "CScreenWorld.h"
+#include "CUIControlTextDisplay.h"
 #include "CUIManager.h"
+#include "CUIPanel.h"
 #include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/gamepad.h"
@@ -1345,6 +1348,66 @@ TEST_CASE("gamepad: the engine fills the focus table with panel and control ids 
     CHECK(onWorld.controls.empty());
     CHECK_FALSE(onWorld.dialogActive);
     CHECK(onWorld.dialogOptions.empty());
+
+    // A conversation: the numbered lines on the display and the button of panel
+    // 9 are the options. The dialog has no entries here, so the reader cannot
+    // have looked at them (the AI thread deletes them).
+    {
+        CUIControlTextDisplay* display = world->m_pActiveDialogDisplay;
+        REQUIRE(display != NULL);
+        CUIPanel* panel = display->m_pPanel;
+        CUIPanel* buttonPanel = world->GetManager()->GetPanel(9);
+        REQUIRE(buttonPanel != NULL);
+        CUIControlBase* button = buttonPanel->GetControl(0);
+        REQUIRE(button != NULL);
+        const BOOLEAN panelWas = panel->m_bActive;
+        const BOOLEAN buttonPanelWas = buttonPanel->m_bActive;
+        const BOOLEAN buttonWas = button->m_bActive;
+        CGameDialogSprite& dialog = world->m_internalLoadedDialog;
+        REQUIRE(dialog.m_dialogEntries.GetSize() == 0);
+        display->RemoveAll();
+        panel->SetActive(TRUE);
+        buttonPanel->SetActive(TRUE);
+        button->SetActive(FALSE);
+        dialog.field_54 = 1;
+        dialog.m_waitingForResponse = TRUE;
+        const COLORREF white = RGB(255, 255, 255);
+        display->DisplayString("Speaker", "Hello.", white, white, -1, FALSE, TRUE);
+        display->DisplayString("1:", "First.", white, white, 0, FALSE, TRUE);
+        const POSITION second = display->DisplayString("2:", "Second.", white, white, 1, FALSE, TRUE);
+        display->DisplayString("", "", white, white, 2, FALSE, TRUE); // the reply behind the button
+
+        World talk = read();
+        CHECK(talk.dialogActive);
+        REQUIRE(talk.dialogOptions.size() == 2);
+        CHECK(talk.dialogOptions[1].y > talk.dialogOptions[0].y);
+        const uint64_t firstId = talk.dialogId;
+
+        // The engine's own click test finds the same lines.
+        for (size_t i = 0; i < 2; i++) {
+            const ControlRect& r = talk.dialogOptions[i];
+            const int y = r.y + r.height / 2 - panel->m_ptOrigin.y - display->m_ptOrigin.y;
+            const int index = display->field_5A + (y + display->field_A62) / display->m_nFontHeight;
+            CHECK(display->m_plstStrings->GetAt(display->m_plstStrings->FindIndex(index))->GetMarker() == static_cast<LONG>(i));
+        }
+
+        // A picked reply loses its number; Continue is an option of its own.
+        display->SetItemMarker(second, -1);
+        button->SetActive(TRUE);
+        talk = read();
+        REQUIRE(talk.dialogOptions.size() == 2);
+        CHECK(talk.dialogOptions[1].panelId == 9);
+        CHECK(talk.dialogId == firstId);
+
+        dialog.m_waitingForResponse = FALSE;
+        CHECK_FALSE(read().dialogActive);
+
+        dialog.field_54 = 0;
+        display->RemoveAll();
+        button->SetActive(buttonWas);
+        buttonPanel->SetActive(buttonPanelWas);
+        panel->SetActive(panelWas);
+    }
 
     // A menu screen: the active engine's panels give the focusable controls,
     // each with its panel and control id so the focus can follow them.
