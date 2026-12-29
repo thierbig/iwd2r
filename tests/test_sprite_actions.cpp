@@ -140,6 +140,15 @@ std::vector<BYTE> FinishedCharacter()
     return creatures.empty() ? std::vector<BYTE>() : creatures.front();
 }
 
+// Deletes a sprite made only to read a character. The constructor puts it into
+// the object array, whose Clean deletes what is still in there.
+void DeleteProbe(CGameSprite* pProbe)
+{
+    CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    REQUIRE(pObjects->Delete(pProbe->GetId(), CGameObjectArray::THREAD_ASYNCH, NULL, INFINITE) == CGameObjectArray::SUCCESS);
+    delete pProbe;
+}
+
 // A new game with one party member standing in AR1000, the world screen's
 // panels loaded (tests/test_dialog.cpp's NewGameInStartArea).
 CGameSprite* NewGameInStartArea(std::vector<BYTE>& bytes)
@@ -4006,7 +4015,7 @@ TEST_CASE("sprite: Hide (18) hides in the dark, fails in the light and reveals o
             0);
         CString sProbeRace = CGameSprite::GetRaceString(pProbe->GetAIType().m_nRace);
         nLightMod = atol(pGame->GetRuleTables().m_tCRELIGHT.GetAt(CString("LIGHTMOD"), sProbeRace));
-        delete pProbe;
+        DeleteProbe(pProbe);
         if (nLightMod > 0) {
             cre = candidate;
             break;
@@ -4337,7 +4346,7 @@ TEST_CASE("sprite: Rest refills a memorized but spent spell", "[ai][data]")
         }
         for (UINT nLevel = 0; nLevel < pProbe->m_domainSpells.m_nHighestLevel && !bHasSpells; nLevel++)
             bHasSpells = !pProbe->m_domainSpells.m_lists[nLevel].m_List.empty();
-        delete pProbe;
+        DeleteProbe(pProbe);
         if (bHasSpells) {
             cre = candidate;
             break;
@@ -4803,7 +4812,7 @@ TEST_CASE("sprite: RemoveSpell erases the action's spell from its list", "[ai][d
         }
         for (UINT nLevel = 0; nLevel < pProbe->m_domainSpells.m_nHighestLevel && !bHasSpells; nLevel++)
             bHasSpells = !pProbe->m_domainSpells.m_lists[nLevel].m_List.empty();
-        delete pProbe;
+        DeleteProbe(pProbe);
         if (bHasSpells) {
             cre = candidate;
             break;
@@ -5963,7 +5972,7 @@ TEST_CASE("sprite: action 224 skips the slot after a handout", "[ai][data]")
                 nDroppable++;
             }
         }
-        delete pProbe;
+        DeleteProbe(pProbe);
         if (nDroppable >= 2) {
             cre = candidate;
             break;
@@ -6064,7 +6073,7 @@ TEST_CASE("sprite: action 224 loses the first item when the amulet slot is occup
                 nDroppable++;
             }
         }
-        delete pProbe;
+        DeleteProbe(pProbe);
         if (nDroppable >= 2) {
             cre = candidate;
             break;

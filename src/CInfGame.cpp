@@ -27,7 +27,6 @@
 #include "CResCHR.h"
 #include "CResCache.h"
 #include "CResFile.h"
-#include "CResText.h"
 #include "CScreenChapter.h"
 #include "CScreenCharacter.h"
 #include "CScreenCreateChar.h"
