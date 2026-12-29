@@ -8127,9 +8127,14 @@ void CUIControlButtonCharGenKnownArcaneSpellSelection::SetSpell(CResRef cResRef)
                 m_iconResRef.CopyToString(sIconResRef);
                 sIconResRef.SetAt(sIconResRef.GetLength() - 1, 'B');
                 m_iconResRef = sIconResRef;
-
-                SetToolTipStrRef(cSpell.GetGenericName(), -1, -1);
             }
+
+            // The exe (0x61B36D `je 0x61B3BF`) guards ONLY the icon block
+            // with `pRes != NULL`; the tooltip refresh runs even when the
+            // spell failed to load (join 0x61B3BF: call GetGenericName
+            // 0x54ACD0 then SetToolTipStrRef 0x61B3D1). GetGenericName()
+            // is total (see its pRes == NULL arm).
+            SetToolTipStrRef(cSpell.GetGenericName(), -1, -1);
 
             cSpell.Release();
         } else {
@@ -10550,8 +10555,10 @@ BOOL CUIControlButtonCharGenMemorizedDivineSpellSelection::Render(BOOL bForce)
         CRect rClip;
         rClip.IntersectRect(rControlFrame, m_rDirty);
 
-        // NOTE: The exe forgets the size argument here, so its flag for a
-        // disabled button lands in its place (0x6213E3) and the flags are 0.
+        // NOTE: The exe passes (m_bEnabled == 0) as the bDoubleSize argument
+        // here (0x6213E3: test/je over the real flag), so a disabled button
+        // renders double size; ours passes the real flag. The trailing
+        // flag/count arguments are all 0 on both sides.
         CIcon::RenderIcon(0,
             pos,
             m_size,

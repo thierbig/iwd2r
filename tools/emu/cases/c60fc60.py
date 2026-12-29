@@ -1,8 +1,11 @@
 """0x60FC60 CScreenCreateChar::UpdateClassPanel, in a made-up world (tools/emu/world.py).
 
 5 sets, found by the search in that module; they reach 33 of the 34
-basic blocks of the original.
-Every block is reached.
+basic blocks of the original.  The miss 0x60fce1 is the add esp,0x10
+that follows the noreturn CUtil::UtilAssert (0x780c00) of the m_nID
+default arm -- dead in the exe too, never runs on either side.  The
+assert arm itself is driven (draw-2 pins GetControl(9).m_nID=1) and
+compares EQUAL(assert).
 """
 import world
 

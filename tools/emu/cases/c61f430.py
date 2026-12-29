@@ -1,8 +1,11 @@
 """0x61F430 CUIControlButtonCharGenSkillsHotArea::OnHotAreaClick, in a made-up world (tools/emu/world.py).
 
 14 sets, found by the search in that module; they reach 19 of the 20
-basic blocks of the original.
-Every block is reached.
+basic blocks of the original.  The miss 0x61f4a6 is the add esp,0x10
+that follows the noreturn CUtil::UtilAssert (0x780c00, id 0x3a91) of
+the m_nID default arm -- dead in the exe too, never runs on either
+side.  The assert arm itself is driven (a hot-area id outside 93..103)
+and compares EQUAL(assert).
 """
 import world
 

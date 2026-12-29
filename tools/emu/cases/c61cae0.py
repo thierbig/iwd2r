@@ -1,8 +1,11 @@
 """0x61CAE0 CUIControlEditCharGen::OnEditReturn, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 10 of the 11
-basic blocks of the original.
-No set reaches 0x61CB14 (CGameObjectArray::GetDeny).
+4 sets; they reach 11 of the 11 basic blocks of the original.
+draw-0..2 are the search's seeds.  'retry' (added by hand) pins the
+GetDeny stub's returns - first call DENIED (5), second SUCCESS (0) - so
+the do/while retry je (0x61cb42/0x61cb4a, SHARED/DENIED) fires once and
+the loop head 0x61CB14, which the first pass enters by fallthrough,
+counts as a block.
 """
 import world
 
@@ -12,6 +15,7 @@ SETS = {
     'draw-0': {'seed': 1},
     'draw-1': {'seed': 8},
     'draw-2': {'seed': 9},
+    'retry': {'seed': 1, 'set': {'GetDeny#0.ret': 5, 'GetDeny#1.ret': 0}},
 }
 
 

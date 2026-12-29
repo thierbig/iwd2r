@@ -2,7 +2,10 @@
 
 14 sets, found by the search in that module; they reach 18 of the 19
 basic blocks of the original.
-Every block is reached.
+The one miss, 0x622B36, is the dead `add esp,0x10` tail directly
+behind the noreturn UtilAssert 0x780c00 (default case of the m_nID
+switch, id 0x42ad = line 17069): unreachable in the exe too, and 55
+of these sets sit in EQUAL(assert) proving the assert arm fires.
 """
 import world
 

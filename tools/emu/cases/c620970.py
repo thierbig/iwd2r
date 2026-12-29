@@ -1,9 +1,13 @@
 """0x620970 CUIControlButtonCharGenMemorizedArcaneSpellSelection::Render, in a made-up world (tools/emu/world.py).
 
-7 sets, found by the search in that module; they reach 20 of the 21
+8 sets.  draw-0..6 are the search's seeds; they reach 20 of the 21
 basic blocks of the original.
 The sets keep to an enabled button at normal size: for a disabled one the
-original hands its dim flag to the size argument, which ours does not copy.
+original hands its dim flag to the size argument, which ours does not copy
+(NOTE in src, exe 0x620A83).
+'draw-7' (added by hand) pins m_bEnabled 0 under a double-size manager so
+the je 0x620aa0 is TAKEN and the disabled-arm block 0x620AA6 counts as a
+block; with the double-size manager both sides pass bDoubleSize 1.
 """
 import world
 
@@ -17,6 +21,7 @@ SETS = {
     'draw-4': {'seed': 18, 'set': {'this.m_bEnabled': 1, 'this.m_pPanel.m_pManager.m_bDoubleSize': 0}},
     'draw-5': {'seed': 13, 'set': {'this.m_bEnabled': 1, 'this.m_pPanel.m_pManager.m_bDoubleSize': 0}},
     'draw-6': {'seed': 17, 'set': {'this.m_bEnabled': 1, 'this.m_pPanel.m_pManager.m_bDoubleSize': 0}},
+    'draw-7': {'seed': 2, 'set': {'this.m_bEnabled': 0, 'this.m_pPanel.m_pManager.m_bDoubleSize': 1}},
 }
 
 
