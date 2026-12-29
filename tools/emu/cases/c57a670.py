@@ -21,13 +21,40 @@ m_terrainTable/m_bDelivered. Fixture seams: fake pObject vtable
 GetAllInPoly stub writes the found-list header {dummy, head, tail, count}
 into the caller's stack list (nodes live at shared BLK addresses; both
 walks see the same ids); its stack/list/terrain/ANYONE pointers are
-masked while count and flag compare. Copy, operator new (inline_ok,
-returns a shared deep-stack NODE so both node writes classify 'stack'),
-CMessageAddEffect ctor (ours-only inline_ok no-op returning this;
-exe fills inline), AddMessage (handler receiver shared via chitin+0x4980
-and ours' GetMessageHandler stub returning the same address), GetShare/
-ReleaseShare, CheckLOS and GetObjectType/GetPos all compare. returns
-'void'.
+masked while count and flag compare. Copy, operator new, AddMessage
+(handler receiver shared via chitin+0x4980 and ours' GetMessageHandler
+stub returning the same address), GetShare/ReleaseShare, CheckLOS and
+GetObjectType/GetPos all compare. returns 'void'.
+
+Second read (2026-12-29), same body as ours (src/CProjectileSingleTarget
+.cpp:1075), no src change.  CASE GAPS closed: the rect handed to
+GetAllInPoly was masked to a constant, so none of the 20 nested min/max
+arms (0x57a6a8-0x57a794) ever compared -> it is an arg_dwords lane now
+(left, top, right, bottom) and sets K-P take every path, R the equal and
+negative edges.  m_ptSource was never seeded and both CPoint pointers of
+CheckLOS were masked -> seeded, pointee lanes (set W2).  operator new
+answered a deep-stack address, so the message node's four stores fell in
+the dropped 'stack' region, and ours' ctor call was a no-op stub whose
+arguments nothing compared against (the exe inlines the ctor) ->
+operator new is a heap bump ('bump_new', vptr_norm), ours' REAL
+CMessageAddEffect ctor runs and the node's fields compare through the
+write stream (+4 target, +8 source, +0xC the Copy).  The sets that
+deliver read EQUAL(state,layout), not EQUAL(layout), and that is ours'
+compiler, not the body: ours' ctor keeps CMessage::CMessage as a call
+(its base-vptr store is one write the exe's inlining elides) and stores
+m_effect before the derived vptr, so the node's write ORDER differs by
+that; the final node is the same.  GetAllInPoly, GetShare, GetObjectType and CheckLOS take
+scripted per-call answers: J reaches source-skip / hit / share-miss (no
+release) / non-AI / LOS-fail / LOS-ok in ONE walk with two effects
+(ebx holds m_sourceId inside the effect loop and is reloaded from the
+frame each round).  U: GetAllInPoly's call flips the low byte of
+m_sourceId (both the skip compare and the message re-read it).  J2:
+CheckLOS answers 0x100 / 0x80000000 / 2 (test eax, eax: all true); J3:
+GetShare answers 0x100 (low byte 0 = SUCCESS, `and eax, 0xff` at
+0x57a84d) then 0x201 (miss, no release).  S:
+operator new answers NULL on the second effect (0x57a8e6 -> AddMessage
+(NULL, FALSE) on both sides).  NOT TESTED: nothing is left out on
+purpose.
 """
 
 import struct
@@ -62,8 +89,6 @@ CASE = {
         'copy_ours': ('map', '?Copy@CGameEffect@@UAEPAV1@XZ'),
         'new_orig': 0x7FC95B,
         'new_ours': ('map', '??2@YAPAXI@Z'),
-        'msgctor_orig': 0,
-        'msgctor_ours': ('map', '??0CMessageAddEffect@@QAE@PAVCGameEffect@@HH@Z'),
         'am_orig': 0x4F7500,
         'am_ours': ('map', '?AddMessage@CMessageHandler@@QAEFPAVCMessage@@H@Z'),
         'gmh_ours': ('map', '?GetMessageHandler@CBaldurChitin@@QAEPAVCMessageHandler@@XZ'),
@@ -77,11 +102,12 @@ CASE = {
         'goa_ours': ('map', '?GetObjectArray@CInfGame@@QAEPAVCGameObjectArray@@XZ'),
     },
     'returns': 'void',
+    'vptr_norm': True,
 }
 
 
 def build(side, inp, pe, addrs, ctx):
-    from machine import BLK_LO, BLK_PTR, STACK_LO, STUB_PAGE, Machine, blk_alloc
+    from machine import BLK_LO, BLK_PTR, STUB_PAGE, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     size = max(CASE['this_size'], ctx.get('our_end') or 0)
     this = blk_alloc(size)
@@ -104,7 +130,7 @@ def build(side, inp, pe, addrs, ctx):
     m = Machine(side, pe, addrs[side], 'thiscall', this, size, [])
     for i, node in enumerate(nodes):
         nxt = nodes[i + 1] if i + 1 < nnodes else 0
-        m.uc.mem_write(node, p('<III', nxt, 0, inp['ids'][i]))
+        m.uc.mem_write(node, p('<IIi', nxt, 0, inp['ids'][i]))
 
     # effects in this->m_effectList (common node/effect blocks)
     neff = inp.get('neff', 0)
@@ -131,6 +157,7 @@ def build(side, inp, pe, addrs, ctx):
     cx = inp.get('cx', (0, 0, 100, 100))
     m.set_this(O('m_corners'), p('<8i', *cx))
     m.set_this(O('m_sourceId'), p('<i', inp['source']))
+    m.set_this(O('m_ptSource'), p('<ii', inp.get('sx', 30), inp.get('sy', 40)))
     m.set_this(O('m_pArea'), p('<I', area))
     if neff:
         base = O('m_effectList')
@@ -156,21 +183,33 @@ def build(side, inp, pe, addrs, ctx):
     # GetAllInPoly writes list header at &found (stack arg slot 5):
     # [dummy, head, tail, count]
     lh = [0, nodes[0] if nodes else 0, nodes[-1] if nodes else 0, nnodes]
-    m.add_stub({'name': 'CGameArea::GetAllInPoly', 'kind': 'code',
-                'addr': addrs['gip_' + side], 'conv': 'thiscall',
-                'nargs': 7, 'pop': 28,
-                'arg_masks': [0, 0, 0, None, 0, 0, 0, None],
-                'default': {'writes': [(5, lh)], 'ret': 0}})
+    gip = {'name': 'CGameArea::GetAllInPoly', 'kind': 'code',
+           'addr': addrs['gip_' + side], 'conv': 'thiscall',
+           'nargs': 7, 'pop': 28,
+           'arg_masks': [0, 0, 0, None, 0, 0, 0, None],
+           # the bounding rect's four longs (left, top, right, bottom)
+           'arg_dwords': {1: [0, 4, 8, 12]},
+           'default': {'writes': [(5, lh)], 'ret': 0}}
+    if inp.get('srcflip') is not None:
+        # the call moves the low byte of m_sourceId: the skip compare and
+        # the message's source id must both read the member again
+        gip['flips'] = [{'nth': 1, 'addr': this + o['m_sourceId'],
+                         'val': inp['srcflip']}]
+    m.add_stub(gip)
     m.add_stub({'name': 'CGameArea::CheckLOS', 'kind': 'code',
                 'addr': addrs['los_' + side], 'conv': 'thiscall',
                 'nargs': 4, 'pop': 16,
                 'arg_masks': [None, 0, None, 0, None],
+                # &m_ptSource and the CPoint GetPos handed back: x, y
+                'arg_dwords': {1: [0, 4], 2: [0, 4]},
+                'rets': inp.get('loss'),
                 'default': {'ret': inp.get('los', 1)}})
     share_ok = inp.get('share_rc', 0) == 0
     m.add_stub({'name': 'CGameObjectArray::GetShare', 'kind': 'code',
                 'addr': addrs['gs_' + side], 'conv': 'thiscall',
                 'nargs': 4, 'pop': 16,
                 'arg_masks': [0, None, 0xFF, 0, None],
+                'rets': inp.get('rcs'),
                 'default': ({'writes': [(2, [pobj])], 'ret': 0} if share_ok
                             else {'ret': inp.get('share_rc', 2)})})
     m.add_stub({'name': 'CGameObjectArray::ReleaseShare', 'kind': 'code',
@@ -180,23 +219,35 @@ def build(side, inp, pe, addrs, ctx):
                 'default': {'ret': 0}})
     m.add_stub({'name': 'CGameObject::GetObjectType', 'kind': 'code',
                 'addr': STUB_PAGE + 0x100, 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'default': {'ret': inp.get('typ', 1)}})
+                'nargs': 0, 'pop': 0, 'rets': inp.get('typs'),
+                'default': {'ret': inp.get('typ', 1)}})
     m.add_stub({'name': 'CGameObject::GetPos', 'kind': 'code',
                 'addr': STUB_PAGE + 0x200, 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'default': {'ret': cpt}})
     m.add_stub({'name': 'CGameEffect::Copy', 'kind': 'code',
                 'addr': STUB_PAGE + 0x300, 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'default': {'ret': copyret}})
-    NODE = STACK_LO + 0x3F800
-    m.add_stub({'name': 'operator new', 'kind': 'code',
-                'addr': addrs['new_' + side], 'conv': 'cdecl',
-                'nargs': 1, 'pop': 0, 'arg_masks': [None],
-                'inline_ok': True, 'default': {'ret': NODE}})
+    # a heap node (its four stores compare); 'newnull' = the 1-based call
+    # that answers NULL (the exe's je 0x57a8e6 arm, ours' ctor guard)
+    newspec = {'name': 'operator new', 'kind': 'code',
+               'addr': addrs['new_' + side], 'conv': 'cdecl',
+               'nargs': 1, 'pop': 0, 'arg_masks': [None],
+               'inline_ok': True, 'action': 'bump_new'}
+    if inp.get('newnull'):
+        cnt = [0]
+
+        def newact(mach, raw):
+            cnt[0] += 1
+            if cnt[0] == inp['newnull']:
+                return 0, None
+            ptr = mach._bump(raw[0])
+            mach.uc.mem_write(ptr, b'\0' * raw[0])
+            mach._rec_write_bytes(ptr, b'\0' * raw[0])
+            return ptr, None
+        newspec['action'] = newact
+    m.add_stub(newspec)
     if side == 'ours':
-        m.add_stub({'name': 'CMessageAddEffect::CMessageAddEffect',
-                    'kind': 'code', 'addr': addrs['msgctor_ours'],
-                    'conv': 'thiscall', 'nargs': 3, 'pop': 12,
-                    'ret': 'ecx', 'inline_ok': True})
+        # ours' CMessageAddEffect ctor runs for real (the exe inlines it)
         m.add_stub({'name': 'CBaldurChitin::GetMessageHandler',
                     'kind': 'code', 'addr': addrs['gmh_ours'],
                     'conv': 'thiscall', 'nargs': 0, 'pop': 0,
@@ -232,7 +283,7 @@ def build(side, inp, pe, addrs, ctx):
 
 def _s(**kw):
     base = dict(ids=[0x2001], source=0x1000, cx=(0, 0, 100, 0, 100, 100, 0, 100),
-                neff=1, share_rc=0, typ=1, los=1, px=10, py=20)
+                neff=1, share_rc=0, typ=1, los=1, px=10, py=20, sx=30, sy=40)
     base.update(kw)
     return base
 
@@ -247,4 +298,24 @@ SETS = {
     'G-los-fail': _s(los=0),
     'H-no-effects': _s(neff=0),
     'I-two-effects': _s(neff=2),
+    # second read
+    'J-mixed-walk': _s(ids=[0x1000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005],
+                       neff=2, rcs=[0, 2, 0, 0, 0], typs=[1, 2, 1, 1],
+                       loss=[0, 1]),
+    'J2-los-truthy': _s(ids=[0x2001, 0x2002, 0x2003],
+                        loss=[0x100, 0x80000000, 2]),
+    'J3-share-rc-byte': _s(ids=[0x2001, 0x2002], rcs=[0x100, 0x201]),
+    'K-rect-a': _s(cx=(10, 10, 0, 0, 5, 5, 7, 7)),
+    'L-rect-b': _s(cx=(0, 0, 10, 10, 5, 5, 7, 7)),
+    'M-rect-c': _s(cx=(10, 10, 20, 20, 0, 0, 7, 7)),
+    'N-rect-d': _s(cx=(0, 0, 10, 10, 20, 20, 30, 30)),
+    'O-rect-e': _s(cx=(10, 10, 30, 30, 0, 0, 20, 20)),
+    'P-rect-f': _s(cx=(30, 30, 20, 20, 10, 10, 0, 0)),
+    'Q-rect-g': _s(cx=(10, 0, 0, 10, 5, 30, 7, 20)),
+    'R-rect-equal-neg': _s(cx=(-5, -5, -5, -5, -5, -5, -5, -5),
+                           ids=[-7, -5, 0x7FFFFFFF], source=-5),
+    'S-new-null-2nd': _s(neff=2, newnull=2),
+    'U-source-flip': _s(ids=[0x1000, 0x1099, 0x2001], srcflip=0x99),
+    'W-neg-source-ids': _s(ids=[-2, -7, 0x7FFFFFFF], source=-2),
+    'W2-pt-source': _s(sx=-300, sy=0x7FFFFFFF, px=-1, py=-2),
 }

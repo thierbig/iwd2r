@@ -73,6 +73,23 @@ checkNS, 0x4c8 map head, 0x4dc modulus) are frozen from the exe
 Twin note: 0x56FED0 (base CProjectileArea::GetTargets) is the same
 shape with lineOfSight = 1 and a virtual hop to its map member --
 this case pins the los = 0 direct-call variant.
+
+Second read (task 259), whole listing 0x576310-0x5765e5 against the
+source (src/CProjectile.cpp, CProjectileArea8507C8::GetTargets): same,
+no src change.  The two gather calls compare what is passed by
+reference now (arg_dwords lanes: &m_pos {x,y}, m_targetType and the
+first four bytes of the embedded BYTE m_terrainTable[16]; the pointer
+tokens themselves stay masked).  Still NOT compared -- a fixture gap,
+not a reading doubt:
+- the forget walk 0x5763b5-0x576412 (exe CMapPtrToPtr assoc walk
+  through 0x570cc0 / 0x570780, ours' std::map walk): the self-linked
+  head plant skips it on both sides, so the erase arm 0x5763df and
+  ours' erase never run;
+- the hit-map found arm (0x576478 jne) and the modulus skip arm
+  (0x5764c7 jne): every lookup answers not-found and the count is 0,
+  so 0 % 1 emits for every id;
+- the returned list's content and order (the sret is a stack address,
+  waiver 7): the push_front order is read, not compared.
 """
 
 import struct
@@ -94,6 +111,9 @@ EXE_ODL = 0x7FB298
 EXE_LIST_VPTR = 0x847B78
 EXE_RANGE_OFF = 0x2AE       # word
 EXE_VERTPOS_OFF = 0x16
+EXE_POS_OFF = 0x6           # CPoint m_pos (lea [esi+6] at 0x576366)
+EXE_TERR_OFF = 0xD0         # BYTE m_terrainTable[16] (lea [esi+0xd0] at 0x576369)
+EXE_TYPE_OFF = 0x2BE        # m_targetType (lea [esi+0x2be] at 0x576370)
 EXE_AREA_OFF = 0xEA
 EXE_CHECKNS_OFF = 0x300
 EXE_MAPHEAD_OFF = 0x4C8
@@ -102,6 +122,10 @@ RANGE_V = 0x1234
 VERTPOS_V = 0x777
 AREA_V = 0x4000
 CHECKNS_V = 1
+POS_X = 0x13572468
+POS_Y = 0x24681357
+TYPE_V = 0x3C3C5A5A
+TERR_V = 0x0B0C0D0E
 
 CASE = {
     'name': 'CProjectileArea8507C8::GetTargets',
@@ -211,6 +235,10 @@ def build(side, inp, pe, addrs, ctx):
         assert maphead_off == 0x4c4    # exe head-read 0x4c8 = member+4
         modulus_off = cs['m_nHitModulus'][0]
         assert modulus_off == 0x4dc    # exe-equal since the task-107 fix
+        pos_off = cs['m_pos'][0]                   # CPoint
+        type_off = cs['m_targetType'][0]           # CAIObjectType
+        terr_off = cs['m_terrainTable'][0]         # BYTE m_terrainTable[16]
+        assert type_off == EXE_TYPE_OFF and terr_off == EXE_TERR_OFF
     else:
         range_off = EXE_RANGE_OFF
         vertpos_off = EXE_VERTPOS_OFF
@@ -218,7 +246,13 @@ def build(side, inp, pe, addrs, ctx):
         area_off = EXE_AREA_OFF
         maphead_off = EXE_MAPHEAD_OFF
         modulus_off = EXE_MODULUS_OFF
+        pos_off = EXE_POS_OFF
+        type_off = EXE_TYPE_OFF
+        terr_off = EXE_TERR_OFF
 
+    m.uc.mem_write(this + pos_off, pack('<ii', POS_X, POS_Y))
+    m.uc.mem_write(this + type_off, pack('<I', TYPE_V))
+    m.uc.mem_write(this + terr_off, pack('<I', TERR_V))
     m.uc.mem_write(this + range_off, pack('<H', RANGE_V))
     m.uc.mem_write(this + vertpos_off, pack('<I', VERTPOS_V))
     m.uc.mem_write(this + checkns_off, pack('<I', CHECKNS_V))
@@ -265,6 +299,8 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['gir_' + side], 'conv': 'thiscall',
                 'nargs': 8, 'pop': 32,
                 'arg_masks': [None, None, 0, 0, None, 0, 0, None, None],
+                # by-reference / table lanes: &pos {x,y}, &type, table[0..3]
+                'arg_dwords': {2: [0, 4], 3: [0], 5: [0]},
                 'default': {'writes': [(5, list_writes)], 'ret': 0}})
     # compared stub: GetAllInRangeBack -- raw: area(this), &pos, &type,
     # range, terrain, &found (stack arg 4), 0, 0, checkNS
@@ -272,6 +308,7 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['gib_' + side], 'conv': 'thiscall',
                 'nargs': 8, 'pop': 32,
                 'arg_masks': [None, 0, 0, None, 0, 0, None, None, None],
+                'arg_dwords': {1: [0, 4], 2: [0], 4: [0]},
                 'default': {'writes': [(4, list_writes)], 'ret': 0}})
 
     if side == 'ours':
@@ -369,4 +406,6 @@ SETS = {
     'gather-two': dict(W),
     # empty gather: no emit pass, only the ctor sentinel + sret rebuild
     'gather-empty': dict(ids=[]),
+    # one gathered id -> one emit
+    'gather-one': dict(ids=[0x111]),
 }
