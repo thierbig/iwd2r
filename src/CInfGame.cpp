@@ -10920,8 +10920,9 @@ void CInfGame::sub_5C4AD0(LONG nCharacterId, LONG nTriggerId, CString sAreaName)
         }
 
         // NOTE: Not ported: the sprite updates the clients sent meanwhile
-        // (0x5C686F-0x5C6950, MSG_TYPE_CMESSAGE, sprite update); only another
-        // player sends them.
+        // (0x5C686B-0x5C6950, MSG_TYPE_CMESSAGE, sprite update; the region
+        // starts at the wait-ended block 5c686b mov ebp,[esp+0x1c]); only
+        // another player sends them.
 
         // NOTE: The BYTE signal 52 at 0x84CFC0.
         pMessage->SendSignal(CBaldurMessage::SIGNAL_ALL_CLIENTS, 52);
