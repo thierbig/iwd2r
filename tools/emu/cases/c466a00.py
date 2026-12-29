@@ -21,19 +21,27 @@ GetDeny 0x599C70(m_id, THREAD_ASYNCH, &stack temp, -1), retry while rc
 exit: rc == SUCCESS -> word [0x8485C4] (ACTION_DONE -1) else word
 [0x8485CA] (ACTION_ERROR -2) (0x466B0B-17).
 
-OURS (src/CGameAIBase.cpp:4715, map ?FinalSave@CGameAIBase@@QAEFXZ at
-0x4d1400): arm-for-arm identical.  The session gate calls the real
-out-of-line getters ?GetSessionOpen@CNetwork@@QAEEXZ = mov al,[ecx+
-0x6E0] / ?GetSessionHosting@CNetwork@@QAEEXZ = mov al,[ecx+0x6E1] on
-cNetwork (CChitin+0x952, static_assert src/CChitin.h:295) -- 0x952+
-0x6E0 = 0x1032, the SAME absolute offsets the exe reads inline, so one
-plant serves both sides.  The chitin chain runs real getters with the
-same offsets (GetObjectGame = mov eax,[ecx+0x1C54] ours 0x48d3e0,
-GetObjectArray = lea eax,[ecx+0x372C]); retry codes are real static
-consts with the exe values.  m_sSaveGame at CInfGame+0x4220 is
-static_assert'd (src/CInfGame.h:614); SAVE_NAME is baked into code (exe
-static 0x8F3338, ours static 0xEEE22C, both "default").  The literal is
-baked .rdata (exe 0x8A813C, ours 0xC4A85C).
+OURS (src/CGameAIBase.cpp:4792, map ?FinalSave@CGameAIBase@@QAEFXZ; our
+build addresses move with every build, so none are listed here):
+arm-for-arm identical.  The session gate calls the real out-of-line
+getters ?GetSessionOpen@CNetwork@@QAEEXZ = mov al,[ecx+0x6E0] /
+?GetSessionHosting@CNetwork@@QAEEXZ = mov al,[ecx+0x6E1] on cNetwork
+(CChitin+0x952, static_assert src/CChitin.h:295) -- 0x952+0x6E0 =
+0x1032, the SAME absolute offsets the exe reads inline, so one plant
+serves both sides.  The chitin chain runs real getters with the same
+offsets (GetObjectGame = mov eax,[ecx+0x1C54], GetObjectArray = lea
+eax,[ecx+0x372C]); retry codes are real static constants with the exe
+values.  m_sSaveGame at CInfGame+0x4220 is static_assert'd
+(src/CInfGame.h:615); SAVE_NAME is baked into code (exe static 0x8F3338,
+ours ?SAVE_NAME@CScreenCharacter@@2VCString@@A, both "default").  The
+literal is baked .rdata (exe 0x8A813C).
+
+Task 260 (2026-12-29): the whole listing (0x466A00-0x466B2E) read again
+next to ours and the source -- gate, ReleaseDeny, both assignments,
+SaveGame(1,0,1), the SHARED/DENIED retry loop and the SUCCESS / else -2
+exit are the same; no fix.  What the old case could not see is now
+compared (CString bullet): the save name as text and both assignment
+destinations.
 
 Fixtures:
 - BOTH chitin cells planted -> the same CHIT blob on both sides: gate
@@ -47,12 +55,21 @@ Fixtures:
   sides (exe 0x7FCC88/0x7FCD07/0x7FCC1A, ours ??0CString@@QAE@PBD@Z /
   ??4CString@@QAEAAV0@ABV0@@Z / ??1CString@@QAE@XZ): the real bodies
   pull the MFC fixed-alloc heap (exe AllocBuffer -> EnterCriticalSection
-  IAT) which is out of scope for this row.  All args masked (stack temps
-  and per-side .rdata/static addresses differ); the ORDER of the
-  ctor -> op=(m_sSaveGame) -> op=(SAVE_NAME) -> dtor stream still
-  compares in m.calls, and a lost or reordered call is a DIFF.  The
-  literal content, both assign destinations and the 0x4220 offset are
-  pinned by the disassembly walk above.
+  IAT) which is out of scope for this row.  Only the stack-temp `this`
+  slots and the operator= source slot are masked (per-side stack
+  addresses).  Everything a player can notice compares:
+  * the ctor's literal as TEXT (arg_cstr: cstr:000000002-Final-Save on
+    both sides) -- a wrong or truncated save name is a DIFF;
+  * each operator= by its DESTINATION: the stub action records
+    'm_sSaveGame' (game object + 0x4220, both sides), 'SAVE_NAME' (exe
+    static 0x8F3338 / ours map symbol) or 'other' -- a wrong offset, a
+    wrong static or a swapped order of the two assignments is a DIFF;
+  * the ORDER of the ctor -> op=(m_sSaveGame) -> op=(SAVE_NAME) -> dtor
+    stream in m.calls.
+  One-sided flip proofs on scratch copies: the exe destinations no
+  longer matching -> 6/8 DIFF; the exe literal changed by one letter ->
+  6/8 DIFF (mp-joiner and releasedeny-fail return before the
+  assignment and stay EQUAL).
 - GetDeny: per-set rets; slots 0 (this = OG+0x372C, stable) / 1 (id) /
   4 (trailing -1) compare, the &out stack temp masked and the threadNum
   slot masked 0xFF.  No rets_writes -- the out param is never read;
@@ -91,6 +108,7 @@ CASE = {
         'ctor_orig': 0x7FCC88,          # CString::CString(LPCTSTR)
         'assign_orig': 0x7FCD07,        # CString::operator=(const CString&)
         'dtor_orig': 0x7FCC1A,          # CString::~CString
+        'savename_orig': 0x8F3338,      # CScreenCharacter::SAVE_NAME
         # ours side (map symbols)
         'gchitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
         'gchitingate_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
@@ -102,6 +120,7 @@ CASE = {
         'ctor_ours': ('map', '??0CString@@QAE@PBD@Z'),
         'assign_ours': ('map', '??4CString@@QAEAAV0@ABV0@@Z'),
         'dtor_ours': ('map', '??1CString@@QAE@XZ'),
+        'savename_ours': ('map', '?SAVE_NAME@CScreenCharacter@@2VCString@@A'),
     },
 }
 
@@ -172,12 +191,22 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub(d)
 
     # CString machinery: function-level stubs on BOTH sides (real bodies
-    # pull the MFC fixed-alloc heap -- see docstring); all args masked,
-    # the call ORDER still compares
+    # pull the MFC fixed-alloc heap -- see docstring).  task 260: the
+    # literal is compared as TEXT and each assignment by its destination
+    # (m_sSaveGame = the game object + 0x4220, or the SAVE_NAME static of
+    # this image) -- a wrong name, offset or order of the two assignments
+    # is a DIFF, not a masked slot.
     stub('CString(LPCTSTR)', a('ctor'), 'thiscall', 1, 4,
-         arg_masks=[0, 0], default={'ret': 0})
+         arg_masks=[0, None], arg_cstr=[False, True], default={'ret': 0})
+
+    def _assign(m, raw):
+        dest = raw[0]
+        tag = ('m_sSaveGame' if dest == OG + 0x4220 else
+               'SAVE_NAME' if dest == a('savename') else 'other')
+        return 0, [tag, 0]
+
     stub('CString::operator=', a('assign'), 'thiscall', 1, 4,
-         arg_masks=[0, 0], default={'ret': 0})
+         action=_assign)
     stub('~CString', a('dtor'), 'thiscall', 0, 0,
          arg_masks=[0], default={'ret': 0})
     # ReleaseDeny(id, threadNum, -1): rc != SUCCESS -> tail; per-set rc.
