@@ -86,12 +86,15 @@ Conventions:
     the emu-loaded images arbitrate them (c460300 precedent for
     0x8485c4).  If a first-run DIFF shows raw-file bytes there, that is
     a runtime-init finding, to be recorded -- not masked away silently.
- 9. Not compared: ctor/dtor call shapes (4), the -1 dword cell content
-    is compared but its runtime init is image-owned (8), and the
-    unused-else values of masked args (SetChannel's area pointer,
-    Play4's positional args -- values planted equal, masks keep the
-    compare honest on the ones that matter: callee, call count,
-    SetChannel's channel via GetChannel ret).
+ 9. Not compared: ctor/dtor call shapes (4); the -1 dword cell content
+    is compared but its runtime init is image-owned (8).  SetChannel's
+    channel and area pointer and Play4's x/y (m_pos planted 0x111/0x222)
+    ARE compared at full width.  Not tested: the szText != "" compare
+    itself (operator!= is scripted by 'cmp'; TrimLeft is a no-op stub),
+    so a wrong trim or compare inside CString would not show here.
+    npc-nosound / npc-looping / npc-nonsprite drive the else arm's
+    three arms (no pRes gate 0x4657b4, m_nLooping skip, channel 14 at
+    0x4657e5).
 """
 
 import struct
@@ -359,4 +362,8 @@ SETS = {
     'pc-nosound': _BASE | dict(pres=0),
     'npc-sprite': _BASE | dict(ea=3),
     'npc-empty': _BASE | dict(ea=3, text=b'', cmp=(0,)),
+    # else arm 0x4657b4 has no pRes gate: the sound plays with pRes NULL
+    'npc-nosound': _BASE | dict(ea=3, pres=0),
+    'npc-looping': _BASE | dict(ea=3, loop=1),
+    'npc-nonsprite': _BASE | dict(ea=3, ot=30),
 }

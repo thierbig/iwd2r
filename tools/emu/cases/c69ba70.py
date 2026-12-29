@@ -9,6 +9,20 @@ further blocks.
 
 Without the fix (0x69C27C, the drawing answers TRUE) the sets draw-0, draw-3,
 draw-4 differ.
+
+Full arm-for-arm read against the listings (2026-12-29), no differences: the
+four unreached addresses are assert dead tails behind UtilAssert (pGame 2244,
+BKRender 2358, BKTextOut 2372, marker BKRender 2390); the 0x69BF2A cluster is
+the color ladder (sequence 23 / flags 8 / flags 4 / else) plus the
+white-override and sub_69CB40 tint arms, all verified; the rest of the 23
+further blocks are the BKLock-fail exit (returns the asserted-TRUE Render
+result, so the shared epilogue's mov eax,1 is right on both paths), the
+label-skip and loop-exit joins, and the count-gate FALSE tail. The exe
+callees tick ours' markers: 0x792d40 GetStringLength, 0x793050 GetFontHeight
+(the /(field_4A28?2:1) idiv divides the font height), 0x79e340 BKTextOut,
+0x79de50 BKRender, 0x79dde0 BKUnlock; 0x559540 is ret 0x8 = (sret, pArea) so
+ours' one-arg GetAreaPosition is right (the extra call-site pushes 0x1/0x0/
+&rClip are BKRender's tail args).
 """
 import world
 

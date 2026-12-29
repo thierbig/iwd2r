@@ -1,7 +1,7 @@
 """0x470F10 CGameArea::GetTintColor(this, const CPoint& pt, BYTE listType) -> COLORREF
 
 Evidence docs/evidence/470F10.md; listing /tmp/task-89-t3b11/x470F10.txt
-(end 0x471628; ours src/CGameArea.cpp:3342, body 0x52E260, `ret 8`).
+(end 0x471628; ours src/CGameArea.cpp:3504, body 0x52E260, `ret 8`).
 Tint pipeline: white exits when listType's LOW BYTE == [0x84C50E]
 (flight, byte value 2) or pRes == NULL (exe 0x470f4a/0x470f4f->
 0x470f6e `mov eax,0xffffff`+`ret 8`; ours 0x52e29f/0x52e2ab->
@@ -20,7 +20,10 @@ zero) -- identical on ours (cltd/idiv 0x10, idiv 0xc).  A probe miss
 (ret 0) copies corner0 over the written corner (all 8 arms).  Blend:
 with both bits, out = (night*(255-i) + day*i) >> 8 per channel, i =
 [this+0x628] (ours +0x5EC); day-only returns day corners; night-only
-(after the exe's night->day copy) returns night corners.  Night with a
+returns the night corners -- the exe lerps the night slots directly in
+its dedicated 0x4714cd tail (n0..n3 = esp+0x34/0x3c/0x44/0x4c), no
+night->day copy; ours copies night[] over corners[] then shares the
+lerp -- same math.  Night with a
 NULL nightbm converges to the global-tint chain -- g_pBaldurChitin
 (0x8CF6DC exe / mapped ours) -> engine ([this+pActiveEngine]; exe
 +0x3C4, ours resolved live) -> [engine+4] vmode ->
@@ -52,9 +55,11 @@ both sides, and the miss arms overwrite it with corner0 symmetrically.
 
 Not driven (documented divergence): (a) code byte with neither bit set
 (incl. 0) -- the exe bilinearly reads uninitialized stack garbage, ours
-reads the zero-initialized corners; (b) engine NULL -- the exe has an
-ECX=0 GetGlobalTintColor arm (0x471618) while ours derefs [0+4] and
-would fault; (c) chitin NULL -- both sides fault on the unmapped read.
+reads the zero-initialized corners; (b) engine NULL -- the exe's ECX=0
+GetGlobalTintColor arm (0x471618) faults too: 0x799F70 is
+`mov eax,[ecx+0xa4]; ret`, so it derefs [0+0xa4]; ours faults at the
+[0+4] pVidMode read -- both crash, ours a few instructions earlier;
+(c) chitin NULL -- both sides fault on the unmapped read.
 Day call1's result is used without a miss test on both sides (exe
 0x470fcb; ours 0x52e2e6), so its rets entry is shape-only.
 

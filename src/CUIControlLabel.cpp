@@ -138,9 +138,12 @@ BOOL CUIControlLabel::Render(BOOL bForce)
 
     SHORT nBaseLineHeight = m_cVidFont.GetBaseLineHeight(TRUE);
 
-    // NOTE: `x` appears uninitialized, but constructor guarantees that one of
-    // the horizontal alignment flags is set.
-    int x;
+    // DEVIATION: exe 0x4e45be/0x4e45c0 - with no horizontal flag (0x8/0x10/0x4)
+    // set, the exe's `x` is uninitialized: it reloads the dword spilled at
+    // 0x4e457d from GetFontHeight's SHORT return (undefined high word; emu
+    // x = 0xcccc1234 for GetFontHeight ret 4660) and draws there. We do not
+    // reproduce that UB: draw at nFontHeight, the exe's deterministic low word.
+    int x = nFontHeight;
     if ((m_nTextFlags & 0x8) != 0) {
         x = pt.x;
     }

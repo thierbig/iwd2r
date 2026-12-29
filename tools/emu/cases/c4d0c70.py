@@ -15,22 +15,55 @@ with caller add esp,0x10; ours: FormatPrintf member reached as a 4-arg
 cdecl-shaped call through an ILink thunk) but both take &obj, fmt,
 m_nQueryId, m_nQueryCounter in that order; both sides stub it with
 action 'store_arg' writing the planted cstr data pointer through the
-masked object-ptr arg.  GetBuffer (exe 0x7FCFFE thiscall nMin=len; ours
-0x903060 compat body nMin=0) is stubbed to return the planted data
-pointer; both bodies then read len at [ptr-8] = 13.  The CString dtor
-runs once per side on the ok path (exe also on the null path) --
-inline_ok drops the one-sided null-path call.
+masked object-ptr arg.  GetBuffer (exe 0x7FCFFE, thiscall, nMin = the
+length read at [ptr-8]) is stubbed to return the planted data pointer
+and its nMin argument IS compared: the exe pushes the length (0x4D0CF2
+`push ebp`), ours pushed 0 until the fix (GetBuffer(nLength)).  The
+CString dtor runs once per side on the ok path (exe also on the null
+path) -- inline_ok drops the one-sided null-path call.
 
-Winsock: exe htons/sendto are IAT slots (stdcall pop 4/24); ours loads
-g_gameSpySockets and tail-jmps through slots +0x0C/+0x14 (cdecl pop 0,
-outer caller cleans) -- plant the table self-pointing and hook those two
-slots.  sendto args are identical (socket handle, m_pResponse, 13, 0,
-&sockaddr masked to 0, 16).
+Winsock: exe htons/sendto are IAT slots (stdcall pop 4/24); ours' sendto
+(win32_stubs 0x954730) loads g_gameSpySockets and tail-jmps through slot
++0x14 (cdecl pop 0, outer caller cleans) -- plant the table self-pointing
+and hook that slot.  ours' htons (win32_stubs 0x9544C0: read the WORD
+argument, swap its bytes, ret) never uses the table, so the table slot
++0x0C is hooked for nothing on our side and the exe-side htons stub
+answers the byte-swapped port.  (CASE DEFECT, task 259: the stub answered
+the constant 0x901F, which is the swap of the default port 0x1F90 only;
+the note also claimed ours went through slot +0x0C.  Set zeroaddr, port
+0: exe 901F0002, ours 00000002.)  sendto args are identical (socket
+handle, m_pResponse, length, 0, &sockaddr, 16); the sockaddr pointer is
+masked and its first two dwords compared (arg_dwords): family |
+port<<16, address.  The exe never
+zeroes sin_zero (no store to +8..+15 of the local before sendto: it
+sends stack bytes); ours memsets the sockaddr_in.  Not compared, not
+copied.
+
+The 0x578-byte reply buffer is a preseeded 0xAA block: the append (write
+sequence: dest = m_pResponse + m_nResponseLength) and the final zero
+fill (0x4D0D61..0x4D0D66 `mov ecx,0x15e; rep stosd`) are compared in the
+final state.  The exe's memcpy is rep movsd + a 1-byte rep movsb tail,
+ours one memcpy: the write-seq lane differs in granularity only
+(EQUAL(state)).
 
 Sets: nullbuf (m_pResponse = NULL -> FALSE, no winsock calls), sendfail
 (sendto -> SOCKET_ERROR; the function ignores it and still returns TRUE),
 ok (sendto -> 13 -> TRUE).  nullbuf vs ok differ ONLY in the receiver
 m_pResponse preseed, which drives the branch on both sides.
+Second read (task 259): tail545 (length 0x545: the line is appended
+after a full reply, sent length 0x552), fits (length 0x56B: 0x578
+exactly, the last byte of the buffer), sendfail-tail (a failed send of a
+long reply still zeroes the buffer and the length), wrap (counter
+0xFFFFFFFF -> 0, id 0xFFFFFFFF), zeroaddr (address 0, port 0, length
+0x534).  Read start to end again = same (counter ++ before Format, both
+length reads [ptr-8] 0x4D0CEC / 0x4D0D1C around GetBuffer, m_nResponseLength
+re-read 0x4D0D1F, sockaddr stores family 2 / htons / nAddress 0x4D0D34,
+0x4D0D47, 0x4D0D3B, rep stosd 0x15E, length 0); one src fix: GetBuffer
+hands the length over.
+
+NOT TESTED: the real CString::Format body (stubbed: only the argument
+order id, counter is compared, never the formatted text), the real
+GetBuffer, sin_zero, the sendto return value beyond 13 / SOCKET_ERROR.
 """
 
 CASE = {
@@ -89,8 +122,9 @@ def build(side, inp, pe, addrs, ctx):
         ('nAddress', a_addr, 4, 'val'),
         ('nPort', a_port, 4, 'val'),
     ])
-    m.uc.mem_write(a_addr, p('<I', 0x7F000001))
-    m.uc.mem_write(a_port, p('<I', 0x1F90))
+    m.uc.mem_write(a_addr, p('<I', inp.get('addr', 0x7F000001) & 0xFFFFFFFF))
+    port = inp.get('port', 0x1F90) & 0xFFFF
+    m.uc.mem_write(a_port, p('<I', port))
     cstr_data = cstr + 12
     # CString header at [ptr-12..]: nRefs=1 (no COW), nDataLength=13,
     # nAllocLength=13; GetBuffer/Format are stubbed so only the [ptr-8]
@@ -102,6 +136,7 @@ def build(side, inp, pe, addrs, ctx):
 
     setname = ('nullbuf' if inp.get('null') else
                'sendfail' if inp.get('sfail') else 'ok')
+    n_rlen = inp.get('rlen', 0)
 
     # receiver preseed: live offsets ours-side, exe literals verified against
     # src/CGameSpy.h (000E/0016/001A/001E/0022, identical both sides)
@@ -121,9 +156,9 @@ def build(side, inp, pe, addrs, ctx):
         o_qctr = 0x1E
         o_pres = 0x22
     m.uc.mem_write(this + o_sock, p('<I', 0x01B3))
-    m.uc.mem_write(this + o_rlen, p('<I', 0))
-    m.uc.mem_write(this + o_qid, p('<I', 5))
-    m.uc.mem_write(this + o_qctr, p('<I', 0))
+    m.uc.mem_write(this + o_rlen, p('<I', n_rlen))
+    m.uc.mem_write(this + o_qid, p('<I', inp.get('qid', 5) & 0xFFFFFFFF))
+    m.uc.mem_write(this + o_qctr, p('<I', inp.get('qctr', 0) & 0xFFFFFFFF))
     m.uc.mem_write(this + o_pres, p('<I', 0 if inp.get('null') else pdata))
 
     fmt_spec = {'name': 'CString_Format', 'kind': 'code',
@@ -133,14 +168,14 @@ def build(side, inp, pe, addrs, ctx):
                 'action': 'store_arg', 'val': cstr_data}
     getbuf_spec = {'name': 'CString_GetBuffer', 'kind': 'code',
                    'conv': 'thiscall', 'nargs': 1, 'pop': 4,
-                   'arg_masks': [0, 0], 'rets': [cstr_data],
-                   'inline_ok': True}
+                   'arg_masks': [0, None], 'rets': [cstr_data]}
     dtor_spec = {'name': 'CString_Destruct', 'kind': 'code',
                  'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                  'inline_ok': True, 'default': {'ret': 0}}
     htons_spec = {'name': 'htons', 'conv': 'cdecl' if side == 'ours' else 'stdcall',
                   'nargs': 1, 'pop': 0 if side == 'ours' else 4,
-                  'arg_masks': [None], 'rets': [0x901F],
+                  'arg_masks': [None],
+                  'rets': [((port & 0xFF) << 8) | (port >> 8)],
                   'kind': 'code' if side == 'ours' else 'iat',
                   'addr': tbl + 0x0C if side == 'ours' else addrs['htons_orig'],
                   'inline_ok': side != 'ours'}
@@ -149,6 +184,7 @@ def build(side, inp, pe, addrs, ctx):
                    'conv': 'cdecl' if side == 'ours' else 'stdcall',
                    'nargs': 6, 'pop': 0 if side == 'ours' else 24,
                    'arg_masks': [None, None, None, None, 0, None],
+                   'arg_dwords': {4: [0, 4]},
                    'rets': _SENDTO[setname]}
 
     if side == 'ours':
@@ -182,4 +218,9 @@ SETS = {
     'nullbuf': {'null': True},
     'sendfail': {'sfail': True},
     'ok': {},
+    'tail545': {'rlen': 0x545},
+    'fits': {'rlen': 0x56B},
+    'sendfail-tail': {'sfail': True, 'rlen': 0x100},
+    'wrap': {'qctr': 0xFFFFFFFF, 'qid': 0xFFFFFFFF},
+    'zeroaddr': {'addr': 0, 'port': 0, 'rlen': 0x534},
 }

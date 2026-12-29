@@ -249,14 +249,18 @@ void CollectDialogOptions(CScreenWorld* world, World* out)
         CSingleLock lock(&display->field_A8E, TRUE);
         const int top = display->field_5A;
         const int visible = display->field_A6A;
+        out->dialogTopRow = top;
+        out->dialogVisibleRows = visible;
         const int fontHeight = display->m_nFontHeight > 0 ? display->m_nFontHeight : 1;
         const int originX = display->m_pPanel->m_ptOrigin.x + display->m_ptOrigin.x;
         const int originY = display->m_pPanel->m_ptOrigin.y + display->m_ptOrigin.y;
         bool first = true;
+        int rowCount = 0;
         POSITION pos = display->m_plstStrings->GetHeadPosition();
         for (int row = 0; pos != NULL; ++row) {
             const POSITION at = pos;
             CDisplayString* line = display->m_plstStrings->GetNext(pos);
+            rowCount = row + 1;
             // The first line of an item that can be picked; the reply behind
             // the Continue button is an item without text.
             if (!line || line->GetMarker() == -1 || line->GetBossPos() != at || line->GetString().IsEmpty())
@@ -266,16 +270,18 @@ void CollectDialogOptions(CScreenWorld* world, World* out)
                 out->dialogId ^= static_cast<uint64_t>(reinterpret_cast<uintptr_t>(at)) << 8;
                 first = false;
             }
-            if (row < top || row >= top + visible)
-                continue;
             ControlRect rect;
             rect.x = originX;
             // The line OnButtonLClick (0x4E2550) finds under a click.
             rect.y = originY + (row - top) * fontHeight - display->field_A62;
             rect.width = display->m_size.cx;
             rect.height = fontHeight;
+            // The display row, also when scrolled out of view: stepping to
+            // it scrolls the dialog text (ScrollDialog).
+            rect.row = row;
             out->dialogOptions.push_back(rect);
         }
+        out->dialogRowCount = rowCount;
     }
 
     CSingleLock renderLock(&manager->field_36, TRUE);
@@ -290,6 +296,44 @@ void CollectDialogOptions(CScreenWorld* world, World* out)
         rect.panelId = static_cast<uint32_t>(panel->m_nID);
         rect.controlId = static_cast<uint32_t>(button->m_nID);
         out->dialogOptions.push_back(rect);
+    }
+}
+
+// Scrolls the active dialog text display through the engine's own page scroll
+// (what CBaldurEngine::OnMouseWheel calls on the display's scroll bar), under
+// the display's lock as the read side walks its lines. The display clamps at
+// its first and last page, so a scroll past an end does nothing.
+void ScrollDialog(int rows)
+{
+    if (rows == 0)
+        return;
+    CBaldurChitin* chitin = g_pBaldurChitin;
+    if (!chitin)
+        return;
+    CScreenWorld* world = chitin->m_pEngineWorld;
+    if (!world || chitin->GetActiveEngine() != world)
+        return;
+    CUIControlTextDisplay* display = world->m_pActiveDialogDisplay;
+    if (!display || !display->m_pPanel || !display->m_plstStrings)
+        return;
+    if (!display->m_pPanel->m_bActive || !display->m_bActive)
+        return;
+
+    CSingleLock lock(&display->field_A8E, TRUE);
+    if (display->field_A6A <= 0)
+        return;
+    const int direction = rows > 0 ? 1 : -1;
+    int remaining = rows > 0 ? rows : -rows;
+    while (remaining > 0) {
+        const int before = display->field_5A;
+        if (direction > 0)
+            display->OnPageDown(static_cast<DWORD>(remaining));
+        else
+            display->OnPageUp(static_cast<DWORD>(remaining));
+        const int moved = direction > 0 ? display->field_5A - before : before - display->field_5A;
+        if (moved <= 0)
+            break;
+        remaining -= moved;
     }
 }
 
@@ -371,5 +415,6 @@ void ReadWorldForGamepad(World* out)
 }
 
 const bool g_worldReaderRegistered = (platform::gamepad::SetWorldReader(&ReadWorldForGamepad), true);
+const bool g_dialogScrollerRegistered = (platform::gamepad::SetDialogScroller(&ScrollDialog), true);
 
 }

@@ -1,0 +1,41 @@
+# w81a end-to-end pad sim demo on the running P2+dialog-scroll game at Targos docks
+status
+# 1) hold LS = quick-action radial wheel (P2 overlay), then release to cancel
+press LS
+wait 0.5
+shot w81a-01-wheel-hold
+release LS
+wait 0.5
+shot w81a-02-wheel-released
+# 2) move the virtual cursor with the left stick (tactical mode)
+stick ls 0.35 0.15
+wait 0.3
+stick ls 0 0
+wait 0.4
+shot w81a-03-stick-moved
+# 3) press A at the cursor: left click there (party walks / interacts)
+press A
+wait 0.15
+release A
+wait 1.2
+shot w81a-04-press-a
+# 4) extra: Y opens the inventory through the pad; B (Escape) returns to the world
+tap Y 120
+wait 0.60
+shot w81a-05-y-inventory
+tap B 120
+wait 0.60
+shot w81a-06-b-closed
+# 5) extra: right stick pans the camera, RT zooms in (LT zooms out)
+stick rs 1 0
+wait 0.40
+stick rs 0 0
+wait 0.30
+shot w81a-07-pan-right
+trigger rt 1
+wait 0.50
+trigger rt 0
+wait 0.30
+shot w81a-08-zoom-in
+reset
+status

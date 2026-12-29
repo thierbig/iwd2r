@@ -118,7 +118,7 @@ CASE = {
         'restoreb': 0x7AE140,
         'restoreb_ours': ('map',
                           '?RestoreBackground@CVidCell@@QAEXHHABVCRect@@@Z'),
-        'storeb': 0x799CB0,
+        'storeb': 0x7AE3F0,
         'storeb_ours': ('map',
                         '?StoreBackground@CVidCell@@UAEXHHHHABVCRect@@AAV2@E@Z'),
         'rpi': 0x79FBA0,
@@ -225,7 +225,8 @@ def build(side, inp, pe, addrs, ctx):
     else:
         # exe literals: m_nPointerNumber [esi+0x8] (0x79f802), field_10
         # write [edi+0x10] (0x8-side FALSE path), m_csRenderPointer
-        # 0x28 (CSingleLock ctor 0x79f736 lea), m_pPointerVidCell 0x8A
+        # 0x28 (lea edx,[esi+0x28] 0x79f73b -> ctor 0x79f748; 0x79f736 is
+        # the positionLock ctor), m_pPointerVidCell 0x8A
         # (storeb receiver), m_bPointerAnimating 0x8E, m_bPointerEnabled
         # 0xD4, m_bPointerInside 0xD8, m_rPointerStorage 0xE4 (0x79f8a3),
         # m_bIs3dAccelerated [g_pChitin+0x91C], m_bFullscreen 0xE1,
@@ -289,9 +290,10 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CVidCell::RestoreBackground', 'addr': a('restoreb'),
                 'conv': 'thiscall', 'nargs': 3, 'pop': 12,
                 'default': {'ret': 0}, 'arg_masks': [None, None, 0, None]})
-    # CVidCell::StoreBackground 7-arg: exe vcall slot 0x14 (0x79f8b1,
-    # pseudo addr -- the real exe target is unreached); ours vcall slot
-    # 0x10 (0x8396d7 -> 0x826110).  flag/pt args compared; &clip/&rStorage
+    # CVidCell::StoreBackground 7-arg (exe 0x7AE3F0): the exe vcall goes
+    # through the fixture's fake vtable slot 0x14 (0x79f8b1), routed here
+    # -- the exe's real vtable is never consulted; ours vcall slot 0x10
+    # (0x8396d7 -> 0x826110).  flag/pt args compared; &clip/&rStorage
     # are per-side frame addresses.
     m.add_stub({'name': 'CVidCell::StoreBackground', 'addr': a('storeb'),
                 'conv': 'thiscall', 'nargs': 7, 'pop': 28,

@@ -353,6 +353,12 @@ void CScreenMovies::OnPlayButtonClick()
 // 0x647E50
 void CScreenMovies::OnCreditsButtonClick()
 {
+    CScreenMovies* pMovies = g_pBaldurChitin->m_pEngineMovies;
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMovies.cpp
+    // __LINE__: 1114
+    UTIL_ASSERT(pMovies != NULL);
+
     g_pBaldurChitin->m_pEngineProjector->PlayMovie(CResRef("CREDITS"));
     g_pBaldurChitin->field_4F38 = g_pBaldurChitin->cSoundMixer.GetSectionPlaying();
     g_pBaldurChitin->field_4F3C = g_pBaldurChitin->cSoundMixer.GetMusicPosition();

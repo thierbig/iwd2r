@@ -1132,6 +1132,173 @@ TEST_CASE("gamepad: a dialog puts the cursor on its options and steps between th
     CHECK(out.focus == -1);
 }
 
+TEST_CASE("gamepad: stepping to a scrolled-out dialog option scrolls the dialog text", "[gamepad]")
+{
+    const uint32_t kNone = 0xFFFFFFFFu;
+    const int kRowHeight = 24;
+    auto displayOption = [&](int row, int top) {
+        // The read side computes the row rectangle from the display top row
+        // and the font height.
+        ControlRect rect;
+        rect.x = 100;
+        rect.y = 100 + (row - top) * kRowHeight;
+        rect.width = 300;
+        rect.height = kRowHeight;
+        rect.panelId = kNone;
+        rect.controlId = kNone;
+        rect.row = row;
+        return rect;
+    };
+    auto syncRows = [&](World& w) {
+        for (ControlRect& option : w.dialogOptions) {
+            if (option.row >= 0)
+                option.y = 100 + (option.row - w.dialogTopRow) * kRowHeight;
+        }
+    };
+    auto makeWorld = [&](int top, int visible, int rowCount) {
+        World world = BaseWorld();
+        world.dialogActive = true;
+        world.dialogId = 10;
+        world.dialogTopRow = top;
+        world.dialogVisibleRows = visible;
+        world.dialogRowCount = rowCount;
+        world.dialogOptions = {
+            displayOption(2, top), // hidden above
+            displayOption(4, top), // visible when top is 4
+            displayOption(6, top),
+            displayOption(8, top), // hidden below when top is 4, visible when top is 5
+            displayOption(10, top), // hidden below until the last page
+        };
+        ControlRect button;
+        button.x = 500;
+        button.y = 500;
+        button.width = 100;
+        button.height = 30;
+        button.row = -1; // the Continue / End Dialog button is always on screen
+        world.dialogOptions.push_back(button);
+        return world;
+    };
+
+    {
+        World world = makeWorld(4, 4, 12);
+        Mapper mapper;
+        // Starts on the first option that is on screen, not the hidden row 2.
+        Output out = mapper.Update(PadState(), 0.016f, world);
+        CHECK(out.dialogOption == 1);
+        CHECK(out.dialogScroll == 0);
+        CHECK(out.cursorX == 250);
+        CHECK(out.cursorY == 112);
+
+        // Stepping among visible options does not scroll.
+        PadState down;
+        down.ly = 1.0f;
+        out = mapper.Update(down, 0.016f, world);
+        CHECK(out.dialogOption == 2);
+        CHECK(out.dialogScroll == 0);
+        CHECK(out.cursorY == 160);
+        mapper.Update(PadState(), 0.016f, world);
+
+        // Stepping to row 8, one row below the visible window, scrolls it
+        // down one row and puts the cursor on its coming line.
+        out = mapper.Update(down, 0.016f, world);
+        CHECK(out.dialogOption == 3);
+        CHECK(out.dialogScroll == 1);
+        CHECK(out.cursorX == 250);
+        CHECK(out.cursorY == 184);
+        mapper.Update(PadState(), 0.016f, world);
+
+        // The engine applies the scroll; the next frame finds the option at
+        // its new line with no further scroll.
+        world.dialogTopRow += out.dialogScroll;
+        syncRows(world);
+        out = mapper.Update(PadState(), 0.016f, world);
+        CHECK(out.dialogOption == 3);
+        CHECK(out.dialogScroll == 0);
+        CHECK(out.cursorY == 184);
+
+        // Row 10 is two rows below this window: scroll the two rows so it
+        // lands on the last visible line.
+        out = mapper.Update(down, 0.016f, world);
+        CHECK(out.dialogOption == 4);
+        CHECK(out.dialogScroll == 2);
+        CHECK(out.cursorY == 184);
+        mapper.Update(PadState(), 0.016f, world);
+        world.dialogTopRow += out.dialogScroll;
+        syncRows(world);
+
+        // The Continue / End Dialog button is always on screen: no scroll.
+        out = mapper.Update(down, 0.016f, world);
+        CHECK(out.dialogOption == 5);
+        CHECK(out.dialogScroll == 0);
+        CHECK(out.cursorX == 550);
+        CHECK(out.cursorY == 515);
+        mapper.Update(PadState(), 0.016f, world);
+
+        // Past the last option there is nothing more to step to or scroll.
+        out = mapper.Update(down, 0.016f, world);
+        CHECK(out.dialogOption == 5);
+        CHECK(out.dialogScroll == 0);
+    }
+
+    {
+        // Stepping up to an option above the visible window scrolls back.
+        World world = makeWorld(6, 3, 12);
+        Mapper mapper;
+        Output out = mapper.Update(PadState(), 0.016f, world);
+        CHECK(out.dialogOption == 2); // row 6, first visible
+        CHECK(out.dialogScroll == 0);
+        PadState up;
+        up.dpadUp = true;
+        out = mapper.Update(up, 0.016f, world);
+        CHECK(out.dialogOption == 1); // row 4, two rows above the top
+        CHECK(out.dialogScroll == -2);
+        CHECK(out.cursorX == 250);
+        CHECK(out.cursorY == 112);
+        world.dialogTopRow += out.dialogScroll;
+        syncRows(world);
+        out = mapper.Update(PadState(), 0.016f, world);
+        CHECK(out.dialogOption == 1);
+        CHECK(out.dialogScroll == 0);
+        CHECK(out.cursorY == 112);
+
+        // Up again to row 2, which is now two rows above the top.
+        out = mapper.Update(up, 0.016f, world);
+        CHECK(out.dialogOption == 0);
+        CHECK(out.dialogScroll == -2);
+        CHECK(out.cursorY == 112);
+        world.dialogTopRow += out.dialogScroll;
+        syncRows(world);
+        mapper.Update(PadState(), 0.016f, world);
+
+        // At the first option and the top of the display: no scroll, even
+        // though the display has rows below.
+        out = mapper.Update(up, 0.016f, world);
+        CHECK(out.dialogOption == 0);
+        CHECK(out.dialogScroll == 0);
+    }
+
+    {
+        // A dialog whose text all fits: stepping never scrolls it.
+        World world = makeWorld(0, 4, 4);
+        world.dialogOptions.resize(2);
+        world.dialogOptions[0] = displayOption(0, 0);
+        world.dialogOptions[1] = displayOption(2, 0);
+        Mapper mapper;
+        Output out = mapper.Update(PadState(), 0.016f, world);
+        CHECK(out.dialogOption == 0);
+        CHECK(out.dialogScroll == 0);
+        PadState down;
+        down.dpadDown = true;
+        out = mapper.Update(down, 0.016f, world);
+        CHECK(out.dialogOption == 1);
+        CHECK(out.dialogScroll == 0);
+        mapper.Update(PadState(), 0.016f, world);
+        out = mapper.Update(down, 0.016f, world);
+        CHECK(out.dialogOption == 1);
+        CHECK(out.dialogScroll == 0);
+    }
+}
+
 TEST_CASE("gamepad: a held camera pan key repeats as a fresh press on every poll", "[gamepad]")
 {
     ControllerGuard guard;
