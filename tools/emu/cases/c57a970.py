@@ -22,7 +22,7 @@ dispatched through puff vfptr slot 0x6C -- the exe stores vptr 0x850D54
 itself at 0x57aa22; ours' stubbed ctor skips its store, so the case
 seeds each side's own ??_7CProjectile850D54@@6B@ at puff+0 and hooks
 the slot-0x6C thunk read from each side's image.  Ours
-(src/CProjectileSingleTarget.cpp:1073) is the same body; the prior WSO
+(src/CProjectileSingleTarget.cpp:1128) is the same body; the prior WSO
 guarded the random-frame block with the inverse condition -- ours
 matches the exe (+== 1 -> randomize).
 
@@ -42,6 +42,45 @@ vector) kill every call input-driven; set B vs F flip the FrameSet arm
 through the GetSequenceLength stub rets (10 -> FrameSet(7), 0 ->
 FrameSet(0)), the FrameSet arg recorded in the call list proves each
 side did the same math.
+
+Second read (Task 259): the whole listing 0x57A970..0x57AB3E (the ret at
+0x57AB3D; what follows in the row's byte span is other functions) against
+src/CProjectileSingleTarget.cpp:1128, the same everywhere: the two guards
+(len word [esi+0x2E6] test at 0x57A9A4, begin == end at 0x57A9D5), the
+per-point operator new(0x2AE) / CString(c_str()) / CResRef(const CString&)
+by value / puff ctor / ~CString chain (0x57A9AE..0x57AA25), m_bRandomPuffFrame
+read BEFORE the ctor (mov bl,[esi+0x316] at 0x57A9D9) and tested with cmp
+bl,1 (0x57AA1F), the 12-byte m_visualEffect copy, m_bHasHeight = 1 at
+puff+0x16A, and eax,0xff of GetSequenceLength (0x57AA5B), the two FrameSet
+arms, field_2A0 byte and the field_2EE WORD -> puff+0x1D8, the signed
+rand() % m_nPuffSpeedRandom (test ebx,ebx), (m_nPuffSpeed + nRandom) *
+movsx(m_speed) / 100 (0x51EB851F, sar 5, sign fix) stored as a WORD at
+puff+0x70, and the seven Fire pushes in reverse order (pArea [esi+0xEA],
+m_sourceId, INVALID_INDEX, x, y, m_nHeight dword, m_nType zero-extended
+WORD).
+
+CASE GAPS found here and closed: (1) the receivers of GetSequenceLength /
+FrameSet were masked and the puff block was all zero, so WHICH member of
+the puff was used as the cell was never compared -- m_animation is now
+planted with a tag and decoys at each side's own offset and the receivers
+are compared; (2) the two resref dwords handed to the puff ctor (and the
+puff ctor receiver) were masked -- compared now: both sides copy them from
+the CResRef ctor's returned pointer, so the stub's blob is what is read
+(mutation proof: the cell tag moved to a decoy slot on ours only -> B, F,
+K, L DIFF, the other 10 EQUAL).
+
+8 new sets, written by hand: G m_nType 0x8007 (zero-extended WORD vs the
+SHORT cast), H m_bRandomPuffFrame 2, I negative m_nPuffSpeedRandom, J
+negative m_nPuffSpeed and m_speed, K GetSequenceLength 0x100 (BYTE 0), L
+three points with distinct rand scripts per round, M LONG members beyond
+16 bits (speed truncated to a WORD), N negative m_nHeight and field_2EE
+with garbage above the WORD.
+
+NOT TESTED: the failed-new arm (je 0x57AA8B -> writes through a NULL puff:
+UB in the exe, ours throws); CString ctor/dtor and CResRef ctor receivers
+(stack temporaries of each side); the callee bodies (operator new, the
+puff ctor, CVidCell::GetSequenceLength / FrameSet, Fire -- own cases); an
+overflowing (m_nPuffSpeed + nRandom) * m_speed (int overflow: UB in both).
 """
 
 import struct
@@ -66,7 +105,7 @@ CASE = {
     'members': ('m_visualEffect', 'field_2A0', 'field_2EE',
                 'm_puffPoints', 'm_nPuffSpeed', 'm_nPuffSpeedRandom',
                 'm_bRandomPuffFrame', 'm_speed', 'm_sourceId',
-                'm_pArea', 'm_nHeight', 'm_nType'),
+                'm_pArea', 'm_nHeight', 'm_nType', 'm_animation'),
     'field_mapped': True,
     'extra': {
         'new_ours': ('map', '??2@YAPAXI@Z'),
@@ -114,7 +153,7 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(size)
     cstr = blk_alloc(0x10)       # exe-side c_str target; ours seeds SSO instead
     resref = blk_alloc(8)        # what the CResRef stub hands back (by value)
-    points = blk_alloc(0x10)     # up to two 8-byte CPoint entries
+    points = blk_alloc(8 * max(2, len(inp['pts'])))   # 8-byte CPoint entries
     area = blk_alloc(0x10)
     puff = blk_alloc(0x2AE)      # operator new's fixed block (reused per loop)
     m = Machine(side, pe, addrs[side], 'thiscall', this, size, [])
@@ -129,6 +168,14 @@ def build(side, inp, pe, addrs, ctx):
 
     # m_sPuff: interiors differ per side, bases are live (ctx off).
     o = ctx['off'][side]
+    # The puff's m_animation (CVidCell* at +0x192 in the exe, read at
+    # 0x57aa4e / 0x57aa7c / 0x57aa83): the stubbed ctor never builds it, so
+    # a tag is planted at each side's own offset with decoys around it --
+    # GetSequenceLength / FrameSet receivers are compared unmasked.
+    ao = o['m_animation']
+    m.uc.mem_write(puff + ao, p('<I', 0x33330000))
+    for d in (-8, -4, 4, 8):
+        m.uc.mem_write(puff + ao + d, p('<I', 0x44440000 + d & 0xFFFF))
     name = inp['puff']
     if side == 'orig':           # TString: ptr @+4, len @+8 (c579b40)
         m.uc.mem_write(this + o['m_sPuff'] + 4, p('<I', cstr))
@@ -147,15 +194,15 @@ def build(side, inp, pe, addrs, ctx):
     # scalar seeds (same names/layouts both sides)
     m.set_this(o['m_visualEffect'], p('<3i', *inp['vis']))
     m.set_this(o['field_2A0'], p('<I', inp['f2a0']))
-    m.set_this(o['field_2EE'], p('<H', inp['f2ee']))
-    m.set_this(o['m_nPuffSpeed'], p('<h', inp['pspeed']))
-    m.set_this(o['m_nPuffSpeedRandom'], p('<h', inp['prandspeed']))
+    m.set_this(o['field_2EE'], p('<i', inp['f2ee']))
+    m.set_this(o['m_nPuffSpeed'], p('<i', inp['pspeed']))
+    m.set_this(o['m_nPuffSpeedRandom'], p('<i', inp['prandspeed']))
     m.set_this(o['m_bRandomPuffFrame'], p('<B', inp['randframe']))
     m.set_this(o['m_speed'], p('<h', inp['speed']))
     m.set_this(o['m_sourceId'], p('<I', inp['src']))
     m.set_this(o['m_pArea'], p('<I', area))
-    m.set_this(o['m_nHeight'], p('<h', inp['height']))
-    m.set_this(o['m_nType'], p('<h', inp['type']))
+    m.set_this(o['m_nHeight'], p('<i', inp['height']))
+    m.set_this(o['m_nType'], p('<H', inp['type'] & 0xFFFF))
 
     # Fire hook: each side's own vtable image, slot 0x6C.
     m.add_stub({'name': 'CProjectile850D54::Fire', 'kind': 'code',
@@ -172,13 +219,17 @@ def build(side, inp, pe, addrs, ctx):
     # tokens compare.
     m.add_stub({'name': 'CProjectile850D54::ctor', 'kind': 'code',
                 'addr': a['puff_ctor'], 'conv': 'thiscall',
-                'nargs': 2, 'pop': 8, 'arg_masks': [0, None, None],
+                'nargs': 2, 'pop': 8, 'arg_masks': [None, None, None],
                 'ret': 'ecx'})
+    m.uc.mem_write(resref, p('<2I', *struct.unpack('<2I', name.ljust(8, b'\0')[:8])))
+    # the ctor's return (this = the caller's temporary in real life) is
+    # what BOTH sides copy the by-value argument from: the exe reads
+    # [eax+4],[eax] at 0x57a9f3, ours the same way through eax (a different
+    # byte written into ours' own temporary changes nothing on either side)
     m.add_stub({'name': 'CResRef::CResRef(CString const&)', 'kind': 'code',
                 'addr': a['resref_ctor'], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'arg_masks': [0, 0],
                 'default': {'ret': resref}})
-    m.uc.mem_write(resref, p('<2I', *struct.unpack('<2I', name.ljust(8, b'\0')[:8])))
     m.add_stub({'name': 'CString::CString(char const*)', 'kind': 'code',
                 'addr': a['cstr_ctor'], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'arg_masks': [0, 0],
@@ -191,11 +242,11 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 0, 'pop': 0, 'rets': inp['rand_rets']})
     m.add_stub({'name': 'CVidCell::GetSequenceLength', 'kind': 'code',
                 'addr': a['gsl'], 'conv': 'thiscall',
-                'nargs': 2, 'pop': 8, 'arg_masks': [0, None, None],
+                'nargs': 2, 'pop': 8, 'arg_masks': [None, None, None],
                 'rets': inp['gsl_rets']})
     m.add_stub({'name': 'CVidCell::FrameSet', 'kind': 'code',
                 'addr': a['fs'], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'arg_masks': [0, None],
+                'nargs': 1, 'pop': 4, 'arg_masks': [None, None],
                 'default': {'ret': 0}})
     return m
 
@@ -218,4 +269,39 @@ SETS = {
     'E-empty-point-vector': _s(pts=[]),
     'F-random-frame-zero-seq': _s(randframe=1, prandspeed=50,
                                   gsl_rets=[0, 0], rand_rets=[133, 133]),
+    # ---- second read (Task 259) ----
+    # m_nType with the sign bit set: the exe zero-extends the WORD into the
+    # dword it pushes (xor eax,eax; mov ax,[esi+0x32c] at 0x57aaf1), ours
+    # casts to SHORT -- the Fire nType lane is compared at full width
+    'G-ntype-negative': _s(type=0x8007),
+    # m_bRandomPuffFrame 2: cmp bl,1 (0x57aa1f) is an equality test, not a
+    # boolean one -- no GetSequenceLength, no FrameSet
+    'H-randframe-2': _s(randframe=2, prandspeed=50, rand_rets=[133, 133],
+                        gsl_rets=[10, 10]),
+    # m_nPuffSpeedRandom negative: test ebx,ebx (0x57aaa6) is nonzero ->
+    # signed idiv; 133 % -50 = 33 (sign of the dividend) on both sides
+    'I-neg-prandspeed': _s(prandspeed=-50, rand_rets=[133, 133]),
+    # negative m_nPuffSpeed and m_speed (movsx at 0x57aac8): (-120) * (-300)
+    # / 100 = 360 through the signed magic division (sar/shr/add)
+    'J-neg-speeds': _s(pspeed=-120, speed=-300),
+    # GetSequenceLength returns 0x100: and eax,0xff (0x57aa5b) takes the
+    # BYTE 0 -> FrameSet(0) arm, no frame rand
+    'K-gsl-0x100': _s(randframe=1, prandspeed=50, gsl_rets=[0x100, 0x100],
+                      rand_rets=[47, 133, 47, 133]),
+    # three points: a distinct GetSequenceLength / rand return every round
+    # (10 -> FrameSet(7); 0x105 -> BYTE 5 -> FrameSet(100 % 5 = 0); 0 ->
+    # FrameSet(0)) and a distinct speed rand -- the scripts must be eaten
+    # in the same order on both sides
+    'L-three-points-rand-order': _s(pts=[(1, 2), (300, 400), (500, 600)],
+                                    randframe=1, prandspeed=50,
+                                    gsl_rets=[10, 0x105, 0],
+                                    rand_rets=[7, 100, 100, 33, 9, 60]),
+    # LONG members beyond 16 bits (m_nPuffSpeed, m_nPuffSpeedRandom are
+    # dwords: [esi+0x306]/[esi+0x30a]): (100000 + 32767) * 3000 / 100 =
+    # 3983010 -> stored as the WORD 0xC7D2 at puff+0x70
+    'M-wide-longs': _s(pspeed=100000, prandspeed=100000, speed=3000,
+                       rand_rets=[32767, 32767]),
+    # negative m_nHeight (a raw dword [esi+0x328]) and field_2EE with
+    # garbage above the WORD (only [esi+0x2ee] as a WORD -> puff+0x1D8)
+    'N-neg-height-f2ee-high': _s(height=-5, f2ee=0xFFFF1234 - (1 << 32)),
 }

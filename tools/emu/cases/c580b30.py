@@ -54,6 +54,12 @@ the detector: no GetPos/ReleaseShare/base-Fire may fire), and
 pass-through edges (nHeight 0, nType -1, source 0, target -1).
 Radius >= ~0x10000 wraps r*negative imul -> sqrt domain error (exe x87
 QNaN + ftol UB) -- deliberately NOT driven (never copy UB).
+
+Second read (Task 259): the whole listing 0x580B30..0x580BFC against src/CProjectile.cpp:6612, the same everywhere: the inlined chitin -> game chain (0x580B30, 0x580B35 and again 0x580BAC..0x580BCC, the array at game+0x372C); source loaded once into edi (0x580B40) and reused after the out-pointer has overwritten its stack slot (&pSource is the source slot itself, lea 0x580B50); GetShare(source, THREAD_ASYNCH, &pSource, -1) at 0x580B5D, its return compared as a BYTE with the SUCCESS byte (cmp al, 0x580B62); the miss arm is pops and ret 0x1C only (0x580BF7); GetPos through vtable slot 0x1C (0x580B76); m_beamRange read as a DWORD at this+0x2AE (0x580B79); the deltas target - caster (0x580B8F, 0x580B9A); sub_5847B0(&targetPos, &casterPos, dx, dy, range) at 0x580BA7 with the by-value targetPos slot as its return buffer; ReleaseShare(source, THREAD_ASYNCH, -1) at 0x580BD2; the base Fire with (pArea, source, target, end.x, end.y, nHeight, nType) pushed in that order (0x580BE3..0x580BED).
+
+3 new sets, written by hand: GetShare returning 0x100 (the BYTE is 0, the high bits garbage: both sides take the hit arm -- the comparison is cmp al); GetShare returning 0xFF (a miss like any other nonzero BYTE); nType arriving as the dword 0x00010003 with nHeight negative (both sides push the raw dword of the SHORT slot on to the base Fire, 0x580BE3: compared at full width, no mask). Distinct exe block starts reached 8 of 8 before and after (the old sets already touched both arms).
+
+NOT TESTED: the chitin -> game -> array chain is a planted seam (the real accessors run into planted pointers); GetShare, GetPos, ReleaseShare and the base Fire are call records (the base Fire's arguments are the payload of this row); the float helper runs natively on both sides only for inputs far from a truncation boundary (see above); a negative or huge m_beamRange (UB in the exe's helper) is not driven.
 """
 
 import struct
@@ -155,8 +161,8 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['share_' + side], 'conv': 'thiscall',
                 'nargs': 4, 'pop': 16,
                 'arg_masks': [None, None, 0xFF, 0, None],
-                'default': ({'ret': 2} if inp.get('miss') else
-                            {'writes': [(2, [pobj])], 'ret': 0})})
+                'default': ({'ret': inp.get('gret', 2)} if (inp.get('miss') or (inp.get('gret', 0) & 0xFF)) else
+                            {'writes': [(2, [pobj])], 'ret': inp.get('gret', 0)})})
     # vstub GetPos on the shared sprite: this = pobj (same both sides,
     # unmasked), returns the caster point blob
     m.add_stub({'name': 'CGameObject::GetPos', 'kind': 'code',
@@ -205,4 +211,15 @@ SETS = {
     'share-miss': dict(W, miss=True),
     # pass-through edges: height 0, type -1, source 0, target -1
     'hit-edge-args': dict(W, nHeight=0, nType=-1, source=0, target=-1),
+    # ---- second read (Task 259) ----
+    # GetShare returns 0x100: the BYTE is 0 (SUCCESS), the high bits are
+    # garbage -- both sides must take the hit arm
+    'hit-ret-0x100': dict(W, gret=0x100),
+    # GetShare returns 0xFF: a miss like 2, nothing but the bare return
+    'share-miss-0xff': dict(W, miss=True, gret=0xFF),
+    # nType arrives as the dword 0x00010003 (a SHORT argument with garbage
+    # in its high word) and nHeight negative: the exe pushes the raw slot
+    # dword on (0x580BE3), and so does ours -- compared at full width, no
+    # mask; the callee reads the low word
+    'hit-ntype-high-garbage': dict(W, nType=0x00010003, nHeight=-5),
 }
