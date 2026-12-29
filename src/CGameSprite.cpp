@@ -50,6 +50,8 @@
 #include "Iwd2eeUi.h"
 #endif
 
+#include <csignal>
+
 // 0x8D86B0
 //
 // NOTE: The empty colour range CItem.cpp also passes (its own file-static
@@ -30444,6 +30446,15 @@ void CGameSprite::sub_756770(CPoint& pt, const CPoint& target)
     LONG nLength = static_cast<LONG>(sqrt(static_cast<double>(dx * dx + dy * dy)));
     pt.x = dx;
     pt.y = dy;
+#ifndef _WIN32
+    // DEVIATION: raise the exe's idiv fault (0x7567CC) explicitly on
+    // POSIX. ARM's sdiv returns zero for a zero divisor. Leave the
+    // original division unchanged on Windows.
+    if (nLength == 0) {
+        std::raise(SIGFPE);
+        return;
+    }
+#endif
     pt.x = pt.x * 15 / nLength;
     pt.y = pt.y * 15 / nLength;
 }
