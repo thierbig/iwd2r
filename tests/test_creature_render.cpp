@@ -1542,6 +1542,38 @@ TEST_CASE("creature render: a character's weapon goes behind its body unless its
     }
 }
 
+// CGameArea::GetHeightOffset (0x470D80) at a point above the map, where a
+// projectile may be drawn: the original reads in front of the dynamic heights.
+TEST_CASE("creature render: a point above the map has no dynamic height", "[render][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CGameArea* pArea = world.pArea;
+    const int nWidth = pArea->m_search.m_GridSquareDimensions.cx;
+
+    // The table with something in every byte in front of it.
+    BYTE* const pOld = pArea->m_visibility.m_pDynamicHeight;
+    std::vector<BYTE> heights(nWidth * 3, 0);
+    std::fill(heights.begin(), heights.begin() + nWidth * 2, 0xFF);
+    pArea->m_visibility.m_pDynamicHeight = heights.data() + nWidth * 2;
+    const int nAbove = pArea->GetHeightOffset(CPoint(320, -40), CGameObject::LIST_FRONT);
+    const int nPlain = pArea->GetHeightOffset(CPoint(320, -40), CGameObject::LIST_BACK);
+    const int nInside = pArea->GetHeightOffset(CPoint(320, 5), CGameObject::LIST_FRONT);
+    heights[nWidth * 2 + 320 / 16 / 2] = 16;
+    const int nOccupied = pArea->GetHeightOffset(CPoint(320, 5), CGameObject::LIST_FRONT);
+    pArea->m_visibility.m_pDynamicHeight = pOld;
+
+    CHECK(nAbove == nPlain);
+    CHECK(nOccupied == (std::max)(nInside - 7, -7));
+}
+
 // CGameSprite::Render (0x703700) draws the creature at its position lowered
 // by the area's height map: after CalculateFxRect it sets the render point
 // to (m_pos.x, m_pos.y + GetHeightOffset(m_pos, m_listType)) (0x70396F-
