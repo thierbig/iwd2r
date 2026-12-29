@@ -30444,6 +30444,11 @@ void CGameSprite::sub_756770(CPoint& pt, const CPoint& target)
     LONG nLength = static_cast<LONG>(sqrt(static_cast<double>(dx * dx + dy * dy)));
     pt.x = dx;
     pt.y = dy;
+    // DEVIATION: the exe's idiv at 0x7567CC faults on coincident points.
+    // Keep the zero offset already stored above.
+    if (nLength == 0) {
+        return;
+    }
     pt.x = pt.x * 15 / nLength;
     pt.y = pt.y * 15 / nLength;
 }
