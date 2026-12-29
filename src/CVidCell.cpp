@@ -3939,8 +3939,10 @@ void CVidCell::RenderTexture(INT x, INT y, const CRect& rFxRect, CSize dataPitch
 
     x1 = static_cast<float>(x);
     y1 = static_cast<float>(y);
-    x2 = static_cast<float>(x + rFxRect.Width());
-    y2 = static_cast<float>(y + rFxRect.Height());
+    // exe 0x7C4279/0x7C429A: the size and the position are converted apart
+    // and added as floats (fld float(size); fadd x1), not after the int add
+    x2 = static_cast<float>(rFxRect.Width()) + x1;
+    y2 = static_cast<float>(rFxRect.Height()) + y1;
 
     if (g_pChitin->cVideo.field_13A) {
         CVideo3d::glTexImage2D(GL_TEXTURE_2D,
@@ -3983,14 +3985,17 @@ void CVidCell::RenderTexture(INT x, INT y, const CRect& rFxRect, CSize dataPitch
         y3 = static_cast<float>(rFxRect.top) / static_cast<float>(CVidInf::FX_HEIGHT);
         y4 = static_cast<float>(rFxRect.bottom) / static_cast<float>(CVidInf::FX_HEIGHT);
 
+        // exe 0x7C4411-0x7C4445: float(rClip.top) - float(y), and for the
+        // bottom edge float(height) - (y2 - float(rClip.bottom)) with the
+        // y2 from before the clamp; the ints are never subtracted first
         if (y < rClip.top) {
             y1 = static_cast<float>(rClip.top);
-            y3 = static_cast<float>(rClip.top - y) / static_cast<float>(CVidInf::FX_HEIGHT);
+            y3 = (static_cast<float>(rClip.top) - static_cast<float>(y)) / static_cast<float>(CVidInf::FX_HEIGHT);
         }
 
         if (y + rFxRect.Height() > rClip.bottom) {
+            y4 = (static_cast<float>(rFxRect.Height()) - (y2 - static_cast<float>(rClip.bottom))) / static_cast<float>(CVidInf::FX_HEIGHT);
             y2 = static_cast<float>(rClip.bottom);
-            y4 = static_cast<float>(rClip.bottom - y) / static_cast<float>(CVidInf::FX_HEIGHT);
         }
     }
 
@@ -4011,14 +4016,15 @@ void CVidCell::RenderTexture(INT x, INT y, const CRect& rFxRect, CSize dataPitch
         x3 = static_cast<float>(rFxRect.left) / static_cast<float>(CVidInf::FX_WIDTH);
         x4 = static_cast<float>(rFxRect.right) / static_cast<float>(CVidInf::FX_WIDTH);
 
+        // exe 0x7C4502-0x7C4537: the same two float forms as the y side
         if (x < rClip.left) {
             x1 = static_cast<float>(rClip.left);
-            x3 = static_cast<float>(rClip.left - x) / static_cast<float>(CVidInf::FX_WIDTH);
+            x3 = (static_cast<float>(rClip.left) - static_cast<float>(x)) / static_cast<float>(CVidInf::FX_WIDTH);
         }
 
         if (x + rFxRect.Width() > rClip.right) {
+            x4 = (static_cast<float>(rFxRect.Width()) - (x2 - static_cast<float>(rClip.right))) / static_cast<float>(CVidInf::FX_WIDTH);
             x2 = static_cast<float>(rClip.right);
-            x4 = static_cast<float>(rClip.right - x) / static_cast<float>(CVidInf::FX_WIDTH);
         }
     }
 
