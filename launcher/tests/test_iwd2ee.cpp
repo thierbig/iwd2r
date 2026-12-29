@@ -307,7 +307,7 @@ TEST_CASE("an installer that fails leaves no game, and a retry starts clean")
 TEST_CASE("the installation can be stopped anywhere and goes on")
 {
     World world;
-    for (const char* at : { "Checking your game", "Downloading WeiDU", "Downloading IWD2EE", "Copying the game", "Unpacking IWD2EE", "Installing IWD2EE", "Finishing" }) {
+    for (const char* at : { "Checking your game", "Downloading WeiDU", "Downloading the Enhanced Edition", "Copying the game", "Unpacking the Enhanced Edition", "Installing the Enhanced Edition", "Finishing" }) {
         INFO(at);
         CHECK(world.Install(world.Request(), at).code == Code::Stopped);
         CHECK_FALSE(stdfs::exists(world.Copy()));
@@ -321,7 +321,7 @@ TEST_CASE("a stop ends WeiDU and what it started")
     World world;
     SetVariable("FAKE_WEIDU", "hang");
     const auto start = std::chrono::steady_clock::now();
-    CHECK(world.Install(world.Request(), "Installing IWD2EE").code == Code::Stopped);
+    CHECK(world.Install(world.Request(), "Installing the Enhanced Edition").code == Code::Stopped);
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(15));
 #ifndef _WIN32
     const int child = std::atoi(Read(world.Staging() / "child.txt").c_str());
@@ -344,7 +344,7 @@ TEST_CASE("the player sees what the installer does")
     std::thread watcher([&] {
         while (!ended) {
             const Progress now = job.Now();
-            if (now.doing.find("Installing IWD2EE") != std::string::npos && now.done == 2)
+            if (now.doing.find("Installing the Enhanced Edition") != std::string::npos && now.done == 2)
                 seen = now.file;
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
@@ -603,7 +603,7 @@ TEST_CASE("repair of an installed IWD2EE")
     Write(world.Copy() / "override" / "part1000.2da", "damaged");
     const Result result = launcher->Repair(job, report, Game::Iwd2ee);
     CHECK(result.code == Code::Damaged);
-    CHECK(result.message.find("Install IWD2EE again") != std::string::npos);
+    CHECK(result.message.find("Install the Enhanced Edition again") != std::string::npos);
     CHECK(report.lost == std::vector<std::string> { folder + "part1000.2da" });
 }
 
@@ -680,7 +680,7 @@ TEST_CASE("the unattended run of both games")
     auto result = run("\"do\": [\"install\", \"play\", \"repair\"], \"play\": \"both\", \"parts\": [0, 36, 52]");
     INFO(result.second);
     CHECK(result.first);
-    CHECK(result.second.find("Installing IWD2EE") != std::string::npos);
+    CHECK(result.second.find("Installing the Enhanced Edition") != std::string::npos);
     CHECK(PartsInWeiduLog(Read(world.Copy() / "WeiDU.log")) == std::vector<int> { 1000, 0, 36, 52 });
     CHECK(stdfs::exists(world.root / "games" / "vanilla" / "CHITIN.KEY"));
     result = run("\"do\": [\"parts\"]");

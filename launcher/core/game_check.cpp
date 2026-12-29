@@ -257,7 +257,7 @@ namespace {
         }
         if (game.Find("override/M__IEex.lua") || game.Find("IEex.dll") || game.Find("IWD2EE.exe")) {
             report.iwd2ee = true;
-            report.mods.push_back("IWD2EE's own files are there (IEex).");
+            report.mods.push_back("The Enhanced Edition's own files are there (IEex).");
         }
         if (!vanillaKey)
             report.mods.push_back("CHITIN.KEY isn't the original one.");
@@ -433,7 +433,7 @@ GameReport CheckGame(const stdfs::path& folder, bool thorough, const Job* job)
         report.summary = "This Icewind Dale II is version " + report.version + "; iwd2r needs 2.01.";
     } else if (report.iwd2ee) {
         report.code = Code::HasIwd2ee;
-        report.summary = "IWD2EE is installed in this game. It can be copied and played as it is.";
+        report.summary = "The Enhanced Edition is installed in this game. It can be copied and played as it is.";
     } else if (report.modded) {
         report.code = Code::Ok;
         report.summary = "Icewind Dale II, complete, with mods in it. iwd2r would copy it with its mods.";

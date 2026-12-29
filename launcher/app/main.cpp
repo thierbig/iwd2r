@@ -194,7 +194,7 @@ void SomeGames(App& app)
     modded.report.code = launcher::Code::HasIwd2ee;
     modded.report.modded = true;
     modded.report.iwd2ee = true;
-    modded.report.summary = "IWD2EE is installed in this game. It can be copied and played as it is.";
+    modded.report.summary = "The Enhanced Edition is installed in this game. It can be copied and played as it is.";
     app.m_games = { clean, modded };
     app.m_chosen = 0;
 }
@@ -280,7 +280,7 @@ int DrawPictures(const std::string& where, float scale)
         { "3-play-both", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); app.m_want[1] = true; } },
         { "3-play-has", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); app.m_chosen = 1; app.m_want[0] = false; app.m_want[1] = true; } },
         { "3-play-not", [](App& app) { app.m_page = App::Page::Play; app.m_canIwd2ee = false; } },
-        { "3-parts-fetching", [](App& app) { app.m_page = App::Page::Parts; app.m_progress = { "Downloading IWD2EE from github.com/RedChimera/IWD2EE", "", 41000000, 102845293 }; } },
+        { "3-parts-fetching", [](App& app) { app.m_page = App::Page::Parts; app.m_progress = { "Downloading the Enhanced Edition from github.com/RedChimera/IWD2EE", "", 41000000, 102845293 }; } },
         { "3-parts", [](App& app) {
              app.m_page = App::Page::Parts;
              // The real names come with the download.
@@ -314,8 +314,8 @@ int DrawPictures(const std::string& where, float scale)
              SomeGames(app);
              app.m_progress = { "Copying the game", "CD2/Data/AR3001.bif", 612000000, 1390000000 };
          } },
-        { "5-fetching", [](App& app) { app.m_page = App::Page::Copying; app.m_progress = { "Downloading IWD2EE from github.com/RedChimera/IWD2EE", "", 41000000, 102845293 }; } },
-        { "5-installing", [](App& app) { app.m_page = App::Page::Copying; app.m_progress = { "Installing IWD2EE. This takes a while", "Part 9 of 43: Item Revisions (4 min)", 8, 43, false }; } },
+        { "5-fetching", [](App& app) { app.m_page = App::Page::Copying; app.m_progress = { "Downloading the Enhanced Edition from github.com/RedChimera/IWD2EE", "", 41000000, 102845293 }; } },
+        { "5-installing", [](App& app) { app.m_page = App::Page::Copying; app.m_progress = { "Installing the Enhanced Edition. This takes a while", "Part 9 of 43: Item Revisions (4 min)", 8, 43, false }; } },
         { "6-stopped", [](App& app) { app.m_page = App::Page::Paused; app.m_message = "The disk is full. Make some room and start again: the copy goes on where it stopped."; } },
         { "7-home", [](App& app) { app.m_page = App::Page::Home; } },
         { "7-home-both", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; } },
@@ -341,8 +341,8 @@ int DrawPictures(const std::string& where, float scale)
         { "9-broken", [](App& app) {
              app.m_page = App::Page::Repaired;
              app.m_brokenIwd2ee = true;
-             app.m_repair.lost = { "IWD2EE: override/SPWI112.SPL" };
-             app.m_repairResult = { launcher::Code::Damaged, "Damaged: override/SPWI112.SPL. Install IWD2EE again to put it right; your saves stay." };
+             app.m_repair.lost = { "Enhanced Edition: override/SPWI112.SPL" };
+             app.m_repairResult = { launcher::Code::Damaged, "Damaged: override/SPWI112.SPL. Install the Enhanced Edition again to put it right; your saves stay." };
          } },
         { "10-running", [](App& app) { app.m_page = App::Page::Running; } },
         { "11-closed", [](App& app) { app.m_page = App::Page::Closed; app.m_message = "The launcher is already open."; } },

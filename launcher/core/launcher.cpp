@@ -88,7 +88,7 @@ namespace {
 
 const char* GameName(Game game)
 {
-    return game == Game::Vanilla ? "the original game" : "IWD2EE";
+    return game == Game::Vanilla ? "the original game" : "the Enhanced Edition";
 }
 
 Launcher::Launcher(stdfs::path root, System& system)
@@ -294,7 +294,7 @@ namespace {
 
     Result NoIwd2ee()
     {
-        return { Code::NoIwd2ee, "This iwd2r was built without IWD2EE, so it can't play it. The original game works." };
+        return { Code::NoIwd2ee, "This iwd2r was built without the Enhanced Edition, so it can't play it. The original game works." };
     }
 
 }
@@ -384,7 +384,7 @@ Result Launcher::TakeGameLock(FileLock& lock, Game game) const
     stdfs::create_directories(m_root / "games", ec);
     switch (lock.Take(m_root / "games" / (std::string(FolderName(game)) + ".lock"))) {
     case FileLock::Answer::Held:
-        return { Code::GameRunning, game == Game::Vanilla ? "The game is running. Quit it first." : "IWD2EE is running, or its installer is still busy. Wait for it, or quit it first." };
+        return { Code::GameRunning, game == Game::Vanilla ? "The game is running. Quit it first." : "The Enhanced Edition is running, or its installer is still busy. Wait for it, or quit it first." };
     case FileLock::Answer::Failed:
         return { Code::WriteFailed, "Can't write in " + ToUtf8(m_root / "games") + "." };
     case FileLock::Answer::Taken:
@@ -475,7 +475,7 @@ Result Launcher::InstallIwd2ee(const GameReport& report, const InstallRequest& r
 {
     const bool asItIs = report.code == Code::HasIwd2ee;
     if (!asItIs && report.modded && !request.allowMods)
-        return { Code::Modded, "IWD2EE belongs on a game without other mods. " + report.summary };
+        return { Code::Modded, "The Enhanced Edition belongs on a game without other mods. " + report.summary };
     if (!CanPlayIwd2ee())
         return NoIwd2ee();
     Copy next;
@@ -494,7 +494,7 @@ Result Launcher::InstallIwd2ee(const GameReport& report, const InstallRequest& r
     }
     if (Ready(Game::Iwd2ee) && !request.again) {
         if (m_iwd2ee.parts != next.parts)
-            return { Code::BadFolder, "There is a finished IWD2EE copy already, with other parts. Install it again to change them." };
+            return { Code::BadFolder, "There is a finished copy of the Enhanced Edition already, with other parts. Install it again to change them." };
         return SaveSettings(request.settings);
     }
 
@@ -652,13 +652,13 @@ Result Launcher::Repair(Job& job, RepairReport& report, Game game)
 {
     report = RepairReport();
     if (!Ready(game))
-        return { Code::NotInstalled, game == Game::Vanilla ? "The game isn't installed yet." : "IWD2EE isn't installed yet." };
+        return { Code::NotInstalled, game == Game::Vanilla ? "The game isn't installed yet." : "The Enhanced Edition isn't installed yet." };
     FileLock lock;
     if (const Result result = TakeGameLock(lock, game); !result.Good())
         return result;
     // Files IWD2EE's installer made can't come from the original.
     const bool installed = !Of(game).parts.empty();
-    const char* const again = "Install IWD2EE again to put it right; your saves stay.";
+    const char* const again = "Install the Enhanced Edition again to put it right; your saves stay.";
     Settings settings = CurrentSettings();
     if (IniFile ini; ini.Load(IniPath(GameFolder(game))))
         TakeIni(settings, ini);
@@ -667,7 +667,7 @@ Result Launcher::Repair(Job& job, RepairReport& report, Game game)
     Result result;
     if (!list.Load(ListFile(game)) || list.files.empty()) {
         if (installed)
-            return { Code::Damaged, std::string("The list of IWD2EE's files is gone. ") + again };
+            return { Code::Damaged, std::string("The list of the Enhanced Edition's files is gone. ") + again };
         // Without the list only the original can tell what is right.
         CopyRequest copy;
         copy.source = FromUtf8(source);
@@ -717,7 +717,7 @@ void Launcher::DropOldLogs() const
 Result Launcher::Play(Job& job, Game game)
 {
     if (!Ready(game))
-        return { Code::NotInstalled, game == Game::Vanilla ? "The game isn't installed yet." : "IWD2EE isn't installed yet." };
+        return { Code::NotInstalled, game == Game::Vanilla ? "The game isn't installed yet." : "The Enhanced Edition isn't installed yet." };
     // New parts of the HD pack that came in the meantime. When it doesn't
     // work the game shows what it had, or its own art.
     if (PackWaits())

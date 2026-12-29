@@ -1,6 +1,6 @@
 # The launcher
 
-One program that installs iwd2r and starts it. It finds the player's Icewind Dale II, copies it (the original is only read), and from then on it is the program to start: Play, Update, Settings, Repair. The design and the order of work are in [docs/superpowers/specs/2026-12-26-iwd2r-launcher-design.md](../docs/superpowers/specs/2026-12-26-iwd2r-launcher-design.md); updates and the HD pack's download wait for the first release. IWD2EE can be installed when the game program was built with it (`-DIWD2R_IWD2EE=ON`, the `*-iwd2ee` presets).
+One program that installs iwd2r and starts it. It finds the player's Icewind Dale II, copies it (the original is only read), and from then on it is the program to start: Play, Update, Settings, Repair. The design and the order of work are in [docs/superpowers/specs/2026-12-26-iwd2r-launcher-design.md](../docs/superpowers/specs/2026-12-26-iwd2r-launcher-design.md); updates and the HD pack's download wait for the first release. Icewind Dale II: Enhanced Edition (IWD2EE; the window says "the Enhanced Edition" for short) can be installed when the game program was built with it (`-DIWD2R_IWD2EE=ON`, the `*-iwd2ee` presets).
 
 ```
 cmake -B build/linux-gcc -DIWD2R_LAUNCHER=ON     # with your usual options

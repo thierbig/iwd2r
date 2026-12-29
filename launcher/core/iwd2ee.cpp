@@ -167,7 +167,7 @@ namespace {
             return !textsOnly || name == kInstaller || (StartsWithNoCase(name, "iwd2ee/tra/") && EndsWithNoCase(name, ".tra")) ? name : std::string();
         };
         unpack.change = PlainLines;
-        if (const Result result = Unpack(unpack, "Unpacking IWD2EE", job); !result.Good())
+        if (const Result result = Unpack(unpack, "Unpacking the Enhanced Edition", job); !result.Good())
             return result;
         if (!IsFile(folder / "iwd2ee" / "iwd2ee.tp2"))
             return { Code::Refused, sources.mod.file + " has no " + std::string(kInstaller) + " in it." };
@@ -242,7 +242,7 @@ Iwd2eeSources PinnedSources()
 {
     Iwd2eeSources sources;
     // The final release: version 3.4.2 and one more translation.
-    sources.mod.name = "IWD2EE";
+    sources.mod.name = "the Enhanced Edition";
     sources.mod.page = "github.com/RedChimera/IWD2EE";
     sources.mod.url = "https://github.com/RedChimera/IWD2EE/archive/60de54611b249d3bcca3f6522ef9db5e7ec27339.zip";
     sources.mod.file = "IWD2EE-60de546.zip";
@@ -293,9 +293,9 @@ std::string PutInOrder(std::vector<int>& parts)
     for (const int number : wanted) {
         const Iwd2eePart* const part = FindPart(number);
         if (part == nullptr)
-            return "IWD2EE has no part " + std::to_string(number) + ".";
+            return "The Enhanced Edition has no part " + std::to_string(number) + ".";
         if (part->needs != 0 && wanted.count(part->needs) == 0)
-            return "IWD2EE's part " + std::to_string(number) + " needs part " + std::to_string(part->needs) + ".";
+            return "The Enhanced Edition's part " + std::to_string(number) + " needs part " + std::to_string(part->needs) + ".";
     }
     parts.clear();
     std::set<int> groups;
@@ -303,7 +303,7 @@ std::string PutInOrder(std::vector<int>& parts)
         if (wanted.count(part.number) == 0)
             continue;
         if (part.group != 0 && !groups.insert(part.group).second)
-            return "IWD2EE's part " + std::to_string(part.number) + " can't go with another one of its group.";
+            return "The Enhanced Edition's part " + std::to_string(part.number) + " can't go with another one of its group.";
         parts.push_back(part.number);
     }
     return {};
@@ -331,7 +331,7 @@ Result ModContent(const stdfs::path& archive, Job& job, std::string& hash)
     request.choose = ModFile;
     std::map<std::string, std::string> files;
     bool twice = false;
-    const Result result = ReadZip(request, "Checking what is in IWD2EE's archive", job, [&](const std::string& name, std::string& data) -> Result {
+    const Result result = ReadZip(request, "Checking what is in the Enhanced Edition's archive", job, [&](const std::string& name, std::string& data) -> Result {
         twice = !files.emplace(name, name + " " + std::to_string(data.size()) + " " + Sha256Of(data) + "\n").second || twice;
         return {};
     });
@@ -355,7 +355,7 @@ Result ReadPartNames(const Iwd2eeSources& sources, const stdfs::path& downloads,
     ProcessRequest request;
     if (const Result result = UnpackWeidu(sources, downloads, job, request.program); !result.Good())
         return result;
-    job.Begin("Reading IWD2EE's parts", 0);
+    job.Begin("Reading the Enhanced Edition's parts", 0);
     request.arguments = { "--nogame", "--no-exit-pause", "--noautoupdate", "--list-components-json", kInstaller, "0" };
     request.folder = folder;
     request.log = folder / "parts.txt";
@@ -372,7 +372,7 @@ Result ReadPartNames(const Iwd2eeSources& sources, const stdfs::path& downloads,
     const size_t stop = start == std::string::npos ? start : text.find('\n', start);
     const std::optional<Json> list = start == std::string::npos ? std::nullopt : Json::Parse(Trim(text.substr(start, stop - start)));
     if (end.exitCode != 0 || !list)
-        return { Code::InstallFailed, "WeiDU couldn't read IWD2EE's parts. What it said is in " + ToUtf8(request.log) + "." };
+        return { Code::InstallFailed, "WeiDU couldn't read the Enhanced Edition's parts. What it said is in " + ToUtf8(request.log) + "." };
     for (const Json& item : list->Items()) {
         PartName part;
         part.number = static_cast<int>(item["number"].AsInt(-1));
@@ -382,7 +382,7 @@ Result ReadPartNames(const Iwd2eeSources& sources, const stdfs::path& downloads,
             names.push_back(std::move(part));
     }
     if (names.size() != kIwd2eeParts.size())
-        return { Code::InstallFailed, "The list of IWD2EE's parts isn't the expected one." };
+        return { Code::InstallFailed, "The list of the Enhanced Edition's parts isn't the expected one." };
     return {};
 }
 
@@ -415,7 +415,7 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
 {
     std::error_code ec;
     if (!FindChild(install.game, "iwd2.exe"))
-        return { Code::Incomplete, "Your game has no iwd2.exe, which IWD2EE's installer needs. Install the game again." };
+        return { Code::Incomplete, "Your game has no iwd2.exe, which the Enhanced Edition's installer needs. Install the game again." };
     if (!OnWindows()) {
         // The installer lists this folder by the name in small letters.
         const std::optional<stdfs::path> folder = FindChild(install.game, "override");
@@ -448,12 +448,12 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
     request.log = install.log;
     request.lock = install.lock;
     request.job = &job;
-    job.Begin("Installing IWD2EE. This takes a while", install.parts.size(), false);
+    job.Begin("Installing the Enhanced Edition. This takes a while", install.parts.size(), false);
     WeiduLog progress(install.log, install.parts.size(), job);
     request.watch = [&progress] { progress.Look(); };
     const ProcessEnd end = RunProcess(request);
     if (end.stopped)
-        return { Code::Stopped, "Stopped. IWD2EE's installer can't go on halfway: it starts again from a clean copy, without downloading again." };
+        return { Code::Stopped, "Stopped. The Enhanced Edition's installer can't go on halfway: it starts again from a clean copy, without downloading again." };
     if (!end.started)
         return { Code::InstallFailed, "WeiDU didn't start: " + end.error };
     progress.Look();
@@ -469,7 +469,7 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
             if (std::find(done.begin(), done.end(), part) == done.end())
                 missing.push_back(part);
         }
-        std::string text = "IWD2EE's installer failed";
+        std::string text = "The Enhanced Edition's installer failed";
         if (missing.empty())
             text += ": it installed other parts than asked";
         else if (missing.size() < install.parts.size())
@@ -478,9 +478,9 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
         return { Code::InstallFailed, text + where };
     }
     if (end.exitCode != 0 || !progress.Failed().empty())
-        return { Code::InstallFailed, "IWD2EE's installer ended with an error (" + std::to_string(end.exitCode) + ")." + (progress.Failed().empty() ? std::string() : " It said: " + progress.Failed().front()) + where };
+        return { Code::InstallFailed, "The Enhanced Edition's installer ended with an error (" + std::to_string(end.exitCode) + ")." + (progress.Failed().empty() ? std::string() : " It said: " + progress.Failed().front()) + where };
     if (!HasIwd2ee(install.game))
-        return { Code::InstallFailed, "IWD2EE's installer left out its script files." + where };
+        return { Code::InstallFailed, "The Enhanced Edition's installer left out its script files." + where };
 
     if (!OnWindows() && !ownShaders) {
         // The installer copies this folder with a Windows command.

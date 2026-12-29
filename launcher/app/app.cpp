@@ -150,7 +150,7 @@ void App::AfterOpen()
     } else if (m_launcher->State() == CopyState::Unfinished || m_unfinished) {
         m_want[0] = m_launcher->State() == CopyState::Unfinished;
         m_want[1] = !m_want[0];
-        m_message = m_want[0] ? "The copy of your game isn't finished yet." : "IWD2EE isn't installed yet: it was stopped halfway.";
+        m_message = m_want[0] ? "The copy of your game isn't finished yet." : "The Enhanced Edition isn't installed yet: it was stopped halfway.";
         m_page = Page::Paused;
     } else {
         Look();
@@ -559,7 +559,7 @@ void App::Repair()
                 if (all.Good())
                     all = result;
                 m_repair.checked += report.checked;
-                const std::string from = game == Game::Iwd2ee ? "IWD2EE: " : "";
+                const std::string from = game == Game::Iwd2ee ? "Enhanced Edition: " : "";
                 for (const std::string& name : report.repaired)
                     m_repair.repaired.push_back(from + name);
                 for (const std::string& name : report.lost)
@@ -852,7 +852,7 @@ void App::DrawGame()
         else if (game.report.modded && !game.report.iwd2ee && !game.report.mods.empty())
             line += " " + game.report.mods.front();
         ImGui::PushID(i);
-        if (Choice("game", game.folder, line, !usable ? "Can't be used" : game.report.iwd2ee ? "With IWD2EE"
+        if (Choice("game", game.folder, line, !usable ? "Can't be used" : game.report.iwd2ee ? "Enhanced Edition"
                     : game.report.modded                                                     ? "With mods"
                                                                                              : "Ready",
                 !usable ? kBad : game.report.modded ? kGold
@@ -905,7 +905,7 @@ void App::DrawGame()
         const bool has = report->code == Code::HasIwd2ee;
         const bool wrong = has && m_adding && m_want[0];
         if (wrong) {
-            m_message = "This install has IWD2EE in it. The original game needs one without it.";
+            m_message = "This install has the Enhanced Edition in it. The original game needs one without it.";
         } else if (has) {
             // It has IWD2EE already: that is what it can be used for.
             m_want[0] = false;
@@ -924,7 +924,7 @@ void App::DrawCredit(bool sizes)
 {
     const Iwd2eeSources sources = m_pictures ? PinnedSources() : m_launcher->Sources();
     BeginPanel("credit");
-    Small("IWD2EE is the work of Chris Dix (semiticgoddess), OlvynChuru, Bubb and the IWD2EE team. The launcher gets it from their own page, and its installer, WeiDU, from WeiDU's:", kText);
+    Small("Icewind Dale II: Enhanced Edition (IWD2EE) is the work of Chris Dix (semiticgoddess), OlvynChuru, Bubb and the IWD2EE team. The launcher gets it from their own page, and its installer, WeiDU, from WeiDU's:", kText);
     for (const Download* download : { &sources.mod, &sources.weidu }) {
         ImGui::PushID(download);
         if (Link(download->page.c_str()))
@@ -932,7 +932,7 @@ void App::DrawCredit(bool sizes)
         ImGui::PopID();
         ImGui::SameLine();
         ImGui::PushStyleColor(ImGuiCol_Text, kDim);
-        ImGui::TextUnformatted((download->name + (sizes ? ", " + SizeText(download->size) : std::string())).c_str());
+        ImGui::TextUnformatted(((download == &sources.mod ? "Enhanced Edition" : download->name) + (sizes ? ", " + SizeText(download->size) : std::string())).c_str());
         ImGui::PopStyleColor();
     }
     EndPanel();
@@ -942,14 +942,14 @@ void App::DrawPlay()
 {
     const GameReport* report = m_chosen >= 0 ? &m_games[static_cast<size_t>(m_chosen)].report : nullptr;
     const bool has = report != nullptr && report->code == Code::HasIwd2ee;
-    BeginPage(m_again ? "IWD2EE again" : m_adding ? "Another game"
-                                                  : "What to play",
+    BeginPage(m_again ? "The Enhanced Edition again" : m_adding ? "Another game"
+                                                                : "What to play",
         m_adding ? nullptr : "Question 2 of 3", U(kFooter));
     Gap(4);
     if (!m_adding)
         Small("One of them or both. Each gets a copy of the game and saves of its own.");
     if (!m_adding || m_want[0]) {
-        if (Choice("vanilla", "Icewind Dale II", has ? "Your install has IWD2EE in it, so the original game can't come from there." : "The game as it was made, on iwd2r's new engine: any screen size, sharp text, the original's rules.", "", kGood, m_want[0], !has) && !m_adding)
+        if (Choice("vanilla", "Icewind Dale II", has ? "Your install has the Enhanced Edition in it, so the original game can't come from there." : "The game as it was made, on iwd2r's new engine: any screen size, sharp text, the original's rules.", "", kGood, m_want[0], !has) && !m_adding)
             m_want[0] = !m_want[0];
     }
     if (!m_adding || m_want[1]) {
@@ -957,7 +957,7 @@ void App::DrawPlay()
             : has                             ? "It is in your install already, and is copied as it is. Nothing is downloaded."
             : m_again                         ? "It is made anew from your game, which takes 5 to 20 minutes. Your saves, characters and settings stay. A game you began with other parts may miss things."
                                               : "The large overhaul of the game: new spells, feats, items and rules. Its installer takes 5 to 20 minutes.";
-        if (Choice("iwd2ee", "IWD2EE", line, m_canIwd2ee ? "" : "Not in this build", kGold, m_want[1] && m_canIwd2ee, m_canIwd2ee) && !m_adding)
+        if (Choice("iwd2ee", "Icewind Dale II: Enhanced Edition", line, m_canIwd2ee ? "" : "Not in this build", kGold, m_want[1] && m_canIwd2ee, m_canIwd2ee) && !m_adding)
             m_want[1] = !m_want[1];
     }
     if (m_want[1] && m_canIwd2ee && !has) {
@@ -969,7 +969,7 @@ void App::DrawPlay()
         if (Button("Choose the parts"))
             ChooseParts();
         if (m_withSaves && !m_adding)
-            Small("Your saved games go with the original game: they were made without IWD2EE.");
+            Small("Your saved games go with the original game: they were made without the Enhanced Edition.");
         Gap(2);
         DrawCredit(true);
     }
@@ -994,7 +994,7 @@ void App::DrawPlay()
 
 void App::DrawParts()
 {
-    BeginPage("IWD2EE's parts", nullptr, U(kFooter));
+    BeginPage("The Enhanced Edition's parts", nullptr, U(kFooter));
     const bool busy = m_worker.Running() || (m_pictures && m_names.empty());
     if (busy || m_names.empty()) {
         Gap(40);
@@ -1211,11 +1211,11 @@ void App::DrawCopying()
     else
         Small(" ");
     Gap(20);
-    const bool mod = now.doing.find("IWD2EE") != std::string::npos || now.doing.find("WeiDU") != std::string::npos;
+    const bool mod = now.doing.find("Enhanced Edition") != std::string::npos || now.doing.find("WeiDU") != std::string::npos;
     if (mod) {
         DrawCredit(false);
         Gap(6);
-        Small(now.bytes ? "Only the exact release this launcher knows is used." : "IWD2EE's installer works on a copy of the game, part by part. Some parts take minutes. Stopped now, it starts again from a clean copy, without a new download.");
+        Small(now.bytes ? "Only the exact release this launcher knows is used." : "The Enhanced Edition's installer works on a copy of the game, part by part. Some parts take minutes. Stopped now, it starts again from a clean copy, without a new download.");
     } else {
         const std::string from = m_chosen >= 0 ? m_games[static_cast<size_t>(m_chosen)].folder : m_pictures ? ""
                                                                                                             : m_launcher->Source(m_want[0] ? Game::Vanilla : Game::Iwd2ee);
@@ -1268,7 +1268,7 @@ void App::DrawPaused()
 
 void App::DrawHome()
 {
-    BeginPage(m_ready[1] && !m_ready[0] ? "IWD2EE" : "Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
+    BeginPage(m_ready[1] && !m_ready[0] ? "Icewind Dale II: Enhanced Edition" : "Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
     if (m_crashed) {
         BeginPanel("crash");
         Say("The game stopped with an error.", kBad);
@@ -1307,8 +1307,9 @@ void App::DrawHome()
     Gap(crowded ? 10.0f : 56.0f);
     const bool both = m_ready[0] && m_ready[1];
     const ImVec2 play(U(both ? 330.0f : 360.0f), U(92));
+    const ImVec2 enhanced(U(590), U(92)); // its name is longer
     const float space = U(24);
-    ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - (both ? play.x * 2 + space : play.x)) / 2);
+    ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - (both ? play.x + space + enhanced.x : play.x)) / 2);
     const Game last = m_pictures ? Game::Vanilla : m_launcher->Played();
     for (const Game game : kGames) {
         if (!m_ready[At(game)])
@@ -1318,8 +1319,8 @@ void App::DrawHome()
         if (!both || game == last)
             FocusIfNew();
         if (Button(!both ? "Play" : game == Game::Vanilla ? "Icewind Dale II"
-                                                          : "IWD2EE",
-                play, Kind::Green, both ? 34.0f : 44.0f))
+                                                          : "Icewind Dale II: Enhanced Edition",
+                both && game == Game::Iwd2ee ? enhanced : play, Kind::Green, both ? 34.0f : 44.0f))
             PlayGame(game);
     }
     Gap(crowded ? 8.0f : 40.0f);
@@ -1332,19 +1333,19 @@ void App::DrawHome()
     };
     const bool has = m_ready[1];
     if (!m_canIwd2ee) {
-        Say(has ? "This iwd2r was built without IWD2EE, so it can't start your copy of it." : "IWD2EE can be added with an iwd2r that was built with it.");
+        Say(has ? "This iwd2r was built without the Enhanced Edition, so it can't start your copy of it." : "The Enhanced Edition can be added with an iwd2r that was built with it.");
     } else if (m_unfinished) {
-        words(has ? "The new IWD2EE isn't finished; the old one works until then." : "IWD2EE isn't finished yet.");
+        words(has ? "The new Enhanced Edition isn't finished; the old one works until then." : "The Enhanced Edition isn't finished yet.");
         if (Button("Go on"))
             AddGameCopy(Game::Iwd2ee, has);
     } else if (!has) {
-        words("IWD2EE, the large overhaul, can be installed beside it.");
-        if (Button("Add IWD2EE"))
+        words("The Enhanced Edition, the large overhaul, can be installed beside it.");
+        if (Button("Add the Enhanced Edition"))
             AddGameCopy(Game::Iwd2ee, false);
     } else {
         if (both)
             words("Each game has its own saves.");
-        if (Button("Change IWD2EE's parts"))
+        if (Button("Change the Enhanced Edition's parts"))
             AddGameCopy(Game::Iwd2ee, true);
         if (!both) {
             ImGui::SameLine();
@@ -1820,14 +1821,14 @@ void App::DrawRepaired()
         Small(name, kText);
     for (const std::string& name : m_repair.lost)
         Small(name + ": still damaged", kBad);
-    StartFooter(U((m_brokenIwd2ee ? 420.0f : 170.0f) + (m_brokenPack ? 180.0f : 0.0f)));
+    StartFooter(U((m_brokenIwd2ee ? 550.0f : 170.0f) + (m_brokenPack ? 180.0f : 0.0f)));
     if (m_brokenPack) {
         if (Button("HD pack", WideButton()))
             OpenHd(false);
         ImGui::SameLine();
     }
     if (m_brokenIwd2ee) {
-        if (Button("Install IWD2EE again", ImVec2(U(240), U(44))))
+        if (Button("Install the Enhanced Edition again", ImVec2(U(370), U(44))))
             AddGameCopy(Game::Iwd2ee, true);
         ImGui::SameLine();
     }
@@ -1838,9 +1839,9 @@ void App::DrawRepaired()
 
 void App::DrawRunning()
 {
-    BeginPage(m_running == Game::Iwd2ee ? "IWD2EE" : "Icewind Dale II", nullptr, 0);
+    BeginPage(m_running == Game::Iwd2ee ? "Icewind Dale II: Enhanced Edition" : "Icewind Dale II", nullptr, 0);
     Gap(100);
-    Say(m_running == Game::Iwd2ee ? "IWD2EE is running." : "The game is running.");
+    Say(m_running == Game::Iwd2ee ? "The Enhanced Edition is running." : "The game is running.");
     Small("The launcher comes back when you quit the game.");
     ImGui::EndChild();
 }
