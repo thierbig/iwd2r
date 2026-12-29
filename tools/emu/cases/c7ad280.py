@@ -97,8 +97,14 @@ def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x120)
-    oldblk = blk_alloc(4)   # pre-existing slot block (reuse-path sets)
-    newblk = blk_alloc(4)   # operator-new stub return, same both sides
+    # second read: the slot blocks live INSIDE the emu `this` (cells
+    # 0x114 = pre-existing block, 0x110 = operator-new return; neither is
+    # touched by the function otherwise).  final_state only replays the
+    # 'this'/'arg:'/'heap' regions, so with standalone blk_alloc blocks the
+    # `*slot = rgbAffectColor` store (0x7AD2EB/0x7AD327/0x7AD35D) was in no
+    # compared state: a side that skipped it read EQUAL(state), not DIFF.
+    oldblk = this + 0x114  # pre-existing slot block (reuse-path sets)
+    newblk = this + 0x110  # operator-new stub return, same both sides
     atype = blk_alloc(4)
     rid = blk_alloc(4)
     color = blk_alloc(4)
@@ -113,6 +119,12 @@ def build(side, inp, pe, addrs, ctx):
     for arm in _SLOT:
         m.uc.mem_write(this + _SLOT[arm], struct.pack('<7I', *([0] * 7)))
         m.uc.mem_write(this + _PERIOD[arm], b'\x55' * 7)
+    m.uc.mem_write(newblk, b'\x5a\x5a\x5a\x5a')   # uninitialised new block
+    m.uc.mem_write(oldblk, b'\xa5\xa5\xa5\xa5')   # stale colour of the old block
+    # this_init was snapshotted (all zero) in Machine.__init__, before the
+    # seeds above: re-snapshot, else a store of 0 into slot/period cells
+    # (and the garbage seeds) is invisible to the compare
+    m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
     pre = inp.get('pre')            # ('tints'|'adds'|'lights', id)
     if pre:
         base, pid = _SLOT[pre[0]], pre[1]
@@ -188,4 +200,13 @@ SETS = {
     'color-ffffffff': _s(t=0, rid=4, color=0xFFFFFFFF),
     'color-80000000': _s(t=1, rid=1, color=0x80000000),
     'color-0': _s(t=2, rid=3, color=0),
+    # second read: BYTE truncation with a non-zero low byte (0x100 -> 0
+    # above could also be read as "period ignored"), reuse of a stale block
+    # (0xA5 -> colour), and type 3 on a fresh slot at the last range
+    'period-1ff-tints': _s(t=0, rid=1, period=0x1FF),
+    'period-1ff-adds': _s(t=1, rid=1, period=0x1FF),
+    'period-1ff-lights': _s(t=2, rid=1, period=0x1FF),
+    'reuse-stale-color-0': _s(t=0, rid=6, pre=('tints', 6), color=0),
+    'reuse-stale-color-adds': _s(t=3, rid=0, pre=('adds', 0), color=0xDEADBEEF),
+    't3-id6-fresh-lights-untouched': _s(t=3, rid=6),
 }
