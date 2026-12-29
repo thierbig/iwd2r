@@ -3290,7 +3290,7 @@ CString CInfGame::GetDirSounds()
 void CInfGame::CharacterExport(LONG nCharacterId, CString sFileName)
 {
     CResHelper<CResCHR, 1018> cCharacterFile;
-    CResHelper<CResText, 1022> cBiographyFile;
+    CResHelper<CResBIO, 1022> cBiographyFile;
     BOOLEAN bTemporaryKey = FALSE;
     CGameSprite* pSprite;
     BYTE* pCharacter;
