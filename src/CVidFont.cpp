@@ -798,7 +798,10 @@ INT CVidFont::LoadToTexture(BOOL bDemanded)
     CRect rClip(0, 0, 256, 256);
 
     if (m_bPaletteChanged) {
-        for (INT nColorIndex = 0; nColorIndex < 256; nColorIndex++) {
+        // the transparent entry stays black: 0x7A0C45 mov ds:0x9064F8, edi
+        // (edi is 0 here), the fill loop counts 1..255 (0x7A0C4B mov ecx, 1)
+        rgbTempPal[0] = 0;
+        for (INT nColorIndex = 1; nColorIndex < 256; nColorIndex++) {
             rgbTempPal[nColorIndex] = (nColorIndex << 24) | RGB(255, 255, 255);
         }
     } else {
