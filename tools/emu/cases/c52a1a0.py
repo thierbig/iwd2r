@@ -55,6 +55,22 @@ Symmetric plumbing stubs:
 Sets cover: DENIED early return (no ReleaseShare), SHARED retry x2 then the
 immune arm, sprite message arm with one effect, sprite immune arm via the
 spell-level table, and the full two-effect message arm.
+
+Second read (task 259), whole listing 0x52A1A0-0x52A480 against the source
+(src/CProjectile.cpp:2950): same, no src change.  Ticked: GetShare loop
+(SHARED/DENIED retry at 0x52A1BD, SUCCESS gate 0x52A205, unsigned word
+compares), TYPE_AIBASE gate 0x52A21F, both delete walks (NULL data skipped),
+TYPE_SPRITE gate 0x52A28E, OnList, unsigned level < 9 at 0x52A2C4, level
+cell [pobj+0xAFC+4*level] != 0, FeedBackImmuneToResource(pSprite,
+&m_sourceRes), the message arm (inlined CMessageAddEffect: source +4, target
++8, effect +0xC; CMessageGroup 0x5152C0; AddMessage(msg, FALSE);
+ReleaseShare with THREAD_ASYNCH, INFINITE in both exits).  CASE GAPS closed:
+every set had the TYPE_AIBASE bit, so the first delete path
+(0x52A227-0x52A24E: dtor per effect, RemoveAll, ReleaseShare, no message)
+never ran -> sets noai (two effects) and noai-0 (none).  NOT run, said
+here: operator new answering NULL for an effect message (0x52A39D) or for
+the group (0x52A3F4) -- out-of-memory arms only; the exe's NULL checks are
+the inlined ctor guard, ours calls its real ctor on the NULL.
 """
 
 import struct
@@ -266,4 +282,9 @@ SETS = {
     # odd non-sprite type (51 != 49) -> message arm, two effects
     'msg-2': dict(rets=[0], type=51, level=9, effects=2, tid=0x1238,
                   lvlval=0),
+    # Second read: no TYPE_AIBASE bit (0x84C501 = 1) -> first delete path:
+    # deleting dtor per effect, RemoveAll, ReleaseShare, no message
+    'noai': dict(rets=[0], type=2, level=9, effects=2, tid=0x1239, lvlval=0),
+    'noai-0': dict(rets=[0], type=0, level=9, effects=0, tid=0x123A,
+                   lvlval=0),
 }
