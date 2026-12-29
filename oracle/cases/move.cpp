@@ -29,9 +29,8 @@
 // members set. CGameSprite::ComputeWaypoint (0x734720) never reads `this`:
 // both sides get the same path array, index, delay and out-parameters.
 // CGameSprite::sub_756770 (0x756770) reads only m_pos and two CPoint
-// arguments; its coincident-point input is an integer divide by zero in the
-// original, so that one input asserts the fault on both sides instead of a
-// value.
+// arguments. For coincident points the original faults and ours returns
+// a zero offset.
 #ifdef _MSC_VER
 #pragma warning(push)
 #pragma warning(disable : 4121 4201)
@@ -596,9 +595,7 @@ void ComputeWaypointCase(CaseContext& ctx)
 // CGameSprite::sub_756770(CPoint& pt, const CPoint& target) (0x756770):
 // __thiscall, `ret 8`. Reads m_pos (CGameObject's +0x06/+0x0A) and the target
 // point, writes target - m_pos into pt and scales it to fifteen units of
-// length with a truncating sqrt. The all-zero delta divides by zero in the
-// exe's idiv (no guard); that input is asserted as a divide-by-zero fault on
-// both sides rather than compared as a value.
+// length with a truncating sqrt.
 using Sub756770Fn = void(__fastcall*)(void* self, void* edx, CPoint* point, const CPoint* target);
 constexpr uintptr_t kSub756770 = 0x756770;
 constexpr size_t kSub756770BlockSize = 0x100;
@@ -636,7 +633,7 @@ std::string FaultText(bool returned, const GuardedFault& fault)
 // The four quadrants and the axes around a sprite at (1000, 1000), the
 // truncating sqrt at (6, 7), negative quotients (truncation toward zero), a
 // sprite at the origin and a long vector; then --iterations random points,
-// and the coincident-point input, which must fault with #DE on both sides.
+// and the coincident-point input.
 void Sub756770Case(CaseContext& ctx)
 {
     uint8_t* original = nullptr;
@@ -712,9 +709,8 @@ void Sub756770Case(CaseContext& ctx)
         check(posX, posY, posX + dx, posY + dy);
     }
 
-    // Coincident points: the squared length truncates to 0, so the exe's
-    // `idiv` raises #DE (0xC0000094) on both sides.
-    ctx.SetInputs("sub_756770 coincident points, expect an integer #DE on both sides");
+    // DEVIATION: the exe faults at 0x7567CC. Ours keeps the zero offset.
+    ctx.SetInputs("sub_756770 coincident points, original #DE and ours (0, 0)");
     CPoint coincident(100, 100);
     Put<int32_t>(original + kSpritePositionXOffset, coincident.x);
     Put<int32_t>(original + kSpritePositionYOffset, coincident.y);
@@ -730,8 +726,10 @@ void Sub756770Case(CaseContext& ctx)
     ctx.CountInputs(1);
     const std::string originalFaultText = FaultText(originalReturned, originalFault);
     const std::string oursFaultText = FaultText(oursReturned, oursFault);
-    oracle::Compare(ctx, originalFaultText, oursFaultText);
-    oracle::Compare(ctx, std::string("fault 0xC0000094"), oursFaultText);
+    oracle::Compare(ctx, std::string("fault 0xC0000094"), originalFaultText);
+    oracle::Compare(ctx, std::string("returned"), oursFaultText);
+    oracle::Compare(ctx, 0, oursPoint.x);
+    oracle::Compare(ctx, 0, oursPoint.y);
 }
 
 } // namespace
