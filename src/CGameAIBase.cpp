@@ -5650,12 +5650,6 @@ SHORT CGameAIBase::ForceSpell(CGameAIBase* target)
         return ACTION_ERROR;
     }
 
-    // DEVIATION: the exe launches the projectile into the area unchecked; a
-    // party member that was blown apart has none.
-    if (m_pArea == NULL) {
-        return ACTION_DONE;
-    }
-
     if (strcmp(m_curAction.GetString1(), "") == 0) {
         DecodeSpell(m_curAction.m_specificID, sResRef);
         if (strcmp(sResRef, "") == 0) {
@@ -5709,6 +5703,14 @@ SHORT CGameAIBase::ForceSpell(CGameAIBase* target)
         pSpell->Release();
         delete pSpell;
         return ACTION_ERROR;
+    }
+
+    // DEVIATION: the exe launches the projectile into the area unchecked; a
+    // party member that was blown apart has none.
+    if (m_pArea == NULL) {
+        pSpell->Release();
+        delete pSpell;
+        return ACTION_DONE;
     }
 
 #ifdef IWD2R_IWD2EE
