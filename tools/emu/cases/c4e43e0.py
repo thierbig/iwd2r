@@ -1,8 +1,11 @@
 """0x4E43E0 CUIControlLabel::Render, in a made-up world (tools/emu/world.py).
 
-10 sets, found by the search in that module; they reach 48 of the 49
+11 sets, found by the search in that module; they reach 49 of the 49
 basic blocks of the original.
-No set reaches 0x4E4417.
+draw-10 pins a NULL active engine (the exe inlines CChitin::GetCurrentVideoMode,
+0x4e43ee..0x4e4417: pActiveEngine [chitin+0x3c4] == 0 stores a NULL pVidInf)
+together with a label that fails the !m_bActive && !m_bInactiveRender gate,
+so Render returns FALSE at 0x4e4427 before BKLock would dereference the NULL.
 """
 import world
 
@@ -118,6 +121,11 @@ SETS = {
         'GetStringLength#1.ret': 30,
         'GetStringLength#2.ret': 30,
         'GetStringLength#3.ret': 30,
+    }},
+    'draw-10': {'seed': 3, 'set': {
+        'chitin.pActiveEngine': 0,
+        'this.m_bActive': 0,
+        'this.m_bInactiveRender': 0,
     }},
 }
 

@@ -37,8 +37,12 @@ Waivers:
    writes each (listing 0x47b558/0x47b576); ours memset + 3 movups
    16-byte + 1 dword (0x539abf-0x539ae6) -- write-tuple granularity
    can never compare EQUAL and source cannot express either shape, a
-   kept compiler-traffic divergence.  The covered sets all probe-HIT
-   (or exit at Send) so neither excluded path fires.
+   kept compiler-traffic divergence.  The init-grid-* sets drive the
+   initialized arm up to its conn==0 exit (GetGridSquare + grid read
+   + engine compare + probe + szNote gate + staging + Add); what
+   stays excluded is only the UI-walk tails after conn==TRUE (map/else
+   arms, update/delete path) and the uninit probe-MISS new+copy+AddTail
+   tail -- every other set probes-HIT or exits at Send.
 2. The probe sub_47B150 is REAL and stubbed identically on both sides
    (Fetch/AddUserEntry/Add + ours-only GetTlkTable/default-ctor, per
    c47b150 waivers 4/5); the list fixture sits at this+0x20 on both
@@ -125,8 +129,8 @@ LEN = 5                    # szNote length in every included set
 CASE = {
     'name': 'CGameAreaNotes::Add',
     'short': 'map-note Add: conn/host/announce gates, probe-hit exit, '
-             'Send + announce arms; initialized arm and probe-miss '
-             'new+copy tail excluded (waiver 1)',
+             'Send + announce arms, init-grid arm to the conn exit; '
+             'UI tails + probe-miss new+copy tail excluded (waiver 1)',
     'exe': 0x47B330,
     'ours': ('map', '?Add@CGameAreaNotes@@QAEXVCString@@GG0II@Z'),
     'convention': 'thiscall',
@@ -232,6 +236,30 @@ def build(side, inp, pe, addrs, ctx):
 
     # initialized gate this+0x4.
     m.uc.mem_write(this + 4, struct.pack('<I', inp['gate']))
+
+    # initialized-arm fixture (sets init-grid-*): m_ptCellSize (+8) /
+    # m_ptButtonSize (+0x18) for the real GetGridSquare call, and a
+    # 4x4 grid at this+0 whose every cell reads id -1 (one shared row
+    # block) so ANY computed square lands on a miss regardless of
+    # which side's arithmetic; a sq divergence still shows through the
+    # compared out-CPoint stack writes.
+    if inp['gate']:
+        row = blk_alloc(16)
+        m.uc.mem_write(row, b'\xff' * 16)
+        grid = blk_alloc(16)
+        m.uc.mem_write(grid, struct.pack('<4I', row, row, row, row))
+        m.uc.mem_write(this + 0x0, struct.pack('<I', grid))
+        m.uc.mem_write(this + 0x8, struct.pack('<ii', 20, 20))
+        m.uc.mem_write(this + 0x18, struct.pack('<ii', 2, 2))
+
+    # engine-map compare (exe listing 0x47b5d6-0x47b5e7): both
+    # operands are CBaldurChitin members at identical offsets on both
+    # sides (exe [baldur+0x3c4] pActiveEngine vs [baldur+0x1c74]
+    # m_pEngineMap; ours static_assert-verified 0x3c4 / header 0x1c74).
+    m.uc.mem_write(baldur + 0x3C4,
+                   struct.pack('<I', inp.get('eng_a', 0)))
+    m.uc.mem_write(baldur + 0x1C74,
+                   struct.pack('<I', inp.get('eng_b', 0)))
 
     # m_areaNoteList at this+0x20 on both sides (waiver 2, c47b150
     # waiver 6 fixture).
@@ -346,4 +374,31 @@ SETS = {
                      notes=[(NOTE_SX, NOTE_SY)], count=1,
                      sx=NOTE_SX, sy=NOTE_SY, flags=NEW_FLAGS,
                      strref=USER_STRREF, fetch=1),
+    # gate=1 initialized arm, conn=0: GetGridSquare (real both sides)
+    # -> grid read id==-1 -> pActiveEngine != m_pEngineMap -> probe
+    # MISS -> szNote length>0 -> m_cAreaNote staging +
+    # CTlkFileOverride::Add -> conn==0 exits before any UI walk
+    # (waiver 1's UI tails stay excluded).  (32,48) with button (2,2)
+    # -> square (2,3); the (10,20) note misses.
+    'init-grid-miss': dict(conn=0, host=0, ann=0, gate=1,
+                           notes=[(NOTE_SX, NOTE_SY)], count=1,
+                           sx=32, sy=48, flags=NEW_FLAGS,
+                           strref=-1, fetch=1,
+                           eng_a=0x11110000, eng_b=0x22220000),
+    # same, but pActiveEngine == m_pEngineMap -> the je 0x47b627
+    # skip-probe arm: straight to the szNote-length gate, staging,
+    # Add, conn exit; the probe call site never fires.
+    'init-grid-engine': dict(conn=0, host=0, ann=0, gate=1,
+                             notes=[(NOTE_SX, NOTE_SY)], count=1,
+                             sx=32, sy=48, flags=NEW_FLAGS,
+                             strref=-1, fetch=1,
+                             eng_a=0x66660000, eng_b=0x66660000),
+    # same square but the note list MATCHES (32,48): engine != ->
+    # probe HIT -> field_8E=1 (exe 0x47b613) and out; the szNote
+    # gate/staging/Add tail never runs.
+    'init-grid-hit': dict(conn=0, host=0, ann=0, gate=1,
+                          notes=[(32, 48)], count=1,
+                          sx=32, sy=48, flags=NEW_FLAGS,
+                          strref=-1, fetch=1,
+                          eng_a=0x11110000, eng_b=0x22220000),
 }

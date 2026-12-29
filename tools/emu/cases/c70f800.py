@@ -13,7 +13,7 @@ else marker = 1 and rand(): zspeed = (rand % 3 + 1) * bounces, bounces--),
 the move (h1 = CGameArea::GetHeightOffset(&pos, 1); pos += velocity;
 h2 = GetHeightOffset(&pos, 1); new square; same square -> animation only;
 out of bounds (sqx >= width or sqy >= height from the area's search
-bitmap) -> wall bounce; cost2 = GetLOSCost(&newSq, ..., flag 1),
+bitmap) -> wall bounce; cost2 = GetLOSCost(&newSq, ..., flag 0),
 cost2 == 0xFF -> wall bounce; wall bounce per axis, skipped when old and
 new square agree on that axis: pos -= 2 * velocity, velocity = -velocity;
 otherwise z += (short)h2 - (short)h1), the fade animation tick
@@ -55,7 +55,10 @@ Kept divergences, kept out of the compared lanes or proven unreachable:
   machine.py keep() on both sides -- the recorded call streams are
   identical (IsSoundPlaying + Play fire the same way).
 - Per-side .data constants need no planting: exe [0x84C50D] = 1 and ours
-  [0xC52489] = 1 (the GetLOSCost list flag byte), exe [0x84D6A3] = 0xFF
+  [0xC52489] = 1 (the GetHeightOffset list flag byte -- 0x70f923/0x70f951
+  pass it to both GetHeightOffset calls; both GetLOSCost calls pass a
+  literal 0: ebx = 0 pushed at 0x70f89e, 0x0 pushed at 0x70f9aa, and
+  0x547a00 never reads the byte), exe [0x84D6A3] = 0xFF
   and ours [0xC5D74E] = 0xFF (the cost2 sentinel compare), the square
   divisors exe [0x84D6A0]=16/[0x84D6A1]=12 and ours' from its own .rdata.
 - Stack frames: exe locals are ESP-based (marker 0x14(%esp), cost&
