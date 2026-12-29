@@ -2065,6 +2065,57 @@ CUIControlButtonMapAreaMap* AreaMapControl()
 
 }
 
+// Between two full pictures of the map only the party's rings are drawn. The
+// lock was given back before that, so the area could be deleted meanwhile.
+TEST_CASE("map screen: the area cannot go while only the party is drawn", "[mapscreen][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    AreaScope scope(world.pArea);
+    REQUIRE(scope.Ok());
+    scope.Back(true, 0);
+    CUIControlButtonMapAreaMap* pMap = AreaMapControl();
+    REQUIRE(pMap != NULL);
+    pMap->SetMap(world.pArea);
+    REQUIRE(pMap->field_71E);
+
+    const LONG id = world.pCharacter->m_id;
+    const BOOL bActive = pMap->m_bActive;
+    pMap->m_bActive = TRUE;
+    pMap->field_7BC = FALSE;
+    pMap->m_charPositions[0].id = id;
+    pMap->m_nRenderCount = 0;
+    pMap->field_75A = 1;
+    pMap->m_rDirty = CRect(0, 0, scope.Screen().right, scope.Screen().bottom);
+
+    // The drawing waits at the character that is denied to it.
+    CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    CGameObject* pObject;
+    REQUIRE(pObjects->GetDeny(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS);
+    bool bFree = true;
+    std::thread game([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        bFree = LockIsFree(pMap->m_critSect);
+        pObjects->ReleaseDeny(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+    });
+    const BOOL bRendered = pMap->Render(FALSE);
+    game.join();
+    CHECK(bRendered == TRUE);
+    CHECK_FALSE(bFree);
+    CHECK(LockIsFree(pMap->m_critSect));
+
+    pMap->m_bActive = bActive;
+    pMap->SetMap(NULL);
+    pMap->m_pArea = NULL;
+}
+
 // The main thread takes the manager's lock and then the map's. Changing the map
 // took them the other way round when a note was removed on the way.
 TEST_CASE("map screen: another map waits for the manager's lock without holding the map's", "[mapscreen][data]")

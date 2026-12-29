@@ -1675,8 +1675,11 @@ BOOL CUIControlButtonMapAreaMap::Render(BOOL bForce)
     }
 
     if (m_nRenderCount == 0 && !bForce) {
+        // iwd2r: DEVIATION. The original lets go of the lock first, and the
+        // area may then be deleted while its notes are read.
+        BOOL bRendered = RenderCharactersOnly(pt);
         renderLock.Unlock();
-        return RenderCharactersOnly(pt);
+        return bRendered;
     }
 
     if (field_75A != 0) {
