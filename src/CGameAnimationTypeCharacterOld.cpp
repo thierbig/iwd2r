@@ -1082,8 +1082,8 @@ void CGameAnimationTypeCharacterOld::EquipShield(const CString& resRef, BYTE* co
         // 0x6D8364 cmp BYTE PTR [esi+0x34b0],0x3 -- the FOURTH and LAST
         // weaponCode read in the exe function (after 0x6D7E94 test 0x4,
         // 0x6D7FED test 0x8, 0x6D8146 test 0x10): no 0x20/0x40/0x80/1/2
-        // arms exist (the suffix strings A2/A4/A6/SA/SX are absent from
-        // the .rdata pool), and this jne jumps straight to the palette
+        // arms exist (the suffixes A2/A4/A6/SA/SX are the armour's, 0x6D4FC0;
+        // nothing here pushes them), and this jne jumps straight to the palette
         // loop.  Pre-fix ours had five invented arms here (&0x20->a1
         // "A2"/"A2E", &0x40->a2 "A4"/"A4E", &0x80->a3 "A6"/"A6E",
         // ==1->a1 "SA"/"SAE", ==2->a1 "SX"/"SXE") that zeroed the a1/a2/a3

@@ -12,8 +12,8 @@ WeaponCode has exactly FOUR arms in the exe: test 0x4 (0x6D7E94, a1
 "A1"/"A1E"), test 0x8 (0x6D7FED, a2 "A3"/"A3E"), test 0x10 (0x6D8146,
 a3 "A5"/"A5E"), cmp ==3 (0x6D8364, a1 "A1"/"A1E"); the ==3 arm's jne
 0x6D863F is the palette loop, so NOTHING follows it.  wc 0x20/0x40/
-0x80/1/2 arm NOTHING in the exe (suffix strings A2/A4/A6/SA/SX do not
-exist in the .rdata pool); ours' pre-fix &0x20/&0x40/&0x80/==1/==2 arms
+0x80/1/2 arm NOTHING in the exe (the suffixes A2/A4/A6/SA/SX are the
+armour's, 0x6D4FC0); ours' pre-fix &0x20/&0x40/&0x80/==1/==2 arms
 were extra invented code and got deleted.
 
 bdouble_live sets make an invented arm visible to the state compare:
