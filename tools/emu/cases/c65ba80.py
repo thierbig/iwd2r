@@ -2,7 +2,14 @@
 
 7 sets, found by the search in that module; they reach 29 of the 30
 basic blocks of the original.
-No set reaches 0x65BBD6.
+0x65BBD6 is the loop-tail join, entered only by FALLTHROUGH (its je at
+0x65BBC4 fires only on a NULL slot pointer, but the seven member reads
+before it -- first `mov eax,[ecx+0x10]` at 0x65BAA1 -- deref that same
+slot and fault first, so the je can never fire on a completing run).
+Fallthrough-entered leaders never fire the block hook; the traces prove
+the tail runs on both sides: items[0..6] each complete ~dtor + delete,
+and every following iteration only happens through 0x65BBD6's
+`mov eax,[esi+0x458]; inc edi; cmp/jl`.
 """
 import world
 
