@@ -1,6 +1,7 @@
 #include "ieex/runtime.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -40,19 +41,40 @@ namespace {
         return s;
     }
 
+    // The runtime of the state whose native ran last on this thread. A
+    // runtime that goes takes it away from every thread by the number.
+    std::atomic<unsigned> g_runtimes_gone { 0 };
+    struct LastState {
+        lua_State* L = nullptr;
+        Runtime* r = nullptr;
+        unsigned gone = 0;
+    };
+    thread_local LastState t_last;
+
     Runtime& rt(lua_State* L)
     {
-        lua_getfield(L, LUA_REGISTRYINDEX, kRegistryKey);
-        auto* r = static_cast<Runtime*>(lua_touserdata(L, -1));
-        lua_pop(L, 1);
-        r->set_current(L);
-        return *r;
+        LastState& last = t_last;
+        const unsigned gone = g_runtimes_gone.load(std::memory_order_acquire);
+        if (last.L != L || last.gone != gone) {
+            lua_getfield(L, LUA_REGISTRYINDEX, kRegistryKey);
+            auto* r = static_cast<Runtime*>(lua_touserdata(L, -1));
+            // (A coroutine's address may be another's later.)
+            last = { lua_pushthread(L) ? L : nullptr, r, gone };
+            lua_pop(L, 2);
+        }
+        last.r->set_current(L);
+        return *last.r;
     }
 
     // A Lua number as a 32-bit address/value: modulo 2^32, like the vanilla
     // natives' __ftol2 of the double (IEex's numbers are always 32-bit values).
     std::uint32_t to_u32(lua_State* L, int i)
     {
+        if (lua_type(L, i) == LUA_TNUMBER) {
+            const double n = lua_tonumber(L, i);
+            if (n > -2147483649.0 && n < 4294967296.0)
+                return static_cast<std::uint32_t>(static_cast<std::int64_t>(n));
+        }
         if (lua_isnoneornil(L, i))
             return 0;
         if (lua_isboolean(L, i))
@@ -354,14 +376,7 @@ namespace {
     {
         Runtime& r = rt(L);
         const Addr a = to_u32(L, 1);
-        const std::uint32_t n = to_u32(L, 2);
-        std::string s;
-        for (std::uint32_t i = 0; i < n; ++i) {
-            const std::uint8_t c = r.vas().read8(a + i);
-            if (!c)
-                break;
-            s.push_back(static_cast<char>(c));
-        }
+        const std::string s = r.vas().read_cstring(a, to_u32(L, 2));
         lua_pushlstring(L, s.data(), s.size());
         return 1;
     }
@@ -390,13 +405,22 @@ namespace {
         return 0;
     }
 
+    // The vectors of calls that are over, for the next ones: the Lua calls the
+    // engine about 50,000 times in one AI update of a large fight.
+    thread_local std::vector<Runtime::Args> t_args;
+
     int l_call(lua_State* L)
     {
         Runtime& r = rt(L);
         const Addr a = to_u32(L, 1);
         Runtime::Args args;
+        if (!t_args.empty()) {
+            args = std::move(t_args.back());
+            t_args.pop_back();
+        }
         if (lua_istable(L, 2)) {
             const int n = static_cast<int>(lua_objlen(L, 2));
+            args.reserve(static_cast<std::size_t>(n));
             // pushed in table order: the last entry is the first parameter
             for (int i = n; i >= 1; --i) {
                 lua_rawgeti(L, 2, i);
@@ -405,6 +429,8 @@ namespace {
             }
         }
         push_s32(L, r.call(a, args, to_u32(L, 3)));
+        args.clear();
+        t_args.push_back(std::move(args));
         return 1;
     }
 
@@ -796,6 +822,7 @@ Runtime::~Runtime()
 {
     if (std::find(owned_.begin(), owned_.end(), t_current) != owned_.end())
         t_current = nullptr;
+    g_runtimes_gone.fetch_add(1, std::memory_order_release);
     for (lua_State* L : owned_)
         lua_close(L);
     reset_bridges();
@@ -868,30 +895,46 @@ std::string Runtime::site(bool patch) const
     return first;
 }
 
+namespace {
+    // The functions this thread called last: a bound one stays where it is.
+    struct LastCall {
+        const Runtime* r = nullptr;
+        const Runtime::CallFn* fn = nullptr;
+        Addr a = 0;
+        unsigned gone = 0;
+    };
+    thread_local LastCall t_calls[256];
+} // namespace
+
 std::uint32_t Runtime::call(Addr a, const Args& args, std::uint32_t ecx)
 {
+    LastCall& last = t_calls[(a >> 4) % std::size(t_calls)];
+    const unsigned gone = g_runtimes_gone.load(std::memory_order_acquire);
+    if (last.a == a && last.r == this && last.gone == gone)
+        return (*last.fn)(*this, args, ecx);
     if (a >= kVcallBase && a < kVcallBase + 0x1000 && vcall_)
         return vcall_(*this, a - kVcallBase, args, ecx);
-    CallFn label;
-    bool is_label = false;
-    {
+    const CallFn* label = nullptr;
+    if (a < kExeBase || a >= kExeEnd) {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
         auto l = labels_.find(a);
-        if (l != labels_.end()) {
-            is_label = true;
-            label = l->second.second;
-        }
+        if (l != labels_.end())
+            label = &l->second.second;
     }
-    if (is_label) {
-        if (label)
-            return label(*this, args, ecx);
+    if (label) {
+        if (*label) {
+            last = { this, label, a, gone };
+            return (*label)(*this, args, ecx);
+        }
         log_.note("label-unbound", label_name(a), "IEex_Call of a native label this host does not implement",
             site());
         return 0;
     }
     auto c = calls_.find(a);
-    if (c != calls_.end())
+    if (c != calls_.end()) {
+        last = { this, &c->second.second, a, gone };
         return c->second.second(*this, args, ecx);
+    }
     std::string detail = std::to_string(args.size()) + " args";
     if (ecx)
         detail += ", ecx " + hex(ecx);

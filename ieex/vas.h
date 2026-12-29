@@ -62,6 +62,8 @@ constexpr Addr kVtableBase = 0x0E000000;
 constexpr Addr kVcallBase = 0x0F000000;
 
 class Log;
+struct LogEntry;
+struct Layout;
 
 enum class RegionKind : std::uint8_t { Heap,
     Code,
@@ -70,28 +72,34 @@ enum class RegionKind : std::uint8_t { Heap,
     Data };
 
 struct Region {
+    // What nearly every read asks for, side by side.
     Addr base = 0;
     std::uint32_t size = 0;
-    RegionKind kind = RegionKind::Heap;
-    std::string name;
-    std::vector<std::uint8_t> bytes; // Heap / Code / Native / Data backing; Object that is gone: what it was
     void* host = nullptr; // Object: the live object
     const ClassInfo* cls = nullptr; // Object: its layout (nullptr = flat)
-    std::uint32_t count = 1; // Object: elements (a heap array)
-    std::uint32_t flat_size = 0; // Object, flat: host bytes that may be read
-    const TypeDesc* elem = nullptr; // Object: an array of `count` pointers or CStrings
+    Layout* layout = nullptr; // Object: what is where in `cls` (Vas::layout_of)
     const TypeDesc* node = nullptr; // Object: a CPtrList node, and what its data is
+    std::uint64_t stamp[2] = { 0, 0 };
+    RegionKind kind = RegionKind::Heap;
     bool is_node = false;
     bool lazy_string = false; // Object, flat: measure the C string at first use
+    bool pinned = false; // never stale (this space owns the host object)
+    bool gone = false; // Object: freed since (Vas::object_gone)
+    bool unused = false; // Heap: freed by the Lua, kept for the next block of its size
+    bool holds = false; // Heap: an adopted object lies in it
+    bool keep = false; // its address is not given to another view (Vas::keep)
+
+    std::vector<std::uint8_t> bytes; // Heap / Code / Native / Data backing; Object that is gone: what it was
+    std::uint32_t count = 1; // Object: elements (a heap array)
+    std::uint32_t flat_size = 0; // Object, flat: host bytes that may be read
     const std::type_info& (*dynamic)(const void*) = nullptr; // resolve cls at first use
     const ClassInfo* static_cls = nullptr;
     const void* vptr = nullptr; // Object, dynamic: what `cls` was read from
-    bool pinned = false; // never stale (this space owns the host object)
-    bool keep = false; // its address is not given to another view (Vas::keep)
-    bool gone = false; // Object: freed since (Vas::object_gone)
+    const TypeDesc* elem = nullptr; // Object: an array of `count` pointers or CStrings
+    Region* next_unused = nullptr;
     Addr links[2] = { 0, 0 }; // a node that is gone: its next and previous
+    std::string name;
     std::function<void()> dispose; // frees an adopted host object
-    std::uint64_t stamp[2] = { 0, 0 };
 };
 
 struct PatchByte {
@@ -192,12 +200,15 @@ public:
         std::function<void(std::uint32_t)> set);
 
     const Region* find(Addr a) const;
+    const Region* look(Addr a) const;
     Region* find(Addr a);
+    Region* look(Addr a);
 
     std::uint8_t read8(Addr a);
     void write8(Addr a, std::uint8_t v);
     std::uint32_t read32(Addr a);
     void write32(Addr a, std::uint32_t v);
+    // Up to `max` bytes, ending before the first zero.
     std::string read_cstring(Addr a, std::size_t max = 1 << 16);
     void write_bytes(Addr a, const void* p, std::size_t n);
 
@@ -228,12 +239,29 @@ private:
         std::uint8_t* rd, const std::uint8_t* wr, const Path& path);
 
     std::uint32_t pointer_extent(const ClassInfo* c, const std::uint8_t* host, const char* member);
-    // The 32-bit value at `off` when one member holds exactly that dword.
+    // The 32-bit value at `off` when the class's layout says what it is; false
+    // sends the read byte by byte, which also logs what there is to log.
     bool fast_read32(Region& r, std::uint32_t off, std::uint32_t* v);
+    // The host byte at `off` when that is all there is to it.
+    const std::uint8_t* plain_byte(Region& r, std::uint32_t off);
+    // Reads a byte no member covers, for its log entry.
+    void read_hole(Region& r, Layout& l, std::uint32_t off);
+    LogEntry* hole_ = nullptr; // member_byte's last
+    Layout& layout_of(Region& r);
+    Addr list_field(const TypeDesc* elem, const std::uint8_t* host, std::uint32_t field);
     bool list_byte(const TypeDesc* t, std::uint8_t* host, std::uint32_t o, std::uint8_t* rd, const std::uint8_t* wr);
     Addr node_view(const void* node, const TypeDesc* data);
+    // A class by its key, and the room a view of it keeps when only its
+    // dynamic type says how large it is.
+    struct Known {
+        const void* key = nullptr;
+        const ClassInfo* cls = nullptr;
+        std::uint32_t reserve = 0;
+    };
+    const Known& known(const void* key);
     void resolve(Region& r);
     bool usable(Region& r);
+    Addr view_for(const void* host, const TypeDesc* t, std::uint32_t count = 1);
     void touch(Region& r);
     bool fresh(const Region& r) const;
     Region& new_view(const void* host, std::uint32_t reserve);
@@ -248,15 +276,49 @@ private:
     std::vector<PatchByte> patches_;
     std::map<Addr, std::unique_ptr<Region>> regions_; // by base
     std::map<Addr, std::unique_ptr<Region>> adopted_; // inside heap blocks, by base
-    // The regions find() gave last: the Lua reads a creature, a list's node
-    // and its effect in turns. Emptied when a region goes.
+    // find() without a search. Views lie a page apart from each other
+    // (kGap): the one in each page of their range. Heap blocks: the one in each
+    // 16 bytes, as far as this table goes.
+    std::unique_ptr<Region*[]> view_pages_;
+    std::vector<Region*> heap_cells_;
+    void index_view(Region& r, bool in);
+    // For all others, the regions find() gave last. Emptied when one goes.
     mutable const Region* recent_[4] = {};
     mutable unsigned next_recent_ = 0;
     void forget_recent() { std::fill(std::begin(recent_), std::end(recent_), nullptr); }
     std::unordered_map<const void*, Addr> host_views_; // host object -> view
+    // Those asked for last; written with host_views_ by the next three only.
+    struct Seen {
+        const void* host = nullptr;
+        Addr view = 0;
+    };
+    Seen seen_[4096];
+    Seen& seen(const void* host) { return seen_[(reinterpret_cast<std::uintptr_t>(host) >> 4) % std::size(seen_)]; }
+    Addr seen_view(const void* host); // 0: none
+    void set_view(const void* host, Addr view);
+    void forget_view(const void* host);
     Addr next_ = kSyntheticBase;
     Addr next_view_ = kViewBase;
-    std::multimap<std::uint32_t, Addr> free_heap_; // rounded size -> address
+    struct Unused {
+        Region* first = nullptr;
+        Region* last = nullptr;
+    };
+    std::unordered_map<std::uint32_t, Unused> free_heap_; // rounded size -> unused blocks, the oldest first
+    Unused small_heap_[64]; // the same for those below 1 KB, by 16 bytes
+    Unused& unused(std::uint32_t rounded) { return rounded < 0x400 ? small_heap_[rounded >> 4] : free_heap_[rounded]; }
+    void put_away(Region& block);
+    std::unordered_map<const ClassInfo*, std::unique_ptr<Layout>> layouts_;
+    Known known_[256];
+    // What object_of found in a class: the way there never changes.
+    struct Part {
+        const ClassInfo* cls = nullptr;
+        const void* key = nullptr;
+        std::uint32_t off = 0;
+        bool cstring = false;
+        std::int64_t host = -1;
+    };
+    Part parts_[256];
+    static std::int64_t find_part(const ClassInfo* c, std::uint32_t off, const void* key, bool cstring);
     std::map<std::uintptr_t, Addr> host_blocks_; // our own blocks' bytes -> address
     std::uint64_t epoch_[2] = { 0, 0 };
     mutable std::recursive_mutex mutex_;

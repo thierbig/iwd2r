@@ -32,6 +32,11 @@ public:
     // Returns true the first time (kind, key) is seen.
     bool note(const std::string& kind, const std::string& key, const std::string& detail,
         const std::string& site);
+    // note()'s entry, for again(); none while muted. It stays where it is.
+    LogEntry* entry(const std::string& kind, const std::string& key, const std::string& detail,
+        const std::string& site);
+    // The same once more, without the texts.
+    void again(LogEntry& e);
     // Safe from both engine threads, like note() and count().
     void info(const std::string& line);
 
@@ -51,6 +56,9 @@ public:
     void write_jsonl(std::ostream& out) const;
 
 private:
+    LogEntry* note(const std::string& kind, const std::string& key, const std::string& detail,
+        const std::string& site, bool* fresh);
+
     std::map<std::pair<std::string, std::string>, LogEntry> map_;
     std::vector<std::string> lines_;
     std::uint64_t next_ = 0;
