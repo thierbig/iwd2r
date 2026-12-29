@@ -1,8 +1,10 @@
 """0x4E20F0 CUIControlTextDisplay::DisplayString, in a made-up world (tools/emu/world.py).
 
 6 sets, found by the search in that module; they reach 26 of the 27
-basic blocks of the original.
-Every block is reached.
+basic blocks of the original.  The one miss 0x4e2116 (add esp,0x10
+behind the noreturn UtilAssert 0x780c00 - the m_plstStrings NULL
+assert, line 5643) never executes: UtilAssert does not return, so
+the exe itself cannot reach it.
 """
 import world
 
