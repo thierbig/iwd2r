@@ -831,3 +831,23 @@ TEST_CASE("move: GroupSetTarget spreads a two-member group over its formation", 
         CHECK(pMove->m_specificID == 0);
     }
 }
+
+// CSearchBitmap::GetMobileCost (0x547D30) one row below the map, where a
+// projectile that leaves it is drawn: the row holds blocked cells here, and
+// none of them counts. The last row of the map still does.
+TEST_CASE("move: the cells below the map are no obstacle", "[move]")
+{
+    BYTE table[16] = { 255, 5, 5, 5, 5, 5, 5, 5, 7 };
+    CSearchBitmap search;
+    search.m_GridSquareDimensions = CSize(4, 3);
+    search.m_pDynamicCost = new BYTE[4 * 4]();
+    std::fill_n(search.m_pDynamicCost + 4 * 3, 4, static_cast<BYTE>(0x80));
+
+    CHECK(search.GetMobileCost(CPoint(1, 3), table, 3, TRUE) == 0);
+    CHECK(search.GetMobileCost(CPoint(1, 2), table, 6, TRUE) == 0);
+    CHECK(search.GetMobileCost(CPoint(4, 2), table, 3, TRUE) == 0);
+
+    search.m_pDynamicCost[4 * 2 + 1] = 0x01;
+    CHECK(search.GetMobileCost(CPoint(1, 2), table, 3, TRUE) == 7);
+    CHECK(search.GetMobileCost(CPoint(1, 3), table, 6, TRUE) == 7);
+}

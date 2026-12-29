@@ -14,10 +14,12 @@ bCheckBump && flags & 0xE -> terrainTable[8] (0x547DFD-0x547E50).  No arm
 hits: falls out of both loops, xor al,al (0x547E1D).  The UTIL_ASSERT on
 terrainTable (0x547D35-0x547D54) is undriven: no set passes NULL.
 
-Because the rect is inclusive, y == cy (or x == cx) indexes one row
-past the cx*cy dynamic-cost buffer (0x547E07 add eax,edx then re-read):
-those sets pin the wrap byte via a sentinel block allocated right after
-the buffer.  Pure memory function -- no stubs.  Grid is 4 x 3.
+Because the rect is inclusive, y == cy (or x == cx in the last row) indexes
+one row past the cx*cy dynamic-cost buffer (0x547E07 add eax,edx then
+re-read).  Our port skips those cells (DEVIATION, src/CSearchBitmap.cpp),
+so the sets there leave them without a flag that counts; the sentinel
+block allocated right after the buffer holds the byte.
+Pure memory function -- no stubs.  Grid is 4 x 3.
 """
 
 import struct
@@ -96,8 +98,8 @@ SETS = {
     'set11-negative': dict(pt=(-5, -5), ps=6, cells={0: 0x01}),
     # y == cy (wrap row): reads the sentinel (0x04), bump clear -> 0
     'set12-wrap-row-free': dict(pt=(0, CY), ps=2, wrap=0x04, bump=0),
-    # wrap sentinel 0x01 with bump set -> terrainTable[8]
-    'set13-wrap-row-bump': dict(pt=(0, CY), ps=2, wrap=0x01, bump=1),
-    # wrap sentinel 0x80 -> terrainTable[0]
-    'set14-wrap-row-80': dict(pt=(1, CY), ps=2, wrap=0x80),
+    # x == cx (column past the row): the first cell of the next row
+    'set13-wrap-column': dict(pt=(CX, 1), ps=2, cells={8: 0x01}),
+    # y == cy, radius 1: the last row's cells still count
+    'set14-wrap-row-above': dict(pt=(1, CY), ps=4, cells={9: 0x80}),
 }

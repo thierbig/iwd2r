@@ -229,7 +229,16 @@ BYTE CSearchBitmap::GetMobileCost(const CPoint& point, const BYTE* terrainTable,
 
     for (int x = minX; x <= maxX; x++) {
         for (int y = minY; y <= maxY; y++) {
-            BYTE flags = m_pDynamicCost[y * m_GridSquareDimensions.cx + x];
+            // DEVIATION: the exe goes up to the height itself, one row below
+            // the map (0x547DB7), and reads behind m_pDynamicCost there. Such
+            // a cell counts as free here. The column right of the map is the
+            // first cell of the next row, as in the exe.
+            LONG nIndex = y * m_GridSquareDimensions.cx + x;
+            if (nIndex >= m_GridSquareDimensions.cx * m_GridSquareDimensions.cy) {
+                continue;
+            }
+
+            BYTE flags = m_pDynamicCost[nIndex];
             if ((flags & 0x81) == 0x80) {
                 return terrainTable[0];
             } else if ((flags & 0x1) != 0) {
