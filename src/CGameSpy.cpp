@@ -356,8 +356,8 @@ BOOLEAN CGameSpy::sub_4D0DA0(const char* pData, DWORD nLength, const CString& sK
 // 0x4D0F40
 BOOLEAN CGameSpy::sub_4D0F40(unsigned long nAddress, unsigned short nPort, const BYTE* pSecure)
 {
+    CString sCode;
     if (pSecure != NULL) {
-        CString sCode;
         g_pChitin->GetGameSpyCode(sCode);
 
         BYTE key[7];
@@ -399,7 +399,7 @@ BOOLEAN CGameSpy::sub_4D0F40(unsigned long nAddress, unsigned short nPort, const
             delete[] m_pResponse;
             return FALSE;
         }
-        memcpy(pBuffer, sValidate.GetBuffer(), sValidate.GetLength());
+        memcpy(pBuffer, sValidate.GetBuffer(sValidate.GetLength()), sValidate.GetLength());
         memcpy(pBuffer + sValidate.GetLength(), chars, 8);
 
         if (m_pResponse != NULL) {
@@ -421,8 +421,8 @@ BOOLEAN CGameSpy::sub_4D0F40(unsigned long nAddress, unsigned short nPort, const
 // 0x4D1220
 BOOLEAN CGameSpy::sub_4D1220(unsigned long nAddress, unsigned short nPort, const BYTE* pSecure)
 {
+    CString sCode;
     if (pSecure != NULL) {
-        CString sCode;
         g_pChitin->GetGameSpyCode(sCode);
 
         BYTE key[7];
@@ -462,11 +462,11 @@ BOOLEAN CGameSpy::sub_4D1220(unsigned long nAddress, unsigned short nPort, const
             delete[] m_pResponse;
             return FALSE;
         }
-        memcpy(pBuffer, sValidate.GetBuffer(), sValidate.GetLength());
+        memcpy(pBuffer, sValidate.GetBuffer(sValidate.GetLength()), sValidate.GetLength());
         memcpy(pBuffer + sValidate.GetLength(), chars, 8);
 
         if (m_pResponse != NULL) {
-            if (m_nResponseLength + nLength >= 0x546) {
+            if (m_nResponseLength + static_cast<DWORD>(nLength) >= 0x546) {
                 sub_4D0C70(nAddress, nPort);
             }
             memcpy(m_pResponse + m_nResponseLength, pBuffer, nLength);
@@ -482,10 +482,10 @@ BOOLEAN CGameSpy::sub_4D1220(unsigned long nAddress, unsigned short nPort, const
         delete[] m_pResponse;
         return FALSE;
     }
-    memcpy(pBuffer, sFinal.GetBuffer(), nLength);
+    memcpy(pBuffer, sFinal.GetBuffer(nLength), nLength);
 
     if (m_pResponse != NULL) {
-        if (m_nResponseLength + nLength >= 0x546) {
+        if (m_nResponseLength + static_cast<DWORD>(nLength) >= 0x546) {
             sub_4D0C70(nAddress, nPort);
         }
         memcpy(m_pResponse + m_nResponseLength, pBuffer, nLength);
