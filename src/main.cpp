@@ -16,6 +16,7 @@
 #include "platform/area_pack.h"
 #include "platform/backdrop.h"
 #include "platform/creature_pack.h"
+#include "platform/gamepad.h"
 #include "platform/map_layer.h"
 #include "platform/movie.h"
 #include "platform/data_dir.h"
@@ -194,6 +195,17 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: " << zoom.error << std::endl;
     }
     render::world_zoom::SetRange(zoom.on, screen.scale >= 2 && screen.width > 800 ? zoom.least : 1, zoom.most, zoom.start);
+
+    // Program Options/Controller (off, the default, or on): the optional
+    // local SDL3 gamepad (platform/gamepad.h, issue #384 P1). Off, the
+    // engine sees no controller input; no build option is needed.
+    char controllerText[32];
+    GetPrivateProfileStringA("Program Options", "Controller", "off", controllerText, sizeof(controllerText), ".\\Icewind2.ini");
+    bool controller = false;
+    if (!platform::gamepad::ParseEnabled(controllerText, &controller)) {
+        std::cerr << "iwd2r: Controller=" << controllerText << " is not on or off; using off" << std::endl;
+    }
+    platform::gamepad::SetEnabled(controller);
 
     // Program Options/HD Pack=<folder>: the pack's movies, chapter screens,
     // portraits, maps and interface (platform/movie.h, backdrop.h, portraits.h,
