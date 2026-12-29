@@ -552,7 +552,7 @@ TEST_CASE("the HD map shows where the frame still holds the ground", "[hd_pack]"
     placements[0].sx = placements[0].sy = 2.0f;
     placements[0].clip = { 0, 0, w * 2, h * 2 };
     REQUIRE(sprites.Compose(frame.data(), w, h, w, placements, w * 2, h * 2, nullptr, {}));
-    const auto at = [&sprites](int x, int y) { return sprites.Result().pixels[static_cast<size_t>(y) * w * 2 + static_cast<size_t>(x)]; };
+    const auto at = [&](int x, int y) { return sprites.Result().pixels[static_cast<size_t>(y) * w * 2 + static_cast<size_t>(x)]; };
     CHECK(at(20, 8) == (0xFF000000u | 0));
     CHECK(at(21, 8) == (0xFF000000u | 1));
     CHECK(at(20, 9) == (0xFF000000u | Half().On(128 * 2)));

@@ -818,6 +818,40 @@ void CScreenMap::UpdateMainPanel()
     }
 }
 
+// iwd2r: DEVIATION. An area is about to be deleted. The map screen may show it:
+// the last of a split party's members there died or left while the map was open.
+// The original goes on reading the deleted area. Here the map changes to the
+// area that is on screen in the world, and a window opened on the old map (a
+// note, the rest question) closes with it.
+void CScreenMap::ForgetArea(CGameArea* pArea)
+{
+    CUIPanel* pPanel = m_cUIManager.GetPanel(2);
+    if (pPanel == NULL) {
+        return;
+    }
+
+    CUIControlButtonMapAreaMap* pMapControl = static_cast<CUIControlButtonMapAreaMap*>(pPanel->GetControl(2));
+    if (pMapControl == NULL || pMapControl->m_pArea != pArea) {
+        return;
+    }
+
+    CGameArea* pVisible = NULL;
+    if (g_pBaldurChitin->GetActiveEngine() == this) {
+        CancelEngine();
+        pVisible = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
+    }
+
+    // The main thread draws the map under these locks, taken in this order.
+    CSingleLock managerLock(&(m_cUIManager.field_36), TRUE);
+    CSingleLock renderLock(&(pMapControl->m_critSect), FALSE);
+    renderLock.Lock(INFINITE);
+    pMapControl->SetMap(pVisible);
+    if (pVisible == NULL) {
+        pMapControl->m_pArea = NULL;
+    }
+    renderLock.Unlock();
+}
+
 // 0x641970
 CUIPanel* CScreenMap::GetTopPopup()
 {
@@ -1641,8 +1675,11 @@ BOOL CUIControlButtonMapAreaMap::Render(BOOL bForce)
     }
 
     if (m_nRenderCount == 0 && !bForce) {
+        // iwd2r: DEVIATION. The original lets go of the lock first, and the
+        // area may then be deleted while its notes are read.
+        BOOL bRendered = RenderCharactersOnly(pt);
         renderLock.Unlock();
-        return RenderCharactersOnly(pt);
+        return bRendered;
     }
 
     if (field_75A != 0) {
@@ -1985,6 +2022,11 @@ void CUIControlButtonMapAreaMap::SetMap(CGameArea* pArea)
     // NOTE: Unused.
     CResRef v1;
 
+    // iwd2r: DEVIATION. The manager's lock first, as CUIManager::Render takes
+    // them. A note that is removed below (CUIPanel::RemoveControl) needs it, and
+    // asking for it with the map's lock held stops both threads when the main
+    // thread is on its way to draw the map.
+    CSingleLock managerLock(&(m_pPanel->m_pManager->field_36), TRUE);
     CSingleLock renderLock(&m_critSect, FALSE);
     renderLock.Lock(INFINITE);
 
@@ -2243,6 +2285,11 @@ void CUIControlButtonMapAreaMap::AddNote(DWORD id)
     // __LINE__: 4071
     UTIL_ASSERT_MSG(pControl != NULL, "Invalid map note control.");
 
+    // iwd2r: DEVIATION. The main thread goes through this list to draw the map,
+    // under these locks; the original changes it without them.
+    CSingleLock managerLock(&(m_pPanel->m_pManager->field_36), TRUE);
+    CSingleLock renderLock(&m_critSect, TRUE);
+
     POSITION pos = field_7BE.GetHeadPosition();
     while (pos != NULL) {
         DWORD nOtherId = field_7BE.GetAt(pos);
@@ -2274,6 +2321,11 @@ void CUIControlButtonMapAreaMap::RemoveNote(DWORD id)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
     // __LINE__: 4107
     UTIL_ASSERT_MSG(pControl != NULL, "Invalid map note control.");
+
+    // iwd2r: DEVIATION. The main thread goes through this list to draw the map,
+    // under these locks; the original changes it without them.
+    CSingleLock managerLock(&(m_pPanel->m_pManager->field_36), TRUE);
+    CSingleLock renderLock(&m_critSect, TRUE);
 
     POSITION pos = field_7BE.GetHeadPosition();
     while (pos != NULL) {

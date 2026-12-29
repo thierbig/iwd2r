@@ -190,9 +190,9 @@ TEST_CASE("options screen: the selection buttons write the options they stand fo
         *pOption = from;
         ButtonOf(pScreen, panelId, controlId)->m_bSelected = from;
         CUIControlButton3State* pButton = ClickControl(pScreen, panelId, controlId);
-        const bool wrote = *pOption == !from && pButton->m_bSelected == !from;
+        const bool wrote = *pOption == !from && pButton->m_bSelected == static_cast<BOOL>(!from);
         pButton = ClickControl(pScreen, panelId, controlId);
-        const bool back = *pOption == from && pButton->m_bSelected == from;
+        const bool back = *pOption == from && pButton->m_bSelected == static_cast<BOOL>(from);
         return wrote && back;
     };
 
@@ -290,7 +290,7 @@ TEST_CASE("options screen: the sound radios are mutually exclusive and store the
         ClickControl(pScreen, 12, commandIds[index]);
         CHECK(pOptions->m_nCommandSoundsFrequency == 3 - index);
         for (DWORD other = 0; other < 3; ++other) {
-            CHECK(ButtonOf(pScreen, 12, commandIds[other])->m_bSelected == (other == index));
+            CHECK(ButtonOf(pScreen, 12, commandIds[other])->m_bSelected == static_cast<BOOL>(other == index));
         }
     }
 
@@ -300,7 +300,7 @@ TEST_CASE("options screen: the sound radios are mutually exclusive and store the
         ClickControl(pScreen, 12, selectionIds[index]);
         CHECK(pOptions->m_nSelectionSoundsFrequency == 3 - index);
         for (DWORD other = 0; other < 3; ++other) {
-            CHECK(ButtonOf(pScreen, 12, selectionIds[other])->m_bSelected == (other == index));
+            CHECK(ButtonOf(pScreen, 12, selectionIds[other])->m_bSelected == static_cast<BOOL>(other == index));
         }
     }
 
@@ -312,7 +312,7 @@ TEST_CASE("options screen: the sound radios are mutually exclusive and store the
         ButtonOf(pScreen, 6, depthIds[index])->m_bSelected = FALSE;
         ClickControl(pScreen, 6, depthIds[index]);
         for (DWORD other = 0; other < 3; ++other) {
-            CHECK(ButtonOf(pScreen, 6, depthIds[other])->m_bSelected == (other == index));
+            CHECK(ButtonOf(pScreen, 6, depthIds[other])->m_bSelected == static_cast<BOOL>(other == index));
         }
     }
 

@@ -22,16 +22,23 @@ FN = sequence.functions(
     dtor4B4=(0x4C1B00, f'??1{P}4B4@@UAE@XZ'), dtor4C4=(0x4C2160, f'??1{P}4C4@@UAE@XZ'),
     dtor4D4=(0x4C2BB0, f'??1{P}4D4@@UAE@XZ'), dtor484=(0x4C3180, f'??1{P}484@@UAE@XZ'),
     chitin=(0x8CF6DC, '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+    base=(0x8CF6D8, '?g_pChitin@@3PAVCChitin@@A'),
 )
 BASE = ((4, 'm_done', 4), (8, 'm_deleted', 4), (0xC, 'm_numDamage', 2), (0xE, 'm_persistantType', 2),
         (0x10, 'm_sourceID', 4), (0x14, 'm_counter', 4), (0x18, 'field_18', 4), (0x1C, 'field_1C', 4),
         (0x20, 'field_20', 4), (0x24, 'field_24', 4), (0x28, 'field_28', 1), (0x29, 'field_29', 10))
 
 
+SIZES = {0x4C1980: 0x180, 0x4C1B00: 0x100, 0x4C1C00: 0x310, 0x4C1F10: 0x160, 0x4C2070: 0xF0,
+         0x4C2160: 0x2E0, 0x4C2440: 0x130, 0x4C2A20: 0x190, 0x4C2BB0: 0x450, 0x4C3000: 0x180,
+         0x4C3180: 0x3F0, 0x4C3570: 0x180}
+
+
 def case(exe, name):
     sym = next(v[1] for k, v in FN.items() if k.endswith('_ours') and FN[k[:-5] + '_orig'] == exe and '484@@QAE' not in v[1])
     return {'name': name, 'short': name.split('::')[-1], 'exe': exe, 'ours': ('map', sym), 'convention': 'thiscall',
-            'this_class': None, 'this_size': 16, 'members': (), 'field_mapped': False, 'returns': 'void', 'extra': FN}
+            'this_class': None, 'this_size': 16, 'members': (), 'field_mapped': False, 'returns': 'void', 'extra': FN,
+            'size': SIZES.get(exe, 0x180), 'object': None}
 
 
 def build(side, inp, pe, addrs, ctx):

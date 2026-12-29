@@ -71,6 +71,7 @@ public:
     void EnableMainPanel(BOOL bEnable);
     void UpdateMainPanel();
     CUIPanel* GetTopPopup();
+    void ForgetArea(CGameArea* pArea);
     void ShowPopupPanel(DWORD dwPanelId, BOOL bShow);
     void EnablePopupPanel(DWORD dwPanelId, BOOL bEnable);
     void ResetPopupPanel(DWORD dwPanelId);

@@ -16,6 +16,7 @@
 #include "CUIManager.h"
 #include "CUIPanel.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/gamepad.h"
 #include "platform/gamepad_overlay.h"
@@ -126,10 +127,9 @@ template <class T, class F>
 T* FindAreaObject(CGameArea* area, BYTE type, F accept)
 {
     CGameObjectArray* objects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
-    for (CTypedPtrList<CPtrList, int*>* list : { &area->m_lVertSort, &area->m_lVertSortBack, &area->m_lVertSortFlight }) {
-        POSITION pos = list->GetHeadPosition();
-        while (pos != NULL) {
-            const LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Sorted(area)) {
+        while (list.HasNext()) {
+            const LONG id = list.NextId();
             CGameObject* object = NULL;
             if (objects->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &object, INFINITE) == CGameObjectArray::SUCCESS) {
                 objects->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
@@ -620,9 +620,9 @@ TEST_CASE("gamepad: a synthetic click reaches the engine's input poll", "[gamepa
     // pointer as inside the window and give it a synthetic A click; its
     // mouse-button read must see the click (ButtonPolls counts the reads) and
     // the pointer it records must be the virtual cursor's.
-    const BOOL savedFullscreen = g_pBaldurChitin->m_bFullscreen;
+    const BOOLEAN savedFullscreen = g_pBaldurChitin->m_bFullscreen;
     const BOOL savedEngineActive = g_pBaldurChitin->m_bEngineActive;
-    const BOOL savedReinitializing = g_pBaldurChitin->m_bReInitializing;
+    const BOOLEAN savedReinitializing = g_pBaldurChitin->m_bReInitializing;
     g_pBaldurChitin->m_bFullscreen = TRUE;
     g_pBaldurChitin->m_bEngineActive = TRUE;
     g_pBaldurChitin->m_bReInitializing = FALSE;
@@ -1542,8 +1542,8 @@ TEST_CASE("gamepad: the engine fills the focus table with panel and control ids 
         REQUIRE(buttonPanel != NULL);
         CUIControlBase* button = buttonPanel->GetControl(0);
         REQUIRE(button != NULL);
-        const BOOLEAN panelWas = panel->m_bActive;
-        const BOOLEAN buttonPanelWas = buttonPanel->m_bActive;
+        const BOOL panelWas = panel->m_bActive;
+        const BOOL buttonPanelWas = buttonPanel->m_bActive;
         const BOOLEAN buttonWas = button->m_bActive;
         CGameDialogSprite& dialog = world->m_internalLoadedDialog;
         REQUIRE(dialog.m_dialogEntries.GetSize() == 0);

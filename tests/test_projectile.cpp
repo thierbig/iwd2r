@@ -21,6 +21,7 @@
 #include "ScreenLayout.h"
 #include "data_view.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -628,12 +629,10 @@ namespace {
 std::vector<CGameObject*> AddedObjects(CGameArea* pArea)
 {
     std::vector<CGameObject*> objects;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSortAdd, &pArea->m_lVertSortBackAdd, &pArea->m_lVertSortFlightAdd };
     CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
-    for (CTypedPtrList<CPtrList, int*>* pList : lists) {
-        POSITION pos = pList->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(pList->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Added(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (pArray->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
                 pArray->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);

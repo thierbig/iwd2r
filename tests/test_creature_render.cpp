@@ -31,6 +31,7 @@
 #include "CVidPoly.h"
 #include "CWeather.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/sprite_layer.h"
 #include "platform/ui_layer.h"
 #include "platform/ui_pack.h"
@@ -40,6 +41,8 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -50,6 +53,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <thread>
 #include <typeinfo>
 #include <vector>
 
@@ -631,12 +635,11 @@ bool NewWorld(World& world, std::string& why)
 // The first object of `type` on one of the area's lists for which `accept`
 // holds.
 template <class T, class F>
-T* FindObject(CTypedPtrList<CPtrList, int*>& list, BYTE type, F accept)
+T* FindObject(ObjectIds list, BYTE type, F accept)
 {
     CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
-    POSITION pos = list.GetHeadPosition();
-    while (pos != NULL) {
-        LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list.GetNext(pos)));
+    while (list.HasNext()) {
+        LONG id = list.NextId();
         CGameObject* pObject;
         if (pObjects->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
             pObjects->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
@@ -758,11 +761,11 @@ TEST_CASE("creature render: AR1000's doors and containers draw their highlight",
         SKIP("[iwd2r-skip] " + why);
     }
     CGameArea* pArea = world.pArea;
-    CGameDoor* pDoor = FindObject<CGameDoor>(pArea->m_lVertSort, CGameObject::TYPE_DOOR, [](CGameDoor* p) {
+    CGameDoor* pDoor = FindObject<CGameDoor>(ObjectIds::Front(pArea), CGameObject::TYPE_DOOR, [](CGameDoor* p) {
         return (p->m_dwFlags & 0x1) == 0 && (p->m_dwFlags & 0x2080) == 0 && p->m_nClosedPolygon > 2;
     });
     REQUIRE(pDoor != NULL);
-    CGameContainer* pContainer = FindObject<CGameContainer>(pArea->m_lVertSortBack, CGameObject::TYPE_CONTAINER, [](CGameContainer* p) {
+    CGameContainer* pContainer = FindObject<CGameContainer>(ObjectIds::Back(pArea), CGameObject::TYPE_CONTAINER, [](CGameContainer* p) {
         return p->m_containerType != 4 && p->m_nPolygon > 2;
     });
     REQUIRE(pContainer != NULL);
@@ -909,8 +912,8 @@ TEST_CASE("creature render: AR1000's traps and regions draw their highlight", "[
             return (p->m_triggerType == 0) == trap && p->m_nPolygon >= (trap ? 2 : 3) && p->m_rBounding.Width() <= 512
                 && p->m_rBounding.Height() <= 512;
         };
-        CGameTrigger* p = FindObject<CGameTrigger>(pArea->m_lVertSort, CGameObject::TYPE_TRIGGER, accept);
-        return p != NULL ? p : FindObject<CGameTrigger>(pArea->m_lVertSortBack, CGameObject::TYPE_TRIGGER, accept);
+        CGameTrigger* p = FindObject<CGameTrigger>(ObjectIds::Front(pArea), CGameObject::TYPE_TRIGGER, accept);
+        return p != NULL ? p : FindObject<CGameTrigger>(ObjectIds::Back(pArea), CGameObject::TYPE_TRIGGER, accept);
     };
     CGameTrigger* pTrap = find(true);
     REQUIRE(pTrap != NULL);
@@ -918,7 +921,8 @@ TEST_CASE("creature render: AR1000's traps and regions draw their highlight", "[
     REQUIRE(pRegion != NULL);
     // sub_481890 gave each its own bounding rectangle to fill.
     REQUIRE(pTrap->field_630.GetSize() == 1);
-    CHECK(pTrap->field_630[0] == &pTrap->m_rBounding);
+    const void* bounds = &pTrap->m_rBounding;
+    CHECK(pTrap->field_630[0] == bounds);
 
     AreaScope scope(pArea);
     REQUIRE(scope.Ok());
@@ -1097,9 +1101,9 @@ TEST_CASE("trigger: a travel region is picked inside its bounds", "[render][data
     // The mouse's world point at walk_and_talk's door_open checkpoint.
     const CPoint ptMouse(845, 900);
     auto accept = [&](CGameTrigger* p) { return p->m_triggerType == 2 && p->m_rBounding.PtInRect(ptMouse); };
-    CGameTrigger* pRegion = FindObject<CGameTrigger>(pArea->m_lVertSort, CGameObject::TYPE_TRIGGER, accept);
+    CGameTrigger* pRegion = FindObject<CGameTrigger>(ObjectIds::Front(pArea), CGameObject::TYPE_TRIGGER, accept);
     if (pRegion == NULL) {
-        pRegion = FindObject<CGameTrigger>(pArea->m_lVertSortBack, CGameObject::TYPE_TRIGGER, accept);
+        pRegion = FindObject<CGameTrigger>(ObjectIds::Back(pArea), CGameObject::TYPE_TRIGGER, accept);
     }
     REQUIRE(pRegion != NULL);
     CHECK(pRegion->m_cursorType == 42);
@@ -1220,9 +1224,9 @@ TEST_CASE("trigger: a creature inside a travel region sets it off", "[render][da
     // AR1000's To1005, inside the house door (its bounds 825,875-866,928).
     const CPoint ptInside(845, 900);
     auto accept = [&](CGameTrigger* p) { return p->m_triggerType == 2 && p->m_rBounding.PtInRect(ptInside); };
-    CGameTrigger* pRegion = FindObject<CGameTrigger>(pArea->m_lVertSort, CGameObject::TYPE_TRIGGER, accept);
+    CGameTrigger* pRegion = FindObject<CGameTrigger>(ObjectIds::Front(pArea), CGameObject::TYPE_TRIGGER, accept);
     if (pRegion == NULL) {
-        pRegion = FindObject<CGameTrigger>(pArea->m_lVertSortBack, CGameObject::TYPE_TRIGGER, accept);
+        pRegion = FindObject<CGameTrigger>(ObjectIds::Back(pArea), CGameObject::TYPE_TRIGGER, accept);
     }
     REQUIRE(pRegion != NULL);
     REQUIRE(pRegion->m_pPolygon != NULL);
@@ -1266,9 +1270,9 @@ TEST_CASE("container: a pile without bounds gets its search square", "[render][d
     }
     CGameArea* pArea = world.pArea;
     auto accept = [](CGameContainer* p) { return p->m_containerType == 4 && p->m_rBounding.left == 480 && p->m_rBounding.top == 948; };
-    CGameContainer* pPile = FindObject<CGameContainer>(pArea->m_lVertSortBack, CGameObject::TYPE_CONTAINER, accept);
+    CGameContainer* pPile = FindObject<CGameContainer>(ObjectIds::Back(pArea), CGameObject::TYPE_CONTAINER, accept);
     if (pPile == NULL) {
-        pPile = FindObject<CGameContainer>(pArea->m_lVertSort, CGameObject::TYPE_CONTAINER, accept);
+        pPile = FindObject<CGameContainer>(ObjectIds::Front(pArea), CGameObject::TYPE_CONTAINER, accept);
     }
     REQUIRE(pPile != NULL);
     CHECK(pPile->m_rBounding == CRect(480, 948, 496, 960));
@@ -1370,10 +1374,9 @@ TEST_CASE("area objects: AR1000's polygons keep the original's points", "[render
     std::map<std::pair<int, std::string>, std::multiset<int>> found;
     std::set<LONG> seen;
     CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
-    for (CTypedPtrList<CPtrList, int*>* pList : { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight, &pArea->m_lVertSortAdd, &pArea->m_lVertSortBackAdd, &pArea->m_lVertSortFlightAdd }) {
-        POSITION pos = pList->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(pList->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::All(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (!seen.insert(id).second
                 || pObjects->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) != CGameObjectArray::SUCCESS) {
@@ -1453,9 +1456,9 @@ TEST_CASE("door: its bounding rectangles end one past the file's", "[render][dat
     for (const Expected& e : expected) {
         INFO(e.name);
         auto accept = [&](CGameDoor* p) { return strncmp(p->m_scriptName, e.name, SCRIPTNAME_SIZE) == 0; };
-        CGameDoor* pDoor = FindObject<CGameDoor>(pArea->m_lVertSort, CGameObject::TYPE_DOOR, accept);
+        CGameDoor* pDoor = FindObject<CGameDoor>(ObjectIds::Front(pArea), CGameObject::TYPE_DOOR, accept);
         if (pDoor == NULL) {
-            pDoor = FindObject<CGameDoor>(pArea->m_lVertSortBack, CGameObject::TYPE_DOOR, accept);
+            pDoor = FindObject<CGameDoor>(ObjectIds::Back(pArea), CGameObject::TYPE_DOOR, accept);
         }
         REQUIRE(pDoor != NULL);
         CHECK(pDoor->m_rOpenBounding == CRect(e.open.left, e.open.top, e.open.right + 1, e.open.bottom + 1));
@@ -2036,6 +2039,121 @@ TEST_CASE("map screen: a note gets its flag", "[mapscreen][data]")
     info.base.nID = 9;
     pPanel->AddControl(&info.base);
     CHECK(pPanel->GetControl(9) == NULL);
+}
+
+namespace {
+
+// Asks for the lock on a thread of its own; whether it came within 200 ms.
+bool LockIsFree(CCriticalSection& section)
+{
+    auto got = std::make_shared<std::atomic<bool>>(false);
+    std::thread([&section, got] {
+        section.Lock(INFINITE);
+        *got = true;
+        section.Unlock();
+    }).detach();
+    for (int i = 0; i < 100 && !*got; i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    return *got;
+}
+
+CUIControlButtonMapAreaMap* AreaMapControl()
+{
+    return dynamic_cast<CUIControlButtonMapAreaMap*>(g_pBaldurChitin->m_pEngineMap->GetManager()->GetPanel(2)->GetControl(2));
+}
+
+}
+
+// Between two full pictures of the map only the party's rings are drawn. The
+// lock was given back before that, so the area could be deleted meanwhile.
+TEST_CASE("map screen: the area cannot go while only the party is drawn", "[mapscreen][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    AreaScope scope(world.pArea);
+    REQUIRE(scope.Ok());
+    scope.Back(true, 0);
+    CUIControlButtonMapAreaMap* pMap = AreaMapControl();
+    REQUIRE(pMap != NULL);
+    pMap->SetMap(world.pArea);
+    REQUIRE(pMap->field_71E);
+
+    const LONG id = world.pCharacter->m_id;
+    const BOOL bActive = pMap->m_bActive;
+    pMap->m_bActive = TRUE;
+    pMap->field_7BC = FALSE;
+    pMap->m_charPositions[0].id = id;
+    pMap->m_nRenderCount = 0;
+    pMap->field_75A = 1;
+    pMap->m_rDirty = CRect(0, 0, scope.Screen().right, scope.Screen().bottom);
+
+    // The drawing waits at the character that is denied to it.
+    CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
+    CGameObject* pObject;
+    REQUIRE(pObjects->GetDeny(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS);
+    bool bFree = true;
+    std::thread game([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        bFree = LockIsFree(pMap->m_critSect);
+        pObjects->ReleaseDeny(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+    });
+    const BOOL bRendered = pMap->Render(FALSE);
+    game.join();
+    CHECK(bRendered == TRUE);
+    CHECK_FALSE(bFree);
+    CHECK(LockIsFree(pMap->m_critSect));
+
+    pMap->m_bActive = bActive;
+    pMap->SetMap(NULL);
+    pMap->m_pArea = NULL;
+}
+
+// The main thread takes the manager's lock and then the map's. Changing the map
+// took them the other way round when a note was removed on the way.
+TEST_CASE("map screen: another map waits for the manager's lock without holding the map's", "[mapscreen][data]")
+{
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CScreenMap* pScreen = g_pBaldurChitin->m_pEngineMap;
+    CUIControlButtonMapAreaMap* pMap = AreaMapControl();
+    REQUIRE(pMap != NULL);
+    for (const bool bForget : { false, true }) {
+        INFO((bForget ? "an area is deleted" : "another map"));
+        pMap->m_pArea = bForget ? world.pArea : NULL;
+        std::atomic<bool> done = false;
+        pScreen->GetManager()->field_36.Lock(INFINITE);
+        std::thread game([&] {
+            if (bForget) {
+                pScreen->ForgetArea(world.pArea);
+            } else {
+                pMap->SetMap(world.pArea);
+            }
+            done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        CHECK_FALSE(done);
+        CHECK(LockIsFree(pMap->m_critSect));
+        pScreen->GetManager()->field_36.Unlock();
+        game.join();
+        CHECK(pMap->m_pArea == (bForget ? NULL : world.pArea));
+    }
+    pMap->SetMap(NULL);
+    pMap->m_pArea = NULL;
 }
 
 // The same on the map screen (render/map_screen.h), into the interface's layer.

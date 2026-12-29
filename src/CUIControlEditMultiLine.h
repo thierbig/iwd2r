@@ -6,6 +6,8 @@
 #include "CVidFont.h"
 #include "CVidMosaic.h"
 
+class CUIControlScrollBar;
+
 class CUIControlEditMultiLine : public CUIControlBase {
 public:
     CUIControlEditMultiLine(CUIPanel* panel, UI_CONTROL_EDIT* controlInfo, int a3);
@@ -80,6 +82,7 @@ public:
     void OnScrollDown();
     void OnPageUp(DWORD nLines);
     void OnPageDown(DWORD nLines);
+    CUIControlScrollBar* GetScrollBar();
 
     /* 0892 */ int field_892;
     /* 0896 */ unsigned char field_896;

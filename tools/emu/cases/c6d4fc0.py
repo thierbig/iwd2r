@@ -7,7 +7,11 @@ m_armorMaxCode returns before any call.  Otherwise ClearColorEffects 5/4/0,
 m_armorCode store, G1/W2/CA base cells (+G1E/W2E/CAE extends when
 MIRROR_BAM is clear), every m_weaponCode bit group (4/8/0x10/0x20/0x40/0x80
 and exact 1/2/3) on the a1/a2/a3 base+extend cells, then char palette
-SetRange 4,5,0 over the master bitmap.
+SetRange 4,5,0 over the master bitmap.  pres-live/pres-live-mirror plant a
+fake CRes per G1/W2/CA base+extend cell (pRes at +0xA8, cResRef header at
++0xBC, sentinels) so the inlined SetResRef tails run with non-NULL pRes on
+both base (0x6d507a/0x6d5153/0x6d522e) and extend (0x6d527c/0x6d531d/
+0x6d53c6) cells; EQUAL(layout) on both.
 """
 
 import struct
@@ -71,6 +75,26 @@ def build(side, inp, pe, addrs, ctx):
     pin['u8s'] = {'m_weaponCode': inp.get('wc', 0),
                   'm_armorMaxCode': ord(inp.get('maxcode', '4'))}
     ef.plant_cells(m, side, ctx, pin, a, fake_cell, (), 0)
+    if inp.get('pres_live'):
+        # Per-cell fake CRes so the inlined SetResRef native tails land
+        # visibly: the exe arms base (G1/W2/CA at 0x6d507a/0x6d5153/0x6d522e)
+        # AND extend (G1E/W2E/CAE at 0x6d527c/0x6d531d/0x6d53c6) cells, so a
+        # set without pRes hides the extend-cell tails (pRes==NULL guard
+        # skips pRes+0x7E; +0xD6 stores 0 into zeroed memory).  Extend
+        # headers get a non-empty cResRef so CResRef::operator==("") in the
+        # tail yields 0 there vs 1 on the empty base headers, and every
+        # cell starts with sentinel pRes->m_bCacheHeader / m_bDoubleSize.
+        cells = ('m_g1VidCellBase', 'm_g1VidCellExtend',
+                 'm_w2VidCellBase', 'm_w2VidCellExtend',
+                 'm_caVidCellBase', 'm_caVidCellExtend')
+        for i, name in enumerate(cells):
+            cell = m.this_addr + off[name]
+            pres = ef.aux(m, 0x40)
+            m.uc.mem_write(pres + 0x7E, struct.pack('<I', 0x5B0 + i))
+            m.uc.mem_write(cell + 0xA8, struct.pack('<I', pres))
+            hdr = b'\0' * 8 if i % 2 == 0 else b'EXT\0\0\0\0\0'
+            m.uc.mem_write(cell + 0xBC, hdr)
+            m.uc.mem_write(cell + 0xD6, struct.pack('<I', 0x5D5D5D5D))
     ef.add_common_stubs(m, side, addrs, inp)
     return m
 
@@ -95,4 +119,6 @@ SETS = {
     'weapon-1-with-bits': dict(_W, wc=0x45),
     'assert-armor-low': dict(_W, armor='0'),
     'assert-colors-null': dict(_W, cr_null=1),
+    'pres-live': dict(_W, pres_live=1),
+    'pres-live-mirror': dict(_W, mirror=1, pres_live=1),
 }

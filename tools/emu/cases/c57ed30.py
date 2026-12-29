@@ -61,7 +61,7 @@ nSequence (state<<2+n!), flags on FXPrep/Lock/Render/RCP/Unlock (the
 ref.x/.y, ptStart.x, m_posZ-derived clip args - are compared full-width.
 GCCP/GCFS write their out-params through the recorded stack-arg pointer
 ('writes': [(0, [...])]).  Fixture: rView {20,30,220,190}, vis width word
-100, nAreaY 300 (no set clamps), m_posZ 10, m_listType 3, a3 0x2A.
+100, nAreaY 300 (set H clamps), m_posZ 10, m_listType 3, a3 0x2A.
 
 SETS cover every arm: A four full opaque iterations (flags 0x20100,
 FXBltFrom 0x20101, SequenceSet 4..7, tiles 201/201/201/101 through the
@@ -285,4 +285,10 @@ SETS = {
     'G-state2-one-iter': dict(mx=50, my=50, height=0, itv=1, transp=0,
                               fxlock=1, refx=8, refy=100, cx=64, cy=48,
                               a3=0x2A, state=2),
+    # 0x57edbd signed jl: ptPos.y >= nAreaY clamps to nAreaY-1 (300->299) BEFORE
+    # the loop; drives FXBltFrom ptPos.y 299/293/287/281, FXRCP ptStart.y
+    # m_posZ+299 and the IsTileVisible tile arg. Loses the clamp if ours skips it.
+    'H-area-y-clamp': dict(mx=50, my=300, height=21, itv=1, transp=0,
+                           fxlock=1, refx=8, refy=6, cx=64, cy=48,
+                           a3=0x2A, state=1),
 }

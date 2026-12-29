@@ -133,7 +133,8 @@ TEST_CASE("every_entry_point_dispatches", "[render]")
         REQUIRE(c.cell == &cell);
         REQUIRE(c.frame == 3);
         REQUIRE(SamePoint(c.pos, 10, 20));
-        REQUIRE(c.palette == &cell.m_cPalette);
+        const void* palette = &cell.m_cPalette;
+        REQUIRE(c.palette == palette);
         REQUIRE(c.flags == 0x4);
         REQUIRE(c.transVal == 7);
         REQUIRE(SameRect(c.clip, clip));

@@ -89,6 +89,26 @@ empty list (no walk, no
 deletes), one effect (one slot-0 delete), two nodes with a null data
 tail (order proven and the data==0 skip arm exercised).  Complete
 dtor: no flags arg, returns 'void'.
+
+Second read (2026-12-29), 0x51E9B0-0x51EA66 against src/CProjectile.cpp:70:
+same.  The loop 0x51E9E6-0x51E9F9 loads the data ([esi+8]) and the NEXT
+node ([esi], 0x51E9ED) before the slot-0 call with flag 1 (0x51E9F3),
+ours' GetNext advances pos before `delete node` -- same.  CASE GAPS
+closed: sets 1-3 never ran two deleting-dtor rounds and the data==0 arm
+only ever came last -> set4 two effects (two deletes, in list order,
+receiver and flag compared per call), set5 null head then an effect,
+set6 three mixed; the list header cells other than head were zero from
+the start, so the zero stores of tail/count were unproven -> set7 seeds
+tail (last node) and count (node count), this_init re-snapshotted after
+the seeds (before, the seeded head was not part of the compared initial
+state either).  Proof of set7: the seed given to one side only reads
+EQUAL because that side stores 0 over it (orig: count 0x8A, 0x8E, tail
+0x86, head 0x82, 0x92 -- the exe's RemoveAll; ours: head, tail, count);
+the same one-sided seed in an unwritten cell reads DIFF.  NOT TESTED: a deleting dtor that changes the list node
+(the stub does not write: the "next loaded before the call" order is read
+from the code, not driven); the exe's freelist/blocks cells (0x8E/0x92,
+no counterpart in ours); RemoveFromArea and the CString/CSound dtor
+bodies (stubbed; receivers masked at the member offsets).
 """
 
 import struct
@@ -144,6 +164,16 @@ def build(side, inp, pe, addrs, ctx):
             m.uc.mem_write(node + 8, struct.pack('<I', fx))
     head = alloc[-1][0] if alloc else 0
     m.set_this(head_off, struct.pack('<I', head))
+    # set7: tail and count seeded like a real list would hold them (the last
+    # node, the node count) -- the exe's RemoveAll and ours' inlined one
+    # must both store 0 there; in sets 1-6 those cells were zero already
+    if inp.get('hdr') and alloc:
+        m.set_this(head_off + 4, struct.pack('<I', alloc[0][0]))
+        m.set_this(head_off + 8, struct.pack('<I', len(alloc)))
+    # final_state replays the write log onto the this_init snapshot taken in
+    # Machine.__init__ (all zero): re-snapshot after the seeds, else the
+    # header zero stores are invisible (the seeded head was, until set 7)
+    m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
     m.add_stub({'name': 'CGameEffect::deleting dtor', 'kind': 'code',
                 'addr': addrs['effdel_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4})
@@ -182,4 +212,11 @@ SETS = {
     'set1-empty-list': dict(data=[]),
     'set2-one-effect': dict(data=[True]),
     'set3-two-null-tail': dict(data=[True, False]),
+    # second read (2026-12-29): no set ever ran TWO deleting-dtor rounds, and
+    # the null-data arm only ever came last
+    'set4-two-effects': dict(data=[True, True]),
+    'set5-null-head': dict(data=[False, True]),
+    'set6-three-mixed': dict(data=[True, False, True]),
+    # tail/count seeded: their zero stores must land on both sides
+    'set7-seeded-header': dict(data=[True, True], hdr=1),
 }

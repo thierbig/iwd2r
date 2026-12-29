@@ -5116,7 +5116,9 @@ void CGameArea::ProgressBarCallback(DWORD dwSize, BOOLEAN bInitialize)
         g_pChitin->m_bDisplayStale = TRUE;
         g_pChitin->cDimm.field_0 = 1;
         g_pChitin->cDimm.field_4 = 1;
-        SleepEx(25, TRUE);
+        // 0x474ee9 push 0x19 / 0x474ef0 call ds:0x8472c4 (KERNEL32!Sleep IAT) —
+        // 1-arg Sleep(25), not SleepEx; wait is not alertable
+        Sleep(25);
     }
 }
 

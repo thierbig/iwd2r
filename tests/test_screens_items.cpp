@@ -381,7 +381,7 @@ TEST_CASE("worldmap: MoveToArea takes the party into the area and passes the tra
     // Selecting a member in the new area activates it, which sets the
     // channel volumes: the mixer CChitin::InitializeServices (0x790240)
     // starts with the video.
-    g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
+    engine_world::InitializeSoundMixer();
     g_pBaldurChitin->pActiveEngine = g_pBaldurChitin->m_pEngineWorld;
 
     // One member rested long ago, the other just now.
@@ -647,7 +647,7 @@ TEST_CASE("inventory: OnKeyDown runs the key map and its entry 5 opens the spell
     }
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     CScreenInventory* pInventory = InventoryWithPanels();
-    g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
+    engine_world::InitializeSoundMixer();
     g_pBaldurChitin->pActiveEngine = pInventory;
 
     // A key no entry uses: the loop over the key map ends (it never advanced

@@ -20,6 +20,7 @@
 #include "ScreenLayout.h"
 #include "data_view.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -1285,11 +1286,9 @@ TEST_CASE("AR3000 loads with its ice trolls regenerating", "[effects][data][ar30
 
     int iceTrolls = 0;
     int regenerating = 0;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight };
-    for (CTypedPtrList<CPtrList, int*>* objects : lists) {
-        POSITION pos = objects->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(objects->GetNext(pos)));
+    for (ObjectIds objects : ObjectIds::Sorted(pArea)) {
+        while (objects.HasNext()) {
+            LONG id = objects.NextId();
             CGameObject* pObject;
             if (pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) != CGameObjectArray::SUCCESS) {
                 continue;
@@ -1412,7 +1411,7 @@ TEST_CASE("familiar block (196) OnLoad applies the effect", "[effects][data]")
     pEffect->OnLoad(pSprite);
 
     CHECK(pGame->field_4204 == pSprite->Animate());
-    CHECK(pEffect->m_done == !pSprite->Animate());
+    CHECK(pEffect->m_done == static_cast<BOOL>(!pSprite->Animate()));
 
     delete pEffect;
     delete pSprite;
@@ -1773,13 +1772,13 @@ TEST_CASE("ProcessEffectList enrolls a controlled sprite in the ally list", "[ef
 
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     pSprite->m_startTypeAI.m_nEnemyAlly = CAIObjectType::EA_0x847C3A;
-    REQUIRE(pGame->m_allies.Find(reinterpret_cast<int*>(pSprite->m_id)) == NULL);
-    REQUIRE(pGame->m_familiars.Find(reinterpret_cast<int*>(pSprite->m_id)) == NULL);
+    REQUIRE(!ObjectIds::Allies(pGame).Contains(pSprite->m_id));
+    REQUIRE(!ObjectIds::Familiars(pGame).Contains(pSprite->m_id));
     REQUIRE(pGame->GetCharacterPortraitNum(pSprite->m_id) == -1);
 
     RunEffectListBody(pSprite);
 
-    CHECK(pGame->m_allies.Find(reinterpret_cast<int*>(pSprite->m_id)) != NULL);
+    CHECK(ObjectIds::Allies(pGame).Contains(pSprite->m_id));
 
     pGame->RemoveCharacterFromAllies(pSprite->m_id);
     ClearActionAndMessageState(pSprite);
@@ -1795,11 +1794,11 @@ TEST_CASE("ProcessEffectList drops a hostile sprite from the ally list", "[effec
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     pSprite->m_startTypeAI.m_nEnemyAlly = CAIObjectType::EA_GOODCUTOFF;
     pGame->AddCharacterToAllies(pSprite->m_id);
-    REQUIRE(pGame->m_allies.Find(reinterpret_cast<int*>(pSprite->m_id)) != NULL);
+    REQUIRE(ObjectIds::Allies(pGame).Contains(pSprite->m_id));
 
     RunEffectListBody(pSprite);
 
-    CHECK(pGame->m_allies.Find(reinterpret_cast<int*>(pSprite->m_id)) == NULL);
+    CHECK(!ObjectIds::Allies(pGame).Contains(pSprite->m_id));
 
     ClearActionAndMessageState(pSprite);
     delete pSprite;

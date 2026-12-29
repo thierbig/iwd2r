@@ -54,13 +54,15 @@ TEST_CASE("activating the world screen does not wait for the frame being drawn",
 
     // The frame: it ends when the activation is through, or gives up on it.
     std::thread frame([&] {
-        EnterCriticalSection(&(pArea->field_1FC));
+        // The shim owns the mutex on the heap. Borrow it through an aligned handle.
+        CRITICAL_SECTION section { pArea->field_1FC.impl, {} };
+        EnterCriticalSection(&section);
         drawing = true;
         for (int i = 0; i < 3000 && !activated; i++) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         activatedInTime = activated;
-        LeaveCriticalSection(&(pArea->field_1FC));
+        LeaveCriticalSection(&section);
     });
 
     while (!drawing) {

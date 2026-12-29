@@ -14,53 +14,88 @@ CObList_Destruct on this+0x7e (0x530c51); stamp 0x8486b0 (0x530c56);
 RemoveFromArea 0x4c7f60 (0x530c66); CString_Destruct on this+0x20
 (0x530c76); plain ret (0x530c8b).
 
-Ours (iwd2r.map, re-verified 2026-12-05 in the linked RelWithDebInfo exe
-after Task 92's compat CList grew to the MFC 0x1C-byte layout -- every
-ours member behind m_effectList moved +0xC): ??1CProjectile84E030@@UAE@XZ
-0x6dc800 -> ??1?$CList@PAXPAX@@UAE@XZ 0x46b790 on m_projectiles at
-this+0x2cc (ILT 0x410ca3; compat CList frees 12-byte nodes with ??3, no
-MFC free pool), stamp 0xc66874, jmp 0x403409 -> ??1CProjectileBAM@@UAE@XZ
-0x6dc850: m_animation [esi+0x1b4] and m_shadow [esi+0x1b8] (was
-+0x1a8/+0x1ac pre-MFC; `mov edi,[esi+0x1b4]` / `mov edi,[esi+0x1b8]`
-at 0x6dc850), then the chain cased at c52b030.py: ??1CVidCell 0x81da70 /
-??3@YAXPAXI@Z 0xb9af33 / ??1CVidBitmap 0x8191d0 (on this+0x208) /
-??1CVidPalette 0x844c90 (on this+0x1bc) / ??1CProjectile 0x6bead0 ->
-??1CString 0x8ffe40 / ??1CSound 0x7d5020 / ??1CGameEffectList 0x5956c0 /
-??1CGameObject 0x598dc0 -> RemoveFromArea 0x5997d0 + ??1CAIObjectType
-0x473360 -> jmp ??1CString.  The base ??1CProjectile also walks the
-effects list from its m_pNodeHead +0x8C, frees the 12-byte nodes
-(`push 0xc; call ??3`), then nulls +0x8C/+0x90/+0x94 (head/tail/count)
--- three ours-only zero stores the exe never makes (the exe's list
-teardown runs inside the stubbed hooks); zeros keep final state equal,
-so the verdict stays EQUAL(state).
+Ours (iwd2r.map + objdump of the CURRENT linked RelWithDebInfo build,
+re-verified 2026-12-29 for this row; the 2026-12-05 build this case was
+written against carried the post-task-92 +0xC MFC drift -- anim/shadow at
++0x1b4/+0x1b8, m_projectiles +0x2cc, effects list +0x88 -- but a later
+task relaid the projectile family out again: ours now MATCHES the exe,
+src/CProjectile.h:53 static_asserts m_effectList at 0x7E, and build()
+resolves ours' offsets LIVE from the build PDB so any future drift moves
+the case instead of going dark):  ??1CProjectile84E030@@UAE@XZ 0x717a00:
+CList@PAXPAX dtor via ILT 0x41364c on m_projectiles this+0x2a2, stamp
+0xd3549c, tail jmp 0x403a17 -> ??1CProjectileBAM@@UAE@XZ 0x717a50:
+m_animation [esi+0x192] -> ??1CVidCell via ILT 0x403c5b + ??3 (push 0xda)
+via ILT 0x405588, m_shadow [esi+0x196] same pair, ??1CVidBitmap via ILT
+0x422377 on this+0x1e2, ??1CVidPalette via ILT 0x4161bc on this+0x19a,
+tail jmp 0x4214ae -> ??1CProjectile@@UAE@XZ 0x6f5ae0 -- FULLY INLINED (no
+call to ??1CGameEffectList 0x5c9910 anywhere in the dtor chain): the
+effects walk reads the head [edi+0x82] (0x6f5ae4, exe-identical offset),
+advances BEFORE the vcall, skips null data, then `mov eax,[ecx]; push 1;
+call [eax]` (0x6f5afd-0x6f5b01) -- the deleting-dtor vcall at vtable slot
+0, same shape as the exe's 0x530c0b-0x530c1a; then the inline RemoveAll
+node walk frees the 12-byte nodes with ??3 (`push 0xc; call ILT 0x405588`,
+0x6f5b07-0x6f5b22); CString_Destruct via ILT 0x4258f1 on this+0x17e;
+CSound via ILT 0x4101ae on this+0xee; head/tail/count zeroed at
++0x82/+0x86/+0x8a (0x6f5b2a-0x6f5b45) -- three ours-only zero stores the
+exe never makes (the exe's list teardown runs inside the stubbed hooks;
+zeros keep final state equal, so the verdict stays EQUAL(state)); a dead
+SECOND node walk re-reads the already-zeroed head (0x6f5b58-0x6f5b81,
+never runs); base teardown stamps and jmp 0x407cb1 ->
+RemoveFromArea.
 
-Stub plan: same as c52b030 (CVidCell dtor + operator delete compared
-unmasked on arg:anim; CVidBitmap/CVidPalette/CString/CSound compared with
-arg_masks [0]; RemoveFromArea compared unmasked; exe-only RemoveAll
-inline_ok).  The list dtor needs one exe hook at 0x7fb298 (BOTH sites —
-the leading m_projectiles teardown and the effects-list teardown share
-that address) matched by TWO ours hooks under the same name:
-??1?$CList@PAXPAX@@UAE@XZ for m_projectiles (exe this+0x2a2 vs ours
-this+0x2cc) and ??1CGameEffectList@@UAE@XZ for the effects list (exe
-this+0x7e vs ours this+0x88); all arg_masks [0].
+Stub plan: same as c52b030 (CVidCell dtor compared unmasked on arg:anim;
+CVidBitmap/CVidPalette/CString/CSound compared with arg_masks [0];
+RemoveFromArea compared unmasked; exe-only RemoveAll inline_ok).  The
+list dtor needs one exe hook at 0x7fb298 (BOTH sites -- the leading
+m_projectiles teardown and the effects-list teardown share that address)
+matched by TWO ours hooks under the same name:
+??1?$CList@PAXPAX@@UAE@XZ for m_projectiles (exe this+0x2a2 = ours
+this+0x2a2 now) and ??1CGameEffectList@@UAE@XZ for the effects list; all
+arg_masks [0], inline_ok (ours inlines both teardowns into ??1CProjectile
+-- proven above -- so the stub events are one-sided).
 
-The m_projectiles NODE-WALK arm is not exercised (same compat-CList lane
-as c52b030: MFC RemoveAll pools freed nodes via m_pNodeFree, ours frees
-12-byte nodes directly — row-3 ruling a9991322f, compat/mfc_list.h); the
-projectiles in the list are never destructed on either side (src/
-CProjectileBAM.cpp:1312 NOTE: Fire empties the list).  All sets run empty
-lists, so coverage is the unconditional m_projectiles teardown, the
-null/anim/shadow delete arms, the member-dtor chain and the base
-teardown.
+operator delete is a CALLABLE on both sides (was a plain 'free' before
+this row): ours' ??3 hook sits on ONE address (ILT 0x405588 -> ??3) for
+BOTH the anim/shadow CVidCell deletes AND the inline node frees, so the
+node frees must be absorbed one-sided without silencing the compared
+deletes.  del_action absorbs only raw[0] in the planted node set ON OURS
+(rec=None -> inline_ok record) and otherwise returns rec = [ptr token],
+which replaces the args slot on BOTH sides (a callable record is
+[name, rec, None, False] vs the plain tail's [name, args, ret, False] --
+ret slot None on both sides keeps the streams comparable).  The exe's
+node churn stays inside the absorbed RemoveAll/CObList-dtor hooks.
 
-MEASURED (re-run 2026-12-05 after moving ours' anim/shadow seeds to the
-post-MFC offsets 0x1b4/0x1b8): python3 tools/oracle.py emu 0x530B60
---build -> 5/5 sets EQUAL(state), calls 8/8 (both-null), 10/10 (one
-pointer), 12/12 (both) -- ours now takes the same null/anim/shadow arms
-as the exe site-for-site via the CList@PAXPAX and CGameEffectList hooks
-under the same name.  Writes 34/33: the extra ours store is the
-effects-list field nulls at +0x8C/+0x90/+0x94 (three zero stores) minus
-the zapped-vtable accounting; state equal on every compared cell.
+The m_projectiles NODE-WALK arm stays not exercised (same compat-CList
+lane as c52b030: MFC RemoveAll pools freed nodes via m_pNodeFree, ours
+frees 12-byte nodes directly -- row-3 ruling a9991322f, compat/
+mfc_list.h); the projectiles in the list are never destructed on either
+side (src/CProjectileBAM.cpp:1312 NOTE: Fire empties the list).
+
+Effects-walk drive (added this row; every set before it ran an EMPTY
+effects list, so the walk at exe 0x530c0b / ours 0x6f5ae4-0x6f5b05 had
+run ZERO rounds ever -- untested code): set6-effect-one plants ONE
+effect, set7-effect-two TWO (loop round 2 + continuation past a
+successful vcall), set8-effect-nullfirst plants node1 with data=NULL
+then node2 with data=effect (the null-data skip arm AND continuation
+past a null node -- exactly the shape the 0x4E2E20 lesson warns about).
+The effect object is a 4-byte stand-in whose only
+read field is the vptr: [+0] -> effvt, [+0] slot 0 -> a SHARED vstub at
+STUB_PAGE+0x400 registered on both sides under the name
+'CGameEffect::~CGameEffect' (thiscall, nargs 1 = receiver + the pushed
+flag 1, pop 4 -- the scalar-deleting-dtor shape both vcalls make; the
+c405e00 shared-vstub pattern: one STUB_PAGE target for both sides'
+vtable slots, so the compared receiver tokens agree by construction).
+The chain nodes (CNode pNext/pPrev/data at +0/+4/+8, identical layout
+both sides) and the vtable live in the non-compared blk region.
+
+MEASURED (2026-12-29, current build, --verbose record counts): 8 sets,
+all EQUAL(state) 0 DIFF -- set6 records 1 'CGameEffect::~CGameEffect'
+vcall per side, set7 records 2 per side (the walk's SECOND round, both
+sides advance-before-vcall and continue), set8 records 1 per side
+(node1's data==NULL skipped at exe 0x530c14/ours' skip, then node2's
+vcall).  set1-5 unchanged EQUAL.  world.py --one cannot drive this case
+without the inert size/object/chitin/base keys (added; oracle.py emu is
+the authoritative verdict path).
 """
 import struct
 from pathlib import Path
@@ -69,7 +104,9 @@ CASE = {
     'name': 'CProjectile84E030::~CProjectile84E030',
     'short': 'CProjectile84E030::dtor',
     'exe': 0x530B60,
+    'size': 0x130,              # 0x530B60..0x530C90, 304 bytes
     'ours': '??1CProjectile84E030@@UAE@XZ',
+    'object': None,             # custom build(): world.assemble/settle need the key
     'convention': 'thiscall',
     'this_class': 'CProjectile84E030',
     'this_size': 0x400,
@@ -77,6 +114,13 @@ CASE = {
     'field_mapped': False,
     'vptr_norm': True,
     'extra': {
+        # world.py search() requires chitin_ours/base_ours in extra even
+        # when the case never reads them (inert on the oracle emu path,
+        # c52d430 pattern -- this case never touches the game object).
+        'chitin_orig': 0x8CF6DC,
+        'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+        'base_orig': 0x8CF6D8,
+        'base_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
         'dtor_vid_orig': 0x7AD0F0, 'dtor_vid_ours': ('map', '??1CVidCell@@QAE@XZ'),
         'del_orig': 0x7FC984, 'del_ours': ('map', '??3@YAXPAXI@Z'),
         'dtor_bmp_orig': 0x7B2DB0, 'dtor_bmp_ours': ('map', '??1CVidBitmap@@QAE@XZ'),
@@ -92,6 +136,10 @@ CASE = {
     'returns': 'void',
 }
 
+# shared scalar-deleting-dtor vstub target for both sides' effect-vtable
+# slot 0 (c405e00 pattern); STUB_PAGE has no iat allocations in this case.
+EFFDTOR = 0x61000000 + 0x400
+
 
 def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
@@ -99,31 +147,68 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(CASE['this_size'])
     anim = blk_alloc(0x40)
     shadow = blk_alloc(0x40)
+    effobj = blk_alloc(0x4)    # CGameEffect stand-in: [+0] = vptr
+    effvt = blk_alloc(0x4)     # vtable: [+0] = slot 0 = EFFDTOR
+    n1 = blk_alloc(0xC)        # CNode {pNext, pPrev, data}
+    n2 = blk_alloc(0xC)
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [('anim', anim, 0x40, 'val'), ('shadow', shadow, 0x40, 'val')])
     # m_animation / m_shadow: exe this+0x192/0x196 (frozen listing
-    # literals); ours resolves LIVE from the build PDB -- the pinned
-    # literals 0x1ac/0x1b0 drifted with the task-107 projectile-family
-    # relayout, so the dtor's NULL guards fired on the wrong members and
-    # the anim/shadow delete arms went dark on ours (c52b030 pattern).
+    # literals); ours resolves LIVE from the build PDB (currently the same
+    # values -- see the docstring's relayout note).  The effects-list HEAD
+    # is list_offset + 4 (c405f60 idiom): exe literal 0x82; ours
+    # m_effectList + 4 (0x7E + 4 today).
     if side == 'orig':
         anim_off, shadow_off = 0x192, 0x196
+        head_off = 0x82
     else:
         import layout
         bam = layout.our_offsets(Path(pe.path).with_suffix('.pdb'),
                                  CASE['this_class'])
         anim_off, shadow_off = bam['m_animation'][0], bam['m_shadow'][0]
+        head_off = bam['m_effectList'][0] + 4
     if inp['anim']:
         m.set_this(anim_off, struct.pack('<I', anim if not inp['swap'] else shadow))
     if inp['shadow']:
         m.set_this(shadow_off, struct.pack('<I', shadow if not inp['swap'] else anim))
 
+    # effects-list chain (CGameEffectList = CTypedPtrList<CPtrList,
+    # CGameEffect*>; walk exe 0x530c0b-0x530c1a / ours 0x6f5ae4-0x6f5b05)
+    eff = inp.get('eff', 'none')
+    if eff != 'none':
+        m.uc.mem_write(effvt, struct.pack('<I', EFFDTOR))
+        m.uc.mem_write(effobj, struct.pack('<I', effvt))
+        if eff == 'one':
+            m.uc.mem_write(n1, struct.pack('<III', 0, 0, effobj))
+        else:                       # 'two' | 'nullfirst'
+            d1 = 0 if eff == 'nullfirst' else effobj
+            m.uc.mem_write(n1, struct.pack('<III', n2, 0, d1))
+            m.uc.mem_write(n2, struct.pack('<III', 0, n1, effobj))
+        m.set_this(head_off, struct.pack('<I', n1))
+
     m.add_stub({'name': 'CVidCell::~CVidCell', 'kind': 'code',
                 'addr': addrs['dtor_vid_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0})
+    nodes = {n1, n2} if eff != 'none' else set()
+
+    def del_action(mm, raw):
+        # ours' inline RemoveAll/CList-dtor node frees (push 0xc; call ??3)
+        # are the ruled compat lane (row-3 ruling a9991322f: MFC pools
+        # freed list nodes, ours frees 12-byte nodes directly; the exe's
+        # node churn happens inside the absorbed RemoveAll/CObList-dtor
+        # hooks) -- absorb them one-sided (rec=None).  Every other ??3
+        # (the anim/shadow CVidCell deletes) compares with rec = [ptr
+        # token], replacing the args slot on BOTH sides (callable records
+        # are [name, rec, None, False] vs the plain tail's
+        # [name, args, ret, False]; ret slot None on both sides keeps the
+        # streams comparable -- the exe never hits the absorb branch).
+        if side == 'ours' and raw[0] in nodes:
+            return 0, None
+        return 0, [mm._norm(raw[0])]
+
     m.add_stub({'name': 'operator delete', 'kind': 'code',
                 'addr': addrs['del_' + side], 'conv': 'cdecl',
-                'nargs': 1, 'pop': 0, 'action': 'free'})
+                'nargs': 1, 'pop': 0, 'action': del_action})
     m.add_stub({'name': 'CVidBitmap::~CVidBitmap', 'kind': 'code',
                 'addr': addrs['dtor_bmp_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'arg_masks': [0]})
@@ -136,18 +221,18 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CSound::~CSound', 'kind': 'code',
                 'addr': addrs['dtor_snd_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'arg_masks': [0]})
-    # inline_ok: the post-task-107 build inlines the base ??1CProjectile
-    # (with the member list dtor inlined too) into the compiled subclass
-    # dtor, so this stub event is one-sided (exe out-of-line inside the
-    # base) -- the real teardown stores stay compared via the write log.
+    # inline_ok: ours inlines the base ??1CProjectile (with the member
+    # list dtors inlined too) into the compiled subclass dtor -- proven
+    # above -- so these stub events are one-sided (exe out-of-line inside
+    # the base); the real teardown stores stay compared via the write log.
     m.add_stub({'name': 'CObList::~CObList', 'kind': 'code',
                 'addr': addrs['dtor_lst_orig' if side == 'orig'
                                else 'dtor_lst_ours'], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'arg_masks': [0], 'inline_ok': True})
     if side == 'ours':
-        # inline_ok: ours-only template CList<void*> member dtor stub -- the
-        # compiled ??1CProjectile84E030 inlines it (post-task-107 build), so
-        # the event is one-sided; its stores stay compared via the write log.
+        # inline_ok: ours-only template CList<void*> member dtor stub --
+        # the compiled ??1CProjectile84E030 inlines it, so the event is
+        # one-sided; its stores stay compared via the write log.
         m.add_stub({'name': 'CObList::~CObList', 'kind': 'code',
                     'addr': addrs['dtor_plst_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'arg_masks': [0], 'inline_ok': True})
@@ -158,6 +243,13 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'CObList::RemoveAll', 'kind': 'code',
                     'addr': addrs['rmall_orig'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'inline_ok': True})
+    # SHARED vstub (both sides, no 'side' key): the deleting-dtor vcall
+    # target planted in the effect stand-in's vtable slot 0.  thiscall,
+    # nargs 1 records [effobj token, '0x00000001'] (receiver + pushed
+    # flag), pop 4 (callee cleans), ret 0.
+    m.add_stub({'name': 'CGameEffect::~CGameEffect', 'kind': 'code',
+                'addr': EFFDTOR, 'conv': 'thiscall',
+                'nargs': 1, 'pop': 4, 'default': {'ret': 0}})
     return m
 
 
@@ -167,4 +259,8 @@ SETS = {
     'set3-shadow-only': dict(anim=False, shadow=True, swap=False),
     'set4-both': dict(anim=True, shadow=True, swap=False),
     'set5-both-swapped': dict(anim=True, shadow=True, swap=True),
+    'set6-effect-one': dict(anim=False, shadow=False, swap=False, eff='one'),
+    'set7-effect-two': dict(anim=False, shadow=False, swap=False, eff='two'),
+    'set8-effect-nullfirst': dict(anim=False, shadow=False, swap=False,
+                                  eff='nullfirst'),
 }

@@ -35,6 +35,15 @@ namespace engine_world {
 
 namespace fs = std::filesystem;
 
+// Initialize reads only m_hWnd. Give it an aligned window carrying the
+// same handle instead of a pointer into the packed CChitin.
+inline void InitializeSoundMixer()
+{
+    CWnd window;
+    window.m_hWnd = g_pChitin->cWnd.m_hWnd;
+    g_pChitin->cSoundMixer.Initialize(&window, 16, g_pChitin->GetNumberSoundChannels());
+}
+
 // The engine's private view of the install, once StartEngine made it.
 inline fs::path& ViewPath()
 {

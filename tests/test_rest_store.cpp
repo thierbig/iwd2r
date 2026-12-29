@@ -20,6 +20,7 @@
 #include "ScreenLayout.h"
 #include "data_view.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -186,10 +187,8 @@ private:
 int ObjectsInArea(CGameArea* pArea)
 {
     int count = 0;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight,
-        &pArea->m_lVertSortAdd, &pArea->m_lVertSortBackAdd, &pArea->m_lVertSortFlightAdd };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        count += static_cast<int>(list->GetCount());
+    for (ObjectIds list : ObjectIds::All(pArea)) {
+        count += list.Count();
     }
     return count;
 }

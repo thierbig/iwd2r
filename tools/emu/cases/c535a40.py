@@ -35,14 +35,43 @@
 # as a set per the project-wide UTIL_ASSERT policy (ours terminates
 # under the emulator); no set passes a null pVidMode.
 #
+# Second read (2026-12-29), whole listing 0x535a40-0x535d1f against
+# src/CProjectile84E940.cpp:93: same, no src change.  What the first
+# case could not see, and what decides it now:
+# - every call records its receiver as a MEMBER NAME (area,
+#   area.m_visibility, area.m_cInfinity, this.m_pos, this.m_animation),
+#   every CRect / CPoint reference argument as its CONTENT and every
+#   int argument as a value (flags, a3, trans, the tile index, FALSE).
+# - rView {nCurrentX, nCurrentY, rViewPort.right - left + nCurrentX,
+#   bottom - top + nCurrentY} (0x535acd-0x535b01): the view fields are
+#   seeded with DISTINCT values (5, 7, {20, 30, 220, 190} -> rView
+#   {5, 7, 205, 167}).  The first read had nCurrentX == rViewPort.left
+#   and nCurrentY == rViewPort.top, so a read of the wrong member
+#   could not show.
+# - SetRect/IntersectRect/IsRectEmpty: the exe calls them through the
+#   IAT, ours inlines the arithmetic.  The orig-only IAT stubs are the
+#   real API over the memory the exe passes (dst = max/min of both
+#   sources, zeroed + FALSE when empty; no width or height IS empty),
+#   so each side intersects ITS OWN rBounds with ITS OWN rView.  (The
+#   first case computed the answer from the fixture: nothing read the
+#   exe's rView.)  Sets H-O: a ONE-PIXEL rBounds on each side of each
+#   rView edge (inside at 5,7 and 204,166; out at 205, 167, 4, 6), the
+#   same far corner from negative inputs, and the palette arm on the
+#   view's top-left pixel.
+# - exe flips that turn a set DIFF: 0x535ae7 sub->add (J, right edge),
+#   0x535acd nCurrentX from rViewPort.left (H), 0x535ad7 nCurrentY
+#   from rViewPort.top (H), 0x535aef bottom from rViewPort.top (I),
+#   0x535afa nop (K, bottom edge), 0x535b6e sub->add (G, rBounds.left),
+#   0x535cf0 ptRef.x := ptPos.x in FXBltFrom (E, content only).
 # The palette arm's stubs all compare their arguments: Demand,
 # GetColorCount, GetColorTable and Release their receiver (the same
 # planted bitmap on both sides), SetPalette(table, count, type) all of
-# them, with its receiver this+0x192.  SetRect/IntersectRect/
-# IsRectEmpty: exe calls them through the IAT, ours inlines the same
-# min/max arithmetic - the orig-only IAT stubs write/return exactly
-# what the real APIs return over this set's fixture.  Ours' epilogue
-# calls __security_check_cookie 0x40c6e9 (inline-ok, ours-only).
+# them, with its receiver this+0x192.  Ours' epilogue calls
+# __security_check_cookie 0x40c6e9 (inline-ok, ours-only).
+# Not tested: the pVidMode == NULL assert arm (0x535a51/0x535a67); the
+# bodies of the callees (IsTileVisible, GetHeightOffset, the FX* and
+# palette functions); our PointToTile runs for real against the tile
+# index the exe inlines.
 # This is the second Render of this shape cloned from c534dd0.
 CASE = {
     'name': 'CProjectile84E940::Render',
@@ -91,10 +120,22 @@ CASE = {
     'returns': 'void',
 }
 
-# rView the fixture computes on both sides (nCurrentX 20 + viewport
-# {20,30,220,190} spans); m_posZ 10; used by the exe-only rect-API stubs.
-_VIEW = (20, 30, 220, 190)
+# The CInfinity view fields are seeded with DISTINCT values (nCurrentX 5,
+# nCurrentY 7, rViewPort {20,30,220,190} -> rView {5,7,205,167}): the first
+# read had nCurrentX == rViewPort.left and nCurrentY == rViewPort.top, so a
+# left/top read from the wrong member could not show.  m_posZ 10.
 _POSZ = 10
+_CUR = (5, 7)
+_RVP = (20, 30, 220, 190)
+
+
+def _probe(x, y, **kw):
+    # A one-pixel rBounds whose top-left corner is (x, y): mx - refx = x
+    # and my + height - refy - m_posZ = y.
+    d = dict(mx=x, my=y + _POSZ, height=0, itv=1, fxlock=1, dwf=0x100,
+             bp=0, tr=0xCD, refx=0, refy=0, cx=1, cy=1, a3=0x11)
+    d.update(kw)
+    return d
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -116,13 +157,17 @@ def build(side, inp, pe, addrs, ctx):
     # CGameArea / CInfinity fixture - identical VALUES, per-side offsets
     # (same policy as the donor: exe frozen listing literals, ours LIVE
     # from the build PDB).  No nAreaY seed: this Render has no clamp.
+    # 0x514/0x518/0x51c/0x520 = m_cInfinity 0x4cc + rViewPort
+    # {left,top,right,bottom} (0x535ae1/0x535af2/0x535ae4/0x535aef),
+    # 0x55c/0x560 = + nCurrentX/nCurrentY (0x535acd/0x535ad7).
     if side == 'orig':
-        for off, v in ((0x55c, 20), (0x560, 30), (0x514, 20), (0x51c, 220),
-                       (0x518, 30), (0x520, 190)):
-            m.set_arg('area', off, p('<I', v))
+        for off, v in ((0x55c, _CUR[0]), (0x560, _CUR[1]), (0x514, _RVP[0]),
+                       (0x518, _RVP[1]), (0x51c, _RVP[2]), (0x520, _RVP[3])):
+            m.set_arg('area', off, p('<i', v))
         m.set_arg('area', 0x866, p('<H', 100))   # m_visibility width word
         o = dict(mparea=0xea, px=6, py=0xa, lt=0x1a, pz=0xe,
                  dwf=0x326, bp=0x32a, tr=0x32b, pres=0x310)
+        vis_off, inf_off, anim_off = 0x860, 0x4cc, 0x192
     else:
         import layout
         pdb = Path(pe.path).with_suffix('.pdb')
@@ -137,9 +182,13 @@ def build(side, inp, pe, addrs, ctx):
                     break
             except Exception:
                 spr = None
-        for off, v in ((inf + 0x50, 220), (inf + 0x94, 30), (inf + 0x48, 20),
-                       (inf + 0x90, 20), (inf + 0x4c, 30), (inf + 0x54, 190)):
-            m.set_arg('area', off, p('<I', v))
+        cin = layout.our_offsets(pdb, 'CInfinity')
+        rvp = cin['rViewPort'][0]
+        for off, v in ((inf + cin['nCurrentX'][0], _CUR[0]),
+                       (inf + cin['nCurrentY'][0], _CUR[1]),
+                       (inf + rvp, _RVP[0]), (inf + rvp + 4, _RVP[1]),
+                       (inf + rvp + 8, _RVP[2]), (inf + rvp + 12, _RVP[3])):
+            m.set_arg('area', off, p('<i', v))
         # m_visibility.m_nWidth (the PointToTile width word)
         m.set_arg('area', ga['m_visibility'][0] + cvm['m_nWidth'][0],
                   p('<H', 100))
@@ -147,6 +196,8 @@ def build(side, inp, pe, addrs, ctx):
         if pal is None:
             pal = layout.our_offsets(pdb, 'CProjectile')['m_palette'][0]
         pres = pal + layout.our_offsets(pdb, 'CVidBitmap')['pRes'][0]
+        vis_off, inf_off, anim_off = (ga['m_visibility'][0], inf,
+                                      spr['m_animation'][0])
         o = dict(mparea=spr['m_pArea'][0], px=spr['m_pos'][0],
                  py=spr['m_pos'][0] + 4, lt=spr['m_listType'][0],
                  pz=spr['m_posZ'][0], dwf=spr['m_dwFlags'][0],
@@ -161,55 +212,62 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(o['tr'], p('<B', inp['tr']))      # m_nTransValue
     m.set_this(o['pres'], p('<I', 0x11223344))   # m_palette pRes (stubbed)
 
+    # Second read: every receiver and every reference argument of the
+    # area / animation / infinity calls is compared.  The receivers are
+    # member addresses (per-side offsets), so a wrong member is a
+    # '!addr' token; the CRect / CPoint references are stack temps of
+    # each side's own frame, so their CONTENT is recorded ('S->').
+    members = {'area': area,
+               'area.m_visibility': area + vis_off,
+               'area.m_cInfinity': area + inf_off,
+               'this.m_pos': this + o['px'],
+               'this.m_animation': this + anim_off}
+
+    def lane(ret, plan):
+        def action(mm, raw):
+            out = []
+            for a, kind in zip(raw, plan):
+                if kind == 'i':
+                    out.append('0x%08x' % (a & 0xFFFFFFFF))
+                elif isinstance(kind, int):
+                    out.append('S->' + ','.join(
+                        '%08x' % struct.unpack('<I', mm.uc.mem_read(a + 4 * k, 4))[0]
+                        for k in range(kind)))
+                else:
+                    hit = [k for k, v in members.items() if v == a]
+                    out.append(hit[0] if hit else '!%08x' % a)
+            return ret, out
+        return action
+
     # NOTE machine.py _apply_stub: plain stubs read ret/writes from
     # spec['default'], NOT from top-level keys.
     m.add_stub({'name': 'CGameArea::GetHeightOffset', 'kind': 'code',
                 'addr': addrs['gho_' + side], 'conv': 'thiscall',
-                'nargs': 2, 'pop': 8, 'arg_masks': [0, 0, None],
-                'default': {'ret': inp['height']}})
+                'nargs': 2, 'pop': 8,
+                'action': lane(inp['height'], ['area', 'this.m_pos', 'i'])})
     m.add_stub({'name': 'CVisibilityMap::IsTileVisible', 'kind': 'code',
                 'addr': addrs['itv_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'arg_masks': [0, None],
-                'default': {'ret': inp['itv']}})
-    m.add_stub({'name': 'CVidCell::GetCurrentCenterPoint', 'kind': 'code',
-                'addr': addrs['gccp_' + side], 'conv': 'thiscall',
-                'nargs': 2, 'pop': 8, 'arg_masks': [0, None, None],
-                'default': {'ret': 0,
-                            'writes': [(0, [inp['refx'], inp['refy']])]}})
-    m.add_stub({'name': 'CVidCell::GetCurrentFrameSize', 'kind': 'code',
-                'addr': addrs['gcfs_' + side], 'conv': 'thiscall',
-                'nargs': 2, 'pop': 8, 'arg_masks': [0, None, None],
-                'default': {'ret': 0,
-                            'writes': [(0, [inp['cx'], inp['cy']])]}})
-    m.add_stub({'name': 'CInfinity::FXPrep', 'kind': 'code',
-                'addr': addrs['fxprep_' + side], 'conv': 'thiscall',
-                'nargs': 5, 'pop': 0x14,
-                'arg_masks': [0, None, None, None, None, None],
-                'default': {'ret': 0}})
-    m.add_stub({'name': 'CInfinity::FXLock', 'kind': 'code',
-                'addr': addrs['fxlock_' + side], 'conv': 'thiscall',
-                'nargs': 2, 'pop': 8, 'arg_masks': [0, None, None],
-                'default': {'ret': inp['fxlock']}})
-    m.add_stub({'name': 'CInfinity::FXRender', 'kind': 'code',
-                'addr': addrs['fxrend_' + side], 'conv': 'thiscall',
-                'nargs': 5, 'pop': 0x14,
-                'arg_masks': [0, 0, None, None, None, None],
-                'default': {'ret': 0}})
-    m.add_stub({'name': 'CInfinity::FXRenderClippingPolys', 'kind': 'code',
-                'addr': addrs['fxrcp_' + side], 'conv': 'thiscall',
-                'nargs': 7, 'pop': 0x1c,
-                'arg_masks': [0] + [None] * 7,
-                'default': {'ret': 0}})
-    m.add_stub({'name': 'CInfinity::FXUnlock', 'kind': 'code',
-                'addr': addrs['fxunl_' + side], 'conv': 'thiscall',
-                'nargs': 3, 'pop': 0xc,
-                'arg_masks': [0] + [None] * 3,
-                'default': {'ret': 0}})
-    m.add_stub({'name': 'CInfinity::FXBltFrom', 'kind': 'code',
-                'addr': addrs['fxbft_' + side], 'conv': 'thiscall',
-                'nargs': 7, 'pop': 0x1c,
-                'arg_masks': [0] + [None] * 7,
-                'default': {'ret': 0}})
+                'nargs': 1, 'pop': 4,
+                'action': lane(inp['itv'], ['area.m_visibility', 'i'])})
+    for name, key, vals in (('GetCurrentCenterPoint', 'gccp', [inp['refx'], inp['refy']]),
+                            ('GetCurrentFrameSize', 'gcfs', [inp['cx'], inp['cy']])):
+        m.add_stub({'name': 'CVidCell::' + name, 'kind': 'code',
+                    'addr': addrs[key + '_' + side], 'conv': 'thiscall',
+                    'nargs': 2, 'pop': 8, 'arg_masks': [None, 0, None],
+                    'default': {'ret': 0, 'writes': [(0, vals)]}})
+    for name, key, nargs, pop, ret, plan in (
+            ('FXPrep', 'fxprep', 5, 0x14, 0, ['area.m_cInfinity', 4, 'i', 'i', 2, 2]),
+            ('FXLock', 'fxlock', 2, 8, inp['fxlock'], ['area.m_cInfinity', 2, 'i']),
+            ('FXRender', 'fxrend', 5, 0x14, 0,
+             ['area.m_cInfinity', 'this.m_animation', 'i', 'i', 'i', 'i']),
+            ('FXRenderClippingPolys', 'fxrcp', 7, 0x1c, 0,
+             ['area.m_cInfinity', 'i', 'i', 'i', 2, 4, 'i', 'i']),
+            ('FXUnlock', 'fxunl', 3, 0xc, 0, ['area.m_cInfinity', 'i', 'i', 2]),
+            ('FXBltFrom', 'fxbft', 7, 0x1c, 0,
+             ['area.m_cInfinity', 'i', 4, 'i', 'i', 'i', 'i', 'i'])):
+        m.add_stub({'name': 'CInfinity::' + name, 'kind': 'code',
+                    'addr': addrs[key + '_' + side], 'conv': 'thiscall',
+                    'nargs': nargs, 'pop': pop, 'action': lane(ret, plan)})
     m.add_stub({'name': 'CResBitmap::Demand', 'kind': 'code',
                 'addr': addrs['demand_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'arg_masks': [None],
@@ -235,28 +293,42 @@ def build(side, inp, pe, addrs, ctx):
                 'default': {'ret': 0}})
     if side == 'orig':
         # The three rect APIs the exe calls through the IAT and ours
-        # inlines: each stub returns/writes exactly what the real API
-        # returns over this set's fixture (same arithmetic ours' inline
-        # cmovs perform).  ptPos.y folded as (my + height) - m_posZ.
-        py = inp['my'] + inp['height']
-        bnd = (inp['mx'] - inp['refx'], _POSZ - inp['refy'] + py,
-               inp['cx'] + inp['mx'] - inp['refx'],
-               inp['cy'] + _POSZ - inp['refy'] + py)
-        il = max(bnd[0], _VIEW[0])
-        it = max(bnd[1], _VIEW[1])
-        ir = min(bnd[2], _VIEW[2])
-        ib = min(bnd[3], _VIEW[3])
-        empty = ir <= il or ib <= it
+        # inlines: real API semantics over the memory the exe passes
+        # (dst = max/min of the two sources, zeroed + FALSE when empty; a
+        # rect with no width or height IS empty), so each side intersects
+        # ITS OWN rBounds with ITS OWN rView.  (The first read computed
+        # the answer here from the fixture: the exe's rView fields were
+        # never read by anything.)  One-sided calls, inline-ok.
+        def put_rect(mm, a, r):
+            for k, v in enumerate(r):
+                mm.uc.mem_write(a + 4 * k, p('<I', v & 0xFFFFFFFF))
+                mm._rec_write(a + 4 * k, 4, v)
+
+        def intersect(mm, raw):
+            r1 = struct.unpack('<4i', mm.uc.mem_read(raw[1], 16))
+            r2 = struct.unpack('<4i', mm.uc.mem_read(raw[2], 16))
+            il, it = max(r1[0], r2[0]), max(r1[1], r2[1])
+            ir, ib = min(r1[2], r2[2]), min(r1[3], r2[3])
+            hit = ir > il and ib > it
+            put_rect(mm, raw[0], [il, it, ir, ib] if hit else [0, 0, 0, 0])
+            return (1 if hit else 0), None      # None: one-sided, inline-ok
+
+        def is_empty(mm, raw):
+            l, t, r, b = struct.unpack('<4i', mm.uc.mem_read(raw[0], 16))
+            return (1 if r <= l or b <= t else 0), None
+
         m.add_stub({'name': 'SetRect', 'kind': 'iat', 'addr': 0x8474CC,
                     'conv': 'cdecl', 'nargs': 5, 'pop': 0x14,
                     'action': 'write_args', 'ret': 1, 'inline_ok': True})
         m.add_stub({'name': 'IntersectRect', 'kind': 'iat', 'addr': 0x8474D0,
-                    'conv': 'cdecl', 'nargs': 3, 'pop': 0xc, 'inline_ok': True,
-                    'default': {'writes': [(0, [il, it, ir, ib])],
-                                'ret': 0 if empty else 1}})
+                    'conv': 'cdecl', 'nargs': 3, 'pop': 0xc,
+                    'inline_ok': True, 'action': intersect,
+                    'arg_dwords': {0: [0, 4, 8, 12], 1: [0, 4, 8, 12],
+                                   2: [0, 4, 8, 12]}})
         m.add_stub({'name': 'IsRectEmpty', 'kind': 'iat', 'addr': 0x8474C0,
-                    'conv': 'cdecl', 'nargs': 1, 'pop': 4, 'inline_ok': True,
-                    'default': {'ret': 1 if empty else 0}})
+                    'conv': 'cdecl', 'nargs': 1, 'pop': 4,
+                    'inline_ok': True, 'action': is_empty,
+                    'arg_dwords': {0: [0, 4, 8, 12]}})
     else:
         m.add_stub({'name': '__security_check_cookie', 'kind': 'code',
                     'addr': addrs['secchk_ours'], 'conv': 'cdecl', 'nargs': 0,
@@ -286,4 +358,20 @@ SETS = {
     'G-negative-y-full': dict(mx=100, my=-100, height=145, itv=1, fxlock=1,
                               dwf=0x2000, bp=0, tr=0xCD, refx=90, refy=50,
                               cx=64, cy=48, a3=0x2A),
+    # rView {5,7,205,167} probes: a ONE-PIXEL rBounds with its top-left
+    # corner on (x, y) - visible iff left <= x < right and top <= y <
+    # bottom, so each edge is pinned from both sides by one set inside
+    # and one on the far side of it.
+    'H-view-tl-inside': _probe(5, 7),
+    'I-view-br-inside': _probe(204, 166),
+    'J-view-right-out': _probe(205, 20),
+    'K-view-bottom-out': _probe(100, 167),
+    'L-view-left-out': _probe(4, 7),
+    'M-view-top-out': _probe(100, 6),
+    'N-view-br-neg-inputs': _probe(204, 166, mx=-100, refx=-304,
+                                   my=-200, height=376),
+    'O-view-tl-palette': _probe(5, 7, bp=1, tr=0x9B, a3=0x31),
+    # a frame with no width or height: rBounds is a point, and
+    # IsRectEmpty (right <= left) sends it home before FXPrep
+    'P-zero-frame-empty': _probe(100, 50, cx=0, cy=0),
 }

@@ -35,6 +35,7 @@
 #include "ScreenLayout.h"
 #include "data_view.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -1293,7 +1294,7 @@ TEST_CASE("ai: sprite internal, morale, TurnAMT and SetExtendedNight actions", "
     // MoraleSet/MoraleInc/MoraleDec (102-104) queue a freshly decoded morale
     // effect. The acting sprite is the message source and the shared target is
     // the message target.
-    const int moraleActions[] = { 102, 103, 104 };
+    const SHORT moraleActions[] = { 102, 103, 104 };
     const int expectedAmounts[] = { 7, 7, -7 };
     const DWORD expectedFlags[] = { 1, 0, 0 };
     for (int n = 0; n < 3; n++) {
@@ -2097,11 +2098,9 @@ TEST_CASE("ai: ExecuteAction 7 and 228 CreateCreature place and register a new s
     // frame's AIUpdate runs.
     pArea->SortLists();
     int nFound = 0;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight };
-    for (CTypedPtrList<CPtrList, int*>* objects : lists) {
-        POSITION pos = objects->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(objects->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Sorted(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             if (id == idPlaced || id == idSearched || id == idFromSource) {
                 nFound++;
             }
@@ -2310,11 +2309,9 @@ TEST_CASE("ai: ExecuteAction 227 CreateCreatureObject places at the target and r
     // AIUpdate runs.
     pArea->SortLists();
     int nFound = 0;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight };
-    for (CTypedPtrList<CPtrList, int*>* objects : lists) {
-        POSITION pos = objects->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(objects->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Sorted(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             if (id == idPlaced || id == idFromSource) {
                 nFound++;
             }
@@ -3358,12 +3355,9 @@ TEST_CASE("ai: ExecuteAction 295 TransferInventory hands the actee the whole inv
     // the container's RemoveItem, so no compress-true message rides along.
     ClearMessages();
     auto findTypeId = [pGame, pArea1000](BYTE type) -> LONG {
-        CTypedPtrList<CPtrList, int*>* lists[2] = { &pArea1000->m_lVertSort,
-            &pArea1000->m_lVertSortBack };
-        for (CTypedPtrList<CPtrList, int*>* list : lists) {
-            POSITION pos = list->GetHeadPosition();
-            while (pos != NULL) {
-                LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+        for (ObjectIds list : ObjectIds::Ground(pArea1000)) {
+            while (list.HasNext()) {
+                LONG id = list.NextId();
                 CGameObject* pObject;
                 if (pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH,
                         &pObject, INFINITE)
@@ -3402,7 +3396,7 @@ TEST_CASE("ai: ExecuteAction 295 TransferInventory hands the actee the whole inv
     // add message for the sprite plus RemoveItem's own compress-true
     // empty-item message. A container giver queues no slot removes.
     ClearMessages();
-    CGameObject* pContainerObject;
+    CGameObject* pContainerObject = NULL;
     REQUIRE(pGame->GetObjectArray()->GetShare(nContainerId, CGameObjectArray::THREAD_ASYNCH,
                 &pContainerObject, INFINITE)
         == CGameObjectArray::SUCCESS);
@@ -4550,10 +4544,9 @@ TEST_CASE("ai: ExecuteAction 316 242 251 318 304 and 288 feats stats drops area 
     // tail (0x45164C).
     CGameDoor* pDoor = NULL;
     {
-        CTypedPtrList<CPtrList, int*>& list = pArea1000->m_lVertSort;
-        POSITION pos = list.GetHeadPosition();
-        while (pos != NULL && pDoor == NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list.GetNext(pos)));
+        ObjectIds list = ObjectIds::Front(pArea1000);
+        while (list.HasNext() && pDoor == NULL) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH,
                     &pObject, INFINITE)
@@ -4770,12 +4763,9 @@ TEST_CASE("ai: ExecuteAction 233 235 278 282 283 and 325 hide sequence drop excl
     // the 288 SetDoorFlag test above uses, over the sorted and background
     // lists.
     auto findTypeId = [pGame, pArea1000](BYTE type) -> LONG {
-        CTypedPtrList<CPtrList, int*>* lists[2] = { &pArea1000->m_lVertSort,
-            &pArea1000->m_lVertSortBack };
-        for (CTypedPtrList<CPtrList, int*>* list : lists) {
-            POSITION pos = list->GetHeadPosition();
-            while (pos != NULL) {
-                LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+        for (ObjectIds list : ObjectIds::Ground(pArea1000)) {
+            while (list.HasNext()) {
+                LONG id = list.NextId();
                 CGameObject* pObject;
                 if (pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH,
                         &pObject, INFINITE)
@@ -4794,7 +4784,7 @@ TEST_CASE("ai: ExecuteAction 233 235 278 282 283 and 325 hide sequence drop excl
     const LONG nContainerId = findTypeId(CGameObject::TYPE_CONTAINER);
     REQUIRE(nContainerId != CGameObjectArray::INVALID_INDEX);
     CAIObjectType containerActee(0, 0, 0, 0, 0, 0, 0, 0, nContainerId, 0, 0);
-    CGameObject* pContainerObject;
+    CGameObject* pContainerObject = NULL;
     REQUIRE(pGame->GetObjectArray()->GetShare(nContainerId, CGameObjectArray::THREAD_ASYNCH,
                 &pContainerObject, INFINITE)
         == CGameObjectArray::SUCCESS);
@@ -5342,12 +5332,9 @@ TEST_CASE("ai: EvaluateStatusTrigger 0x40B5 0x40B6 0x40B7 0x40C1 0x40C2 and 0x40
     // The vert-sort walk of the 278 case: the id of the first registered
     // object of the wanted type over the sorted and background lists.
     auto findTypeId = [pGame, pArea1000](BYTE type) -> LONG {
-        CTypedPtrList<CPtrList, int*>* lists[2] = { &pArea1000->m_lVertSort,
-            &pArea1000->m_lVertSortBack };
-        for (CTypedPtrList<CPtrList, int*>* list : lists) {
-            POSITION pos = list->GetHeadPosition();
-            while (pos != NULL) {
-                LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+        for (ObjectIds list : ObjectIds::Ground(pArea1000)) {
+            while (list.HasNext()) {
+                LONG id = list.NextId();
                 CGameObject* pObject;
                 if (pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH,
                         &pObject, INFINITE)
@@ -5369,7 +5356,7 @@ TEST_CASE("ai: EvaluateStatusTrigger 0x40B5 0x40B6 0x40B7 0x40C1 0x40C2 and 0x40
     // both -- 3 for the stack's charges, 1 for the gem.
     const LONG nContainerId = findTypeId(CGameObject::TYPE_CONTAINER);
     REQUIRE(nContainerId != CGameObjectArray::INVALID_INDEX);
-    CGameObject* pContainerObject;
+    CGameObject* pContainerObject = NULL;
     REQUIRE(pGame->GetObjectArray()->GetShare(nContainerId, CGameObjectArray::THREAD_ASYNCH,
                 &pContainerObject, INFINITE)
         == CGameObjectArray::SUCCESS);

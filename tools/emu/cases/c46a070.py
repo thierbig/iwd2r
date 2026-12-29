@@ -18,7 +18,8 @@ restores fs:[0].  Ours (src/CGameArea.cpp:132, // 0x46A070,
 ??1CGameArea@@QAE@XZ) is the same body; ours' compiler emits the same
 sweep out-of-line from ours' member dtors.
 
-Planted state: this zero-filled except the counter +0x22c (set
+Planted state: this zero-filled except the counter +0x22c, the list-
+manipulation thread id +0x230 and m_bAreaLoaded +0x1ef (all set
 per-set) and every exe-swept CString's m_pchData.  The two CString
 dtors gate their free paths on DIFFERENT predicates, so the plant is
 per-side and shapes each onto its skip path:
@@ -49,12 +50,20 @@ Deliberate shapes, NOT compared:
   member; that store's value is an image address, so vptr_norm drops
   it (ours' compiler-emitted vtable stores in the same sweep are
   dropped the same way).
-- The mpSpawner delete path and the m_bAreaLoaded ClearMarshal path
-  are planted 0 on both sides and therefore not exercised: mpSpawner
-  is a virtual call into a spawner object we don't build here, and
-  ClearMarshal is row 0x470960 of this batch with its own case.  The
-  guards themselves run and their state reads (byte +0x1ef, dword
-  +0xb12) are compared through the shared plant.
+- The mpSpawner delete path is planted 0 on both sides and therefore
+  not exercised: mpSpawner is a virtual call into a spawner object we
+  don't build here (the arm's SHAPE is verified at source level: ours'
+  CSpawnFile declares `~CSpawnFile() override`, src/CSpawn.h:282, so
+  ours' `delete mpSpawner` dispatches through the vtable deleting-dtor
+  just like the exe's `push 1; call [edx+4]`, and the source null-
+  stores after, src/CGameArea.cpp:141-144).  The guard itself runs and
+  its state read (dword +0xb12) is compared through the shared plant.
+- The m_bAreaLoaded ClearMarshal arm IS driven by set cnt-1-cm (byte
+  +0x1ef = 1) with the callee stubbed no-op SYMMETRICALLY and compared
+  (exe 0x470960 entry hook, ours ?ClearMarshal@CGameArea@@QAEXXZ
+  through the map): the compared record proves ours' dtor makes the
+  call with the same receiver; ClearMarshal's BODY is row 0x470960's
+  own case (tools/emu/cases/c470960.py) and stays out of scope here.
 - Ours-side operator delete / delete[] map binds are registered as
   void inline_ok insurance for ours' member dtor traffic; on the
   planted state neither side reaches a free.
@@ -108,6 +117,8 @@ CASE = {
         'notes_ours': ('map', '??1CGameAreaNotes@@QAE@XZ'),
         'empty_ours': ('map', '?EmptyData@?A0x65747f18@@YAPADXZ'),
         'free_ours': ('import', 'free'),
+        'cm_orig': 0x470960,
+        'cm_ours': ('map', '?ClearMarshal@CGameArea@@QAEXXZ'),
     },
     'strings': [],
     'field_mapped': False,
@@ -122,13 +133,25 @@ CSTR_OFFS = (0x1D0, 0x992, 0x9AE, 0x9CA, 0x9E6, 0xA02, 0xA1E, 0xA3A,
              0xA56, 0xA72, 0xA8E, 0xAAA, 0xAEE, 0xB0A)
 
 
-def _s(cnt):
-    return {'cnt': cnt}
+def _s(cnt, tid=0, cm=0):
+    return {'cnt': cnt, 'tid': tid, 'cm': cm}
 
 
 SETS = {
     'cnt-0': _s(0x00),
     'cnt-1': _s(0x01),
+    # tid sets: +0x230 planted NONZERO so the ==0 store is visible --
+    # with the zero-fill the store writes 0 over 0 in every set and a
+    # build of ours that DROPPED the m_ListManipulationThreadId = 0
+    # statement would still come out EQUAL; both sets end at counter 0
+    # (cnt-0-tid never decrements, cnt-1-tid decrements 1 -> 0) so the
+    # exe's `mov [esi+0x230],0x0` (0x46a114) fires in both and the
+    # final state must show the planted id wiped on both sides.
+    'cnt-0-tid': _s(0x00, tid=0x534E5101),
+    'cnt-1-tid': _s(0x01, tid=0x534E5102),
+    # cm set: m_bAreaLoaded = 1 drives the ClearMarshal call
+    # (0x46a0d3 -> 0x46a0d6) that the zero-fill arm never reaches.
+    'cnt-1-cm': _s(0x01, cm=1),
 }
 
 
@@ -170,6 +193,8 @@ def build(side, inp, pe, addrs, ctx):
     # nRefs==-1, ours' compat gates on m_pchData == EmptyData())
     m.uc.mem_write(this, b'\x00' * CASE['this_size'])
     m.uc.mem_write(this + 0x22C, struct.pack('<I', inp['cnt']))
+    m.uc.mem_write(this + 0x230, struct.pack('<I', inp['tid']))
+    m.uc.mem_write(this + 0x1EF, struct.pack('<B', inp['cm']))
     if side == 'ours':
         # EmptyData() is a two-instruction helper returning a data
         # address with no map symbol of its own; read the imm32 out of
@@ -198,6 +223,11 @@ def build(side, inp, pe, addrs, ctx):
     stub('CGameAreaNotes::~CGameAreaNotes', addrs['notes_' + side],
          'thiscall', 0, 0, kind='code', inline_ok=True,
          default={'ret': 0})
+    # ClearMarshal: stubbed no-op but NOT inline_ok -- its compared
+    # call record is the proof that ours' dtor makes the call when
+    # m_bAreaLoaded != 0 (set cnt-1-cm); unreached in the other sets.
+    stub('CGameArea::ClearMarshal', addrs['cm_' + side], 'thiscall', 0,
+         0, kind='code', default={'ret': 0})
 
     if side == 'orig':
         # exe IAT CS trio + VC6 CString kernel internals (orig-only,

@@ -2118,14 +2118,31 @@ CUIControlEditMultiLineScroller::~CUIControlEditMultiLineScroller()
 {
 }
 
+// iwd2r: DEVIATION. The original moves whatever control the window's data
+// names (0x4E19C8). For the character record's biography (GUIREC panel 51)
+// that is control 6, the Revert button, and the bar's fields are written into
+// it. The window's own bar is control 3, as the same window of character
+// creation names it (GUICG panel 51).
+CUIControlScrollBar* CUIControlEditMultiLineScroller::GetScrollBar()
+{
+    if (field_892 == -1) {
+        return NULL;
+    }
+
+    CUIControlScrollBar* pScrollBar = dynamic_cast<CUIControlScrollBar*>(m_pPanel->GetControl(field_892));
+    if (pScrollBar == NULL) {
+        pScrollBar = dynamic_cast<CUIControlScrollBar*>(m_pPanel->GetControl(3));
+    }
+    return pScrollBar;
+}
+
 // 0x4E1990
 void CUIControlEditMultiLineScroller::AdjustVisibleIndex()
 {
     CUIControlEditMultiLine::AdjustVisibleIndex();
 
-    if (field_892 != -1) {
-        CUIControlScrollBar* pScrollBar = static_cast<CUIControlScrollBar*>(m_pPanel->GetControl(field_892));
-
+    CUIControlScrollBar* pScrollBar = GetScrollBar();
+    if (pScrollBar != NULL) {
         // NOTE: Uninline.
         pScrollBar->AdjustScrollBar(static_cast<SHORT>(field_86E), field_87A, field_878);
     }
@@ -2152,9 +2169,8 @@ void CUIControlEditMultiLineScroller::OnScroll(SHORT a1, SHORT a2)
 
     field_86E = v1;
 
-    if (field_892 != -1) {
-        CUIControlEditScrollBar* pScrollBar = static_cast<CUIControlEditScrollBar*>(m_pPanel->GetControl(field_892));
-
+    CUIControlScrollBar* pScrollBar = GetScrollBar();
+    if (pScrollBar != NULL) {
         // NOTE: Uninline.
         pScrollBar->AdjustScrollBar(field_86E, field_87A, field_878);
     }
@@ -2170,9 +2186,8 @@ void CUIControlEditMultiLineScroller::OnScrollUp()
         field_86E = 0;
     }
 
-    if (field_892 != -1) {
-        CUIControlEditScrollBar* pScrollBar = static_cast<CUIControlEditScrollBar*>(m_pPanel->GetControl(field_892));
-
+    CUIControlScrollBar* pScrollBar = GetScrollBar();
+    if (pScrollBar != NULL) {
         // NOTE: Uninline.
         pScrollBar->AdjustScrollBar(field_86E, field_87A, field_878);
     }
@@ -2188,9 +2203,8 @@ void CUIControlEditMultiLineScroller::OnScrollDown()
         field_86E = field_87A - field_878;
     }
 
-    if (field_892 != -1) {
-        CUIControlEditScrollBar* pScrollBar = static_cast<CUIControlEditScrollBar*>(m_pPanel->GetControl(field_892));
-
+    CUIControlScrollBar* pScrollBar = GetScrollBar();
+    if (pScrollBar != NULL) {
         // NOTE: Uninline.
         pScrollBar->AdjustScrollBar(field_86E, field_87A, field_878);
     }
@@ -2211,9 +2225,8 @@ void CUIControlEditMultiLineScroller::OnPageUp(DWORD nLines)
         field_86E = 0;
     }
 
-    if (field_892 != -1) {
-        CUIControlEditScrollBar* pScrollBar = static_cast<CUIControlEditScrollBar*>(m_pPanel->GetControl(field_892));
-
+    CUIControlScrollBar* pScrollBar = GetScrollBar();
+    if (pScrollBar != NULL) {
         // NOTE: Uninline.
         pScrollBar->AdjustScrollBar(field_86E, field_87A, field_878);
     }
@@ -2238,9 +2251,8 @@ void CUIControlEditMultiLineScroller::OnPageDown(DWORD nLines)
         }
     }
 
-    if (field_892 != -1) {
-        CUIControlEditScrollBar* pScrollBar = static_cast<CUIControlEditScrollBar*>(m_pPanel->GetControl(field_892));
-
+    CUIControlScrollBar* pScrollBar = GetScrollBar();
+    if (pScrollBar != NULL) {
         // NOTE: Uninline.
         pScrollBar->AdjustScrollBar(field_86E, field_87A, field_878);
     }
