@@ -2,7 +2,11 @@
 
 4 sets, found by the search in that module; they reach 14 of the 15
 basic blocks of the original.
-No set reaches 0x692736.
+0x692736 is a fault-only arm: it needs m_gameAreas[visibleArea] == NULL,
+and 4 instructions later 0x692788 calls CInfinity::GetViewPosition 0x5cecb0
+with ecx = NULL+0x4cc, whose first instruction `mov eax,[ecx+0x40]` faults
+(world.py scores such runs NULL, "no contract", and NULL sets count no
+blocks; ours faults identically -- same array read, same bare nNewX load).
 """
 import world
 
