@@ -7,6 +7,10 @@
 class CGameAnimationTypeMonster : public CGameAnimationType {
 public:
     CGameAnimationTypeMonster(USHORT animationID, BYTE* colorRangeValues, WORD facing);
+
+    // iwd2r: whether the constructor knows the animation. Only the group 0x7Fxx
+    // has gaps that the data asks for.
+    static BOOL HasAnimation(USHORT animationID);
     /* 0000 */ ~CGameAnimationTypeMonster() override;
     /* 0004 */ void CalculateFxRect(CRect& rFx, CPoint& ptReference, LONG posZ) override;
     /* 0008 */ void CalculateGCBoundsRect(CRect& rGCBounds, const CPoint& pos, const CPoint& ptReference, LONG posZ, LONG nWidth, LONG nHeight) override;

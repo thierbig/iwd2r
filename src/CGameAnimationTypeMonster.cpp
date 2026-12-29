@@ -5,6 +5,42 @@
 #include "CInfGame.h"
 #include "CUtil.h"
 
+BOOL CGameAnimationTypeMonster::HasAnimation(USHORT animationID)
+{
+    if ((animationID & 0xFF00) != 0x7F00) {
+        return TRUE;
+    }
+
+    // The entries of the constructor's table (0x6AAF4C).
+    switch (animationID & 0xFF) {
+    case 0:
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+    case 8:
+    case 10:
+    case 11:
+    case 16:
+    case 19:
+    case 24:
+    case 36:
+    case 39:
+    case 41:
+    case 42:
+    case 46:
+    case 47:
+    case 50:
+    case 56:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
 // 0x6A89A0
 CGameAnimationTypeMonster::CGameAnimationTypeMonster(USHORT animationID, BYTE* colorRangeValues, WORD facing)
     : m_charPalette(CVidPalette::TYPE_RANGE)
