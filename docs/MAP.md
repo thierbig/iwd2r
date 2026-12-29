@@ -1,14 +1,14 @@
 # Subsystem map
 
-Generated from commit `f9d8e3533` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `e05f43d7e` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
-Totals: 643 files, 451714 lines, 0 `TODO: Incomplete`, 12364 address comments.
+Totals: 643 files, 451733 lines, 0 `TODO: Incomplete`, 12366 address comments.
 
 | Family | Files | Lines | `TODO: Incomplete` | Address comments | Platform headers included |
 |---|---:|---:|---:|---:|---|
 | AI | 22 | 10044 | 0 | 429 | — |
-| Game | 113 | 145807 | 0 | 3251 | effect_runs.h, frame_gate.h, replay.h |
-| Screens | 36 | 81549 | 0 | 2130 | — |
+| Game | 113 | 145819 | 0 | 3252 | effect_runs.h, frame_gate.h, replay.h |
+| Screens | 36 | 81556 | 0 | 2131 | — |
 | UI | 28 | 14413 | 0 | 545 | — |
 | Video | 34 | 33397 | 0 | 1248 | ddraw_shim.h, gl_compat.h |
 | Resources | 65 | 11679 | 0 | 359 | dsound_shim.h |
@@ -18,4 +18,4 @@ Totals: 643 files, 451714 lines, 0 `TODO: Incomplete`, 12364 address comments.
 | Other | 149 | 66465 | 0 | 2087 | area_pack.h, backdrop.h, compose.h, creature_pack.h, ddraw_shim.h, frame_times.h, gamepad.h, hang_watch.h, map_layer.h, pixel_rows.h, portraits.h, present.h, replay.h, script.h, smooth_line.h, sprite_layer.h, state_dump.h, text_fonts.h, text_layer.h, ui_layer.h, ui_pack.h, window.h, world_view.h |
 | compat | 39 | 4698 | 0 | 11 | win32_api.h |
 | platform | 117 | 27315 | 0 | 5 | affinity.h, area_pack.h, backdrop.h, clock.h, compose.h, crash.h, creature_pack.h, data_dir.h, ddraw_shim.h, dsound_shim.h, effect_runs.h, frame_times.h, fs.h, gamepad.h, gl_compat.h, glow.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, map_layer.h, movie.h, pixel_rows.h, png.h, portraits.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, smooth_line.h, sprite_layer.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, ui_layer.h, ui_pack.h, win32_api.h, window.h, world_view.h |
-| **Total** | 643 | 451714 | 0 | 12364 | |
+| **Total** | 643 | 451733 | 0 | 12366 | |
