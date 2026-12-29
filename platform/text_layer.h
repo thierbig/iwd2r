@@ -13,8 +13,11 @@
 // (platform/text_overlay.h).
 //
 // Two live glyphs whose cells overlap never share a tag. A glyph whose cell
-// a new glyph covers completely is dropped (every pixel of it now holds the
-// new tag); one covered partly keeps the rest.
+// a new glyph covers completely has no pixel left in that surface, but it may
+// still stand in the other one of the engine's flip chain, and the engine may
+// draw it there anew on top of the new one: it keeps its tag and is forgotten
+// when a few frames in a row did not show it. One covered partly keeps the
+// rest.
 #pragma once
 
 #include "compat/win_types.h"
@@ -62,22 +65,23 @@ struct Glyph {
     uint8_t face = 0; // platform/text_fonts face
     uint8_t flags = 0; // GlyphFlags
     uint8_t tag = 0; // set by Layer::Add
+    bool covered = false; // set by Layer::Add: a later glyph lies over all of it
     uint32_t serial = 0; // set by Layer::Add: the order glyphs were added in
     uint32_t seen = 0; // the present count when the glyph last showed (Layer::Present)
 };
 
 class Layer {
 public:
-    // Adds g with a tag no live glyph overlapping it holds, after dropping
-    // the glyphs whose boxes g's box contains. Returns the tag (0 when g's
-    // box is empty: nothing to tag, the glyph is not kept). kept, when not
-    // null, receives the live glyphs that overlap g and stay: the caller
+    // Adds g with a tag no live glyph overlapping it holds. The glyphs whose
+    // boxes g's box contains count as covered from now on. Returns the tag (0
+    // when g's box is empty: nothing to tag, the glyph is not kept). kept,
+    // when not null, receives the other live glyphs that overlap g: the caller
     // tags only the pixels of g's box that none of them still owns (as a
     // bitmap glyph's transparent pixels leave the text under them), plus
     // g's own ink. A glyph that is there already, the same in the same
     // place, stays with its tag: the engine draws a control once into each
     // surface of its flip chain, and the text in the other one keeps the tags
-    // it was given there. A kEachFrame glyph drops none.
+    // it was given there. A kEachFrame glyph covers none.
     uint8_t Add(const Glyph& g, std::vector<Glyph>* kept = nullptr);
     void Clear();
     // The engine darkens rect by half: the glyphs in it are as dark, however
@@ -87,7 +91,8 @@ public:
     // Every glyph, in the order they were added.
     std::vector<Glyph> Glyphs() const;
     // After a present: counts it and marks the glyphs that showed, then
-    // forgets the kEachFrame glyphs that did not, and glyphs that have not shown for a long time while the layer is
+    // forgets the kEachFrame glyphs that did not, covered glyphs that have not
+    // for a few presents, and glyphs that have not shown for a long time while the layer is
     // large (a cell drawn over for good, a screen left).
     void Presented(const std::vector<uint32_t>& visibleSerials);
     uint32_t PresentCount() const;

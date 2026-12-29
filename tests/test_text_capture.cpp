@@ -158,8 +158,38 @@ TEST_CASE("text_layer_tags", "[text]")
         text::Glyph other = At(R(5, 0, 15, 12));
         other.codepoint = 'x';
         layer.Add(other);
+        const uint32_t now = layer.Glyphs().back().serial;
+        REQUIRE(now != serial);
+        for (int frame = 0; frame < 10; frame++)
+            layer.Presented({ now });
         REQUIRE(layer.Size() == 1);
-        REQUIRE(layer.Glyphs()[0].serial != serial);
+        REQUIRE(layer.Glyphs()[0].serial == now);
+    }
+    SECTION("text drawn over and drawn again keeps its tag for the other surface")
+    {
+        // A panel's text over another one, both drawn anew into each surface.
+        std::vector<text::Glyph> kept;
+        layer.Add(At(R(4, 0, 9, 12)));
+        text::Glyph over = At(R(0, 0, 10, 12));
+        over.codepoint = 'T';
+        const uint8_t first = layer.Add(over, &kept);
+        REQUIRE(kept.empty());
+        const uint32_t serial = layer.Glyphs().back().serial;
+        layer.Presented({ serial });
+        text::Glyph under = At(R(0, 0, 12, 12));
+        under.codepoint = 'A';
+        REQUIRE(layer.Add(under, &kept) != first);
+        REQUIRE(kept.empty());
+        REQUIRE(layer.Add(over, &kept) == first);
+        REQUIRE(layer.Glyphs()[1].serial == serial);
+        // The one under it owns the pixels beside it.
+        REQUIRE(kept.size() == 1);
+        // Nothing shows it any more: forgotten.
+        const uint32_t last = layer.Glyphs().back().serial;
+        layer.Add(under);
+        for (int frame = 0; frame < 10; frame++)
+            layer.Presented({ last });
+        REQUIRE(layer.Size() == 1);
     }
     SECTION("an empty box is not kept")
     {

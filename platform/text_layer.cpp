@@ -17,6 +17,8 @@ namespace {
     // second: longer than the pointer rests over one character, whose
     // save-under brings the tags back when it moves).
     const uint32_t kForgetAfter = 1800;
+    // A covered one: longer than the flip chain, whose surfaces show in turn.
+    const uint32_t kForgetCoveredAfter = 8;
     const size_t kSoftLimit = 4096;
     // Above this, the glyphs not shown in the last present go too.
     const size_t kHardLimit = 32768;
@@ -127,15 +129,18 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
             continue;
         if (there == 0 && Alike(e, g)) {
             there = e.tag;
+            e.covered = false;
             e.seen = m_presents;
             continue;
         }
         if (!eachFrame && Contains(g.box, e.box)) {
-            Erase(e);
-            continue;
+            if (!e.covered) {
+                e.covered = true;
+                e.seen = m_presents;
+            }
         }
         used[e.tag] = true;
-        if (kept)
+        if (kept && !e.covered)
             kept->push_back(e);
     }
     if (there != 0)
@@ -144,9 +149,9 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
     while (tag < 255 && (!IsTag(static_cast<uint8_t>(tag)) || used[tag]))
         tag++;
     if (tag >= 255) {
-        // More than 250 live glyphs overlap this one: impossible for text
-        // drawn line by line; reuse the first tag rather than drop it.
-        tag = 1;
+        // More than 250 live glyphs overlap this one: only when much is drawn
+        // without a present. The oldest one's tag, rather than none.
+        tag = Find(near.front())->tag;
     }
     Glyph added = g;
     added.tag = static_cast<uint8_t>(tag);
@@ -203,7 +208,8 @@ void Layer::Presented(const std::vector<uint32_t>& visibleSerials)
             g->seen = m_presents;
     }
     for (Glyph& g : m_glyphs) {
-        if (g.tag != 0 && (g.flags & kEachFrame) != 0 && g.seen != m_presents)
+        const uint32_t age = m_presents - g.seen;
+        if (g.tag != 0 && (((g.flags & kEachFrame) != 0 && age > 0) || (g.covered && age > kForgetCoveredAfter)))
             Erase(g);
     }
     const size_t live = m_glyphs.size() - m_erased;
