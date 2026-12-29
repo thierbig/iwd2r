@@ -1669,6 +1669,8 @@ void Vas::read_hole(Region& r, Layout& l, std::uint32_t off)
 
 const std::uint8_t* Vas::plain_byte(Region& r, std::uint32_t off)
 {
+    if (r.holds)
+        return nullptr; // an adopted object may lie here: read8 finds it
     if (r.kind != RegionKind::Object)
         return &r.bytes[off];
     if (r.gone || !fresh(r))
