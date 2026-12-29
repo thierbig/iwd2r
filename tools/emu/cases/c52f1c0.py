@@ -19,33 +19,39 @@ SEH chain and returns; it writes nothing to `this`.
 
 Callees stubbed on both sides: operator new (exe 0x7FC95B, ours the
 statically-linked ??2@YAPAXI@Z) stubbed PLAIN returning a fixed
-m._bump(0x210) block, inline_ok, per the c5295d0 idiom -- the sizes
-genuinely drift (the exe object is 0x210, pushed at 0x52f1e7; ours
-measures 0x21C: the CString-class tail m_sPieceSound lands after
-0x20C under our reduced packing), which is class-layout codegen
-drift, not this row's behaviour, and the fixed bump keeps the store
-target -- hence the constructor's ECX -- at an identical heap offset
-on both sides; and the CGameObject85BFE8 constructor (exe 0x7105B0,
-ours the ported CGameObject85BFE8::CGameObject85BFE8 -- far too heavy
-to run: it loads the master bitmap, a CVidCell, and plays sounds)
-recorded only, all 8 stack arguments width-masked (BYTE nType,
+m._bump(0x210) block, strictly compared (second read: the inline_ok the
+first version carried is dropped -- the note's "ours measures 0x21C" had
+gone stale, our build pushes 0x210 as well, at 0x707C60 against the
+exe's 0x52F1E7, so the size argument compares equal); and the
+CGameObject85BFE8 constructor (exe 0x7105B0, ours the ported
+CGameObject85BFE8::CGameObject85BFE8 -- far too heavy to run: it loads
+the master bitmap, a CVidCell, and plays sounds) recorded only through
+a Python stub action: all 8 stack arguments width-masked (BYTE nType,
 SHORT nRadius, BYTE nSpeed/nWallMode, WORD nDuration; pointers
-unmasked).  arg_masks aligns to [ECX] + stack args, so entry 0 is
-the this pointer (left full-width) and the parameter masks start at
-entry 1.
+unmasked), and two of them by content (below).  arg_masks aligns to
+[ECX] + stack args, so entry 0 is the this pointer (left full-width)
+and the parameter masks start at entry 1.
 
-Observability note: the colorRangeValues argument normalizes to
-'STACK*' (the pointed-to 0x43 fill is outside the stub contract's
-recorded tuple), and the m_pos& argument is compared at block-base
-width (mask 0xFFFF0000) because our m_pos sits at this+0x8 vs the
-exe's this+0x6 -- packing divergence that run.py's field_map
-reconciles for this-region writes but not for call arguments
-(machine.py remaps only 'this' write tuples) -- so the pointer is
-checked against the shared block base, not the intra-structure
-offset.  The SEH-chain and local stores are stack writes (ABI noise
-under the default normalization).  What the case measures is the
-allocation-then-null-test branch shape and the full constructor
-argument tuple derived from the seeded members at their true widths.
+Second read, whole listing 0x52F1C0-0x52F256 against the source
+(src/CProjectile.cpp:3517) and our listing 0x707C30: same, no src
+change.  GAP CLOSED: the seven colour-range bytes behind the stack
+pointer were never compared (the argument token was 'STACK*') and
+&m_pos was compared at block-base width only.  The constructor stub
+now records colors=<7 bytes hex>, which is 43434343434343 on both sides
+(exe dword 0x52f1dd, word 0x52f1e2, byte 0x52f1ee; ours the same three
+stores at [ebp-0x18], [ebp-0x14], [ebp-0x12]), and requires &pos ==
+this+m_pos exactly (this+6 on both sides: lea at 0x52f226 / 0x707c9e).
+Proven: a changed colour byte, a &pos off by one, or a recorded new
+size of 0x211 on one side alone each DIFF the 9 sets that reach the
+constructor (set10 has no constructor call).  The two bytes the exe
+reads instead of pushing literals are .rdata constants shared by many
+call sites (0x85BD6D = 1, 0x85BD70 = 0), so the source's `1, 0` is
+right.  Not observable here: the CGameObject85BFE8 constructor body
+(it has its own case).  The SEH-chain and local stores are stack
+writes (ABI noise under the default normalization).  What the case
+measures is the allocation-then-null-test branch shape and the full
+constructor argument tuple derived from the seeded members at their
+true widths.
 
 Sets cover the m_speed low-byte truncation and >>1 edges (0x0100 ->
 0, 0x0001 -> 0, 0x00FF -> 0x7F, 0xFFFF -> 0x7F), the m_strikeRange
@@ -92,24 +98,40 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(off['m_strikeRange'], struct.pack('<H', inp['radius']))
     if inp['newnull']:
         # the VC6/MSVC null-test arm: operator new returning NULL skips
-        # the constructor on both sides (exe je 0x52f247); inline_ok for
-        # the drifted size argument (0x210 vs 0x21C), the branch itself
-        # stays observable via the absent constructor call and the ret
+        # the constructor on both sides (exe je 0x52f247); the branch
+        # itself stays observable via the absent constructor call
         m.add_stub({'name': 'operator new', 'kind': 'code',
                     'addr': addrs['new_' + side], 'conv': 'cdecl',
-                    'nargs': 1, 'pop': 0, 'inline_ok': True,
+                    'nargs': 1, 'pop': 0,
                     'default': {'ret': 0}})
     else:
+        # second read: strict again (inline_ok dropped) -- our build now
+        # asks for 0x210 as well (push 0x210 at 0x707C60), the size
+        # argument the note called drifted compares equal
         m.add_stub({'name': 'operator new', 'kind': 'code',
                     'addr': addrs['new_' + side], 'conv': 'cdecl',
-                    'nargs': 1, 'pop': 0, 'inline_ok': True,
+                    'nargs': 1, 'pop': 0,
                     'default': {'ret': m._bump(0x210)}})
-    m.add_stub({'name': 'CGameObject85BFE8::CGameObject85BFE8',
-                'kind': 'code', 'addr': addrs['ctor_' + side],
-                'conv': 'thiscall', 'nargs': 8, 'pop': 32,
-                'ret': 'ecx',
-                'arg_masks': [None, 0xFF, None, None, 0xFFFF0000,
-                              0xFFFF, 0xFF, 0xFF, 0xFFFF]})
+    ctor_spec = {'name': 'CGameObject85BFE8::CGameObject85BFE8',
+                 'kind': 'code', 'addr': addrs['ctor_' + side],
+                 'conv': 'thiscall', 'nargs': 8, 'pop': 32,
+                 'arg_masks': [None, 0xFF, None, None, None,
+                               0xFFFF, 0xFF, 0xFF, 0xFFFF]}
+
+    def _ctor(mm, raw):
+        # raw = [block, nType, &colors, area, &pos, radius, speed, wall,
+        #        duration].  Second read: two arguments are recorded by
+        # content instead of by pointer -- the seven colour-range bytes
+        # behind &colors (a stack local: its fill was never compared, the
+        # token was 'STACK*'), and &pos checked to be exactly this+m_pos
+        # (it used to be compared at block-base width only).
+        rec = mm._rec_args(ctor_spec, raw)
+        rec[2] = 'colors=' + bytes(mm.uc.mem_read(raw[2], 7)).hex()
+        rec[4] = ('this+m_pos' if raw[4] == this + off['m_pos']
+                  else 'NOT this+m_pos: this+0x%x' % (raw[4] - this))
+        return raw[0], rec
+    ctor_spec['action'] = _ctor
+    m.add_stub(ctor_spec)
     return m
 
 
