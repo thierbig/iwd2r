@@ -2660,24 +2660,28 @@ void CScreenWorld::AsynchronousUpdate(BOOL bActiveEngine)
         if (m_scrollLockId != CGameObjectArray::INVALID_INDEX) {
             CGameObject* pObject;
 
-            // FIXME: Result is ignored.
-            pGame->GetObjectArray()->GetShare(m_scrollLockId,
-                CGameObjectArray::THREAD_ASYNCH,
-                &pObject,
-                INFINITE);
+            // DEVIATION: the exe follows the creature unchecked; one that is
+            // gone, or was blown apart and has no area, is not followed.
+            if (pGame->GetObjectArray()->GetShare(m_scrollLockId,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    &pObject,
+                    INFINITE)
+                == CGameObjectArray::SUCCESS) {
+                if (pObject->GetArea() != NULL) {
+                    CPoint ptPos = pObject->GetPos();
+                    CRect rViewPort = pObject->GetArea()->GetInfinity()->GetClearView();
 
-            CPoint ptPos = pObject->GetPos();
-            CRect rViewPort = pObject->GetArea()->GetInfinity()->GetClearView();
+                    CGameArea* pVisibleArea = pGame->GetVisibleArea();
+                    pVisibleArea->GetInfinity()->m_ptScrollDest.x = ptPos.x - rViewPort.Width() / 2;
+                    pVisibleArea->GetInfinity()->m_ptScrollDest.y = ptPos.y - rViewPort.Height() / 2;
+                    pVisibleArea->GetInfinity()->m_nLastTickCount = GetTickCount();
+                    pVisibleArea->GetInfinity()->m_autoScrollSpeed = 0;
+                }
 
-            CGameArea* pVisibleArea = pGame->GetVisibleArea();
-            pVisibleArea->GetInfinity()->m_ptScrollDest.x = ptPos.x - rViewPort.Width() / 2;
-            pVisibleArea->GetInfinity()->m_ptScrollDest.y = ptPos.y - rViewPort.Height() / 2;
-            pVisibleArea->GetInfinity()->m_nLastTickCount = GetTickCount();
-            pVisibleArea->GetInfinity()->m_autoScrollSpeed = 0;
-
-            pGame->GetObjectArray()->ReleaseShare(m_scrollLockId,
-                CGameObjectArray::THREAD_ASYNCH,
-                INFINITE);
+                pGame->GetObjectArray()->ReleaseShare(m_scrollLockId,
+                    CGameObjectArray::THREAD_ASYNCH,
+                    INFINITE);
+            }
         }
 
         if (pGame->GetWorldTimer()->m_active) {

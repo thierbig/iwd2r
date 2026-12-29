@@ -10970,6 +10970,12 @@ void CGameSprite::sub_71A550(CButtonData buttonData, BOOLEAN firstCall)
 // 0x74FF10
 SHORT CGameSprite::Help()
 {
+    // DEVIATION: the exe reads the area unchecked; a party member that was
+    // blown apart has none.
+    if (m_pArea == NULL) {
+        return ACTION_DONE;
+    }
+
     CTypedPtrList<CPtrList, LONG*> targets;
 
     // Every object within the help range (GetHelpRange is twice the visual
@@ -16018,6 +16024,11 @@ SHORT CGameSprite::ExecuteAction()
     case 301:
         // SetExtendedNight (0x72AE64-0x72AEE4). Unlike the base action, a
         // sprite clears the whole area type when the argument is zero.
+        // DEVIATION: nothing without an area, which the exe reads unchecked.
+        if (m_pArea == NULL) {
+            returnValue = ACTION_DONE;
+            goto done;
+        }
         if (m_curAction.m_specificID == 0) {
             m_pArea->m_header.m_areaType = 0;
         } else {

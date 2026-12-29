@@ -509,9 +509,12 @@ SHORT CGameAIBase::ExecuteAction()
         goto done;
     case 67:
         // Weather
-        g_pBaldurChitin->m_pEngineWorld->m_weather.SetCurrentWeather(m_pArea,
-            g_pBaldurChitin->GetObjectGame()->m_worldTime.m_gameTime,
-            static_cast<BYTE>(m_curAction.m_specificID));
+        // DEVIATION: nothing without an area, which the exe reads unchecked.
+        if (m_pArea != NULL) {
+            g_pBaldurChitin->m_pEngineWorld->m_weather.SetCurrentWeather(m_pArea,
+                g_pBaldurChitin->GetObjectGame()->m_worldTime.m_gameTime,
+                static_cast<BYTE>(m_curAction.m_specificID));
+        }
         returnValue = ACTION_DONE;
         goto done;
     case 68:
@@ -522,7 +525,8 @@ SHORT CGameAIBase::ExecuteAction()
         // lands in the tail that forces ACTION_DONE (0x44E1DB).
         pTarget = GetTargetShareType(CGameObject::TYPE_SPRITE);
         bShare = TRUE;
-        if (pTarget != NULL) {
+        // DEVIATION: nothing without an area, which the exe reads unchecked.
+        if (pTarget != NULL && m_pArea != NULL) {
             const CPoint& pos = pTarget->GetPos();
             m_pArea->GetInfinity()->CallLightning(pos.x, pos.y);
             // NOTE: both allocation-failure branches are dead in tree
@@ -1312,7 +1316,9 @@ SHORT CGameAIBase::ExecuteAction()
         if (strcmp(sScope1, "GLOBAL") == 0) {
             pVariable = g_pBaldurChitin->GetObjectGame()->GetVariables()->FindKey(sName1);
         } else {
-            pVariable = g_pBaldurChitin->GetObjectGame()->GetArea(sScope1)->GetVariables()->FindKey(sName1);
+            // DEVIATION: an area that is not loaded has no variables.
+            CGameArea* pArea = g_pBaldurChitin->GetObjectGame()->GetArea(sScope1);
+            pVariable = pArea != NULL ? pArea->GetVariables()->FindKey(sName1) : NULL;
         }
 
         // An existing guard variable holding 1 means the action already ran:
@@ -3240,6 +3246,12 @@ SHORT CGameAIBase::MoveViewObject(CGameObject* target)
 // 0x45F6D0
 SHORT CGameAIBase::MoveCursor(CPoint dest, SHORT speed)
 {
+    // DEVIATION: the exe reads the area unchecked; a party member
+    // that was blown apart has none.
+    if (m_pArea == NULL) {
+        return ACTION_DONE;
+    }
+
     CInfinity* pInfinity = GetArea()->GetInfinity();
 
     INT x;
@@ -3574,6 +3586,12 @@ SHORT CGameAIBase::SmallWait()
 // 0x460110
 SHORT CGameAIBase::Shout()
 {
+    // DEVIATION: the exe reads the area unchecked; a party member
+    // that was blown apart has none.
+    if (m_pArea == NULL) {
+        return ACTION_DONE;
+    }
+
     CTypedPtrList<CPtrList, LONG*> targets;
 
     SHORT range = m_curAction.m_actionID != CAIACTION_212
@@ -3611,6 +3629,12 @@ SHORT CGameAIBase::Shout()
 // destination; action 228 (0xE4) takes the exact square containing it.
 SHORT CGameAIBase::CreateCreature()
 {
+    // DEVIATION: the exe reads the area unchecked; a party member
+    // that was blown apart has none.
+    if (m_pArea == NULL) {
+        return ACTION_DONE;
+    }
+
     CVariable cVariable;
     CPoint pos = m_curAction.m_dest;
 
@@ -3699,6 +3723,12 @@ SHORT CGameAIBase::CreateCreatureObject(CGameObject* pTarget)
     // runs; a null target fails the action at once.
     if (pTarget == NULL) {
         return ACTION_ERROR;
+    }
+
+    // DEVIATION: the exe reads the area unchecked; a party member
+    // that was blown apart has none.
+    if (m_pArea == NULL) {
+        return ACTION_DONE;
     }
 
     CVariable cVariable;
@@ -3819,6 +3849,13 @@ SHORT CGameAIBase::ApplySpell(CGameObject* pTarget)
         pEffect->m_source = m_pos;
         pEffect->m_sourceID = m_id;
         pEffect->m_target = pTarget->GetPos();
+
+        // DEVIATION: an effect on everyone in the area does nothing without
+        // an area, which the exe reads unchecked.
+        if (m_pArea == NULL && pEffect->m_targetType >= 4 && pEffect->m_targetType <= 8) {
+            delete pEffect;
+            continue;
+        }
 
         switch (pEffect->m_targetType) {
         case 1:
@@ -5611,6 +5648,12 @@ SHORT CGameAIBase::ForceSpell(CGameAIBase* target)
 
     if (target == NULL) {
         return ACTION_ERROR;
+    }
+
+    // DEVIATION: the exe launches the projectile into the area unchecked; a
+    // party member that was blown apart has none.
+    if (m_pArea == NULL) {
+        return ACTION_DONE;
     }
 
     if (strcmp(m_curAction.GetString1(), "") == 0) {
