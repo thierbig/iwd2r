@@ -19,8 +19,8 @@
 #include "ScreenLayout.h"
 #include "data_view.h"
 #include "engine_world.h"
-#include "object_ids.h"
 #include "msvc_rand.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -2361,6 +2361,34 @@ TEST_CASE("Cleave (0x4B9AA0) turns on the next enemy in reach", "[effects][check
     while (!pProbe->m_queuedActions.IsEmpty()) {
         delete pProbe->m_queuedActions.RemoveHead();
     }
+    ClearMessages();
+}
+
+// Animation change (opcode 53, 0x4B31D0) to an animation the game does not
+// have (IWD2EE's "Limha's Mink Drain" asks for 0x7F20): the effect is over,
+// the look and the creature's own animation stay.
+TEST_CASE("Animation change (0x4B31D0) to an unknown animation keeps the look", "[effects][checksave][data]")
+{
+    PROBE_OR_SKIP(pProbe);
+    CGameArea* pArea = pProbe->GetArea();
+    REQUIRE(pArea != NULL);
+    CGameSprite* pGoblin = MakeGoblin();
+    pGoblin->AddToArea(pArea, CPoint(pProbe->GetPos().x + 90, pProbe->GetPos().y - 40), 0, CGameObject::LIST_FRONT);
+    pArea->SortLists();
+    const USHORT nAnimation = pGoblin->GetAnimation()->GetAnimationId();
+
+    std::unique_ptr<CGameEffect> pMink = Decode(CGAMEEFFECT_ANIMATIONCHANGE, 0, 0x7F20, pProbe->GetId());
+    pMink->m_durationType = 1;
+    CHECK(pMink->ApplyEffect(pGoblin) == TRUE);
+    CHECK(pMink->m_done == TRUE);
+    CHECK(pGoblin->GetAnimation()->GetAnimationId() == nAnimation);
+    CHECK(static_cast<USHORT>(pGoblin->GetBaseStats()->m_animationType) == nAnimation);
+
+    // One of the same group that it has.
+    std::unique_ptr<CGameEffect> pSnake = Decode(CGAMEEFFECT_ANIMATIONCHANGE, 0, 0x7F13, pProbe->GetId());
+    pSnake->m_durationType = 1;
+    CHECK(pSnake->ApplyEffect(pGoblin) == TRUE);
+    CHECK(pGoblin->GetAnimation()->GetAnimationId() == 0x7F13);
     ClearMessages();
 }
 

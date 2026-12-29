@@ -84,6 +84,15 @@ Deltas the fixture carries:
      the explored path never calls IsTileVisible.  Sets 'vis-fail' /
      'explored-fail' / 'los0-empty' are designed around this.
 
+ 11. Tile-index arithmetic was only driven with start (0,3) -> index 0,
+     so both divisions and the width multiply never mattered, and the
+     exe duplicates the PointToTile inline per arm (vis 0x46cb49 /
+     explored 0x46cb8b) while ours computes it once.  Sets
+     'tile-index-vis' / 'tile-index-expl' use start (33,64), width 32
+     -> index 65 in each arm (vis arm also walks a non-empty list,
+     which no prior set did).  'miss-then-hit' continues round 2 across
+     a GetShare miss (rs count 2, return 42).
+
 No UtilAssert stub: the only assert site (terrain NULL) is undriven
 (waiver 3).  'returns' is u32; the measured surface is the stub call
 stream (gs/rs/gcpn/itv/ite/cls/ctor/set/dtor plus the six vtable
@@ -393,4 +402,15 @@ SETS = {
     # dy^2 = 16641 alone busts the budget, but the exe STILL calls
     # GetObjectType first -- ours pre-fix early-gated here (waiver 1).
     'dy-reject': dict(W, cy=100),
+    # Tile index was only ever 0 (start (0,3)); width 32, start (33,64)
+    # -> x/32=1, y/32=2, index 65, nonzero in both terms.  The exe
+    # duplicates the PointToTile inline per arm, so each arm needs its
+    # own nonzero drive: vis arm (also walks a non-empty list after a
+    # visible-pass, undriven before) and explored arm.  Same point for
+    # cand -> total 0 < nBest -> hit 42.
+    'tile-index-vis': dict(W, los=1, portrait=5, visible=1, sx=33, sy=64, cx=33, cy=64),
+    'tile-index-expl': dict(W, los=1, explored=1, sx=33, sy=64, cx=33, cy=64),
+    # Round 2 across a gs#2 miss: node1 GetShare fails (no rs#2), node2
+    # shared, hit -> rs count 2, return 42.
+    'miss-then-hit': dict(W, n1=2, nid1=7, nid2=42, gs_rets=[2, 2, 0]),
 }

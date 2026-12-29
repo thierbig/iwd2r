@@ -1044,11 +1044,10 @@ CGameSprite::CGameSprite(BYTE* pCreature, LONG creatureSize, int a3, WORD type, 
         m_pLocalVariables = new CVariableHash(16);
         m_internalButtonList = NULL;
 
-        SleepEx(10, FALSE);
+        // DEVIATION: The original sleeps 10 ms before, between and after these
+        // two, for every creature; a full area took seconds longer to enter.
         Unmarshal(pCreature, creatureSize, facing, a3);
-        SleepEx(10, FALSE);
         UnmarshalScripts();
-        SleepEx(10, FALSE);
 
         // NOTE: Inlining as `STR_RES` object is immediately destroyed.
         if (1) {
@@ -8474,6 +8473,14 @@ void CGameSprite::Marshal(CAreaFileCreature** pCreature)
 
     strncpy((*pCreature)->m_scriptName, m_scriptName, SCRIPTNAME_SIZE);
 
+    // DEVIATION: A created hero's name is no string of the game's text, and the
+    // area's file has no place for it: the original forgets the name of one who
+    // was sent away. It goes into bytes the original leaves zero and never reads.
+    if (m_baseStats.m_name == -1 && !m_sName.IsEmpty()) {
+        (*pCreature)->m_createdNameMark = CAreaFileCreature::CREATED_NAME;
+        strncpy((*pCreature)->m_createdName, m_sName, SCRIPTNAME_SIZE);
+    }
+
     if (m_overrideScript != NULL) {
         // NOTE: Uninline.
         m_overrideScript->m_cResRef.GetResRef((*pCreature)->m_overrideScriptOverride);
@@ -9786,6 +9793,13 @@ void CGameSprite::LoadAreaInformation(CAreaFileCreature* pCreature)
     }
 
     memcpy(m_scriptName, pCreature->m_scriptName, SCRIPTNAME_SIZE);
+
+    // DEVIATION: The name of a created hero who was sent away (see Marshal).
+    if (m_baseStats.m_name == -1 && pCreature->m_createdNameMark == CAreaFileCreature::CREATED_NAME) {
+        char szName[SCRIPTNAME_SIZE + 1] = {};
+        memcpy(szName, pCreature->m_createdName, SCRIPTNAME_SIZE);
+        m_sName = szName;
+    }
 }
 
 // 0x70F270
@@ -30444,6 +30458,11 @@ void CGameSprite::sub_756770(CPoint& pt, const CPoint& target)
     LONG nLength = static_cast<LONG>(sqrt(static_cast<double>(dx * dx + dy * dy)));
     pt.x = dx;
     pt.y = dy;
+    // DEVIATION: the exe's idiv at 0x7567CC faults on coincident points.
+    // Keep the zero offset already stored above.
+    if (nLength == 0) {
+        return;
+    }
     pt.x = pt.x * 15 / nLength;
     pt.y = pt.y * 15 / nLength;
 }

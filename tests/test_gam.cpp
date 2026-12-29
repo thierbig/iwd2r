@@ -48,6 +48,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -902,6 +903,80 @@ TEST_CASE("gam: SaveGame carries a creature that is in the move list", "[gam][da
     REQUIRE(pGame->m_pGameAreaMaster != NULL);
     const std::map<int, int> after = ObjectTypesIn(pGame->m_pGameAreaMaster);
     CHECK(after.at(CGameObject::TYPE_SPRITE) == before.at(CGameObject::TYPE_SPRITE) + 1);
+}
+
+// A created hero's name is no string of the game's text (m_name is -1), and the
+// original's area file has no place for it: one who was sent away and stands in
+// an area lost it with the next save (DEVIATION, docs/deviations.md).
+TEST_CASE("gam: a created hero left in an area keeps the name over a save", "[gam][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    NewGameWithOneCharacter(cre, "Probe");
+    pGame->UpdateCharacterSlots();
+    pGame->SetupCharacters(FALSE);
+    CGameArea* pArea = pGame->m_pGameAreaMaster;
+    REQUIRE(pArea != NULL);
+
+    // A short name, and one as long as the field.
+    const std::string longest(SCRIPTNAME_SIZE, 'N');
+    for (const std::string& name : { std::string("Elowen"), longest }) {
+        CGameSprite* pHero = new CGameSprite(cre.data(),
+            static_cast<LONG>(cre.size()),
+            0,
+            0,
+            static_cast<DWORD>(-1),
+            0,
+            0,
+            INT_MAX,
+            CPoint(-1, -1),
+            0);
+        REQUIRE_FALSE(pHero->m_bGlobal);
+        pHero->m_baseStats.m_name = static_cast<DWORD>(-1);
+        pHero->m_sName = name.c_str();
+        pHero->AddToArea(pArea, CPoint(1000, 1000), 0, CGAMEOBJECT_LIST_FRONT);
+    }
+    pArea->SortLists();
+
+    REQUIRE(pGame->SaveGame(FALSE, FALSE, FALSE));
+    pGame->DestroyGame(FALSE, FALSE);
+    pGame->LoadGame(FALSE, FALSE);
+    pArea = pGame->m_pGameAreaMaster;
+    REQUIRE(pArea != NULL);
+    pArea->SortLists();
+
+    std::multiset<std::string> names;
+    int nWithText = 0;
+    POSITION pos = pArea->m_lVertSort.GetHeadPosition();
+    while (pos != NULL) {
+        const LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(pArea->m_lVertSort.GetNext(pos)));
+        CGameObject* pObject = nullptr;
+        REQUIRE(pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS);
+        if (pObject->GetObjectType() == CGameObject::TYPE_SPRITE) {
+            CGameSprite* pSprite = static_cast<CGameSprite*>(pObject);
+            if (pSprite->m_baseStats.m_name == static_cast<DWORD>(-1)) {
+                names.insert(static_cast<LPCSTR>(pSprite->GetName()));
+            } else {
+                nWithText++;
+            }
+        }
+        pGame->GetObjectArray()->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
+    }
+    CHECK(names.count("Elowen") == 1);
+    CHECK(names.count(longest) == 1);
+    CHECK(names.count("Probe") == 1);
+    CHECK(nWithText > 0);
 }
 
 // The ids on the area's front list, head to tail.

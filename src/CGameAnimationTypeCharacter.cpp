@@ -1185,9 +1185,12 @@ void CGameAnimationTypeCharacter::Equip1HWeapon(const CString& resRef, BYTE* col
     if (m_currentVidCellShield != NULL && (m_weaponCode & 17) == 17) {
         m_weaponCode = 19;
         if (resRef != "") {
-            m_a1VidCellWeaponBase.SetResRef(CResRef(m_heightCode + resRef + "A7"), field_1444, FALSE, FALSE);
-            m_a2VidCellWeaponBase.SetResRef(CResRef(m_heightCode + resRef + "A8"), field_1444, FALSE, FALSE);
-            m_a3VidCellWeaponBase.SetResRef(CResRef(m_heightCode + resRef + "A9"), field_1444, FALSE, FALSE);
+            // exe 0x6c9b1e/0x6c9b32, 0x6c9bc7/0x6c9bdb, 0x6c9c6f/0x6c9c83:
+            // cell helper (TRUE,TRUE) + hdr helper (TRUE,FALSE) -- the same
+            // probe pattern (0x0101/0x0001) every TRUE,TRUE site here writes
+            m_a1VidCellWeaponBase.SetResRef(CResRef(m_heightCode + resRef + "A7"), field_1444, TRUE, TRUE);
+            m_a2VidCellWeaponBase.SetResRef(CResRef(m_heightCode + resRef + "A8"), field_1444, TRUE, TRUE);
+            m_a3VidCellWeaponBase.SetResRef(CResRef(m_heightCode + resRef + "A9"), field_1444, TRUE, TRUE);
         } else {
             m_a1VidCellWeaponBase.CancelRequest();
             m_a2VidCellWeaponBase.CancelRequest();
@@ -1217,9 +1220,11 @@ void CGameAnimationTypeCharacter::Equip1HWeapon(const CString& resRef, BYTE* col
         }
 
         if (m_currentVidCellHelmetBase != NULL) {
-            m_a1VidCellHelmetBase.SetResRef(CResRef(m_heightCode + m_helmetResRef + "A1"), field_1444, TRUE, TRUE);
-            m_a2VidCellHelmetBase.SetResRef(CResRef(m_heightCode + m_helmetResRef + "A3"), field_1444, TRUE, TRUE);
-            m_a3VidCellHelmetBase.SetResRef(CResRef(m_heightCode + m_helmetResRef + "A5"), field_1444, TRUE, TRUE);
+            // exe 0x6ca39d/0x6ca3a4 lea ebp,[esi+0x40a] m_heightCodeHelmet
+            // is the concat's left operand (like every other helmet arm)
+            m_a1VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "A1"), field_1444, TRUE, TRUE);
+            m_a2VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "A3"), field_1444, TRUE, TRUE);
+            m_a3VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "A5"), field_1444, TRUE, TRUE);
         }
     }
 

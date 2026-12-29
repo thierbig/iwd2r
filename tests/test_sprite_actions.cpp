@@ -43,7 +43,6 @@
 #include <atomic>
 #include <chrono>
 #include <climits>
-#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -54,11 +53,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-
-#ifndef _WIN32
-#include <sys/wait.h>
-#include <unistd.h>
-#endif
 
 // The sprite's own actions (CGameSprite::ExecuteAction 0x728F80) on the
 // engine in this process: a party member in AR1000 walks to a point
@@ -6921,32 +6915,16 @@ TEST_CASE("sprite: sub_756770 points 15 units towards the target in every quadra
     CHECK(towards(100, 100, CPoint(97, 93)) == CPoint(-6, -15));
 }
 
-#ifndef _WIN32
-// CGameSprite::sub_756770 divides by the computed length with an integer
-// idiv (0x7567cc/0x7567dc); two coincident points make that length zero and
-// the exe raises #DE. The only caller (CGameEffectSparkle::ApplyEffect,
-// 0x4B17D2) skips the call then, so this pins the helper's own behaviour in
-// a child process: the suite sees SIGFPE instead of dying of it.
-TEST_CASE("sprite: sub_756770 traps on coincident points like the exe's idiv (0x756770)", "[ai]")
+TEST_CASE("sprite: sub_756770 returns a zero offset for coincident points (0x756770)", "[ai]")
 {
     std::unique_ptr<unsigned char[]> storage(new unsigned char[sizeof(CGameSprite)]());
     CGameSprite* pSprite = reinterpret_cast<CGameSprite*>(storage.get());
     pSprite->m_pos = CPoint(100, 100);
-    CPoint pt;
-    const CPoint target(100, 100);
+    CPoint pt(-7, 11);
 
-    pid_t pid = fork();
-    REQUIRE(pid >= 0);
-    if (pid == 0) {
-        pSprite->sub_756770(pt, target);
-        _exit(0);
-    }
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    CHECK(WIFSIGNALED(status));
-    CHECK(WTERMSIG(status) == SIGFPE);
+    pSprite->sub_756770(pt, CPoint(100, 100));
+    CHECK(pt == CPoint(0, 0));
 }
-#endif
 
 // CGameSprite::sub_723830 (0x723830): store the base number of attacks from
 // CRuleTables::sub_546B60 in m_baseStats, at most 5. The rule tables are the

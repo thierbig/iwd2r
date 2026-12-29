@@ -508,7 +508,10 @@ void CGameJournal::RevertEntry(DWORD nIndex)
     // __LINE__: 890
     UTIL_ASSERT(m_aChapters[nChapter] != NULL);
 
-    CGameJournalEntry* pEntry;
+    // exe passes the nIndex arg through as pEntry when the chapter list
+    // is empty (0x4c717b) and derefs it for index != 0 - UB we do not
+    // copy; NULL init makes the index == 0 lane assert 899 like the exe.
+    CGameJournalEntry* pEntry = NULL;
     DWORD nTempIndex = 0;
     POSITION pos = m_aChapters[nChapter]->GetHeadPosition();
     while (pos != NULL) {

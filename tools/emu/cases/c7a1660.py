@@ -79,6 +79,51 @@ Fixture mechanics (c7a1210 GL/CR lanes + row-5 receiver seam):
   FormatPrintf + dtor -- the lane shapes differ, so all lane calls
   are inline_ok and the lane is compared through its GL/write
   effects alone).
+
+TASK 260 re-read (exe listing vs src/CVidFont.cpp:1043, set by set):
+every store, call and branch ticked off; one DIFF found and fixed.
+- FIXED 00f7c3f41: the texture scan 0x7a19c9-0x7a19db can end with the
+  index at 8 (ch above all eight m_aFirstGlyph bytes).  The exe goes
+  0x7a19dd -> 0x7a1a26 `cmp esi,8; je 0x7a1b7d`: no texture id read,
+  no bind, no quad, only the x advance.  Ours compared
+  m_aTextureIds[8] first -- one INT past the eight-element array (it
+  reads the packed m_aFirstGlyph bytes: 0x01010101 / 0x02024100 in the
+  sets) -- stored it into cVideo.field_13E and called glBindTexture +
+  CheckResults3d with it.  DIFF sets s8-idx8, s9-idx8-mid,
+  s9b-idx8-dbl (call lists 24/28, 28/32); EQUAL after the guard.
+  Unreachable with the shipped fonts (unused slots hold 0xFF and ch
+  stops there; index 8 needs eight overflowed 256x256 textures).
+- Non-finding, re-proven: the advance 0x7a1b00-0x7a1b36 adds
+  SWORD [0x85DD3C].  The vanilla image holds 0 there and the only
+  code referencing the address exists: a byte search of the file for
+  the little-endian address gives exactly five hits and all five are
+  movsx readers (0x4D6FAA, 0x4D9224, 0x4D9309, 0x7A1B1E, 0x7A1DD8),
+  so the term is a constant 0 and ours' plain width advance is right.
+- Shaped on purpose: s14-nul-skip runs the skip-left loop on a raw NUL.
+  The exe reads widths[-1] @0x7a1720 ([table - 4]); the case plants a
+  zero block right before the widths table, the one value under which
+  ours' DEVIATION (NUL width 0, no out-of-bounds read) agrees.  In the
+  game a CString never carries a NUL below its length.
+- Seam: s26-vmode plants an active engine at chitin+0x3c4 so the exe's
+  inlined CChitin::GetCurrentVideoMode takes `mov eax,[eax+4]`
+  (0x7a1a16 / 0x7a1af0); ours' stubbed getter rets the planted
+  CVidMode pointer (the getter's own case is c597e00), so the
+  CheckResults3d receiver is compared non-zero.
+New sets (7 -> 32): s8/s9/s9b index 8; s10 second texture id in one
+line (rebind + third slot with the same id); s11 id -1 == initial
+nTextureId (je 0x7a19e9, draw unbound); s12/s13 skip-left loop,
+second round and count exit (0x7a1703/0x7a172d/0x7a1750/0x7a1766 never
+ran before); s14 NUL in the skip-left loop; s15 empty string; s16
+zero-width glyph skipped; s17 double size with all four crops (odd
+quotients 9/2, 7/2, 4/2, 18/2); s18* early-outs and their equal edges
+(jg/jl); s19* y+height == top / y == bottom drawn; s20 x == right
+before the first glyph; s21* negative x with and without skipping; s22
+zero-width quad; s23 bad char between double-size glyphs; s24 ten
+glyphs (nine main-loop rounds); s25 font height 40 / baseline 30
+through the vertical crop; s26 active engine.
+Exe blocks 51/62 with the old seven sets (the whole skip-left loop,
+the index-8 join 0x7a1b7d and the getter's non-NULL arms were never
+reached) -> 62/62 over 32 sets.
 """
 import struct
 from pathlib import Path
@@ -152,6 +197,8 @@ EXE_DTOR = 0x7FCC1A      # CString dtor, bad-char lane 0x7a1b3e-0x7a1b76
 EXE_OFF = {              # CVidFont receiver
     'dbl': 0xD6,         # m_bDoubleSize @0x7a1670
 }
+_TEX = (7, 0, 0, 0, 0, 0, 0, 0)               # m_aTextureIds[8]
+_FG = (0x00, 0x41, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)  # m_aFirstGlyph[8]
 EXE_NODE = {             # CVidFontRegistryEntry (pointer-planted buffer)
     'tex': 0x10,         # m_aTextureIds[8]
     'fglyph': 0x30,      # m_aFirstGlyph[8]
@@ -176,6 +223,7 @@ def build(side, inp, pe, addrs, ctx):
     yb = blk_alloc(4)
     rblk = blk_alloc(0x10)      # rClip CRect
     node = blk_alloc(0x54)      # CVidFontRegistryEntry
+    wguard = blk_alloc(0x10)    # zero block; its last dword = widths[-1]
     widths = blk_alloc(0x400)   # int[256]
     coords = blk_alloc(0x800)   # CPoint[256]
     size = max(CASE['this_size'], ctx.get('our_end') or 0)
@@ -224,29 +272,39 @@ def build(side, inp, pe, addrs, ctx):
                    b'\x00' * (0x20 - 0x0C - len(text)))
     l, t, r, b = inp['clip']
     m.uc.mem_write(rblk, p('<iiii', l, t, r, b))
-    # Atlas: texture 7 covers glyphs 0x00..0x40, texture 0 would cover
-    # 0x41..0xFF (firstGlyph[1]=0x41); chars 0x40/0x41 ('@','A' minus 1)
-    # both land in texture 7 so plain sets bind exactly once.  widths
+    # Atlas: firstGlyph = [0x00, 0x41, 0xFF...], so ch 0x00 sits in slot
+    # 0 (id 7) and ch 0x01..0x41 in slot 1 (id 0): chars 0x40/0x41
+    # ('@','B' minus 1) both land in slot 1, id 0, so plain sets bind
+    # exactly once (the first bind; nTextureId starts at -1).  widths
     # [0x40]=[0x41]=8, [0xFF]=0; coords [0x40]=(64,16), [0x41]=(72,16),
     # [0xFF]=(248,240).  Everything dyadic over texSize 256 so the
     # compared float args carry exact bit patterns.
-    m.uc.mem_write(node + noff['tex'], p('<8I', 7, 0, 0, 0, 0, 0, 0, 0))
-    m.uc.mem_write(node + noff['fglyph'],
-                   p('<8B', 0x00, 0x41, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF))
+    m.uc.mem_write(node + noff['tex'], p('<8I', *inp.get('tex', _TEX)))
+    m.uc.mem_write(node + noff['fglyph'], p('<8B', *inp.get('fg', _FG)))
     m.uc.mem_write(node + noff['tcx'], p('<ii', 256, 256))
-    m.uc.mem_write(node + noff['fh'], p('<i', 16))
-    m.uc.mem_write(node + noff['bl'], p('<i', 12))
+    m.uc.mem_write(node + noff['fh'], p('<i', inp.get('fh', 16)))
+    m.uc.mem_write(node + noff['bl'], p('<i', inp.get('bl', 12)))
     m.uc.mem_write(node + noff['seq'], p('<i', 1))
     wv = [4] * 256
     wv[0x40] = 8
     wv[0x41] = 8
     wv[0xFF] = 0
+    for k, v in inp.get('w', {}).items():
+        wv[k] = v
+    # wguard (zero, its own block right before the table) is the dword the
+    # exe's skip-left loop reads for a raw NUL: widths[raw - 1] with raw 0
+    # @0x7a1720 is [table - 4].  Planted 0 = the one value under which
+    # ours' DEVIATION (NUL width 0, src/CVidFont.cpp) agrees.
+    assert wguard + 0x10 == widths
+    m.uc.mem_write(widths - 4, p('<i', inp.get('wminus1', 0)))
     m.uc.mem_write(node + noff['wptr'], p('<I', widths))
     m.uc.mem_write(widths, p('<256i', *wv))
     cv = [(0, 0)] * 256
     cv[0x40] = (64, 16)
     cv[0x41] = (72, 16)
     cv[0xFF] = (248, 240)
+    for k, v in inp.get('c', {}).items():
+        cv[k] = v
     m.uc.mem_write(node + noff['cptr'], p('<I', coords))
     m.uc.mem_write(coords, b''.join(p('<ii', *pt) for pt in cv))
     # g_pChitin -> chitin; chitin+0x3c4 stays 0: every exe CR consumer
@@ -254,6 +312,15 @@ def build(side, inp, pe, addrs, ctx):
     # seam).  The bind lane's [chitin+0x928] texture-id store lands in
     # the block on both sides.
     m.uc.mem_write(addrs['gchitin_' + side], p('<I', chitin))
+    # Optional active engine (chitin+0x3c4 -> [engine+4] = CVidMode*) so
+    # the exe's inlined CChitin::GetCurrentVideoMode takes its non-NULL
+    # arm (0x7a1a16 / 0x7a1af0); ours' stubbed getter rets the same
+    # pointer (the getter's own case is c597e00).
+    vidmode = blk_alloc(4)
+    if inp.get('vm'):
+        engine = blk_alloc(8)
+        m.uc.mem_write(engine, p('<II', 0x11111111, vidmode))
+        m.uc.mem_write(chitin + 0x3C4, p('<I', engine))
 
     def gl_slot(name):
         ptr = _GL_ORIG[name] if side == 'orig' else addrs['gl_%s_ours' % name]
@@ -323,7 +390,8 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'CChitin::GetCurrentVideoMode', 'kind': 'code',
                     'addr': addrs['gcv_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'arg_masks': [None],
-                    'default': {'ret': 0}, 'inline_ok': True})
+                    'default': {'ret': vidmode if inp.get('vm') else 0},
+                    'inline_ok': True})
         m.add_stub({'name': '__security_check_cookie', 'kind': 'code',
                     'addr': addrs['scc_ours'], 'conv': 'cdecl',
                     'nargs': 0, 'pop': 0, 'arg_masks': [None],
@@ -344,9 +412,9 @@ def _s(**kw):
 
 
 SETS = {
-    # Atlas: firstGlyph=[0x00,0x41,0xFF...], texIds=[7]; chars 0x40/0x41
-    # both bind texture 7 (first char only), widths 8, coords exact
-    # dyads over texSize 256.
+    # Atlas: firstGlyph=[0x00,0x41,0xFF...], texIds=[7,0,...]; chars
+    # 0x40/0x41 both take slot 1, id 0 (first char only binds), widths
+    # 8, coords exact dyads over texSize 256.
     's1-plain': _s(),
     's2-clip-left': _s(clip=(108, 0, 1000, 1000)),
     's3-clip-right': _s(clip=(0, 0, 105, 1000)),
@@ -359,4 +427,51 @@ SETS = {
     # rebind (extra glBindTexture + field_13E write + CR).
     's6-nul-badchar': _s(s=b'A\x00B'),
     's7-clip-vert': _s(clip=(0, 190, 1000, 196)),
+    # --- task 260: the arms the first seven sets never ran ---
+    # Texture scan runs off the end: every m_aFirstGlyph below ch -> index
+    # 8.  Exe @0x7a19dd -> 0x7a1a26 `cmp esi,8; je 0x7a1b7d`: no bind,
+    # no draw, only the x advance.  Pre-fix ours tested
+    # m_aTextureIds[8] (one int past the array) -> field_13E store +
+    # glBindTexture + CheckResults3d with the packed first-glyph bytes.
+    's8-idx8': _s(s=b'C', fg=(1,) * 8),
+    's9-idx8-mid': _s(s=b'A\x43A', fg=(0x00, 0x41) + (2,) * 6),
+    's9b-idx8-dbl': _s(s=b'A\x43A', fg=(0x00, 0x41) + (2,) * 6, dbl=1),
+    # Second texture id in one line: rebind + a second bind-lane
+    # CheckResults3d (@0x7a19e9 `je` not taken); same id behind another
+    # first-glyph slot -> no rebind.
+    's10-rebind': _s(s=b'A\x42\x43A', tex=(7, 3, 5, 0, 0, 0, 0, 0)),
+    # Texture id -1 equals the initial nTextureId: the exe skips the
+    # bind for the first glyph (@0x7a19e9 `je`) and draws unbound.
+    's11-tex-m1': _s(s=b'AA', tex=(0xFFFFFFFF,) * 8),  # id -1
+    # Skip-left loop, second round and its count exit.
+    's12-skip2': _s(s=b'AAAAA', clip=(117, 0, 1000, 1000)),
+    's13-skip-all': _s(s=b'AA', clip=(117, 0, 1000, 1000)),
+    's14-nul-skip': _s(s=b'\x00AA', clip=(108, 0, 1000, 1000)),
+    's15-empty': _s(s=b''),
+    's16-skip-zero-w': _s(s=b'\x43AA', clip=(108, 0, 1000, 1000),
+                         w={0x42: 0}),
+    # Double size with all four crops in one line (odd quotients 9/2,
+    # 7/2, 4/2, 18/2).
+    's17-dbl-clip4': _s(s=b'AA', dbl=1, clip=(109, 180, 125, 190)),
+    # Early-outs and their edges (jg / jl: equal is drawn).
+    's18-out-bottom': _s(clip=(0, 0, 1000, 187)),
+    's18b-out-top': _s(clip=(0, 205, 1000, 1000)),
+    's18c-dbl-out-bottom': _s(dbl=1, clip=(0, 0, 1000, 175)),
+    's18d-dbl-out-top': _s(dbl=1, clip=(0, 209, 1000, 1000)),
+    's19-top-eq': _s(clip=(0, 204, 1000, 204)),
+    's19b-bottom-eq': _s(clip=(0, 0, 1000, 188)),
+    # Main loop break before the first glyph (x == rClip.right).
+    's20-right-eq-entry': _s(clip=(0, 0, 100, 1000)),
+    's21-x-neg': _s(x=-5, clip=(-3, 0, 1000, 1000)),
+    's21b-x-neg-skip': _s(s=b'AAA', x=-5, clip=(-1, 0, 1000, 1000)),
+    # Zero-width glyph: x2 == x1, no advance, next glyph on the same x.
+    's22-width0': _s(s=b'AC\x43A', w={0x42: 0}),
+    's23-nul-dbl': _s(s=b'A\x00A', dbl=1),
+    # Ten glyphs: skip-left once, nine rounds of the main loop.
+    's24-many': _s(s=b'ABCDEFGHIJ'),
+    # Other font metrics through the vertical crop (odd quotient).
+    's25-tall': _s(fh=40, bl=30, clip=(0, 0, 1000, 195)),
+    # Active engine planted: both CheckResults3d calls go through the
+    # inlined getter's non-NULL arm (receiver = pActiveEngine->pVidMode).
+    's26-vmode': _s(s=b'AA', vm=1),
 }

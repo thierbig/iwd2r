@@ -1683,6 +1683,18 @@ ORDERS = [
          call='(function() IEex_WriteDword(%s + 0x920, 4) %s end)()'
          % (cre(3), do(3, 'RandomWalk()')), wait=6,
          expect={'m_curAction.m_actionID': '=184'}),
+    # The attack that works out its own target: Veira hit her own party.
+    dict(fn='MEGHOSTW', what='attacks the enemy, not who is nearest', on=3,
+         source=3, save=TEMPLE, run='quarrel',
+         before=[give(3, opcode=288, parameter2=182, duration=9),
+                 give(3, opcode=500, resource='MEGHOSTW', parameter1=50,
+                      parameter2=1, duration=9),
+                 SIDES % (cre(5), 255)],
+         call=do(3, 'AttackReevaluate(NearestEnemyOf(Myself),300)'),
+         wait=8,
+         lua=[('tostring(IEex_ReadDword(%s + 0x4BE) == %s)' % (cre(3), who(5)),
+               'true')],
+         after=[SIDES % (cre(5), 2)] + clear(3)),
     dict(fn='MESWTARG', what='turns to a more pressing enemy', on=5, source=5,
          save=TEMPLE, run='quarrel',
          # (Not once the one attacked has turned to him already.)

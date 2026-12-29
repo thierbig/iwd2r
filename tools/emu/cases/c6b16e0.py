@@ -1,9 +1,22 @@
 """Differential emu case: CGameAnimationTypeMonsterLarge::ClearColorEffects (orig 0x6b16e0).
 
 ClearColorEffects(colorRange): entry m_currentVidCell assert, switch on
-colorRange & 0xF0 (0x00 body/weapon-false-color paths, 0x10/0x20/0x30
-no-op except Monster weapon, 0x40 -> default assert). Sweeps colorRange
+colorRange & 0xF0.  Raw exe tables (decoded from iwd2.exe bytes):
+jmptable 0x6b18c8 = [0x6b172d body, 0x6b18be bare epilogue, 0x6b18a5
+assert arm], indextable 0x6b18d4 byte[0x00]=0, byte[0x10]=byte[0x20]=
+byte[0x30]=1 (silent no-op), in-bounds rest=2 (assert, same as the
+ja 0x6b1718 path).  0x00 body: m_falseColor arm = DeleteRangeAffects
+then UnsuppressTint on g1/g2/g3 base cells, MIRROR_BAM-gated extends;
+else arm = SetTintColor(RGB(NO_TINT,NO_TINT,NO_TINT)) on the CVidImage
+subobjects (cell+4: 0x412/0x5c6/0x77a, extends +0x4ec/0x6a0/0x854),
+MIRROR_BAM-gated.  No weapon cell is read here.  Sweeps colorRange
 0x00/0x10/0x20/0x30/0x40, m_falseColor and MIRROR_BAM.
+GAP: exe `and ecx,0xF0` (0x6b1713) masks the full arg dword; ours'
+BYTE param truncates first, so an out-of-contract arg >= 0x100 with
+set high bits takes exe's assert path vs ours' 0x00 body - not
+representable in ours (BYTE signature, callers pass byte-range).
+GAP: UtilAssert stub masks all 4 args; ours documents exe's pushed
+constants 0x2159/0x2183 (lines 8537/8579) in comments, verified equal.
 Fixture mirrors c6eda20 (MonsterIcewindNew::ClearColorEffects): the entry and
 default UTIL_ASSERT arms stop both sides at the same noreturn UtilAssert stub
 (masked args); every CVidCell colour method (DeleteRangeAffects, UnsuppressTint,

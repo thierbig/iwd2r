@@ -4614,13 +4614,13 @@ void CProjectileArea8507C8::Fire(CGameArea* pArea, LONG source, LONG target, CPo
         return;
     }
 
-    // NOTE: The original hands the area itself to DetermineHeight
-    // (0x576250) — the shared pSource is fetched and never read, and the
-    // "sprite" is the area, so the height falls out of the m_bHasHeight
-    // branch alone.
+    // DEVIATION: The original hands the area itself to DetermineHeight
+    // (0x576250) as the sprite and stops on its first virtual call; the
+    // shared pSource is fetched and never read. No spell in use has this
+    // projectile.
     CGameObject::AddToArea(pArea,
         origin,
-        DetermineHeight(reinterpret_cast<CGameSprite*>(pArea)),
+        DetermineHeight(static_cast<CGameSprite*>(pSource)),
         CGameObject::LIST_FRONT);
     PlaySound(m_fireSoundRef, m_loopFireSound, FALSE);
 

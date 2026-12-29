@@ -35,16 +35,31 @@ so either shape works). DDERR_SURFACELOST 0x887601C2 (0x7ae541 cmp) /
 DDERR_WASSTILLDRAWING 0x8876021C (0x7ae547 cmp) fall to the retry
 condition: eax=[edx+0x1932] (CChitin::field_1932), je 0x7ae4d5 = loop
 back while field_1932 == 0 -- ours' do-while (!g_pChitin->field_1932).
-A terminating TWO-iteration run is impossible (field_1932 is fixed
-memory: 0 -> infinite, nonzero -> exit), so error sets use
-field_1932=1 (one call, loop exits at the while) and document this.
+The loop back 0x7ae55a -> 0x7ae4d5 re-reads everything: g_pChitin, its
+pActiveEngine, pVidMode, pSurfaces and both slots (second read of the
+chain, 0x7ae523, feeds CheckResults).  ROUNDS: the BltFast stub answers
+a scripted HRESULT list that runs out to DD_OK, so a retry value then
+DD_OK is a two-round run (the first note here called that impossible:
+wrong, it had a fixed answer).  Sets K/L/M run 2-3 rounds, N moves the
+video mode behind the chitin between rounds (the 2nd round must pick the
+new surface pointers), O/S end through the field_1932 test after the
+blit flipped it.  The rectangle handed to BltFast (exe: its STACK LOCAL
+copy at esp+0x10; ours: &rStorage itself, so the pointer is masked to
+width 0) is a lane: arg_dwords compares its four dwords at every round.
+
+NOT TESTED: pActiveEngine NULL / pVidMode NULL (0x7ae4e4, 0x7ae4ef,
+0x7ae532): the exe picks mode 0 and reads [0+0xA0] at 0x7ae4f1 -- a
+fault, the run stops as ERROR; ours has no guard either.  Callee bodies
+(GetFrame, BltFast, CheckResults) are stubs.
 
 Stubs: GetFrame (0x7B0980), BltFast (0x7B68B0), CheckResults (0x799F40)
-both sides; GetCurrentVideoMode ours-only (inline_ok). BltFast's this is
+both sides; GetCurrentVideoMode ours-only (a Python action answering
+what the inlined code would read now; recorded inline-ok). BltFast's this is
 NOT masked -- it compares ours' g_pChitin+cVideo.cVidBlitter offsets
 against the exe literal +0x7F2 on every blit set.
 """
 
+import struct
 from struct import pack
 
 CASE = {
@@ -86,7 +101,9 @@ _EXE_OFFS = {
 
 _BASE = {
     'gfret': 1,
-    'bltret': 0,
+    'hrs': (0,),          # BltFast HRESULT per call, runs out to DD_OK
+    'flagflip': 0,        # BltFast call that plants field_1932 = 1 (0: none)
+    'reswap': False,      # BltFast call 1 moves the video mode
     'flag1932': 0,
     'nFrom': 0,
     'nTo': 1,
@@ -134,10 +151,18 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(CASE['this_size'])
     chitin = blk_alloc(0x1A00)
     warp = blk_alloc(0x10)
-    mode = blk_alloc(0x100)
+    # two CVidMode blobs inside one 256-byte page: a ONE-BYTE flip of
+    # the pVidMode pointer (the 'flips' key writes a byte) moves it onto
+    # mode2
+    modes = blk_alloc(0x400)
+    mode = ((modes + 0xEF) & ~0xFF) + 0x10   # low byte 0x10
+    mode2 = mode + 0x80
+    assert (mode ^ mode2) < 0x100 and modes <= mode and mode2 + 0x100 <= modes + 0x400
     surfarr = blk_alloc(0x20)
     sfa = blk_alloc(4)
     sfb = blk_alloc(4)
+    sfc = blk_alloc(4)
+    sfd = blk_alloc(4)
     clip = blk_alloc(0x10)
     storage = blk_alloc(0x10)
     vtbl = blk_alloc(0x30)
@@ -165,39 +190,66 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(vtbl + 0x18, p('<I', addrs['gframe_' + side]))
     frame = blk_alloc(0x10)
     m.set_this(off['frame'], p('<I', frame))
-    m.uc.mem_write(frame, p('<HHhh', inp['w'], inp['h'], inp['cx'], inp['cy']))
+    m.uc.mem_write(frame, p('<HHhh', inp['w'] & 0xFFFF, inp['h'] & 0xFFFF,
+                              inp['cx'], inp['cy']))
 
     m.uc.mem_write(addrs['gchitin_' + side], p('<I', chitin))
     m.uc.mem_write(chitin + off['pae'], p('<I', warp))
     m.uc.mem_write(warp + off['pvm'], p('<I', mode))
     m.uc.mem_write(mode + off['psurf'], p('<I', surfarr))
     m.uc.mem_write(surfarr, p('<II', sfa, sfb))
+    m.uc.mem_write(mode2 + off['psurf'], p('<I', surfarr + 0x10))
+    m.uc.mem_write(surfarr + 0x10, p('<II', sfc, sfd))
     m.uc.mem_write(chitin + off['flag'], p('<I', inp['flag1932']))
 
     m.add_stub({'name': 'CVidCell::GetFrame', 'kind': 'code',
                 'addr': addrs['gframe_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'arg_masks': [None, None],
                 'default': {'ret': inp['gfret']}})
+    flips = []
+    if inp['flagflip']:
+        flips.append({'nth': inp['flagflip'], 'addr': chitin + off['flag'],
+                      'val': 1})
+    if inp['reswap']:
+        flips.append({'nth': 1, 'addr': warp + off['pvm'],
+                      'val': mode2 & 0xFF})
     m.add_stub({'name': 'CVidBlitter::BltFast', 'kind': 'code',
                 'addr': addrs['blt_' + side], 'conv': 'thiscall',
                 'nargs': 6, 'pop': 0x18,
                 'arg_masks': [None, None, None, None, None, 0, None],
-                'default': {'ret': inp['bltret']}})
+                'arg_dwords': {5: [0, 4, 8, 12]},
+                'rets': list(inp['hrs']), 'flips': flips})
     m.add_stub({'name': 'CVidMode::CheckResults', 'kind': 'code',
                 'addr': addrs['chk_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'arg_masks': [None, None],
                 'default': {'ret': 0}})
     if side == 'ours':
+        # ours calls the accessor; the exe inlines it (0x7ae4d5..0x7ae4e4,
+        # again 0x7ae523..0x7ae532).  The stub answers what the inlined
+        # code would read NOW, so a mode moved between rounds is seen.
+        def gvm(mach, _raw):
+            g = struct.unpack(
+                '<I', mach.uc.mem_read(addrs['gchitin_ours'], 4))[0]
+            eng = struct.unpack('<I', mach.uc.mem_read(g + off['pae'], 4))[0]
+            vm = 0
+            if eng:
+                vm = struct.unpack('<I', mach.uc.mem_read(eng + off['pvm'], 4))[0]
+            return vm, None
         m.add_stub({'name': 'CChitin::GetCurrentVideoMode', 'kind': 'code',
                     'addr': addrs['gvm_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'arg_masks': [0],
-                    'inline_ok': True, 'default': {'ret': mode}})
+                    'action': gvm})
     return m
+
+
+HR_LOST, HR_WASSTILL = 0x887601C2, 0x8876021C
 
 
 def _s(**kw):
     base = dict(_BASE)
     base.update(kw)
+    if 'bltret' in base:
+        base['hrs'] = (base.pop('bltret'),)
     return base
 
 
@@ -212,4 +264,27 @@ SETS = {
     'H-wasstill-exit': _s(bltret=0x8876021C, flag1932=1),
     'I-success-flag1': _s(bltret=0, flag1932=1),
     'J-extremes-negative': _s(cx=200, cy=250, clip=(-500, -500, 500, 500)),
+    # task 259, second read: the second round of the do-while (the first
+    # note called a two-round run impossible -- a retry hr, then DD_OK)
+    'K-lost-then-ok': _s(hrs=(HR_LOST, 0)),
+    'L-wasstill-then-ok': _s(hrs=(HR_WASSTILL, 0)),
+    'M-lost-lost-ok': _s(hrs=(HR_LOST, HR_LOST, 0)),
+    'L-lost-then-wasstill-ok': _s(hrs=(HR_LOST, HR_WASSTILL, 0)),
+    # round 2 must re-read the chain: call 1 moves pVidMode onto a second
+    # mode with its own surface array (new src AND dst pointers)
+    'N-lost-reswap': _s(hrs=(HR_LOST, 0), reswap=True),
+    # out through the field_1932 test, read AFTER the blit: the flag
+    # starts 0 and the blit itself plants it
+    'O-wasstill-flagflip': _s(hrs=(HR_WASSTILL,), flagflip=1),
+    'S-lost-flagflip-2': _s(hrs=(HR_LOST, HR_LOST), flagflip=2),
+    # the exe reads bNumbered as a BYTE (0x7ae413 mov dl,[esp+0x30])
+    'P-bnum-0x100': _s(bnum=0x100),
+    'Q-bnum-0x101': _s(bnum=0x101),
+    # centers are signed (movsx), size unsigned WORD: 0xFF00 wide is
+    # 65280, not -256
+    'R-neg-center-unsigned-size': _s(x=-100, y=-60, cx=-8, cy=-4, w=0xFF00,
+                                    h=0x8000, clip=(-500, -500, 500, 500)),
+    'R2-numbered-neg-center': _s(bnum=1, x=-100, y=-60, cx=-8, cy=-4,
+                                 w=0xFF00, h=0x8000,
+                                 clip=(-500, -500, 500, 500)),
 }

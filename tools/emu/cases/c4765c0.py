@@ -17,7 +17,28 @@ CInfinity::GetWorldCoordinates(&pt) (returns &CPoint, callee pops 8) ->
 0x476652 call 0x5d11f0 CInfinity::SetViewPosition(wx - (R-L)/2,
 wy - (B-T)/2, TRUE).
 
-Ours (src/CGameArea.cpp OnActionButtonDblClk) is semantically identical:
+Ours (src/CGameArea.cpp OnActionButtonDblClk) matches the exe arm for
+arm IN THE EMU'S REGIME, with two deliberate iwd2r deviations layered
+on top -- both invisible here because the layout globals this regime
+reads are all zero, which collapses them to identity:
+  !IsOnPanels(pt)  -- ours' extra middle gate (iwd2r::IsOnWorldPanels).
+     exe 0x4765c2-0x47665e has no panel gate; ours adds it because in
+     the beside-panels layout the screen view spans the panels too
+     (src/ScreenLayout.h).  With s_floating/s_standing empty and
+     s_besideLayout NULL, IsOnWorldPanels is false for every point, so
+     the gate cannot fire here.  The gate-true arm is NEEDS-STATE: it
+     needs the fork's platform-layer panel layout, which the exe has no
+     counterpart of -- planting it would DIFF BY DESIGN.
+  GetClearView() dims -- exe divides by the copied rViewPort's R-L/B-T
+     (0x476625-0x47663c); ours divides by GetClearView() ==
+     AbovePanels(rViewPort) (src/CInfinity.cpp DEVIATION "The world
+     goes on beside the panels"; ours' SetViewPosition clamps against
+     GetClearView too, CInfinity.cpp "GetClearView for the width
+     too").  AbovePanels is identity while s_besideLayout is NULL, so
+     the dims equal the planted rect here -- pinned exactly by the
+     odd-width set (7/5).  The beside-panels regime is the same
+     NEEDS-STATE.
+
 rViewPort.PtInRect out-of-line through the user32!PtInRect IAT import
 (ours 0x52f94a call [__imp__PtInRect@12]; the exe inlines the same
 inclusive-left/exclusive-right compares -- ours-only iat stub,

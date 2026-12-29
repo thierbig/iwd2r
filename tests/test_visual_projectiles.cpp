@@ -26,8 +26,8 @@
 #include "IcewindCGameEffects.h"
 #include "IcewindMisc.h"
 #include "engine_world.h"
-#include "object_ids.h"
 #include "msvc_rand.h"
+#include "object_ids.h"
 #include "render_surfaces.h"
 #include "vtable_slot.h"
 

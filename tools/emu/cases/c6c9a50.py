@@ -25,7 +25,8 @@ CASE = {
         'm_currentVidCell', 'm_currentVidCellShield',
         'm_currentVidCellShieldBase', 'm_currentVidCellHelmetBase',
         'm_weaponResRef', 'm_shieldResRef', 'm_helmetResRef', 'm_heightCode',
-        'm_resRef', 'm_armorCode', 'm_weaponCode', 'm_g1VidCellWeaponBase',
+        'm_heightCodeHelmet', 'm_resRef', 'm_armorCode', 'm_weaponCode',
+        'm_g1VidCellWeaponBase',
         'm_a1VidCellWeaponBase', 'm_a2VidCellWeaponBase',
         'm_a3VidCellWeaponBase', 'm_a1VidCellBase', 'm_a2VidCellBase',
         'm_a3VidCellBase', 'm_a1VidCellShieldBase', 'm_a2VidCellShieldBase',
@@ -58,6 +59,11 @@ def build(side, inp, pe, addrs, ctx):
     crbuf = ef.aux(m, 0x10)
     ef.set_member_cstr(m, off['m_resRef'], ef.cstr_data(m, b"CHMB"))
     ef.set_member_cstr(m, off['m_heightCode'], ef.cstr_data(m, b"WQL"))
+    # the ctor leaves m_heightCodeHelmet == m_heightCode ("WQx" then copy);
+    # hc_helmet lets a probe set plant a DIFFERENT helmet code so the concat
+    # probe can tell WHICH member the exe reads (exe 0x6ca3a4 lea [esi+0x40a])
+    ef.set_member_cstr(m, off['m_heightCodeHelmet'],
+                       ef.cstr_data(m, inp.get('hc_helmet', b"WQL")))
     ef.set_member_cstr(m, off['m_weaponResRef'], ef.cstr_data(m, b"SW01"))
     ef.set_member_cstr(m, off['m_shieldResRef'], ef.cstr_data(m, b"SH01"))
     ef.set_member_cstr(m, off['m_helmetResRef'], ef.cstr_data(m, b"HL01"))
@@ -82,6 +88,23 @@ def build(side, inp, pe, addrs, ctx):
                   'm_armorCode': ord('1')}
     ef.plant_cells(m, side, ctx, pin, a, fake_cell, _CANCEL_CELLS,
                    cancel_obj)
+    # Opt-in observability (inp['probe']): per-cell (auto,warn) slots catch
+    # the arg pair each SetResRef site passes, the shared concat cell catches
+    # the LEFT operand's text of member-left CString concats (last write
+    # wins).  The exe's tail G1 site inlines the cell helper (real 0x442990
+    # hdr call at 0x6ca70b, receiver edi+0xB4), so its cellbase is skipped
+    # while the hdr slot still records on both sides.
+    ef.arm_probe(
+        m, side, ctx, a,
+        ('m_a1VidCellWeaponBase', 'm_a2VidCellWeaponBase',
+         'm_a3VidCellWeaponBase', 'm_g1VidCellWeaponBase',
+         'm_a1VidCellBase', 'm_a2VidCellBase', 'm_a3VidCellBase',
+         'm_a1VidCellShieldBase', 'm_a2VidCellShieldBase',
+         'm_a3VidCellShieldBase', 'm_a1VidCellHelmetBase',
+         'm_a2VidCellHelmetBase', 'm_a3VidCellHelmetBase'),
+        ('m_resRef', 'm_heightCode', 'm_heightCodeHelmet', 'm_weaponResRef',
+         'm_shieldResRef', 'm_helmetResRef'),
+        inp, cell_skip=('m_g1VidCellWeaponBase',))
     ef.add_common_stubs(m, side, addrs, inp)
     return m
 
@@ -102,4 +125,18 @@ SETS = {
     'nores-cancel': dict(_W, resref=b'', cancel_live=1, helmet=1),
     'nores-idle': dict(_W, resref=b''),
     'assert-null-colors': dict(_W, cr_null=1),
+    # probe sets (fixture arm_probe): exe 0x6c9b1e/0x6c9b32, 0x6c9bc7/
+    # 0x6c9bdb, 0x6c9c6f/0x6c9c83 push cell (0x1,0x1)+hdr (0x0,0x1) in the
+    # code-19 arm while ours passed FALSE,FALSE -> weapon cell slots read
+    # 0x0101 vs 0x0000 (bSetAutoRequest/bWarningIfMissing probe)
+    'probe-wc19-dual': dict(_W, shield=1, wc=19, helmet=1, probe=1),
+    # exe 0x6ca39d/0x6ca3a4 lea ebp,[esi+0x40a] = m_heightCodeHelmet feeds
+    # the helmet-base concats; ours used m_heightCode.  resRef "" keeps the
+    # helmet A1/A3/A5 concats LAST (concat cell is last-write-wins); planted
+    # XQL vs WQL tells the members apart.  The -ctl set (helmet code equal)
+    # must stay EQUAL: it proves the DIFF set fails on operand identity.
+    'probe-helmet-operand': dict(_W, resref=b'', helmet=1, probe=1,
+                                 hc_helmet=b'XQL'),
+    'probe-helmet-operand-ctl': dict(_W, resref=b'', helmet=1, probe=1,
+                                     hc_helmet=b'WQL'),
 }

@@ -271,8 +271,11 @@ int musicLoadSongList(char** list, int num)
             jumpList[index].numSections = atoi(buf);
 
             if (jumpList[index].numSections != 0) {
+                // DEVIATION: 0x7d498c..0x7d499b mallocs the section names, so the
+                // eighth byte of a seven-character name is whatever malloc left;
+                // ours zeroes the array.
                 jumpList[index].section = (char(*)[8])calloc(8, jumpList[index].numSections);
-                jumpList[index].tag = (char(*)[8])calloc(8, jumpList[index].numSections);
+                jumpList[index].tag = (char(*)[8])calloc(jumpList[index].numSections, 8);
             } else {
                 jumpList[index].section = NULL;
                 jumpList[index].tag = NULL;
