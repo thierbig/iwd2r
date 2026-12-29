@@ -60,10 +60,15 @@ forced layout._pick_full_record to accept one).
 Stub waivers (arg_masks / placement), none hiding a semantic diff:
 - UtilAssert noreturn on BOTH sides with line/file/expr masked: ours'
   compiled assert arm falls through into int3 (__declspec(noreturn))
-  while the exe's 0x780C00 returns and continues to 0x57e145 -- the
-  post-assert stores (m_callBackProjectile, m_sVisualEffect,
-  field_182) are covered by the main/palette1 sets, and which arm
-  fired is carried by the trigger value (nPaletteType 2) in SETS.
+  and the exe is noreturn TOO -- 0x780C00's tail is `jmp 0x7e9bb9`
+  (push 0xa/0x16 CRT calls then push 3 / call 0x7e9dee exit path, no
+  ret), so the call-site tail `add esp,0x10; jmp 0x57e145`
+  (0x57e112/0x57e115) is DEAD exe code, not a resume path (a
+  2026-12-05 draft note claimed the exe returns and continues -- it
+  does not).  The post-assert stores (m_callBackProjectile,
+  m_sVisualEffect, field_182) are covered by the main/palette1 sets,
+  and which arm fired is carried by the trigger value (nPaletteType 2)
+  in SETS.
 - ours reaches the master bitmap through REAL accessors
   (CBaldurChitin::GetObjectGame ILT 0x40ca18 -> 0x48ef30,
   CInfGame::GetMasterBitmap ILT 0x412aa3 -> 0x63d740) where the exe

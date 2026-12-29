@@ -7869,6 +7869,28 @@ TEST_CASE("ai: EvaluateStatusTrigger 84l HappinessLT CheckSkill", "[ai][data]")
     ClearMessages();
 }
 
+// The leader dies between the choice of a spell or item and the click on its
+// target: the game still waits for a target, and nobody is selected.
+TEST_CASE("ai: a target clicked after the caster has died does nothing", "[ai][data]")
+{
+    REQUIRE_ENGINE();
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    REQUIRE(pGame->m_group.m_memberList.IsEmpty());
+    CGameSprite* pTarget = MakeSprite();
+    CGameDoor* pDoor = MakeDoor(0);
+    ClearMessages();
+
+    pGame->UseMagicOnGround(CPoint(100, 100));
+    pGame->UseMagicOnObject(pTarget->GetId());
+    CHECK(pTarget->m_queuedActions.IsEmpty());
+
+    pGame->m_nState = 2;
+    pGame->m_iconIndex = 20;
+    pDoor->CGameDoor::OnActionButton(CPoint(0, 0));
+    CHECK(pGame->m_nState == 0);
+    CHECK(g_pBaldurChitin->m_cMessageHandler.m_messageList.IsEmpty());
+}
+
 TEST_CASE("ai: the door's special cursors dispatch the exe's action ids", "[ai][data]")
 {
     REQUIRE_ENGINE();

@@ -162,6 +162,15 @@ TEST_CASE("hang watchdog writes every thread's backtrace and the game goes on", 
     CHECK(report.find("\nthread ") != std::string::npos);
     // The stuck thread's stack shows where it sleeps.
     CHECK(report.find("Beat") != std::string::npos);
+#ifdef __APPLE__
+    // The message loop can be in Beat while the AI thread is stuck. Check
+    // that the expected heartbeat and its caller are on the same stack.
+    const auto caller = report.find(aiThread ? "MainAIThread" : "WinMain");
+    REQUIRE(caller != std::string::npos);
+    const auto stack = report.rfind("\nthread ", caller);
+    REQUIRE(stack != std::string::npos);
+    CHECK(report.find(aiThread ? "BeatAi" : "Beat", stack) < caller);
+#endif
     CHECK(report.find("end of report") != std::string::npos);
     // The engine's hook (src/HangReport.cpp) adds the locked-object section.
     CHECK(report.find("objects") != std::string::npos);
