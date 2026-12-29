@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download iwd2r</title>
+<meta name="claude:search" content="Download page of iwd2r, a new engine for the 2002 role-playing game Icewind Dale II. Visitors get the launcher for Windows or Linux, drag a line across four scenes to compare the original pictures with the HD ones, and read how the installation goes. Dark green stone and serif lettering, like the game's own menus.">
+<meta name="description" content="A new engine for Icewind Dale II on Windows and Linux: any screen size, camera zoom, HD art and IWD2EE. Free; bring your own copy of the game.">
+<meta property="og:title" content="iwd2r: Icewind Dale II on today's computers">
+<meta property="og:description" content="A new engine for Icewind Dale II on Windows and Linux: any screen size, camera zoom, HD art and IWD2EE. Free; bring your own copy of the game.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thierbig.github.io/iwd2r/">
+<meta property="og:image" content="https://thierbig.github.io/iwd2r/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="img/icon.png">
+<style>
+@font-face{font-family:Marcellus;src:url(fonts/Marcellus-Regular.ttf);font-display:swap}
+@font-face{font-family:"Crimson Pro";src:url(fonts/CrimsonPro.ttf);font-weight:200 900;font-display:swap}
+:root{--moss:#1b3a32;--deep:#122822;--stone:#1f211d;--edge:#5d5a45;--text:#eef0e6;--soft:#c3cec3;--gold:#e3c67c;--go:#3c8068;--go2:#28604d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px;scroll-behavior:smooth}
+body{margin:0;color-scheme:dark;background:var(--moss);color:var(--text);font:19px/1.5 "Crimson Pro",Georgia,serif;overflow-x:clip}
+h1,h2,h3,nav,.btn,.scenes button{font-family:Marcellus,"Palatino Linotype",Georgia,serif;font-weight:400}
+h1{font-size:clamp(34px,4.6vw,52px);line-height:1.08;margin:0 0 14px;text-wrap:balance}
+h2{font-size:clamp(28px,3.3vw,40px);line-height:1.1;margin:0 0 12px;text-wrap:balance}
+h3{font-size:22px;line-height:1.2;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch;text-wrap:pretty}
+a{color:var(--gold);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+img{display:block;max-width:100%}
+.band{padding:clamp(40px,5.5vw,80px) max(5vw,18px)}
+.in{max-width:1240px;margin:auto}
+nav{display:flex;align-items:center;gap:8px 26px;flex-wrap:wrap;padding:14px max(5vw,18px,(100vw - 1240px)/2);font-size:18px}
+nav a{color:var(--text);text-decoration:none;padding:8px 0}
+nav a:hover{color:var(--gold)}
+nav .home{display:flex;align-items:center;gap:10px;font-size:24px;margin-right:auto}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center;padding:clamp(14px,2vw,28px) max(5vw,18px,(100vw - 1240px)/2) clamp(26px,3vw,42px)}
+.top p{font-size:21px;color:var(--soft);margin:0}
+/* the launcher's own frame: a stone rim with a rivet in each corner */
+.slab{position:relative;background:linear-gradient(#2a2c27,#191b17);border:7px solid #38382c;outline:1px solid var(--edge);box-shadow:inset 0 0 0 1px var(--edge);padding:24px 26px}
+.slab i{position:absolute;width:13px;height:13px;background:#77735a;border:3px solid #38382c;outline:1px solid #8d8869}
+.slab i:nth-of-type(1){left:-10px;top:-10px}.slab i:nth-of-type(2){right:-10px;top:-10px}
+.slab i:nth-of-type(3){left:-10px;bottom:-10px}.slab i:nth-of-type(4){right:-10px;bottom:-10px}
+.slab h2{font-size:25px;color:var(--gold)}
+.slab p{font-size:17px;color:var(--soft);margin:10px 0 0}
+.btn{display:flex;align-items:center;justify-content:center;min-height:62px;padding:8px 20px;text-align:center;font-size:23px;color:#fff;text-decoration:none;background:linear-gradient(var(--go),var(--go2));border:1px solid #6fb39a;box-shadow:inset 0 0 0 3px #24513f}
+.btn:hover{background:linear-gradient(#4a957a,#2f6f59)}
+.btn.other{min-height:48px;font-size:18px;margin-top:12px;background:linear-gradient(#4c4a38,#35342a);border-color:#8d8869;box-shadow:none}
+.btn.other:hover{background:linear-gradient(#5c5a45,#424033)}
+.cmp{position:relative;height:clamp(250px,58vh,680px);overflow:hidden;background:#000;--x:50%}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cmp .old{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.cmp b{position:absolute;top:0;bottom:0;left:var(--x);width:3px;margin-left:-1px;background:var(--gold);pointer-events:none}
+.cmp b::after{content:"";position:absolute;top:50%;left:50%;width:46px;height:46px;transform:translate(-50%,-50%) rotate(45deg);background:linear-gradient(135deg,var(--go),var(--go2));border:3px solid var(--gold)}
+.cmp span{position:absolute;bottom:16px;padding:5px 14px;background:#141612e0;border:1px solid var(--edge);font-family:Marcellus,Georgia,serif;pointer-events:none}
+.cmp span:nth-of-type(1){left:max(5vw,18px,(100vw - 1240px)/2)}.cmp span:nth-of-type(2){right:max(5vw,18px,(100vw - 1240px)/2)}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.cmp:focus-within{outline:3px solid var(--gold);outline-offset:-3px}
+.under{background:var(--deep);padding:14px max(5vw,18px)}
+.scenes{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.scenes button{font-size:18px;min-height:46px;padding:6px 18px;color:var(--text);background:none;border:1px solid var(--edge);cursor:pointer}
+.scenes button:hover{border-color:var(--gold)}
+.scenes button[aria-pressed=true]{background:var(--go2);border-color:#6fb39a}
+.scenes small{font-size:17px;color:var(--soft);margin-left:auto}
+ol{list-style:none;margin:32px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+ol p{color:var(--soft)}ol img{margin-bottom:16px;width:100%;height:auto;border:5px solid #38382c;outline:1px solid var(--edge)}
+.new{background:var(--deep)}
+.new dl{margin:30px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,72px)}
+.new dl div{padding:16px 0;border-top:1px solid #38584d}
+dt{font:22px/1.2 Marcellus,Georgia,serif;margin-bottom:4px}dd{margin:0;color:var(--soft)}
+.ask{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px clamp(28px,5vw,72px);margin-top:28px}
+.ask p{color:var(--soft)}
+footer{background:var(--stone);border-top:7px solid #38382c;font-size:17px;color:var(--soft)}
+footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:32px}
+footer ul{list-style:none;margin:0;padding:0}footer li a{display:inline-block;padding:7px 0}
+@media(max-width:860px){.top,ol,footer .in{grid-template-columns:minmax(0,1fr)}ol{gap:36px}.scenes small{margin:4px 0;width:100%}}
+@media(max-width:680px){.new dl{grid-template-columns:minmax(0,1fr)}.ask{grid-template-columns:minmax(0,1fr)}nav{gap:0 20px}nav .home{width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav>
+  <a class="home" href="#"><img src="img/icon.png" width="38" height="38" alt="">iwd2r</a>
+  <a href="#install">Installing</a><a href="#new">What's new</a><a href="#questions">Questions</a><a href="https://github.com/thierbig/iwd2r">GitHub</a>
+</nav>
+<main>
+<div class="band top">
+  <div>
+    <h1>Icewind Dale&nbsp;II, at home on today's computers</h1>
+    <p>iwd2r is a new engine for the 2002 classic, rebuilt from the original game's own program. Same story, same rules, on any screen, with a camera that zooms and art redrawn in HD. It's free. You bring the game.</p>
+  </div>
+  <div class="slab" id="get"><i></i><i></i><i></i><i></i>
+    <h2 id="get-title">The first version is on its way</h2>
+    <div id="get-buttons"><a class="btn" href="https://github.com/thierbig/iwd2r">Follow it on GitHub</a></div>
+    <p id="get-note">Version 0.1.0 for Windows and Linux is planned for January 2027. The download will be here.</p>
+  </div>
+</div>
+<div class="cmp" id="cmp">
+  <img class="hd" src="img/camp-hd.webp" width="1840" height="920" alt="A drow camp in the Underdark, with the HD pack">
+  <img class="old" src="img/camp-old.webp" width="1840" height="920" alt="The same moment with the original art">
+  <b></b><span>Original</span><span>HD pack</span>
+  <input type="range" id="line" min="0" max="100" step="0.1" value="50" aria-label="Move the line between the original and the HD picture">
+</div>
+<div class="under"><div class="in scenes" id="scenes">
+  <button type="button" data-s="camp" data-t="A drow camp in the Underdark" aria-pressed="true">Drow camp</button>
+  <button type="button" data-s="wreck" data-t="The crashed airship in the snow" aria-pressed="false">Airship wreck</button>
+  <button type="button" data-s="kuldahar" data-t="Kuldahar" aria-pressed="false">Kuldahar</button>
+  <button type="button" data-s="jungle" data-t="The jungle of Chult" aria-pressed="false">Chult</button>
+  <small>Drag the line. Both sides are the running game.</small>
+</div></div>
+
+<section class="band" id="install"><div class="in">
+  <h2>One launcher sets everything up</h2>
+  <p>Unpack the download anywhere and start <b>iwd2r-launcher</b>. It asks three questions, then you play.</p>
+  <ol>
+    <li><img src="img/find.webp" width="1120" height="560" loading="lazy" alt="The launcher's first question: which Icewind Dale II should be used"><h3>It finds your game</h3><p>Your install is only read. You play on a copy, and your saved games can come along.</p></li>
+    <li><img src="img/choose.webp" width="1120" height="560" loading="lazy" alt="The launcher's second question: Icewind Dale II or IWD2EE"><h3>You pick what to play</h3><p>The game as it was made, <a href="https://github.com/RedChimera/IWD2EE">IWD2EE</a>, or both side by side. IWD2EE comes straight from its authors' page.</p></li>
+    <li><img src="img/play.webp" width="1120" height="560" loading="lazy" alt="The launcher's start page with a button for each game"><h3>You play</h3><p>From then on, this is where you start the game, get updates, add the HD pack and repair a damaged file.</p></li>
+  </ol>
+</div></section>
+
+<section class="band new" id="new"><div class="in">
+  <h2>What's new, and what isn't</h2>
+  <p>The rules are the original's, checked against the original program function by function. What changes is around them.</p>
+  <dl>
+    <div><dt>Any screen</dt><dd>Your desktop's own resolution, with the interface and the world each scaled to a size you can read.</dd></div>
+    <div><dt>Camera zoom</dt><dd>Turn the mouse wheel to step back from a battle or move in on your party.</dd></div>
+    <div><dt>HD pack, if you want it</dt><dd>Every area, the portraits, the interface, creatures and movies in high resolution. A separate download of several gigabytes that you can add or leave out at any time.</dd></div>
+    <div><dt>Sharp text</dt><dd>Real fonts in place of the old pixel letters, in dialogue, menus and descriptions.</dd></div>
+    <div><dt>IWD2EE without the fuss</dt><dd>The fans' large overhaul, with new spells, feats, items and rules, installed for you.</dd></div>
+    <div><dt>Windows and Linux</dt><dd>Both natively. A gamepad works too, if you switch it on in the settings.</dd></div>
+  </dl>
+</div></section>
+
+<section class="band" id="questions"><div class="in">
+  <h2>Questions</h2>
+  <div class="ask">
+    <div><h3>Do I need the original game?</h3><p>Yes. iwd2r contains none of the game's files. It needs Icewind Dale II version 2.01, which is the one <a href="https://www.gog.com/en/game/icewind_dale_2">GOG sells</a>.</p></div>
+    <div><h3>Windows warns me about the launcher</h3><p>The program has no paid certificate, so Windows may say it doesn't know it. Choose <b>More info</b>, then <b>Run anyway</b>. Only do that with a file you got from here or from our GitHub page.</p></div>
+    <div><h3>Is there multiplayer?</h3><p>No. iwd2r is for playing alone with your own party.</p></div>
+    <div><h3>What about a Mac?</h3><p>There is no Mac download yet. On Apple silicon you can <a href="https://github.com/thierbig/iwd2r#build">build it yourself</a>.</p></div>
+    <div><h3>Is it finished?</h3><p>The story plays from the prologue to the ending. It's a young version, so expect a bug here and there, and save often.</p></div>
+    <div><h3>I found a bug</h3><p><a href="https://github.com/thierbig/iwd2r/issues">Tell us on GitHub</a>, with your saved game if you can. The launcher can save a crash report for you.</p></div>
+  </div>
+</div></section>
+</main>
+<footer class="band"><div class="in">
+  <div><p>iwd2r is a fan project, free of charge and not connected to the game's makers or publishers. Icewind Dale and its art belong to their owners.</p>
+  <p>IWD2EE is the work of Chris Dix (semiticgoddess), OlvynChuru, Bubb and the IWD2EE team. Everyone whose work is in iwd2r is named in <a href="https://github.com/thierbig/iwd2r/blob/main/docs/THIRD_PARTY.md">the credits</a>.</p></div>
+  <ul>
+    <li><a href="https://github.com/thierbig/iwd2r">Source code</a></li>
+    <li><a href="https://github.com/thierbig/iwd2r-hd-pack">HD pack project</a></li>
+    <li><a href="https://github.com/thierbig/iwd2r/blob/main/CONTRIBUTING.md">Help out</a></li>
+    <li><a href="https://github.com/thierbig/iwd2r/releases">All versions</a></li>
+  </ul>
+</div></footer>
+<script src="site.js"></script>
+</body>
+</html>
