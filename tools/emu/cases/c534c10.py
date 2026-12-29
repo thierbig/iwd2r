@@ -90,8 +90,10 @@ CASE = {
     'name': 'CProjectileShaft::AIUpdate',
     'short': 'ProjShaft::AIUpdate',
     'exe': 0x534C10,
+    'size': 0x1C0,              # 0x534C10..0x534DD0, 448 bytes
     'ours': 'CProjectileShaft::AIUpdate',
     'convention': 'thiscall',
+    'object': None,               # custom build(): world.assemble/settle need the key
     'this_class': 'CProjectileShaft',
     'this_size': 0x300,
     'members': ('m_pos', 'm_posZ', 'm_id', 'm_targetId', 'm_pArea',
@@ -124,7 +126,15 @@ CASE = {
               'gchitin_orig': EXE_GCHITIN,
               'gchitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
               'gog_ours': ('map', '?GetObjectGame@CBaldurChitin@@QAEPAVCInfGame@@XZ'),
-              'goa_ours': ('map', '?GetObjectArray@CInfGame@@QAEPAVCGameObjectArray@@XZ')},
+              'goa_ours': ('map', '?GetObjectArray@CInfGame@@QAEPAVCGameObjectArray@@XZ'),
+              # world.py search() requires both chitin_ours and base_ours
+              # in extra (it replaces hand-written tables that lack either
+              # with a generated default, which needs a sizes.tsv row this
+              # address has no entry for); inert on the oracle.py emu path
+              'chitin_orig': EXE_GCHITIN,
+              'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+              'base_orig': 0x8CF6D8,
+              'base_ours': ('map', '?g_pChitin@@3PAVCChitin@@A')},
     'returns': 'void',
 }
 

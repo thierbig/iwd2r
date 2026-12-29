@@ -178,8 +178,10 @@ CASE = {
     'name': 'CProjectileExploding::AreaEffect',
     'short': 'ProjExpAreaEffect',
     'exe': 0x52D430,
+    'size': 0x5C0,              # 0x52D430..0x52D9F0, 1472 bytes
     'ours': ('map', '?AreaEffect@CProjectileExploding@@QAEHE@Z'),
     'convention': 'thiscall',
+    'object': None,               # custom build(): world.assemble/settle need the key
     'this_class': 'CProjectileExploding',
     'this_size': 0x420,         # exe extent 0x408 + 4
     'members': (),
@@ -213,6 +215,13 @@ CASE = {
         'dl_ours': ('map', '??3@YAXPAXI@Z'),
         'chitin_orig': 0x8CF6DC,
         'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+        # world.py search() requires both chitin_ours and base_ours in
+        # extra (it replaces hand-written tables that lack either with a
+        # generated default, which needs a sizes.tsv row this address has
+        # no entry for); base_* mirrors the g_pChitin pair world.py's own
+        # preset uses and is inert on the oracle.py emu path
+        'base_orig': 0x8CF6D8,
+        'base_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
     },
     'returns': 'u32',
 }
