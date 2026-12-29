@@ -48,10 +48,13 @@ Stub plan:
   nested offset == the exe literal); dest/x/y/src/flags lanes compare
   as plain values (surface pointers normalize to the same blk tokens);
   &srcRect is a per-side stack local -- masked (arg_masks 1), and its
-  CONTENT lives in stack writes run.py drops by default, so the
-  width/height derivation is pinned by the listings above, not by a
-  lane.  'flips' plants [chitin+0x1932]=1 on the nth call for the
-  exit-through-loop-condition set.
+  CONTENT is a lane since task 259: arg_dwords {5: [0,4,8,12]} records
+  the four dwords behind the pointer at every call (0, 0, right-left,
+  bottom-top), so the width/height derivation is compared, not only
+  read.  'flips' plants [chitin+0x1932]=1 on the nth call for the
+  exit-through-loop-condition set, or (set *-reswap) moves the
+  pSurfaces slot nTo onto the next fake surface on the nth call: the
+  next round must hand BltFast the new pointer.
   CVidMode::CheckResults -- RECORDED paired, thiscall nargs 1 pop 4:
   the hr lane duplicates what BltFast's recorded ret already pins, but
   the RECEIVER lane proves both sides re-pick the same vidmode per
@@ -123,6 +126,14 @@ SETS = {
     'wasstill-flip':  dict(W, hrs=(HR_WASSTILL,), flip=True),
     'swap-idx':       dict(W, nFrom=3, nTo=0, l=0, t=0, r=640, b=480),
     'empty-rect':     dict(W, nFrom=0, nTo=0, l=0, t=0, r=0, b=0),
+    # task 259, second read: the rectangle handed to BltFast is now a
+    # lane (arg_dwords) -- inverted clip (right < left, bottom < top:
+    # negative INT size), both retry compares in one run, and round 2
+    # after the surface behind nTo moved
+    'inv-rect':       dict(W, l=100, t=50, r=40, b=20),
+    'lost-then-wasstill': dict(W, hrs=(HR_LOST, HR_WASSTILL, 0)),
+    'wasstill-reswap': dict(W, hrs=(HR_WASSTILL, 0), reswap=True),
+    'lost-reswap3':   dict(W, hrs=(HR_LOST, HR_LOST, 0), reswap=True),
 }
 
 
@@ -195,8 +206,19 @@ def build(side, inp, pe, addrs, ctx):
     if inp['flip']:
         kw['flips'] = [{'nth': inp['flip_nth'],
                         'addr': chitin + off_1932, 'val': 1}]
+    if inp.get('reswap'):
+        # the nth call moves the pSurfaces slot nTo onto another fake
+        # surface: the NEXT round must pick the new pointer (both sides
+        # re-read pSurfaces[nTo] every round, exe 0x7ae194-0x7ae1b2)
+        kw['flips'] = kw.get('flips', []) + [
+            {'nth': inp['flip_nth'], 'addr': sarr + 4 * inp['nTo'],
+             'val': surf[(inp['nTo'] + 1) & 3]}]
+    # &srcRect stays masked to its low bit (a per-side stack local),
+    # and its FOUR dwords ride along (arg_dwords): the width/height
+    # derivation (exe 0x7ae14d-0x7ae174) is compared at every round.
     stub('CVidBlitter::BltFast', addrs['bltfast_' + side], 'thiscall',
-         6, 24, arg_masks=[None, None, None, None, None, 1, None], **kw)
+         6, 24, arg_masks=[None, None, None, None, None, 1, None],
+         arg_dwords={5: [0, 4, 8, 12]}, **kw)
     # recorded: the receiver lane proves the per-iteration vidmode
     # re-pick; the hr arg duplicates BltFast's recorded ret by design
     stub('CVidMode::CheckResults', addrs['checkres_' + side],
