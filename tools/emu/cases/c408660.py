@@ -1,6 +1,6 @@
 """Differential case for CAIGroup::GroupCancelMove.
 
-exe 0x408660 (annotate: /tmp/task135/x408660.txt) vs ours
+exe 0x408660 (disasm: /tmp/w-p3-emu-w123/408660-full.asm) vs ours
 CAIGroup::GroupCancelMove (src/CAIGroup.cpp).
 
 The function walks the member list (head at exe this+0xa, count at
@@ -157,12 +157,18 @@ def build(side, inp, pe, addrs, ctx):
     pobj = sprite + (EXE_TARGET_X - target_off)
 
     # CAIGroup list: nodes {+0 next, +4 prev, +8 id}, head ptr at
-    # exe +0xa / ours m_memberList+4, 0 for the empty list.
+    # exe +0xa / ours m_memberList+4, 0 for the empty list; count at
+    # head+8 (exe +0x12) -- the function's FIRST guard is
+    # GetCount()==0 (exe 0x408661 mov eax,[ecx+0x12]), so an unplanted
+    # count early-returns both sides before the walk and every set
+    # silently degrades to the guard (the pre-fix case ran 8
+    # instructions in all 7 sets).
     chain = nodes + [0]
     for i, node in enumerate(nodes):
         m.uc.mem_write(node, struct.pack('<III', chain[i + 1], 0,
                                          ids[i] & 0xFFFFFFFF))
     m.uc.mem_write(this + head, struct.pack('<I', nodes[0] if nodes else 0))
+    m.uc.mem_write(this + head + 8, struct.pack('<I', len(ids)))
 
     # Globals.  ours plants game+pad into the chitin so the accessors
     # (GetObjectGame / GetObjectArray, both native leaves) land on the
