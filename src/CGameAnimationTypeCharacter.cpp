@@ -1220,9 +1220,11 @@ void CGameAnimationTypeCharacter::Equip1HWeapon(const CString& resRef, BYTE* col
         }
 
         if (m_currentVidCellHelmetBase != NULL) {
-            m_a1VidCellHelmetBase.SetResRef(CResRef(m_heightCode + m_helmetResRef + "A1"), field_1444, TRUE, TRUE);
-            m_a2VidCellHelmetBase.SetResRef(CResRef(m_heightCode + m_helmetResRef + "A3"), field_1444, TRUE, TRUE);
-            m_a3VidCellHelmetBase.SetResRef(CResRef(m_heightCode + m_helmetResRef + "A5"), field_1444, TRUE, TRUE);
+            // exe 0x6ca39d/0x6ca3a4 lea ebp,[esi+0x40a] m_heightCodeHelmet
+            // is the concat's left operand (like every other helmet arm)
+            m_a1VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "A1"), field_1444, TRUE, TRUE);
+            m_a2VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "A3"), field_1444, TRUE, TRUE);
+            m_a3VidCellHelmetBase.SetResRef(CResRef(m_heightCodeHelmet + m_helmetResRef + "A5"), field_1444, TRUE, TRUE);
         }
     }
 
