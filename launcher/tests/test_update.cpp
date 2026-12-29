@@ -372,7 +372,7 @@ TEST_CASE("play works without a network, and the failed look says so")
 {
     World world;
     SECTION("nobody answers") { world.source.url = "http://127.0.0.1:9/releases"; }
-    SECTION("there is no release yet") { world.server.Serve(std::string("/releases/latest/download/") + kReleaseList, { "", 404 }); }
+    SECTION("the server is in trouble") { world.server.Serve(std::string("/releases/latest/download/") + kReleaseList, { "", 503 }); }
     SECTION("the connection breaks off")
     {
         const FakeRelease release("1.0.0");
@@ -381,6 +381,14 @@ TEST_CASE("play works without a network, and the failed look says so")
     }
     world.launcher->SetReleases(world.source);
     CHECK(world.Look().code == Code::NoNetwork);
+    CHECK(world.Play().Good());
+}
+
+TEST_CASE("before the first release the look finds nothing and that is no trouble")
+{
+    World world;
+    world.server.Serve(std::string("/releases/latest/download/") + kReleaseList, { "", 404 });
+    CHECK(world.Look().code == Code::NoUpdate);
     CHECK(world.Play().Good());
 }
 

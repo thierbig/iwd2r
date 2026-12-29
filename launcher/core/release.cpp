@@ -126,6 +126,9 @@ Result FetchRelease(const ReleaseSource& source, System& system, Job& job, Relea
         return { Code::Stopped, "Stopped." };
     if (sink.TooLong())
         return { Code::Refused, "The answer from " + source.page + " isn't a release, so it isn't used." };
+    // What the page answers as long as it has no release.
+    if (sink.Status() == 404)
+        return { Code::NoUpdate, "There is no release yet." };
     if (!sink.Whole(end))
         return { Code::NoNetwork, "Couldn't look for a newer version (" + sink.Trouble(end) + ")." };
     return ReadRelease(sink.Text(), source, release);
