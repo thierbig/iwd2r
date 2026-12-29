@@ -4329,8 +4329,8 @@ void CProjectileArea850384::AIUpdate()
         return;
     }
 
-    // DEVIATION: The original reads m_sourceId again after RemoveSelf, which
-    // has deleted this projectile by then.
+    // NOTE: The exe loads the source id into edi before either RemoveSelf
+    // too (0x5753CA, 0x5755FB): reading it once, here, is the same.
     const LONG nSourceId = m_sourceId;
 
     if (++m_nTicks % 100 == 1) {
