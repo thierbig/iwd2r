@@ -7,8 +7,10 @@
 #include "CMultiplayerSettings.h"
 #include "CNetwork.h"
 #include "CScreenInventory.h"
+#include "CScreenMap.h"
 #include "CScreenWorld.h"
 #include "CStore.h"
+#include "CUIPanel.h"
 #include "engine_world.h"
 #include "msvc_rand.h"
 
@@ -454,6 +456,59 @@ TEST_CASE("sp-host: deleting the area on screen shows another loaded area", "[sp
         CHECK(pGame->GetVisibleArea() == pFirst);
     }
 
+    ClearPartySlot(pSprite);
+}
+
+// The last of a split party's members in an area dies or leaves while the map
+// screen shows that area: the area is deleted under the map, which went on
+// reading it (seen with IWD2EE, use after free in InvalidateNotes).
+TEST_CASE("sp-host: the map screen lets go of an area that is deleted", "[sp-host][data]")
+{
+    if (engine_world::DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(engine_world::StartEngine(error));
+    INFO(error);
+    engine_world::FramePump pump;
+    std::vector<BYTE> bytes = engine_world::FinishedCharacter();
+    if (bytes.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    g_pChitin->cSoundMixer.m_nMaxChannels = -1;
+    g_pChitin->cSoundMixer.InitializeChannels(g_pBaldurChitin->GetNumberSoundChannels());
+
+    HostSession session;
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CScreenMap* pMap = g_pBaldurChitin->m_pEngineMap;
+    CGameSprite* pSprite = NewGameInStartAreaHost(bytes);
+    REQUIRE(pSprite != NULL);
+    CGameArea* pFirst = pSprite->GetArea();
+    REQUIRE(pFirst != NULL);
+    pGame->m_visibleArea = pFirst->m_id;
+
+    auto* pControl = dynamic_cast<CUIControlButtonMapAreaMap*>(pMap->GetManager()->GetPanel(2)->GetControl(2));
+    REQUIRE(pControl != NULL);
+
+    CWarp* const pEngine = g_pChitin->pActiveEngine;
+    for (BOOL bOpen : { TRUE, FALSE }) {
+        INFO("map screen open " << bOpen);
+        CGameArea* pSecond = pGame->LoadArea(CString("AR1001"), 255, FALSE, FALSE);
+        REQUIRE(pSecond != NULL);
+        pSecond->m_nCharacters = 0;
+        pControl->SetMap(pSecond);
+        REQUIRE(pControl->m_pArea == pSecond);
+        if (bOpen) {
+            g_pChitin->pActiveEngine = pMap;
+        }
+        g_pBaldurChitin->m_pEngineWorld->DeleteArea(pSecond);
+        g_pChitin->pActiveEngine = pEngine;
+        CHECK(pControl->m_pArea == (bOpen ? pFirst : NULL));
+    }
+
+    pControl->SetMap(NULL);
+    pControl->m_pArea = NULL;
     ClearPartySlot(pSprite);
 }
 

@@ -5397,6 +5397,9 @@ void CScreenWorld::DeleteArea(CGameArea* pArea)
         pGame->m_gameAreas[nSlot] = NULL;
     }
 
+    // iwd2r: DEVIATION. See CScreenMap::ForgetArea.
+    g_pBaldurChitin->m_pEngineMap->ForgetArea(pArea);
+
     if (pArea != NULL) {
         delete pArea;
     }

@@ -818,6 +818,39 @@ void CScreenMap::UpdateMainPanel()
     }
 }
 
+// iwd2r: DEVIATION. An area is about to be deleted. The map screen may show it:
+// the last of a split party's members there died or left while the map was open.
+// The original goes on reading the deleted area. Here the map changes to the
+// area that is on screen in the world, and a window opened on the old map (a
+// note, the rest question) closes with it.
+void CScreenMap::ForgetArea(CGameArea* pArea)
+{
+    CUIPanel* pPanel = m_cUIManager.GetPanel(2);
+    if (pPanel == NULL) {
+        return;
+    }
+
+    CUIControlButtonMapAreaMap* pMapControl = static_cast<CUIControlButtonMapAreaMap*>(pPanel->GetControl(2));
+    if (pMapControl == NULL || pMapControl->m_pArea != pArea) {
+        return;
+    }
+
+    CGameArea* pVisible = NULL;
+    if (g_pBaldurChitin->GetActiveEngine() == this) {
+        CancelEngine();
+        pVisible = g_pBaldurChitin->GetObjectGame()->GetVisibleArea();
+    }
+
+    // The main thread draws the map under this lock.
+    CSingleLock renderLock(&(pMapControl->m_critSect), FALSE);
+    renderLock.Lock(INFINITE);
+    pMapControl->SetMap(pVisible);
+    if (pVisible == NULL) {
+        pMapControl->m_pArea = NULL;
+    }
+    renderLock.Unlock();
+}
+
 // 0x641970
 CUIPanel* CScreenMap::GetTopPopup()
 {
