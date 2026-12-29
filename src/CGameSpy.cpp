@@ -462,7 +462,7 @@ BOOLEAN CGameSpy::sub_4D1220(unsigned long nAddress, unsigned short nPort, const
             delete[] m_pResponse;
             return FALSE;
         }
-        memcpy(pBuffer, sValidate.GetBuffer(), sValidate.GetLength());
+        memcpy(pBuffer, sValidate.GetBuffer(sValidate.GetLength()), sValidate.GetLength());
         memcpy(pBuffer + sValidate.GetLength(), chars, 8);
 
         if (m_pResponse != NULL) {
@@ -482,7 +482,7 @@ BOOLEAN CGameSpy::sub_4D1220(unsigned long nAddress, unsigned short nPort, const
         delete[] m_pResponse;
         return FALSE;
     }
-    memcpy(pBuffer, sFinal.GetBuffer(), nLength);
+    memcpy(pBuffer, sFinal.GetBuffer(nLength), nLength);
 
     if (m_pResponse != NULL) {
         if (m_nResponseLength + static_cast<DWORD>(nLength) >= 0x546) {
