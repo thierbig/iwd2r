@@ -1151,6 +1151,46 @@ TEST_CASE("ai: an object without an area leaves the area's actions alone", "[ai]
     ClearMessages();
 }
 
+TEST_CASE("ai: a creature without an area runs the instant actions that need one", "[ai][data]")
+{
+    // The actions of INSTANT.IDS still run on a party member that was blown
+    // apart, and a script or a cutscene can give it one. The original reads
+    // its missing area in all of these and crashes.
+    REQUIRE_ENGINE();
+    ClearMessages();
+    CGameSprite* pSprite = MakeSprite();
+    CGameSprite* pTarget = MakeSprite();
+    pSprite->m_pArea = NULL;
+    const CAIObjectType target(0, 0, 0, 0, 0, 0, 0, 0, pTarget->m_id, 0, 0);
+
+    const auto run = [&](SHORT nAction, LONG nSpecific, const char* sString1) {
+        CAIAction action(nAction, target, nSpecific, 0, 0);
+        action.m_dest = CPoint(100, 100);
+        action.SetString1(sString1);
+        pSprite->SetCurrAction(action);
+        INFO("action " << nAction);
+        CHECK(pSprite->ExecuteAction() == CGameAIBase::ACTION_DONE);
+    };
+    run(7, 0, "10GOBC"); // CreateCreature
+    run(17, 0, ""); // Help
+    run(59, 0, ""); // MoveCursorPoint
+    run(67, 1, ""); // Weather
+    run(68, 0, ""); // CallLightning
+    run(106, 3, ""); // Shout
+    run(181, 0, "SPWI112"); // ReallyForceSpell
+    run(301, 1, ""); // SetExtendedNight
+    run(301, 0, "");
+    CHECK(g_pBaldurChitin->m_cMessageHandler.m_messageList.GetCount() == 0);
+
+    // IncrementGlobalOnce on an area that is not loaded.
+    CAIAction once(243, target, 1, 0, 0);
+    once.SetString1("AR9999:X");
+    once.SetString2("AR9999:Y");
+    pSprite->SetCurrAction(once);
+    CHECK(pSprite->ExecuteAction() == CGameAIBase::ACTION_DONE);
+    ClearMessages();
+}
+
 TEST_CASE("ai: ExecuteAction changes allegiance and general, ChangeClass changes nothing", "[ai][data]")
 {
     REQUIRE_ENGINE();

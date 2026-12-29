@@ -10,6 +10,7 @@
 #include "platform/png.h"
 #include "platform/portraits.h"
 #include "platform/sprite_layer.h"
+#include "render/hd_map.h"
 
 #include <algorithm>
 #include <array>
@@ -461,6 +462,34 @@ TEST_CASE("the pack's area tiles are read behind the game's back", "[hd_pack]")
     CHECK(area::Find("AR3", 0, 2) == nullptr);
     area::Finish();
     CHECK(area::Find("AR3", 0, 2) == nullptr);
+}
+
+TEST_CASE("a frame's first pass does not call off the tiles that are being read", "[hd_pack]")
+{
+    // The world is drawn in two passes a frame, and only the second looks for
+    // the pack's tiles.
+    namespace area = platform::area_pack;
+    Pack pack;
+    WriteAreas(pack, std::vector<uint32_t>(256 * 256, 0x204060));
+    const std::filesystem::path first = pack.root / "areas" / "AR1.HDT";
+    constexpr size_t kMaps = 40;
+    for (size_t i = 0; i < kMaps; i++)
+        std::filesystem::copy_file(first, pack.root / "areas" / ("BR" + std::to_string(i) + ".HDT"));
+    REQUIRE(area::SetFolder(pack.root.string()));
+    platform::map_layer::SetEnabled(true);
+    for (size_t i = 0; i < kMaps; i++)
+        CHECK(area::Find("BR" + std::to_string(i), 0, 2) == nullptr);
+
+    const auto frame = [] {
+        render::hd_map::SkipPass();
+        render::hd_map::BeginFrame();
+        render::hd_map::BeginFrame();
+    };
+    frame();
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+    frame();
+    platform::map_layer::SetEnabled(false);
+    CHECK(area::Held() == kMaps * 128 * 128 * sizeof(uint32_t));
 }
 
 #ifndef _WIN32
