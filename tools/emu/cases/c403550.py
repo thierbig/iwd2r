@@ -26,7 +26,8 @@ equality helper's rets are SCRIPTED per set along the exact walk order,
 so a side that walks cells/labels in a different order, skips the
 x == 0 gate, or reads the bSearchLabels byte wrong desyncs the script
 and the call records.  The ctor/MakeUpper/dtor temps are compiler
-traffic -> inline_ok (c428ad0 waiver 1).
+traffic -> inline_ok (c428ad0 waiver 1); the two operator= stubs are
+recorded (not absorbed) so the hit arms' assignment ORDER is compared.
 
 this plant (exe layout, src/C2DArray.h comments): bLoading@0, pRes@4,
 cResRef@8 (8), m_pNamesX@0x10, m_pNamesY@0x14, m_pArray@0x18,
@@ -133,15 +134,19 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CString::MakeUpper', 'kind': 'code', 'addr': a('mu'),
                 'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'arg_masks': [0],
                 'inline_ok': True, 'default': {'ret': 0}})
+    # The two operator= stubs are NOT inline_ok: their ORDER pins the hit
+    # arms' assignment order (exe y-hit: sYLabel = temp @0x4036d4 THEN
+    # sXLabel = "" @0x4036e2; x-hit/cell-hit sXLabel first) -- an absorbed
+    # stub would hide a reordered pair.
     m.add_stub({'name': 'CString::operator=(const CString&)', 'kind': 'code',
                 'addr': a('cto'), 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
-                'arg_masks': [0, 0], 'inline_ok': True, 'action':
+                'arg_masks': [0, 0], 'action':
                 'assign_ecx', 'deref': True, 'ret': 'ecx'})
-    # the "" literal is a per-image pointer; store nothing, prove the arm
-    # by the call record and the out-cell split instead
+    # the "" literal is a per-image pointer; store nothing, mask its lane,
+    # prove the arm by the call record and the out-cell split instead
     m.add_stub({'name': 'CString::operator=(LPCSTR)', 'kind': 'code',
                 'addr': a('ctostr'), 'conv': 'thiscall', 'nargs': 1,
-                'pop': 4, 'arg_masks': [0], 'inline_ok': True,
+                'pop': 4, 'arg_masks': [0, 0],
                 'default': {'ret': 0}})
     m.add_stub({'name': 'CString::~CString', 'kind': 'code', 'addr': a('ctd'),
                 'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'arg_masks': [0],
