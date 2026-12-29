@@ -289,7 +289,7 @@ BOOLEAN CGameSpy::sub_4D0C70(unsigned long nAddress, unsigned short nPort)
     CString sQueryId;
     sQueryId.Format("\\queryid\\%d.%d\n", m_nQueryId, m_nQueryCounter);
     INT nLength = sQueryId.GetLength();
-    memcpy(m_pResponse + m_nResponseLength, sQueryId.GetBuffer(), nLength);
+    memcpy(m_pResponse + m_nResponseLength, sQueryId.GetBuffer(nLength), nLength);
     m_nResponseLength += nLength;
 
     sockaddr_in addr;
