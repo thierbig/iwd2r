@@ -427,24 +427,18 @@ void CGameJournal::ChangeEntry(DWORD nIndex, CString szNewText, INT nChapter, BY
 {
     if (g_pChitin->cNetwork.GetSessionOpen() == TRUE) {
         if (g_pChitin->cNetwork.GetSessionHosting()) {
-            // exe 0x4C6EB9: jmp 0x4C70AE -- after the announce the host arm
-            // ENDS (by-value szNewText dtor + ret 0x10); the local path below
-            // is NOT run on the host.
             g_pBaldurChitin->GetBaldurMessage()->AnnounceJournalEntryChange(szNewText,
                 nCharacter,
                 nChapter,
                 nIndex);
-            return;
-        }
-        // exe 0x4C6EFC: jmp 0x4C6F05 -- after the send, the client arm MERGES
-        // into the local path (the session-closed fall-through): the client
-        // still applies the change locally. m_bInOnJournalAnnounce set skips
-        // only the send (0x4C6E72 jne 0x4C6EFE -> 0x4C6F05).
-        if (!g_pBaldurChitin->GetBaldurMessage()->m_bInOnJournalAnnounce) {
-            g_pBaldurChitin->GetBaldurMessage()->SendJournalEntryChangeToServer(szNewText,
-                nCharacter,
-                nChapter,
-                nIndex);
+        } else {
+            if (!g_pBaldurChitin->GetBaldurMessage()->m_bInOnJournalAnnounce) {
+                g_pBaldurChitin->GetBaldurMessage()->SendJournalEntryChangeToServer(szNewText,
+                    nCharacter,
+                    nChapter,
+                    nIndex);
+                return;
+            }
         }
     }
 

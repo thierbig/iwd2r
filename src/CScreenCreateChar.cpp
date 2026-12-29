@@ -10555,10 +10555,8 @@ BOOL CUIControlButtonCharGenMemorizedDivineSpellSelection::Render(BOOL bForce)
         CRect rClip;
         rClip.IntersectRect(rControlFrame, m_rDirty);
 
-        // NOTE: The exe passes (m_bEnabled == 0) as the bDoubleSize argument
-        // here (0x6213E3: test/je over the real flag), so a disabled button
-        // renders double size; ours passes the real flag. The trailing
-        // flag/count arguments are all 0 on both sides.
+        // NOTE: The exe forgets the size argument here, so its flag for a
+        // disabled button lands in its place (0x6213E3) and the flags are 0.
         CIcon::RenderIcon(0,
             pos,
             m_size,
