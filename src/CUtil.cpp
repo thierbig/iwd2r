@@ -88,6 +88,12 @@ void CUtil::UtilAssert(int nLineNumber, const char* szFileName, const char* pExp
     char buffer[1024];
     sprintf(buffer, "ASSERTION FAILED!\nFile: %s\nLine: %d\n\nExp: %s\n\nMsg: %s\nRun Debugger?", fileName, nLineNumber, pExp, pMsgText);
 
+#ifndef _WIN32
+    // iwd2r: in the log before the shutdown, which may still fail.
+    fprintf(stderr, "iwd2r: assertion failed: %s:%d: %s (%s)\n", fileName, nLineNumber, pExp, pMsgText);
+    fflush(stderr);
+#endif
+
     g_pChitin->SuspendThreads();
     g_pChitin->ShutDown(nLineNumber, fileName, pText);
 
