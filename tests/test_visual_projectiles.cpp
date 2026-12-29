@@ -27,6 +27,7 @@
 #include "IcewindMisc.h"
 #include "engine_world.h"
 #include "msvc_rand.h"
+#include "object_ids.h"
 #include "render_surfaces.h"
 #include "vtable_slot.h"
 
@@ -171,12 +172,10 @@ int UpdateUntilGone(LONG id, int limit)
 std::vector<CGameObject*> AddedObjects(CGameArea* pArea)
 {
     std::vector<CGameObject*> objects;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSortAdd, &pArea->m_lVertSortBackAdd, &pArea->m_lVertSortFlightAdd };
     CGameObjectArray* pArray = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
-    for (CTypedPtrList<CPtrList, int*>* pList : lists) {
-        POSITION pos = pList->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(pList->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Added(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (pArray->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
                 pArray->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
@@ -3495,12 +3494,9 @@ namespace {
 // lists (the walk tests/test_ai.cpp uses for its door and container).
 LONG FirstObjectIdOfType(CGameArea* pArea, BYTE type)
 {
-    CTypedPtrList<CPtrList, int*>* lists[2] = { &pArea->m_lVertSort,
-        &pArea->m_lVertSortBack };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        POSITION pos = list->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Ground(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(id,
                     CGameObjectArray::THREAD_ASYNCH,

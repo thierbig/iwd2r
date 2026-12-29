@@ -16,6 +16,7 @@
 #include "ScreenLayout.h"
 #include "data_view.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -148,11 +149,9 @@ CGameSprite* NewGameInStartArea(std::vector<BYTE>& bytes)
 // The sprite on the area's lists whose dialog is `dialog`.
 CGameSprite* FindSpeaker(CGameArea* pArea, const char* dialog)
 {
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        POSITION pos = list->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Sorted(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);

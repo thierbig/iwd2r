@@ -1069,11 +1069,11 @@ TEST_CASE("CBaldurMessage::OnLeaveAreaLuaRequestToServer grants the permit and p
 
     CNetwork& network = g_pChitin->cNetwork;
     const CString sSavedName = network.m_psPlayerName[0];
-    const BOOL bSavedVisible = network.m_pbPlayerVisible[0];
+    const BOOLEAN bSavedVisible = network.m_pbPlayerVisible[0];
     const auto nSavedPlayerID = network.m_pPlayerID[0];
     const auto nSavedProvider = network.m_nServiceProvider;
-    const BOOL bSavedEstablished = network.m_bConnectionEstablished;
-    const BOOL bSavedHost = network.m_bIsHost;
+    const BOOLEAN bSavedEstablished = network.m_bConnectionEstablished;
+    const BOOLEAN bSavedHost = network.m_bIsHost;
     const auto nSavedLocalPlayer = network.m_idLocalPlayer;
     const auto nSavedHostPlayer = network.m_nHostPlayer;
 
@@ -1300,7 +1300,7 @@ TEST_CASE("CBaldurMessage::SwapItemReply answers a successful swap with no item"
     BYTE* pBuffer = CNetwork::STATIC_MESSAGE_BUFFER;
 
     memset(pBuffer, 0xCD, 3 + 6 + 1);
-    CHECK(message.SwapItemReply(0, TRUE, NULL, -1) == TRUE);
+    CHECK(message.SwapItemReply(0, TRUE, NULL, static_cast<STRREF>(-1)) == TRUE);
     CHECK(pBuffer[0] == CNetwork::SPEC_MSG_FLAG_ENABLED);
     CHECK(pBuffer[1] == 73);
     CHECK(pBuffer[2] == 114);
@@ -3225,9 +3225,9 @@ TEST_CASE("msg: OnProgressBarStatus reads the seconds as one byte", "[network][m
 
     CBaldurMessage message;
     g_pChitin->cProgressBar.m_nSecondsToTimeout = 7;
-    CHECK(message.OnProgressBarStatus(1, packet.data(), packet.size()) == TRUE);
+    CHECK(message.OnProgressBarStatus(1, packet.data(), static_cast<DWORD>(packet.size())) == TRUE);
     CHECK(g_pChitin->cProgressBar.m_nSecondsToTimeout == 7);
-    CHECK(message.OnProgressBarStatus(2, packet.data(), packet.size()) == TRUE);
+    CHECK(message.OnProgressBarStatus(2, packet.data(), static_cast<DWORD>(packet.size())) == TRUE);
     CHECK(g_pChitin->cProgressBar.m_nSecondsToTimeout == (300 & 0xFF));
     CHECK(g_pChitin->cProgressBar.m_bTimeoutVisible == TRUE);
 }

@@ -25,6 +25,7 @@
 #include "compat/msvc_rand.h"
 #include "data_view.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -287,11 +288,9 @@ void Tick(CGameArea* pArea, std::initializer_list<CGameSprite*> fighters)
     }
 
     std::vector<LONG> projectiles;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        POSITION pos = list->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Sorted(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
                 if (pObject->IsProjectile()) {
@@ -2750,7 +2749,7 @@ TEST_CASE("combat: the attack roll line shows every negative part of the bonus a
     for (BOOL threat : { FALSE, TRUE }) {
         bThreat = threat;
         CAPTURE(bThreat);
-        for (SHORT nThac0 : { 100, -100 }) {
+        for (SHORT nThac0 : { static_cast<SHORT>(100), static_cast<SHORT>(-100) }) {
             pStats->m_nTHAC0 = nThac0;
             const int nBase = nPlain + nThac0 - 100;
             CAPTURE(nThac0);

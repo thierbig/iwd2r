@@ -56,6 +56,7 @@
 #include "compat/msvc_rand.h"
 #include "data_view.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -1539,11 +1540,9 @@ namespace {
 CGameTrigger* AreaRegion(CGameArea* pArea, const char* name)
 {
     CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        POSITION pos = list->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Ground(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (pObjects->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
                 pObjects->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
@@ -2104,7 +2103,7 @@ TEST_CASE("world keys: the Ctrl+S cheat key steps the animation-sequence counter
 
     const BYTE nKeymap22 = pGame->m_pKeymap[22];
     pGame->m_pKeymap[22] = 0;
-    const int nField15A = pWorld->field_15A;
+    const SHORT nField15A = pWorld->field_15A;
 
     pWorld->m_bCheatKeysEnabled = TRUE;
     pWorld->m_bCtrlKeyDown = TRUE;
@@ -2134,14 +2133,12 @@ TEST_CASE("world keys: the Ctrl+S cheat key steps the animation-sequence counter
     PressKey(pWorld, 'S');
     CHECK(pWorld->field_15A == 0);
 
-    // A negative word resets to 0 rather than stepping; the negative values
-    // are written as unsigned so the upper bytes stay zero and the int
-    // reads the word back.
-    pWorld->field_15A = 0xFFFF; // -1 as a word
+    // A negative signed word resets to 0 instead of stepping.
+    pWorld->field_15A = -1;
     PressKey(pWorld, 'S');
     CHECK(pWorld->field_15A == 0);
 
-    pWorld->field_15A = 0xFFFD; // -3 as a word
+    pWorld->field_15A = -3;
     PressKey(pWorld, 'S');
     CHECK(pWorld->field_15A == 0);
 
@@ -2313,11 +2310,9 @@ template <typename F>
 CGameTrigger* AreaRegionOfType(CGameArea* pArea, WORD nType, F accept)
 {
     CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        POSITION pos = list->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Ground(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (pObjects->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
                 pObjects->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
@@ -2568,7 +2563,7 @@ TEST_CASE("travel: LeaveAreaName on the region takes the member to the entry poi
     // Selecting the member in the new area activates it, which sets the
     // channel volumes: the mixer CChitin::InitializeServices (0x790240)
     // starts with the video.
-    g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
+    engine_world::InitializeSoundMixer();
     // In a session the travel brings the world screen up (SelectEngine);
     // the engine that was active comes back at the end without an
     // activation.
@@ -2632,7 +2627,7 @@ TEST_CASE("travel: LeaveAreaLUA puts the member at the action's destination", "[
     // member stands in AR1000.
     const CPoint ptDest(165, 224);
     REQUIRE(std::abs(ptStart.x - ptDest.x) > 8 * CPathSearch::GRID_SQUARE_SIZEX);
-    g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
+    engine_world::InitializeSoundMixer();
     CWarp* pEngine = g_pChitin->pActiveEngine;
 
     CAIAction leave(CAIAction::LEAVEAREALUA, CString("AR1005"), ptDest, 0);
@@ -2706,7 +2701,7 @@ TEST_CASE("travel: LeaveAreaLUA travels through the host permission exchange", "
     REQUIRE(pArea != NULL);
     const CPoint ptStart = pSprite->GetPos();
     SelectAlone(pSprite);
-    g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
+    engine_world::InitializeSoundMixer();
     CWarp* pEngine = g_pChitin->pActiveEngine;
     CGameArea* pHouse = pGame->GetArea(CString("AR1005"));
     REQUIRE(pHouse == NULL);
@@ -2787,7 +2782,7 @@ TEST_CASE("travel: a party required region takes the party through the host's tr
     pGame->m_singlePlayerPermissions.SetSinglePermission(CGamePermission::AREA_TRANSITION, TRUE);
     PutAt(pSprite, pRegion->GetPos());
     pSprite->m_triggerId = pRegion->GetId();
-    g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
+    engine_world::InitializeSoundMixer();
     // In a session the travel brings the world screen up (SelectEngine);
     // the engine that was active comes back at the end without an
     // activation.
@@ -2944,7 +2939,7 @@ TEST_CASE("travel: a host session's MoveToArea places the party in the fixed ord
     // Selecting the member in the new area activates it, which sets the
     // channel volumes: the mixer CChitin::InitializeServices (0x790240)
     // starts with the video.
-    g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
+    engine_world::InitializeSoundMixer();
     CWarp* pEngine = g_pChitin->pActiveEngine;
 
     // AR1005's FR1000 entry point (165,224, facing 8): the small house's
@@ -3299,12 +3294,12 @@ TEST_CASE("notes: DeleteANote's list walk and the removal helper", "[uimisc][not
 
     // The removal primitive: sub_47B150 with no text deletes the note whose
     // square matches and takes its node out of the list.
-    CHECK(notes->sub_47B150(8, 2, CString(""), 0, -1) == TRUE);
+    CHECK(notes->sub_47B150(8, 2, CString(""), 0, static_cast<STRREF>(-1)) == TRUE);
     CHECK(notes->GetNoteButtonText(22) == static_cast<STRREF>(-1));
     CHECK(notes->GetNoteButtonText(11) == 100);
 
     // A second call for the same square finds nothing left to remove.
-    CHECK(notes->sub_47B150(8, 2, CString(""), 0, -1) == FALSE);
+    CHECK(notes->sub_47B150(8, 2, CString(""), 0, static_cast<STRREF>(-1)) == FALSE);
 
     // The list's ownership, without the destructor's map-screen path.
     POSITION pos = notes->m_areaNoteList.GetHeadPosition();
@@ -3379,7 +3374,7 @@ TEST_CASE("notes: Add writes and updates the list without the map screen", "[uim
     notes->m_ptButtonSize.y = 1;
     notes->m_areaNoteGrid = new DWORD*[1];
     notes->m_areaNoteGrid[0] = new DWORD[1];
-    notes->m_areaNoteGrid[0][0] = -1;
+    notes->m_areaNoteGrid[0][0] = static_cast<DWORD>(-1);
     static char sActiveEngine;
     g_pChitin->cNetwork.m_bConnectionEstablished = TRUE;
     g_pChitin->cNetwork.m_bIsHost = FALSE;
@@ -3482,7 +3477,7 @@ TEST_CASE("notes: the 0x47B150 square match needs both coordinates", "[uimisc][n
     // The empty-note arm (the emu case's excluded delete path, exe
     // 0x47b209-0x47b227): a matched note with an empty szNote is
     // deleted and RemoveAt'd, TRUE, the count drops.
-    CHECK(notes->sub_47B150(8, 2, CString(), 0x00020000, -1) == TRUE);
+    CHECK(notes->sub_47B150(8, 2, CString(), 0x00020000, static_cast<STRREF>(-1)) == TRUE);
     CHECK(notes->m_areaNoteList.GetCount() == 0);
 
     POSITION pos = notes->m_areaNoteList.GetHeadPosition();

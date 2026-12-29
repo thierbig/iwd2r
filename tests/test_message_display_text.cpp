@@ -118,7 +118,7 @@ std::vector<BYTE> MakePacket(PLAYER_ID player, LONG remoteObjectID, const std::s
     SHORT length = static_cast<SHORT>(name.size());
     std::memcpy(p + HEADER_LENGTH + 8, &length, sizeof(length));
     std::memcpy(p + HEADER_LENGTH + 0xA, name.data(), name.size());
-    DWORD at = HEADER_LENGTH + 0xA + name.size();
+    size_t at = HEADER_LENGTH + 0xA + name.size();
     const char* text = "TXT";
     length = 3;
     std::memcpy(p + at, &length, sizeof(length));

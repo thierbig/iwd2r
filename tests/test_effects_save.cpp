@@ -20,6 +20,7 @@
 #include "data_view.h"
 #include "engine_world.h"
 #include "msvc_rand.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -1283,7 +1284,7 @@ TEST_CASE("Dominate (0x5645A0): the first pass takes the source's allegiance and
                 CHECK(pEffect->ApplyEffect(pGoblin) == TRUE);
 
                 INFO("flags=" << flags << " durationType=" << durationType);
-                CHECK(pEffect->m_duration == (durationType == 1 ? 0 : 1));
+                CHECK(pEffect->m_duration == (durationType == 1 ? 0u : 1u));
                 CHECK(pEffect->m_numDice == CAIObjectType::EA_ALLY);
                 CHECK(pGoblin->GetAIType().m_nEnemyAlly == CAIObjectType::EA_ALLY);
                 CHECK(pGoblin->m_liveTypeAI.m_nEnemyAlly == CAIObjectType::EA_ALLY);
@@ -1401,7 +1402,7 @@ TEST_CASE("Dominate (0x5645A0): the first pass takes the source's allegiance and
             CHECK(pEffect->ApplyEffect(pGoblin) == TRUE);
 
             INFO("durationType=" << durationType);
-            CHECK(pEffect->m_duration == (durationType == 1 ? 0 : 1));
+            CHECK(pEffect->m_duration == (durationType == 1 ? 0u : 1u));
             CHECK(pEffect->m_numDice == 0);
             CHECK(pGoblin->GetAIType().m_nEnemyAlly == before.m_nEnemyAlly);
             CHECK(pGoblin->m_liveTypeAI.m_nEnemyAlly == beforeLive.m_nEnemyAlly);
@@ -1999,11 +2000,9 @@ TEST_CASE("CheckSave (0x4A42F0): trap sense, and the save and resistance lines (
     SECTION("trap sense adds to a reflex save against a trap's effect")
     {
         CGameObject* pTrap = nullptr;
-        CTypedPtrList<CPtrList, int*>* lists[] = { &pProbe->GetArea()->m_lVertSort, &pProbe->GetArea()->m_lVertSortBack };
-        for (CTypedPtrList<CPtrList, int*>* list : lists) {
-            POSITION pos = list->GetHeadPosition();
-            while (pos != NULL && pTrap == nullptr) {
-                LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+        for (ObjectIds list : ObjectIds::Ground(pProbe->GetArea())) {
+            while (list.HasNext() && pTrap == nullptr) {
+                LONG id = list.NextId();
                 CGameObject* pObject;
                 if (pGame->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
                     pGame->GetObjectArray()->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
