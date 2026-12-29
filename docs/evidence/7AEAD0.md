@@ -288,3 +288,102 @@ Ours differs (2026-12-27, HD pack): src/render/ui_art.h lives through the body a
 - `assert-badsurf`: EQUAL
 
 Case module: tools/emu/cases/c7aead0.py
+
+thiscall, 8 stack args (INT nSurface, int x, int y, const CRect& rClip,
+CVidPoly* pClipPoly, int nPolys, DWORD dwFlags, int nTransVal), int,
+ret 0x20 (src/CVidCell.h line 57).  Evidence docs/evidence/7AEAD0.md /
+ours src/CVidCell.cpp:873.
+
+
+Shape: ours adds one line at the top of the body, the render-API
+dispatch guard (src/CVidCell.cpp:876, exempted in the evidence front
+matter); render::Active() stays 0 on ours' side, so the guard falls
+through.  The base set plants m_nFxSurface (this+4, CVidImage base,
+no vtable) to 0 so the GetFXSurface virtual arm is skipped, and
+m_pFrame (this+0xD0) to a real FRAMEENTRY blob so GetFrame is skipped
+and the centre arithmetic is driven for real: left = x - nCenterX,
+top = y - nCenterY.  dwFlags 0 selects the plain arm.  The surface is
+a real object with a fake vtable so the GetColorKey virtual
+(DDCKEY_SRCBLT) fires on both sides; the color key is then the
+COLORFILL fill colour through CVidBlitter::Blt, the cell blits
+through Blt8To32 (bpp 0x20), and the composite goes out through
+BltFromFX(pSurfaces[nSurface], left, top, rClip, dwFlags) -- the
+recorded BltFromFX lane carries the left/top arithmetic proof.
+
+Second read (Task 259): the whole listing (0x7AEAD0..0x7AF079) was
+read against src/CVidCell.cpp:873, statement by statement, and is
+the same everywhere.  Ticked off: the 3d arm (0x7AEAEB..0x7AEB39)
+passing x, y, &rClip, pClipPoly, nPolys, dwFlags | 1, nTransVal, 0;
+the nSurface assert (id 0x811); GetFXSurface (mode slot 0xC4, pushes
+dwFlags and &m_nFxSurface; FALSE -> early FALSE); GetColorKey (slot
+0x40); GetFrame (cell slot 0x18, bDemanded FALSE; the exe re-reads
+m_pFrame after the call, 0x7AEC32); the two SetRects; the
+translucent gate (bit 1, else bit 2 with TRANSLUCENT_SHADOWS_ON at
+0x8BAC8C); the three paths (opaque: DDBLTFX fill + CVidBlitter::Blt,
+assert 0x884; translucent: BltBackGroundToFx, assert 0x840; then
+LockSurface, the bpp switch 0x10/0x18/0x20, shadow versus
+nTransVal); the FillPoly loop (pClipPoly != 0 and nPolys > 0, this
++= 0x18 per poly); UnLockSurface; BltFromFX when bSuccess; Release;
+the m_pFrame clear.  No src change.
+
+28 new sets, written by hand: the 3d arm (return 1, return 0, all
+eight arguments compared); GetFXSurface (success with the index
+written 2, failure -> early FALSE, index 0); GetFrame (writes
+m_pFrame, and failing twice); bpp 0x10 and 0x18 on the opaque, the
+translucent and the shadow path; TRANSLUCENT_SHADOWS_ON off with flag
+4 (opaque path); bits 1 and 2 together (shadow wins); an unhandled
+bpp on the translucent path (FALSE, still unlocks and releases); a
+LockSurface failure on each path; FillPoly with 1 poly, 3 polys with
+the blit returning 0 (no BltFromFX), 0 and a negative count; 2 polys
+on the 16bpp translucent path.  Jump targets reached 20 -> 35 of 47.
+
+Carve-outs (documented, undriven):
+- 32bpp translucent (0x7D0950) and 32bpp shadow (0x7D0470): ours
+  passes the extra SurfaceExtent bound argument (ruling P4-10,
+  docs/evidence/7D0950.md) -- a known intentional divergence.  The 16
+  and 24 bpp blitters of the same family are stubs with the same
+  arity on both sides here.
+- ten arms for a NULL video mode (0x7AEB4B, 0x7AEB74, 0x7AEBC2,
+  0x7AEBF3, 0x7AECE8, 0x7AED53, 0x7AEE01, 0x7AEE64, 0x7AEFDB,
+  0x7AF004): the exe tests the mode pointer and returns 0, and the
+  fall-through then reads [0+0xa0] -- a fault, never reached.  Ours
+  keeps its NULL guards; not copied.
+- the exe writes the color key into DDBLTFX at +0x50 while ours
+  writes fx.dwFillColor; both DDBLTFX blobs are stack locals the
+  stubbed Blt never dereferences, so the difference is unobservable
+  here (row-14 evidence: scratch-stack writes are not strictly
+  compared).
+
+Kept restructure: the exe builds rSrc/rDest with two USER32 SetRect
+IAT calls, ours uses inline CRect constructors (src/CVidCell.cpp:886).
+The exe-only iat stub is inline_ok so the rects drop out of the
+compared lane; the arithmetic itself is re-proven by the BltFromFX
+args (left, top) and by the frame-table blob in final_state.
+
+Stub plan: GetColorKey via the all-slots fake vtable (inline_ok --
+the two sides disagree on the virtual's ABI: exe dispatches
+[vptr+0x40] flat with this as explicit stack arg 0 / callee pops 12,
+ours a plain thiscall -- so the lanes can't compare; rets_writes
+fills DDCOLORKEY per side so the fill colour is deterministic);
+LockSurface recorded with a 24-dword DDSURFACEDESC
+fill so the lpSurface/lPitch values both blitters read are identical
+(c7b0c80 pattern); Blt8To32 recorded and its ret is the flip lever
+(blt-zero: ret 0 -> bSuccess FALSE -> no BltFromFX, early FALSE);
+BltFromFX/Blt8To32 args fully compared; UtilAssert cdecl noreturn with
+all args masked (per-image __LINE__/strings, c7af060 pattern).  bpp is
+planted per side at g_pChitin+0x7ea, ours resolved as nested
+(cVideo, m_nBpp) and asserted equal to the exe literal; m_nFxSurface
+and m_pFrame ours offsets are asserted equal to the exe slots.
+Second read: GetFXSurface (mode slot 0xC4) and GetFrame (cell slot
+0x18, a Python action that writes m_pFrame through the side's own
+offset and records the write) have stubs of their own behind the
+all-slots fill; the 16/24 bpp blitters, Render3d, BltBackGroundToFx
+and FillPoly are stubs on both sides; TRANSLUCENT_SHADOWS_ON is
+resolved on ours' side as the class static (it is not in the map).
+
+Sets cover: the six base sets (32bpp base, a second geometry with a
+tight clip rect, blit failure, LockSurface failure, unknown bpp, the
+nSurface >= GetNumSurfaces() UtilAssert, noreturn) and the 28 sets of
+the second read above.  Expected EQUAL(state): outside the stack, the
+m_nFxSurface, m_pFrame and surface-array cells are the witnesses. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
