@@ -499,45 +499,59 @@ TEST_CASE("The text layer finds the glyphs near a new one", "[pixel_rows][text_c
 
         bool used[256] = {};
         uint8_t there = 0;
+        bool again = false;
         size_t stay = 0;
         for (auto it = plain.begin(); it != plain.end();) {
-            const text::Glyph& e = it->second;
+            text::Glyph& e = it->second;
             const bool meet = e.box.left < g.box.right && g.box.left < e.box.right && e.box.top < g.box.bottom && g.box.top < e.box.bottom;
             const bool inside = e.box.left >= g.box.left && e.box.right <= g.box.right && e.box.top >= g.box.top && e.box.bottom <= g.box.bottom;
-            if (meet && each && there == 0 && EqualRect(&e.box, &g.box) && e.codepoint == g.codepoint && e.flags == g.flags) {
+            if (meet && there == 0 && EqualRect(&e.box, &g.box) && e.codepoint == g.codepoint && e.flags == g.flags) {
                 there = e.tag;
-            } else if (meet && !each && inside) {
-                it = plain.erase(it);
-                continue;
+                e.seen = presents;
+                if (e.covered) {
+                    again = true;
+                    it = plain.erase(it);
+                    continue;
+                }
             } else if (meet) {
+                if (!each && inside && !e.covered) {
+                    e.covered = true;
+                    e.seen = presents;
+                }
                 used[e.tag] = true;
-                stay++;
+                stay += e.covered ? 0 : 1;
             }
             ++it;
         }
-        if (there != 0) {
+        if (there != 0)
             REQUIRE(tag == there);
-        } else {
+        if (there == 0 || again) {
             int free = 2;
             while (!text::IsTag(static_cast<uint8_t>(free)) || used[free])
                 free++;
-            REQUIRE(tag == free);
+            if (there == 0)
+                REQUIRE(tag == free);
             REQUIRE(kept.size() == stay);
             g.tag = tag;
+            g.seen = presents;
             g.serial = plain.empty() ? layer.Glyphs().back().serial : std::max(plain.rbegin()->first + 1, layer.Glyphs().back().serial);
             plain[g.serial] = g;
         }
         if (step % 50 == 0) {
             // Half of them show.
+            presents++;
             std::vector<uint32_t> shown;
-            for (const auto& [serial, glyph] : plain) {
-                if (serial % 2 == 0)
+            for (auto& [serial, glyph] : plain) {
+                if (serial % 2 == 0) {
                     shown.push_back(serial);
+                    glyph.seen = presents;
+                }
             }
             layer.Presented(shown);
-            presents++;
-            for (auto it = plain.begin(); it != plain.end();)
-                it = it->second.flags != 0 && it->first % 2 != 0 ? plain.erase(it) : std::next(it);
+            for (auto it = plain.begin(); it != plain.end();) {
+                const uint32_t age = presents - it->second.seen;
+                it = (it->second.flags != 0 && age > 0) || (it->second.covered && age > 8) ? plain.erase(it) : std::next(it);
+            }
         }
         if (step % 100 == 0 || step % 100 == 1) {
             const std::vector<text::Glyph> all = layer.Glyphs();
