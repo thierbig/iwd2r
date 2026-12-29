@@ -788,8 +788,17 @@ void CBaldurEngine::OnLeftPanelButtonClick(DWORD dwButtonId)
         break;
     case 6:
         if (g_pBaldurChitin->m_pEngineJournal != g_pBaldurChitin->GetActiveEngine()) {
-            // FIXME: Calls `GetCurrentChapter` 4 times.
-            g_pBaldurChitin->m_pEngineJournal->m_nChapter = max(min(g_pBaldurChitin->GetObjectGame()->GetCurrentChapter(), CGameJournal::NUM_CHAPTERS - 1), 0);
+            // The exe clamps the chapter as min(max(0, GetCurrentChapter()),
+            // NUM_CHAPTERS - 1) with VC6's double-evaluating macros: it reads
+            // the chapter (0x428360), re-calls it when negative (0x428367 jge
+            // -> 0x428379), compares against NUM_CHAPTERS - 1 (0x428386) and
+            // re-evaluates the whole max in the min's true arm (0x428396,
+            // 0x4283af) -- 4 calls on the mid path.  The previous
+            // max(min(...), 0) spelled the same numbers in the opposite
+            // order, which under the double-evaluating macros calls the
+            // getter a different number of times and can store a different
+            // chapter (c4282c0 s15-journal-mixed).
+            g_pBaldurChitin->m_pEngineJournal->m_nChapter = min(max(0, g_pBaldurChitin->GetObjectGame()->GetCurrentChapter()), CGameJournal::NUM_CHAPTERS - 1);
             g_pBaldurChitin->m_pEngineJournal->OnPortraitLClick(g_pBaldurChitin->GetActiveEngine()->GetSelectedCharacter());
             g_pBaldurChitin->GetActiveEngine()->SelectEngine(g_pBaldurChitin->m_pEngineJournal);
         }
