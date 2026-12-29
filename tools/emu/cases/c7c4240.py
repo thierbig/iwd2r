@@ -40,6 +40,40 @@ layout; FX 512s / 255->256 const / modulate color / LIGHT_SCALE are
 shipped .rdata on both sides (no plants).  Sets: rt-main, rt-sub,
 rt-flip20, rt-flip10, rt-blend200, rt-blend8, rt-cull, rt-clip,
 rt-color (THE FIX PROOF), rt-bright, rt-gamma.
+
+Second read (Task 259): the whole listing against the source, statement
+for statement: same.  Guard jg/jg/jl/jl 0x7C42A9-0x7C42DA; upload arm
+(DWORD test of [chitin+0x924] 0x7C42FA); y3/y4 and x3/x4 for both flags
+(byte tests 0x7C435F / 0x7C4451); the -= clamp forms, which convert an
+int difference (0x7C4393, 0x7C43C2, 0x7C4483, 0x7C44B2); glEnable and the
+ladder (0x7C4572 and eax,0x200; 0x7C459D test bl,8) with a CheckResults3d
+after each; modulate (byte NOTs, shr 8, shr 3, jbe clamp, /256.0f); the
+four vertices in order; glEnd; the 0x200 second pass (SRC_COLOR, ONE);
+both glDisable tails.
+ONE DIFFERENCE, FIXED: ours converted the int sum and the int
+differences, the exe converts apart and adds or subtracts as floats:
+x2 = float(w) + x1 (0x7C4279 fld float(w); 0x7C427C fadd [ebp-0xC]),
+y2 (0x7C429A/0x7C429D), y3 = (float(top) - float(y)) / H (0x7C4411
+fsub [ebp-8]), x3 (0x7C4505 fsub [ebp-0xC]), and on the far edge, with
+the y2/x2 from before the clamp, y4 = (float(h) - (y2 - float(bottom)))
+/ H (0x7C4439 fsub, 0x7C4442 fsubr [ebp-0x28]), x4 (0x7C452B, 0x7C4534).
+The same below 2^24, one ulp past it: rt-big-x2/y2 (exe 0x4B800032, ours
+0x4B800033), rt-big-y3/x3 (0x47000000 / 0x47000001), rt-big-y4/x4
+(0x3E480000 / 0x3E460000) were DIFF before the fix.
+New sets: guard arms two to four alone (rt-cull-y/left/top: blocks 3, 4,
+5); x == right (rt-edge); rFxRect left/top nonzero (rt-rect-off); each
+no-flag clamp arm alone and all four (rt-clip-ytop/ybot/xright/all);
+0x20, 0x10 and both with clamps (rt-flip20/10/30-clip); 0x208 and
+0x80000200; pitch3d zero with other cx/cy and a high word only (rt-sub-cx,
+rt-pitch-hi); a colour below 255 so gamma keeps channels (jbe) and clamps
+others (rt-color-rgb/g1/g2/bg/bff); no engine ([chitin+0x3C4] = 0), every
+CheckResults3d on a NULL mode (rt-nullvm, rt-nullvm-8, rt-nullvm-200).
+38 of the 40 jump targets of the listing are block starts now (30 before).
+Not tested (second read): flags&0x80000000 with no engine (0x7C4647,
+0x7C46B6: the exe reads the mode's bytes through a NULL mode, a fault);
+sizes past 2^24 in the 0x10/0x20 arms (int conversions there, as ours);
+the GL and CheckResults3d bodies (stubs); a float build that rounds every
+operation where the exe's x87 chain rounds once.
 """
 
 import struct
@@ -101,6 +135,7 @@ CASE = {
         cr3_ours=('map', '?CheckResults3d@CVidMode@@QAEHH@Z'),
         gvm_ours=('map', '?GetCurrentVideoMode@CChitin@@QAEPAVCVidMode@@XZ'),
         gchitin_ours=('map', '?g_pChitin@@3PAVCChitin@@A'),
+        color_ours=('map', '?dword_8BAC88@CVidCell@@2IA'),
         **{key + '_ours': ('map', OURS_GL[key]) for key, _, _, _ in GL_SPEC}
     ),
     'returns': 'void',
@@ -143,13 +178,15 @@ def build(side, inp, pe, addrs, ctx):
                  ('flags', vals + 0x10, 4, 'val')])
 
     # ---- chitin/engine/vm ----
-    m.uc.mem_write(chitin + 0x3C4, p('<I', engine))
+    m.uc.mem_write(chitin + 0x3C4,
+                   p('<I', engine if inp['engine'] else 0))
     m.uc.mem_write(chitin + 0x924, p('<I', inp['pitch3d']))
     m.uc.mem_write(engine + 4, p('<I', vm))
     m.uc.mem_write(vm + off_bright, p('<B', inp['bright']))
     m.uc.mem_write(vm + off_gamma, p('<B', inp['gamma']))
     # ---- the two CRect refs + scalar args ----
-    m.uc.mem_write(rectblk, p('<iiii', 0, 0, inp['rw'], inp['rh']))
+    m.uc.mem_write(rectblk, p('<iiii', inp['rl'], inp['rt'],
+                              inp['rw'], inp['rh']))
     m.uc.mem_write(clipblk, p('<iiii', inp['cl'], inp['ct'],
                               inp['cr'], inp['cb']))
     m.uc.mem_write(vals, p('<iiIII', inp['x'], inp['y'],
@@ -160,6 +197,10 @@ def build(side, inp, pe, addrs, ctx):
         m.uc.mem_write(addrs['gchitin_ours'], p('<I', chitin))
 
     ours = side == 'ours'
+    # modulate colour (.rdata on the exe, shipped -1; planted per set so the
+    # gamma clamp arm has channels below 255 to keep)
+    m.uc.mem_write(0x8BAC88 if not ours else addrs['color_ours'],
+                   p('<I', inp['color']))
     # 1. CheckResults3d -- DIRECT both sides, receiver = planted VM.
     m.add_stub({'name': 'CVidMode::CheckResults3d', 'kind': 'code',
                 'addr': EXE_CR3 if not ours else addrs['cr3_ours'],
@@ -170,7 +211,7 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'CChitin::GetCurrentVideoMode', 'kind': 'code',
                     'addr': addrs['gvm_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'inline_ok': True,
-                    'default': {'ret': vm}})
+                    'default': {'ret': vm if inp['engine'] else 0}})
     # 2. GL slots -- stdcall both sides (callee pops); texData arg is an
     #    image-lane pointer (exe 0x907B20 literal vs ours' &texImageData)
     #    -> masked; every int/float arg compared as pushed bits.
@@ -186,8 +227,9 @@ def build(side, inp, pe, addrs, ctx):
 
 
 def _s(**kw):
-    base = dict(x=100, y=50, rw=64, rh=64, cl=0, ct=0, cr=300, cb=300,
-                cx=64, cy=64, flags=0, pitch3d=1, bright=0, gamma=0)
+    base = dict(x=100, y=50, rl=0, rt=0, rw=64, rh=64, cl=0, ct=0,
+                cr=300, cb=300, cx=64, cy=64, flags=0, pitch3d=1, bright=0,
+                gamma=0, color=0xFFFFFFFF, engine=1)
     base.update(kw)
     return base
 
@@ -217,6 +259,53 @@ SET_LIST = (
     ('rt-bright', _s(flags=0x80000000, bright=0x80)),
     # gamma 2: nLight = (1<<3)+2, >>3, clamp 0xff, then /256
     ('rt-gamma', _s(flags=0x80000000, gamma=2)),
+    # ---- second read (Task 259) ----
+    # guard arms two to four, each alone (rt-cull only ever took the first)
+    ('rt-cull-y', _s(y=5000)),
+    ('rt-cull-left', _s(x=-5000)),
+    ('rt-cull-top', _s(y=-5000)),
+    # x == right and y == bottom (jg is strict) and both far edges over:
+    # not culled, x2/y2 clamped, x4/y4 = 0
+    ('rt-edge', _s(x=300, y=300, rw=200, rh=200)),
+    # rFxRect left/top nonzero: width 56, height 48, y3 = 16/512
+    ('rt-rect-off', _s(rl=8, rt=16)),
+    # no-flag arms: y < top, y+h > bottom, x+w > right, then all four
+    ('rt-clip-ytop', _s(y=-10, ct=40)),
+    ('rt-clip-ybot', _s(y=250, cb=300)),
+    ('rt-clip-xright', _s(x=250, cr=300)),
+    ('rt-clip-all', _s(x=-20, y=-10, rw=300, rh=300,
+                       cl=16, ct=8, cr=120, cb=110)),
+    # 0x20 / 0x10 / both, each with its -= clamp arm
+    ('rt-flip20-clip', _s(flags=0x20, y=-10, rh=300, ct=8, cb=110)),
+    ('rt-flip10-clip', _s(flags=0x10, x=-20, rw=300, cl=16, cr=120)),
+    ('rt-flip30-clip', _s(flags=0x30, x=-20, y=-10, rw=300, rh=300,
+                          cl=16, ct=8, cr=120, cb=110)),
+    # 0x200 wins over 0x8; modulate together with the second pass
+    ('rt-blend208', _s(flags=0x208)),
+    ('rt-color200', _s(flags=0x80000200)),
+    # pitch3d zero with other cx/cy; a high word alone (DWORD test)
+    ('rt-sub-cx', _s(pitch3d=0, cx=0x1234, cy=0x56)),  # lint: ok
+    ('rt-pitch-hi', _s(pitch3d=0x10000)),
+    # colour below 255: gamma keeps a channel (jbe) and clamps another
+    ('rt-color-rgb', _s(flags=0x80000000, color=0x0032C896)),
+    ('rt-color-g1', _s(flags=0x80000000, color=0x0032C896, gamma=1)),
+    ('rt-color-g2', _s(flags=0x80000000, color=0x002864F0, gamma=2)),
+    ('rt-color-bg', _s(flags=0x80000000, color=0x003264C8,
+                       bright=0x80, gamma=3)),
+    ('rt-color-bff', _s(flags=0x80000000, color=0x0032C896, bright=0xFF)),
+    # no engine ([chitin+0x3C4] = 0): every CheckResults3d gets a NULL mode
+    ('rt-nullvm', _s(engine=0)),
+    ('rt-nullvm-8', _s(engine=0, flags=0x8)),
+    ('rt-nullvm-200', _s(engine=0, flags=0x200)),
+    # ---- sizes past 2^24: the exe adds and subtracts as floats ----
+    ('rt-big-x2', _s(x=101, rw=16777217, cr=0x7FFFFFFF, cb=0x7FFFFFFF)),  # lint: ok
+    ('rt-big-y2', _s(y=101, rh=16777217, cr=0x7FFFFFFF, cb=0x7FFFFFFF)),  # lint: ok
+    ('rt-big-y3', _s(y=-1, ct=16777217, cb=0x7FFFFFFF, cr=0x7FFFFFFF,  # lint: ok
+                     rh=0x7FFFFFFF)),
+    ('rt-big-y4', _s(y=1, rh=16777216, cb=100)),  # lint: ok
+    ('rt-big-x3', _s(x=-1, cl=16777217, cr=0x7FFFFFFF, cb=0x7FFFFFFF,  # lint: ok
+                     rw=0x7FFFFFFF)),
+    ('rt-big-x4', _s(x=1, rw=16777216, cr=100)),  # lint: ok
 )
 
 SETS = dict(SET_LIST)
