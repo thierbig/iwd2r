@@ -860,9 +860,12 @@ BOOL CUIControlTextDisplay::Render(BOOL bForce)
         }
 
         if (rgbCurrentTextColor != pDisplayString->m_rgbTextColor) {
+            // NOTE: the exe gates this on the LABEL font's res ref too
+            // (0x4E3625 'lea ecx,[esi+0x60c]', same cell as the label gates at
+            // 0x4E3476/0x4E3588), not the text font's.
             if (!field_AAF
                 || (g_pChitin->m_sFontName.Compare("") != 0
-                    && m_textFont.GetResRef() != "STATES2")) {
+                    && m_labelFont.GetResRef() != "STATES2")) {
                 rgbCurrentTextColor = pDisplayString->m_rgbTextColor;
                 m_textFont.SetColor(rgbCurrentTextColor, m_rgbBackgroundColor, FALSE);
             }
