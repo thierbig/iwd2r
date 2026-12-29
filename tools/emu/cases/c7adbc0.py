@@ -65,9 +65,21 @@ signed 16-bit compares admit them past both asserts and then index
 sequences[seq] with a movsx'd negative (reads garbage BEFORE the
 block, assert outcome fixture-dependent) -- exe-only UB on unowned
 memory, the ApplyToTargets junk-sentinel class, not copyable into a
-deterministic set.  Ours truncates the sequence to a BYTE for its
-GetResFrame argument, which would diverge in the same set -- also why
-no set pins it.
+deterministic set, so no set pins it.  (An earlier note claimed ours
+truncates the sequence to a BYTE for GetResFrame: wrong -- the helper
+takes WORD,WORD (@@GG@Z) and ours pushes the whole register; its index
+is the same movsx'd value, word ptr [seqs+seq*4], 0x85EC7D/0x85EC80.)
+
+Second read (2026-12-29), whole listing 0x7ADBC0-0x7ADD6E against
+src/CVidCell.cpp:362 and ours' compiled 0x85EC10: same, store for store.
+New set O: resref differs AND nothing demanded, so the release leaves
+through the header leaf on [this+0xB8] (0x7ADD47-0x7ADD59; set L
+stopped in front of it with bDemanded 1).  NOT TESTED: the bodies of
+ours' four helpers (stubbed here; read by eye at 0x85EF10/0x85EFC0/
+0x85EF50/0x85F240 against the exe's inline code 0x7ADC4A-0x7ADD62:
+same member offsets, ours' Release keeps its own NULL guard on
+m_header.pRes).  Current build addresses: ours 0x85EC10, helper thunks
+0x41B4CD/0x4203AB/0x415D52.
 
 Layout: no field map -- the CVidCell offsets above are literal and
 identical on both sides (exe disasm + ours disasm of 0x81F1E0);
@@ -249,4 +261,7 @@ SETS = {
     'M-dbl-flag': _s(dbl=1, dem=1),
     # centre extremes: movsx sign-extension into the CSize dwords
     'N-center-extremes': _s(cx=-32768, cy=32767, dem=1),
+    # header resref differs AND nothing was demanded: the release leaves
+    # through CResCellHeader::Release on [this+0xB8] (0x7ADD47-0x7ADD59)
+    'O-resdiff-release': _s(resdiff=1, dem=0, ok=0),
 }
