@@ -725,20 +725,24 @@ BOOL CVidInf::FullScreenFlip(BOOL bRenderCursor)
         }
     } while (!g_pChitin->field_1932);
 
-    if (bRenderCursor) {
+    // iwd2r: DEVIATION. The AI thread may take the pointer away (SetPointer with
+    // NULL, a screen that closes) after it was drawn above; the original calls
+    // through the null pointer. Read once, as it can change between two reads.
+    CVidCell* pPointerVidCell = m_pPointerVidCell;
+    if (bRenderCursor && pPointerVidCell != NULL) {
         if (field_14) {
             // Without the second cursor surface the pointer just drawn is
             // restored from surface 4 (0x79C3B1).
             if (bPointerRendered
                 && m_rPointerStorage.Width() > 0
                 && m_rPointerStorage.Height() > 0) {
-                m_pPointerVidCell->RestoreBackground(CVIDINF_SURFACE_4, CVIDINF_SURFACE_BACK, m_rPointerStorage);
+                pPointerVidCell->RestoreBackground(CVIDINF_SURFACE_4, CVIDINF_SURFACE_BACK, m_rPointerStorage);
             }
         } else {
             if (bPointerRendered
                 && rOldPointerStorage.Width() > 0
                 && rOldPointerStorage.Height() > 0) {
-                m_pPointerVidCell->RestoreBackground(CVIDINF_SURFACE_5, CVIDINF_SURFACE_BACK, rOldPointerStorage);
+                pPointerVidCell->RestoreBackground(CVIDINF_SURFACE_5, CVIDINF_SURFACE_BACK, rOldPointerStorage);
             }
         }
     }
@@ -790,9 +794,11 @@ BOOL CVidInf::WindowedFlip(BOOL bRenderCursor)
         }
     } while (!g_pChitin->field_1932);
 
-    if (bRenderCursor && bPointerRendered) {
+    // iwd2r: DEVIATION. As in FullScreenFlip.
+    CVidCell* pPointerVidCell = m_pPointerVidCell;
+    if (bRenderCursor && bPointerRendered && pPointerVidCell != NULL) {
         if (m_rPointerStorage.Width() > 0 && m_rPointerStorage.Height() > 0) {
-            m_pPointerVidCell->RestoreBackground(CVIDINF_SURFACE_4, CVIDINF_SURFACE_BACK, m_rPointerStorage);
+            pPointerVidCell->RestoreBackground(CVIDINF_SURFACE_4, CVIDINF_SURFACE_BACK, m_rPointerStorage);
         }
     }
 
