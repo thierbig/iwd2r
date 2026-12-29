@@ -6,9 +6,9 @@ iwd2r (Icewind Dale 2 Resurrected) is a source recovery of the Icewind Dale II e
 
 | Code recovered | Functions recovered | Verified against the original | Scenarios matched |
 |---|---|---|---|
-| **95.9%** of the code bytes | **87.5%** (7,790 of 8,903) | **85.5%** (7,613 functions) | 43 |
+| **95.9%** of the code bytes | **87.5%** (7,792 of 8,903) | **85.5%** (7,614 functions) | 43 |
 
-As of 2026-12-25. What each number counts is under [Recovery status](#recovery-status). "Verified" means a case ran the original's code against ours; the other recovered functions rest on a reading of the disassembly so far.
+As of 2026-12-28. What each number counts is under [Recovery status](#recovery-status). "Verified" means a case ran the original's code against ours; the other recovered functions rest on a reading of the disassembly so far.
 
 ## Play it now
 
@@ -18,9 +18,9 @@ You need your own **Icewind Dale II** (GOG v2.01), unmodded for now. From Linux 
 IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
 ```
 
-The game is not finished yet: a new party gets into the world, walks, talks, fights, saves and loads. Use a copy of the game folder, since the engine writes saves and INI files into it. Without Vulkan it falls back to the classic presenter by itself. More under [Playing](#playing) and [Recommended settings](#build).
+The game plays from the prologue to the ending; expect bugs, and the odd crash. Use a copy of the game folder, since the engine writes saves and INI files into it. Without Vulkan it falls back to the classic presenter by itself. More under [Playing](#playing) and [Recommended settings](#build).
 
-> **Looking for contributors: the community HD pack.** An HD art pack for iwd2r (upscaled UI, portraits, area tiles and creature animations) has just started as a separate project, [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack). It is a fan work, kept out of this repository, and it needs help: people with AI upscaling experience, Infinity Engine BAM and palette know-how, or an eye for pixel art. See its README.
+> **Looking for contributors: the community HD pack.** An HD art pack for iwd2r (upscaled UI, portraits, area tiles and creature animations) is being made as a separate project, [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack): the interface, the portraits and the intro are done, the areas and creatures are under way. It is a fan work, kept out of this repository, and it needs help: people with AI upscaling experience, Infinity Engine BAM and palette know-how, or an eye for pixel art. See its README.
 
 **Want to help?** Read **[CONTRIBUTING.md](CONTRIBUTING.md)**: there is work for players, modders, translators, artists and programmers, and [docs/TODO.md](docs/TODO.md) lists everything that is left. One outside contributor, [bartschneider](https://github.com/bartschneider), has landed more than 300 pull requests.
 
@@ -32,7 +32,7 @@ You need your own copy of **Icewind Dale II: Complete** from GOG (the DRM-free v
 2. Build iwd2r ([Build](#build)).
 3. Run it with `IWD2_DATA` set to the game folder, the one that holds `CHITIN.KEY` (the unpacked copy is `~/.local/share/iwd2r/game`): `IWD2_DATA="/path/to/Icewind Dale II" ./build/linux-gcc/iwd2r`
 
-The game is not playable from start to finish yet. A new party is created, enters the world, walks, talks, wins its first fight, saves and loads as in the original; the rest is being recovered and verified. Like the original, the engine writes saves, cache and INI files into the game folder, so use a copy rather than an install you care about.
+The story has been played from the prologue to the ending without a crash, in test sessions that set some quest steps and won many of the fights by console; side quests and Heart of Fury are being played now. Like the original, the engine writes saves, cache and INI files into the game folder, so use a copy rather than an install you care about.
 
 ## Status
 
@@ -43,29 +43,29 @@ The work is split into numbered projects; other documents refer to them by numbe
 | **1. Portability foundation**: the code builds on modern compilers and platforms | Done | |
 | **2. Verification harness**: the tools that compare our code with the original exe | Done | See [Verification](#verification) |
 | **4. Renderer**: drawing the game | Done | Draws exactly like the original by default. An optional GPU mode (Vulkan) adds scaling filters: nearest, sharp, smooth, FSR and NIS |
-| **3. Game engine**: the rules, the world, the screens | In progress, the bulk of the work | **Recovered: 96% of the original's code** (87% of its functions; what is left is mostly compiler-generated code and multiplayer). **Proven against the original: 85.5% of functions**, plus 43 recorded play scenarios that match it at every checkpoint, among them a new party entering the world, moving and talking, fights, shops, level-ups and saving and loading. Left: the remaining screens and drawing, and proving the rest of the recovered code. Details in [Recovery status](#recovery-status) |
+| **3. Game engine**: the rules, the world, the screens | Playable to the end, being checked | **Recovered: 96% of the original's code** (87% of its functions; what is left is mostly compiler-generated code and multiplayer). **Proven against the original: 85.5% of functions**, plus 43 recorded play scenarios that match it at every checkpoint, among them a new party entering the world, moving and talking, fights, shops, level-ups and saving and loading. The story plays from the prologue to the ending. Left: finding the remaining bugs by playing, and proving the last recovered code. Details in [Recovery status](#recovery-status) |
 | **7. Imports from the other recoveries** | Ongoing | WillScarlettOhara's tree: caught up. Deoroot's: under way. See [Other recoveries](#other-recoveries) |
-| **5. IWD2EE as an optional build** | In progress, early | IWD2EE saves load, and its Lua runs inside the game: it starts with the game and two of its own effects work. The rest of the rules come next. The default build stays vanilla. See [IWD2EE](#iwd2ee) |
-| **6. HD renderer** | Groundwork done, main work after IWD2EE | Already there, from project 4: desktop resolutions with the UI and the world scaled separately (the UI can be 2× while the world stays 1×), crisp TrueType text as an option, and the GPU mode with its filters. The HD pack's 1080p movies and 16:9 chapter screens (both by smeagolheart) play when the pack is installed. Still to come: camera zoom, HD art for the areas, interface and creatures, and lighting ([docs/hd-plan.md](docs/hd-plan.md)) |
+| **5. IWD2EE as an optional build** | Playable, being tested | IWD2EE runs inside iwd2r on Linux and Windows: its rules (all but two of its options, the sneak attack and grapple rules), its interface features and its saves. All 368 rule checks and all 13 test saves pass. Left: large fights are slow, and more play testing. The default build stays vanilla. See [IWD2EE](#iwd2ee) |
+| **6. HD renderer** | Done except lighting; the art is being made | Already there, from project 4: desktop resolutions with the UI and the world scaled separately (the UI can be 2× while the world stays 1×), crisp TrueType text as an option, and the GPU mode with its filters. The HD pack's 1080p movies and 16:9 chapter screens (by smeagolheart, the intro by bartschneider) play when the pack is installed. Also in: camera zoom on the mouse wheel, and HD areas, interface, portraits, spell effects and creatures from the pack. The art so far: 25 of about 105 areas and 21 of about 110 character sets; the monsters come after them. Still to come: the rest of that art, and lighting ([docs/hd-plan.md](docs/hd-plan.md)) |
 
 ### Recovery status
 
 <!-- re-status:begin -->
-Generated by `tools/re_status.py compute` on 2026-12-27 UTC; `--check` in the gate keeps it current.
+Generated by `tools/re_status.py compute` on 2026-12-29 UTC; `--check` in the gate keeps it current.
 
 | Measure | Value | What it counts |
 |---|---|---|
-| `.text` code recovered | **95.9%** (3,630,835 / 3,785,205 bytes) | Byte-weighted, over the 8,903 functions Ghidra lists minus 19,632 SEH funclets, 1,636 SEH unwind stubs, 7 thunks and 1,201 functions of the statically linked libraries the port takes from its own toolchain (zlib, the MSVC CRT and MFC). |
-| Functions recovered | **87.5%** (7,791 / 8,903) | By count, same denominator; a function counts once its body is more than a stub: a body whose only code is a constant return or nothing stays a stub when it carries a TODO, NotImplemented or assert(false) (as does any body with NotImplemented or assert(false) in its code), any statement counts, and an empty body counts when the exe's function is at most 16 bytes or is a constructor/destructor calling only base/member constructors, destructors and the compiler's member construction/destruction helpers (`operator new`/`operator delete`, `construct_array`, `array_destruct`, the `eh vector` iterators); a destructor may also call what the exe destructor of its base classes calls (the inlined base destructor). |
-| Verified against the original | **85.5%** (7,613 / 8,903; 3,480,753 bytes) | Recovered functions whose evidence is an oracle case (554), a replay checkpoint (314), a Frida trace of our build against the original (213) or a differential-emulator run of both (6,532); the rest depend on a reading of the decompile. |
+| `.text` code recovered | **95.9%** (3,631,333 / 3,785,205 bytes) | Byte-weighted, over the 8,903 functions Ghidra lists minus 19,632 SEH funclets, 1,636 SEH unwind stubs, 7 thunks and 1,201 functions of the statically linked libraries the port takes from its own toolchain (zlib, the MSVC CRT and MFC). |
+| Functions recovered | **87.5%** (7,792 / 8,903) | By count, same denominator; a function counts once its body is more than a stub: a body whose only code is a constant return or nothing stays a stub when it carries a TODO, NotImplemented or assert(false) (as does any body with NotImplemented or assert(false) in its code), any statement counts, and an empty body counts when the exe's function is at most 16 bytes or is a constructor/destructor calling only base/member constructors, destructors and the compiler's member construction/destruction helpers (`operator new`/`operator delete`, `construct_array`, `array_destruct`, the `eh vector` iterators); a destructor may also call what the exe destructor of its base classes calls (the inlined base destructor). |
+| Verified against the original | **85.5%** (7,614 / 8,903; 3,481,065 bytes) | Recovered functions whose evidence is an oracle case (554), a replay checkpoint (315), a Frida trace of our build against the original (213) or a differential-emulator run of both (6,532); the rest depend on a reading of the decompile. |
 | Scenarios matched | 43 | `action_bar`, `bash`, `biography`, `blood_rage`, `chargen_cancel`, `chargen_replay`, `chr_druid_cast`, `chr_raise_druid`, `cleave`, `companion_scripts`, `console_cheats`, `container_loot`, `containers`, `creature_render`, `door_effect`, `druid_flame_blade`, `equip_shots`, `first_fight`, `flee`, `idle_walk`, `inventory`, `level_up`, `mold_touch`, `options`, `party_selection`, `pickpocket`, `projectile_arrival`, `ranged_fight`, `record_tour`, `replay_click`, `save_load`, `save_load_screens`, `shroud_flame`, `spell_effects`, `spell_showcase`, `start_screen`, `store`, `store_tail`, `summon`, `walk_and_talk`, `world_entry`, `world_map`, `world_map_travel`: scenarios with recorded original state dumps (`scenarios/*.expect.json`), replayed identically at every checkpoint. |
 <!-- re-status:end -->
 
-1,113 functions (155,439 bytes of code) have no counterpart in our source, but only 2 of them are behaviour we lack; the rest is compiler and library code, multiplayer, or written in another place ([the list](docs/unrecovered.md)). Of the 7,790 recovered, 178 still rest on a reading of the disassembly; turning those into cases that run is the next step, and it is what contributors' areas are made of.
+1,111 functions (153,872 bytes of code) have no counterpart in our source, but only 2 of them are behaviour we lack; the rest is compiler and library code, multiplayer, or written in another place ([the list](docs/unrecovered.md)). Of the 7,792 recovered, 178 still rest on a reading of the disassembly; turning those into cases that run is the next step, and it is what contributors' areas are made of.
 
 ### IWD2EE
 
-Vanilla stays vanilla. [IWD2EE](https://github.com/RedChimera/IWD2EE), the Icewind Dale II Enhanced Edition mod, will be an optional patch chosen at compile time: a CMake option, off by default. The default build has none of it and keeps the original game's behaviour, which is what every case and scenario above verifies. Building with the option adds IWD2EE: its Lua runtime, its three new effect opcodes, its rules hooks and its UI features. The option is in review ([#334](https://github.com/thierbig/iwd2r/pull/334)); the rest of this section is the plan.
+Vanilla stays vanilla. [IWD2EE](https://github.com/RedChimera/IWD2EE), the Icewind Dale II Enhanced Edition mod, is an optional patch chosen at compile time: a CMake option, off by default. The default build has none of it and keeps the original game's behaviour, which is what every case and scenario above verifies. Building with the option adds IWD2EE: its Lua runtime, its three new effect opcodes, its rules hooks and its UI features. How to build and run it is in [docs/iwd2ee.md](docs/iwd2ee.md).
 
 The project is permitted. On 2026-12-17 Bubb13, speaking for the whole IWD2EE project, gave iwd2r the right to use all files and assets of the IWD2EE project and its subprojects, IEexHelper included, on the condition that iwd2r sends players to IWD2EE's own page to download it. IWD2EE is finished; iwd2r targets its final release, `RedChimera/IWD2EE@60de546`. The game's own files as IWD2EE alters them are not covered and are never redistributed.
 
@@ -82,9 +82,9 @@ The phases, in order:
 - **P0, done.** The grant is on record in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md#iwd2ee-and-ieex), and IWD2EE's Lua is in [mod/iwd2ee/](mod/iwd2ee/README.md): 46 files from the final release, with a manifest of their original hashes and a list of the nine edits iwd2r needs.
 - **P1, done.** IWD2EE saves load in a build with the option ([docs/iwd2ee.md](docs/iwd2ee.md)): the three opcodes (500 to 502) load as inert effects and are written back unchanged. All 13 saves of a real IWD2EE install load.
 - **P2, done.** IWD2EE's Lua runs inside iwd2r on LuaJIT 2.1, which gives the same random numbers as the LuaJIT 2.0.5 IWD2EE was written for. It reads the live game through generated offset tables, so it runs on 64-bit Linux without changes to its code; checked on all 13 saves. Opcode 500 runs the first two of IWD2EE's functions.
-- **P3 and P4, next:** the rest of the Lua functions the effects call (about 200), and the places where the engine calls the rules (feats, stats, effects, actions, projectiles). **After that:** the UI features, each with its own switch, then the Windows build, macOS and ARM.
-
-The rough horizon is about a month. That is an estimate made before the first phase was measured, not a date.
+- **P3 and P4, done.** The Lua functions the effects call, and the places where the engine calls the rules (feats, stats, effects, actions, projectiles). `tools/iwd2ee_rules.py` checks them with 368 cases. The options for sneak attacks and grappling (`MESNEAKA`, `MEGRAPP2`) are still off.
+- **After that, done:** the UI features, each with its own switch, and the Windows build.
+- **Next:** the speed of large fights, more play testing, macOS and ARM.
 
 ### Layouts checked against IEexHelper
 
