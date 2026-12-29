@@ -1,8 +1,9 @@
 """0x631540 CUIControlButtonInventoryWeaponSet::~CUIControlButtonInventoryWeaponSet, in a made-up world (tools/emu/world.py).
 
-3 sets, found by the search in that module; they reach 7 of the 8
-basic blocks of the original.
-No set reaches 0x631594 (CVidFont::~CVidFont).
+4 sets; the first three were found by the search in that module, the last is
+written by hand. They reach all 8 basic blocks of the original: 'draw-3'
+has no text line (m_pText NULL, the je 0x631594), the arm the seeds never
+take. The font, the cell and the base are destroyed on both arms.
 """
 import world
 
@@ -12,6 +13,7 @@ SETS = {
     'draw-0': {'seed': 0},
     'draw-1': {'seed': 1},
     'draw-2': {'seed': 2},
+    'draw-3': {'seed': 0, 'set': {'this.m_pText': 0}},
 }
 
 
