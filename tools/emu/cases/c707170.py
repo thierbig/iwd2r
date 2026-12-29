@@ -1,6 +1,6 @@
 """0x707170 CGameSprite::SetIdleSequence, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 11 of the 13
+6 sets, found by the search in that module; they reach 12 of the 13
 basic blocks of the original.
 """
 import world
@@ -13,6 +13,7 @@ SETS = {
     'draw-2': {'seed': 0, 'set': {'this.m_animation.m_animation': 0}},
     'draw-3': {'seed': 2},
     'draw-4': {'seed': 3},
+    'seq-idle': {'seed': 0, 'set': {'this.m_nSequence': 7}},
 }
 
 
