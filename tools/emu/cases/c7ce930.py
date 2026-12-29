@@ -1,3 +1,20 @@
+"""Emulation case: CVidTile::BltDualTile8To32  (exe 0x7CE930).
+
+Six sets drive the 32bpp dual-tile blit loop and have been EQUAL since
+the first commit.  Set bt0 now drives the blend-table-miss fail arm on
+both sides: exe 0x7cea09 reads m_pBlendTable==0, calls BuildBlendTable
+0x7ACCB0 (stubbed ret 0) and returns FALSE at 0x7cea1d-41 with zero
+Realizes; ours reads the same NULL at 0x86c27b and calls its builder
+through the 0x416842 thunk.  An earlier note here claimed ours' builder
+was inlined with no map symbol -- wrong: iwd2r.map has the out-of-line
+static ?BuildBlendTable@CVidImage@@SAHXZ at 0x86d1e0.  Both builders
+are stubbed ret 0 under one name, so bt0 returns FALSE on both sides
+with one builder call, zero Realize, zero pixel writes; the return
+flips 0x1 -> 0x0 against the six base sets.  The NULL-video-mode hops
+stay exe-crash arms (0x7ce99c faults on [0+0x18]); ours NULL-guards
+per field and draws black (0x470F10 precedent) -- not drivable, a
+deliberate safer deviation.
+"""
 # Emu case: CVidTile::BltDualTile8To32 (exe 0x7CE930).
 #
 # 32bpp sibling of c7ce3d0.py (see that file for the full shape
@@ -24,6 +41,23 @@
 # Realizes, the local dtor, and return TRUE with zero rows drawn.
 #
 # Blend index math and table sizing are identical to the 24bpp sibling.
+#
+# Set bt0 drives the blend-table-miss arm both sides: exe 0x7cea09 reads
+# m_pBlendTable==0 -> calls BuildBlendTable 0x7ACCB0 (stubbed ret 0) ->
+# 0x7cea1d-41 runs the local dtor and returns FALSE with zero Realizes;
+# ours reads the same NULL at 0x86c27b and calls its out-of-line
+# ?BuildBlendTable@CVidImage@@SAHXZ through the 0x416842 thunk (same
+# stub name, ret 0) -> `test eax,eax` fails -> same FALSE, zero
+# Realizes.  Both builder BODIES are stubbed here; the builder itself
+# is row 0x7ACCB0.  Not driven anywhere else in the family: every other
+# set preseeds the table non-NULL.
+#
+# The NULL-video-mode hops are exe crash arms, not guarded ones: each
+# "guard" only nulls the *inner* dat hop ([vm+4]); the field loads then
+# deref [0+0x18] unmapped -- 0x7ce99c faults before any comparison.
+# Ours NULL-guards per field and would draw black.  Same shape as the
+# 0x470F10 GetTintColor note: not drivable as a fair set, ours strictly
+# safer, nothing to copy.
 
 from pathlib import Path
 
@@ -37,6 +71,7 @@ EXE = {
     'btcell': 0x9060F0,   # CVidImage::m_pBlendTable static cell
     'rgbT': 0x9064F8,     # rgbTempPal static
     'rgbD': 0x9060F4,     # rgbDualTempPal static
+    'bbt': 0x7ACCB0,      # CVidImage::BuildBlendTable (thiscall, pop 0)
 }
 
 OURS = {
@@ -47,6 +82,7 @@ OURS = {
     'btcell': ('map', '?m_pBlendTable@CVidImage@@2PAEA'),
     'rgbT': ('map', '?rgbTempPal@CVidImage@@2PAIA'),
     'rgbD': ('map', '?rgbDualTempPal@CVidImage@@2PAIA'),
+    'bbt': ('map', '?BuildBlendTable@CVidImage@@SAHXZ'),
 }
 
 CASE = {
@@ -80,6 +116,8 @@ SETS = {
     's1x3':   {'w': 1, 'h': 3, 'jump': 4, 'seed': 0x77, 'flags': 0x80000000},
     's3x0':   {'w': 3, 'h': 0, 'jump': 0, 'seed': 0x00, 'flags': 0x0},
     's4x2':   {'w': 4, 'h': 2, 'jump': 1, 'seed': 0xFF, 'flags': 0x400000},
+    'bt0':    {'w': 2, 'h': 2, 'jump': 0, 'seed': 0x08, 'flags': 0x0,
+               'nobt': True},
 }
 
 
@@ -153,7 +191,8 @@ def build(side, inp, pe, addrs, ctx):
     # --- blend table: scratch region, seeded identically, read-only --
     m.uc.mem_map(BT_ADDR, BT_SIZE)
     m.uc.mem_write(BT_ADDR, bytes((i * 7 + 3) & 0xFF for i in range(BT_SIZE)))
-    m.uc.mem_write(a['btcell'], struct.pack('<I', BT_ADDR))
+    m.uc.mem_write(a['btcell'],
+                   struct.pack('<I', 0 if inp.get('nobt') else BT_ADDR))
 
     # --- palettes (identical per side; Realize stubbed -> read-only) -
     palt = b''.join(struct.pack('<I', 0xFF000000
@@ -222,6 +261,16 @@ def build(side, inp, pe, addrs, ctx):
          # [0x85e848]` with a dirty high word -- compare at width 1
          arg_masks=[None, None, None, 0xFF])
     stub('CVidPalette::Realize', 'realize', 5, 20)
+    if inp.get('nobt'):
+        # blend-table-miss arm (set bt0): both sides see the NULL
+        # static, both builders stubbed to fail -> both return FALSE
+        # with no Realize and no pixel writes.  Both builders are
+        # parameter-less statics (ours ?...@@SAHXZ; the exe's ECX at
+        # 0x7cea14 and ours at 0x86c28a are dead leftovers -- ours
+        # holds a shift count) so cdecl keeps either side from
+        # sampling ECX as a fake this pointer.
+        stub('CVidImage::BuildBlendTable', 'bbt', 0, 0, ret=0,
+             conv='cdecl')
     # CVidPalette ctor/dtor and (ours) CChitin::GetCurrentVideoMode run
     # for real -- trivial, stack/global plants only; blend-table static
     # preseeded non-NULL so BuildBlendTable never runs.
