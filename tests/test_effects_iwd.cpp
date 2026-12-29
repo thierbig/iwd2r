@@ -26,6 +26,7 @@
 #include "msvc_rand.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
+#include "vtable_slot.h"
 
 #include <algorithm>
 #include <atomic>
@@ -298,8 +299,6 @@ void RemoveTimed(CGameSprite* pSprite, const CResRef& sourceRes)
 
 }
 
-namespace {
-
 // The exe's IcewindCGameEffectSummon vtable 0x84F0A8 has twelve slots:
 //   +0x00 0x55F6D0 dtor            +0x04 0x55F620 Copy
 //   +0x08 0x55F710 ApplyEffect     +0x0C 0x4A3030 ResolveEffect
@@ -309,57 +308,28 @@ namespace {
 //   +0x28 0x560140 ResolveSourceSprite  +0x2C 0x55FAD0 SpawnFromResRef
 // The class adds its two virtuals after the ten CGameEffect slots in
 // declaration order, so +0x28 must stay the share loop and +0x2C
-// SpawnFromResRef: the bug this pins is a future virtual declared after
-// SpawnFromResRef (or one of the two dropped), either of which moves a slot
-// and fails below.
+// SpawnFromResRef. The checks below pin the positions of these members.
 //
-// The offsets above are the exe's (MSVC) slot numbers: one 4-byte slot per
-// virtual with a single destructor entry, the same numbering as the
-// /* 0000 */ comments in the headers. The tests build with gcc/clang, whose
-// Itanium C++ ABI lays the vtable out as [D1, D0, the other virtuals...]
-// with pointer-sized entries, and a pointer to a virtual member function
-// stores 1 + its byte offset into that table. MsvcSlot maps the ABI offset
-// back to the exe's numbering for the assertions below.
-#if !defined(_MSC_VER)
-template <typename MemberFunction>
-std::ptrdiff_t VtableSlot(MemberFunction fn)
-{
-    static_assert(sizeof(MemberFunction) == 2 * sizeof(std::ptrdiff_t),
-        "unexpected pointer-to-member-function representation");
-    std::ptrdiff_t representation[2];
-    std::memcpy(representation, &fn, sizeof(fn));
-    return representation[0] - 1;
-}
-
-std::ptrdiff_t MsvcSlot(std::ptrdiff_t abiOffset)
-{
-    return 4 * (abiOffset / static_cast<std::ptrdiff_t>(sizeof(void*)) - 1);
-}
-#endif
-
-} // namespace
+// MsvcSlot maps the host ABI to the exe slot numbers above.
 
 TEST_CASE("effects-iwd: the summon class overrides all four exe slots and keeps its two new virtuals", "[effects][vtable]")
 {
 #if defined(_MSC_VER)
     SKIP("[iwd2r-skip] the MSVC pointer-to-member representation carries no vtable offset");
 #else
-    REQUIRE(MsvcSlot(VtableSlot(&CGameEffect::Copy)) == 0x04);
-    REQUIRE(MsvcSlot(VtableSlot(&CGameEffect::ApplyEffect)) == 0x08);
-    REQUIRE(MsvcSlot(VtableSlot(&CGameEffect::UsesDice)) == 0x1C);
-    REQUIRE(MsvcSlot(VtableSlot(&CGameEffect::DisplayString)) == 0x20);
-    REQUIRE(MsvcSlot(VtableSlot(&CGameEffect::OnRemove)) == 0x24);
+    REQUIRE(MsvcSlot(&CGameEffect::Copy) == 0x04);
+    REQUIRE(MsvcSlot(&CGameEffect::ApplyEffect) == 0x08);
+    REQUIRE(MsvcSlot(&CGameEffect::UsesDice) == 0x1C);
+    REQUIRE(MsvcSlot(&CGameEffect::DisplayString) == 0x20);
+    REQUIRE(MsvcSlot(&CGameEffect::OnRemove) == 0x24);
 
-    // The four slots the exe vtable overrides: +0x04 Copy, +0x08
-    // ApplyEffect, +0x1C UsesDice, +0x28 ResolveSourceSprite and +0x2C
-    // SpawnFromResRef (+0x00 is the compiler-generated dtor and stays
-    // implicit). Declaring a new virtual before ResolveSourceSprite, or
-    // dropping one of the two, moves one of these and fails here.
-    REQUIRE(MsvcSlot(VtableSlot(&IcewindCGameEffectSummon::Copy)) == 0x04);
-    REQUIRE(MsvcSlot(VtableSlot(&IcewindCGameEffectSummon::ApplyEffect)) == 0x08);
-    REQUIRE(MsvcSlot(VtableSlot(&IcewindCGameEffectSummon::UsesDice)) == 0x1C);
-    REQUIRE(MsvcSlot(VtableSlot(&IcewindCGameEffectSummon::ResolveSourceSprite)) == 0x28);
-    REQUIRE(MsvcSlot(VtableSlot(&IcewindCGameEffectSummon::SpawnFromResRef)) == 0x2C);
+    // Check the three inherited slots and the two new slots. The
+    // compiler-generated destructor at +0x00 stays implicit.
+    REQUIRE(MsvcSlot(&IcewindCGameEffectSummon::Copy) == 0x04);
+    REQUIRE(MsvcSlot(&IcewindCGameEffectSummon::ApplyEffect) == 0x08);
+    REQUIRE(MsvcSlot(&IcewindCGameEffectSummon::UsesDice) == 0x1C);
+    REQUIRE(MsvcSlot(&IcewindCGameEffectSummon::ResolveSourceSprite) == 0x28);
+    REQUIRE(MsvcSlot(&IcewindCGameEffectSummon::SpawnFromResRef) == 0x2C);
 #endif
 }
 

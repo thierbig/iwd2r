@@ -28,6 +28,7 @@
 #include "engine_world.h"
 #include "msvc_rand.h"
 #include "render_surfaces.h"
+#include "vtable_slot.h"
 
 #include <algorithm>
 #include <climits>
@@ -5526,41 +5527,20 @@ TEST_CASE("visual projectiles: the weapon and flame linger re-arm and then decre
 // override and slot 0x0088 for Explode (the folded empty body on the
 // exploding intermediate, overridden by each leaf). The offsets are the
 // exe's (MSVC) numbering, as the /* 000C */ / /* 0088 */ header comments
-// spell them; the Itanium ABI the tests build with needs the same mapping
-// as tests/test_effects_iwd.cpp's MsvcSlot.
-namespace {
-
-#if !defined(_MSC_VER)
-template <typename MemberFunction>
-std::ptrdiff_t VtableSlot(MemberFunction fn)
-{
-    static_assert(sizeof(MemberFunction) == 2 * sizeof(std::ptrdiff_t),
-        "unexpected pointer-to-member-function representation");
-    std::ptrdiff_t representation[2];
-    std::memcpy(representation, &fn, sizeof(fn));
-    return representation[0] - 1;
-}
-
-std::ptrdiff_t MsvcSlot(std::ptrdiff_t abiOffset)
-{
-    return 4 * (abiOffset / static_cast<std::ptrdiff_t>(sizeof(void*)) - 1);
-}
-#endif
-
-} // namespace
+// spell them. MsvcSlot maps the host ABI to that numbering.
 
 TEST_CASE("visual projectiles: the exploding family overrides the exe's AIUpdate 0x0C and Explode 0x88 slots", "[visualprojectile][vtable]")
 {
 #if defined(_MSC_VER)
     SKIP("[iwd2r-skip] the MSVC pointer-to-member representation carries no vtable offset");
 #else
-    REQUIRE(MsvcSlot(VtableSlot(&CProjectileExplodingWeapon::AIUpdate)) == 0x0C);
-    REQUIRE(MsvcSlot(VtableSlot(&CProjectileExplodingFlame::AIUpdate)) == 0x0C);
-    REQUIRE(MsvcSlot(VtableSlot(&CProjectileSkullTrap::AIUpdate)) == 0x0C);
-    REQUIRE(MsvcSlot(VtableSlot(&CProjectileExploding::Explode)) == 0x88);
-    REQUIRE(MsvcSlot(VtableSlot(&CProjectileExplodingWeapon::Explode)) == 0x88);
-    REQUIRE(MsvcSlot(VtableSlot(&CProjectileExplodingFlame::Explode)) == 0x88);
-    REQUIRE(MsvcSlot(VtableSlot(&CProjectileSkullTrap::Explode)) == 0x88);
+    REQUIRE(MsvcSlot(&CProjectileExplodingWeapon::AIUpdate) == 0x0C);
+    REQUIRE(MsvcSlot(&CProjectileExplodingFlame::AIUpdate) == 0x0C);
+    REQUIRE(MsvcSlot(&CProjectileSkullTrap::AIUpdate) == 0x0C);
+    REQUIRE(MsvcSlot(&CProjectileExploding::Explode) == 0x88);
+    REQUIRE(MsvcSlot(&CProjectileExplodingWeapon::Explode) == 0x88);
+    REQUIRE(MsvcSlot(&CProjectileExplodingFlame::Explode) == 0x88);
+    REQUIRE(MsvcSlot(&CProjectileSkullTrap::Explode) == 0x88);
 #endif
 }
 
