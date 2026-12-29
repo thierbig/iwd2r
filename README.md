@@ -28,6 +28,18 @@ The game plays from the prologue to the ending; expect bugs, and the odd crash. 
 
 **Want to help?** Read **[CONTRIBUTING.md](CONTRIBUTING.md)**: there is work for players, modders, translators, artists and programmers, and [docs/TODO.md](docs/TODO.md) lists everything that is left. One outside contributor, [bartschneider](https://github.com/bartschneider), has landed more than 300 pull requests.
 
+## How it looks
+
+Both halves of each picture are iwd2r at 1440p: with the game's own art and nearest-pixel scaling on the left, and with the [HD pack](https://github.com/thierbig/iwd2r-hd-pack), the sharp filter and TrueType text on the right. The pack is not out yet; the first download comes with iwd2r's first release.
+
+![A drow camp in the Underdark, original and HD](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/drow-camp.jpg)
+
+![The crashed airship in the snow, original and HD](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/crashed-airship.jpg)
+
+![A fight in Targos from afar and up close, original and HD](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/fight.webp)
+
+[More pictures](https://github.com/thierbig/iwd2r-hd-pack#pictures) are on the pack's page.
+
 ## Playing
 
 You need your own copy of **Icewind Dale II: Complete** from GOG (the DRM-free v2.01 is the reference) and nothing else. There is no release yet, so today you build iwd2r yourself and point it at the game:
