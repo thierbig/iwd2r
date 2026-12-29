@@ -205,7 +205,10 @@ void BeginFrame()
     if (platform::map_layer::Drawing()) {
         g_noted.clear();
         platform::map_layer::World().Clear();
-        platform::area_pack::BeginFrame();
+        // A pass that asks for no tile would call off those still being read.
+        if (!g_skip) {
+            platform::area_pack::BeginFrame();
+        }
     }
 }
 
