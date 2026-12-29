@@ -836,7 +836,10 @@ BOOL CUIControlTextDisplay::Render(BOOL bForce)
     while (pt.y < rClip.bottom && pos != NULL) {
         CDisplayString* pDisplayString = m_plstStrings->GetAt(pos);
         if (pDisplayString->GetBossPos() != posBoss) {
-            posBoss = pDisplayString->GetBossPos();
+            // NOTE: the exe stores the loop POSITION here, not the boss pos
+            // (0x4E3526 'mov [esp+0x24],edi'); the stored value is only read by
+            // this same compare, so the two never diverge inside Render today.
+            posBoss = pos;
         }
 
         if (!pDisplayString->m_sLabel.IsEmpty()) {
