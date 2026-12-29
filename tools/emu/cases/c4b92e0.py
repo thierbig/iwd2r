@@ -16,3 +16,10 @@ SETS = t.control({
     for r in (0, 1)
     for n, s in t.grid(flags=(0, 1, 2, 3, 4), amounts=(5,), durations=(1,), secondary=(1,), state=('clear',)).items()
 })
+
+# Flags 2 also restores the saved facing: the original zero-extends the
+# field_2E8 BYTE into the SHORT argument of SetDirection (movzx at 0x4b93df),
+# so 255 means turn right by 255 steps, not one step to the left.
+SETS['f2-dir255'] = {**SETS['f2-a5-d1-s1-clear-share0-prov0-player31'],
+                     'spr': {**SETS['f2-a5-d1-s1-clear-share0-prov0-player31']['spr'],
+                             ('base', 0x2E8, 1): 255}}
