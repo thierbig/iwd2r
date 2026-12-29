@@ -26,6 +26,24 @@ GetShare/ReleaseShare/GetSourcePosition (writes through the real
 seven args compared). Geometry sets choose exact/integer cone values
 (3-4-5, axis aligned, zero puffs) so both arithmetic paths agree.
 returns 'void'.
+
+Second read (Task 259), whole listing 0x579EF0-0x57A523 against the
+source: same, no src change.  What the six sets never ran, now sets:
+(1) every cone was integer-exact, so Ftol never truncated a non-integer
+sum: G/H/J/L have no exact scale and run the exe's x87 (control word
+0x27F) against ours' SSE2 doubles for real; I has target == source (0/0,
+x/0, every sum NaN -> 0 on both sides).  (2) GetShare always answered
+SUCCESS at once, so the retry loop (0x579F4C..0x579F62) and the
+not-SUCCESS return (0x57A51A) never ran: M/N/P script rc 4 (SHARED) / 5
+(DENIED) then 0 -- call lane shows 3, 4 and 4 GetShare calls with the
+same four arguments each round; O/P return after the four member stores.
+Mutation proof: half width +1 in ours' fixture only -> G, H, J, L, M, N
+DIFF (I stays EQUAL: every sum is NaN there, 0 on both sides).
+exe __ftol 0x7E812C is fistp QWORD with the low dword taken, so NaN or
+out of range gives 0, as ours' Ftol does.  NOT RUN: squares overflowing
+32 bits (|dx| >= 46341) send the CRT sqrt 0x7E8034 down its DOMAIN path
+(_matherr; the per-thread CRT data is absent in emu -> ERROR); no area
+is that wide.
 """
 
 import struct
@@ -128,11 +146,14 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(off['gchitin'], p('<I', chitin))
     m.uc.mem_write(chitin + off['game_in_chitin'], p('<I', game))
 
-    m.add_stub({'name': 'CGameObjectArray::GetShare', 'kind': 'code',
-                'addr': addrs['gs_' + side], 'conv': 'thiscall',
-                'nargs': 4, 'pop': 16,
-                'arg_masks': [0, None, 0xFF, 0, None],
-                'default': {'writes': [(2, [psource])], 'ret': 0}})
+    gs = {'name': 'CGameObjectArray::GetShare', 'kind': 'code',
+          'addr': addrs['gs_' + side], 'conv': 'thiscall',
+          'nargs': 4, 'pop': 16,
+          'arg_masks': [0, None, 0xFF, 0, None],
+          'default': {'writes': [(2, [psource])], 'ret': 0}}
+    if inp.get('gs_rets'):                 # per-call rc script (Task 259)
+        gs['rets'] = inp['gs_rets']
+    m.add_stub(gs)
     m.add_stub({'name': 'CGameObjectArray::ReleaseShare', 'kind': 'code',
                 'addr': addrs['rs_' + side], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12,
@@ -210,4 +231,28 @@ SETS = {
                      length=0, halfwidth=5, width=0),
     # nHeight/nType edges
     'F-edges': _s(nHeight=-1, nType=-1, tx=40, ty=20, sx=10, sy=10, width=0),
+    # Second read (Task 259): every set above has an integer-exact cone, so
+    # the truncation of a non-integer result never ran.  These have no exact
+    # scale: exe x87 (control word 0x27F, 53-bit, as MSVC's start-up leaves
+    # it) against ours' SSE2 doubles, both really executed.
+    'G-irrational': _s(sx=13, sy=7, tx=301, ty=187, width=37, spacing=11,
+                       halfwidth=13, length=97),
+    'H-irrational-puffs': _s(sx=-3, sy=511, tx=999, ty=-77, width=90,
+                             spacing=7, halfwidth=25, length=333),
+    # target == source: every length is 0 -> 0/0 and x/0 reach Ftol
+    'I-zero-length': _s(tx=100, ty=100),
+    'J-one-pixel': _s(sx=0, sy=0, tx=1, ty=0, halfwidth=10, length=100,
+                      width=30, spacing=10),
+    # 70/10/2 = 3 puffs: n runs -3..2, one more negative than positive
+    'L-three-puffs': _s(width=70, spacing=10),
+    # Second read: GetShare always answered SUCCESS at once, so the retry
+    # loop and the not-SUCCESS return never ran.  gs_rets is the per-call
+    # rc (0 SUCCESS, 4 SHARED, 5 DENIED); the call lane counts the calls.
+    'M-retry-shared-shared': _s(gs_rets=[4, 4]),
+    'N-retry-denied-shared-denied': _s(gs_rets=[5, 4, 5]),
+    'O-not-success': _s(gs_rets=[3]),
+    'P-retries-then-fail': _s(gs_rets=[5, 5, 4, 255]),
+    # NOT RUN: squares overflowing 32 bits (dx >= 46341) make the exe's CRT
+    # sqrt take its DOMAIN path (_matherr), which needs the per-thread CRT
+    # data emu lacks (ERROR).  No area is that wide.
 }

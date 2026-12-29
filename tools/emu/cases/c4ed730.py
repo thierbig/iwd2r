@@ -102,6 +102,37 @@ staging copy per call site (the observable content -- which bytes reach
 the message blobs -- is still compared through the write stream), and
 only its unobservable call position differs.  Set matrix: GLOBAL
 hit/miss, area hit/miss, NULL area, value 0 / -1 digits, empty name.
+
+Second read (Task 259), whole listing 0x4ED730-0x4EDA25 against the
+source, call for call: same (MakeUpper scope @0x4ED75A then name
+@0x4ED763; strcmp "GLOBAL"; FindKey on a copy of the upper-cased sName;
+Format("%d", [pVariable+0x28]) 0x4ED7CD-0x4ED7E1; hit text "GLOBAL::" +
+name + " = " + value 0x4ED7E9-0x4ED849; miss 0x4ED84E-0x4ED878; area
+arm GetArea on a copy of sScope 0x4ED87D-0x4ED898, NULL -> message +
+tail with no early return 0x4ED9BD, hit = m_resRef(+0x1F0)
+GetResRefStr + "::" + name + " = " + value 0x4ED8F5-0x4ED981, miss =
+"No variable called " + sScope + "::" + sName 0x4ED983-0x4ED9BB; tail
+0x4ED9CB).  No src change.
+CASE DEFECTS found: (1) Format's VALUE slot was never compared (nargs 2
+stops at the format pointer; the vararg is the 4th raw slot) and every
+other dword of the CVariable fixture was 0, so a read at another offset
+could not show: now nargs 3 with the value at full dword, decoys around
+it, and the format text dereferenced ('cstr:<digits>'); mutation (value+1
+in ours' fixture only) -> 11 sets DIFF.  (2) MakeUpper was a no-op stub
+over pre-uppercased input, so lower-case input never ran: sets with
+'realmkup' leave the stub out and both sides run their REAL MakeUpper.
+exe: GetLength 0x7FCBC3 + CRT strupr 0x7EB13E.  The CRT start-up never
+ran in emu, so the case plants what setSBUpLow builds for an ANSI code
+page: class byte at 0xA1AD61+c (bit 0x20 = lower case, 0x4 = lead byte,
+never set for a single-byte code page) and the upper-case map at
+0xA1AC60+c, both derived from the cp1252 codec, NOT from ours' table;
+the lock/unlock pair 0x7EDDDD/0x7EDE3E is an inline_ok no-op (its
+critical-section table 0x8C23F8 is empty in emu).  ours: compat::
+CodePageUpper over its own static 1252 table.  ASCII and CP1252 bytes
+agree (0xE1 -> 0xC1; 0xB5 and 0xDF stay).  NOT TESTED: the int -> text
+conversion itself (still stubbed with fixture digits), the real run-time
+CRT tables (planted), the real FindKey / GetArea / GetVariables bodies,
+SEH unwind.
 """
 
 import struct as _s
@@ -204,7 +235,12 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(rblob, _s.pack('<iii', -1, 6, 0x20))
     m.uc.mem_write(rblob + 12, b'AR1234\0')
     # CVariable fixture: value visible at BOTH offsets (exe +0x28 literal,
-    # ours' live layout offset) so either side's real reads see the same
+    # ours' live layout offset) so either side's real reads see the same.
+    # Second read: every other dword of the fixture is a distinct decoy and
+    # the value Format receives is recorded, so a read of any other member
+    # shows up as a DIFF (mutation: value moved to +0x2C on ours only)
+    for _i in range(0x10):
+        m.uc.mem_write(var + 4 * _i, _s.pack('<I', 0x7F000000 + 4 * _i))
     m.uc.mem_write(var + EXE_M_INT, _s.pack('<i', inp.get('value', 0)))
     m.uc.mem_write(var + m_int_ours, _s.pack('<i', inp.get('value', 0)))
     # CVariableHash virtual dispatch: plant the hook in vtable slots 4
@@ -250,10 +286,39 @@ def build(side, inp, pe, addrs, ctx):
                     'val': sval + 12, 'inline_ok': True})
 
     # record-only no-op: inputs are pre-uppercased so the in-place mutate
-    # is a no-op on both sides
-    m.add_stub({'name': 'CString::MakeUpper', 'kind': 'func',
-                'addr': addrs['mkup_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'default': {'ret': 0}})
+    # is a no-op on both sides.  Second read: the receiver's m_pchData is
+    # recorded (scope first, then name); a set with 'realmkup' leaves the
+    # stub out and both sides run their REAL MakeUpper on lower-case input
+    if not inp.get('realmkup'):
+        m.add_stub({'name': 'CString::MakeUpper', 'kind': 'func',
+                    'addr': addrs['mkup_' + side], 'conv': 'thiscall',
+                    'nargs': 0, 'pop': 0, 'default': {'ret': 0},
+                    'arg_dwords': {0: [0]}})
+    elif side == 'orig':
+        # REAL MakeUpper = GetLength + CRT strupr 0x7EB13E.  The CRT's
+        # start-up never ran in emu: plant what it builds (setSBUpLow over
+        # the ANSI code page, CP1252): the class byte at 0xA1AD61+c carries
+        # the lower-case bit 0x20 (0x4 = lead byte, never set for 1252) and
+        # 0xA1AC60+c is the upper-case map.  Derived from the codec, not
+        # from ours' table.  The lock/unlock pair (0x7EDDDD/0x7EDE3E) is a
+        # no-op: the critical-section table 0x8C23F8 is empty in emu.
+        ctype = bytearray(0x100)
+        upper = bytearray(range(0x100))
+        for c in range(0x100):
+            try:
+                ch = bytes([c]).decode('cp1252')
+                u = ch.upper().encode('cp1252')
+            except UnicodeError:
+                continue
+            if len(u) == 1 and ch.islower():
+                ctype[c] = 0x20
+                upper[c] = u[0]
+        m.uc.mem_write(0xA1AD61, bytes(ctype))
+        m.uc.mem_write(0xA1AC60, bytes(upper))
+        for a in (0x7EDDDD, 0x7EDE3E):
+            m.add_stub({'name': 'CRT lock', 'kind': 'func', 'addr': a,
+                        'conv': 'cdecl', 'nargs': 0, 'pop': 0,
+                        'default': {'ret': 0}, 'inline_ok': True})
     # sText construction: every text-building primitive appends its REAL
     # bytes onto the shared sText blob, so the blob ends up holding the
     # complete DisplayText argument in call order
@@ -279,13 +344,15 @@ def build(side, inp, pe, addrs, ctx):
                 'at': stext + 12, 'arg_masks': [0, 0]})
     m.add_stub({'name': 'CString::~CString', 'kind': 'func',
                 'addr': addrs['dtor_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'default': {'ret': 0}})
+                'nargs': 0, 'pop': 0, 'default': {'ret': 0},
+                'arg_dwords': {0: [0]}})
     # sValue.Format("%d", ...): appends the per-set patched digits; the
     # conversion itself is stubbed away on both sides (see docstring)
     m.add_stub({'name': 'CString::Format', 'kind': 'func',
                 'addr': addrs['fmt_' + side], 'conv': 'thiscall',
-                'nargs': 2, 'pop': 0, 'action': 'append_str',
-                'at': sval + 12, 'arg_masks': [0, 0, 0]})
+                'nargs': 3, 'pop': 0, 'action': 'append_str',
+                'at': sval + 12, 'arg_masks': [0, 0, 0, None],
+                'arg_cstr': [False, False, True, False]})
     # object graph: shared fixture rets compare equal on both sides
     m.add_stub({'name': 'CBaldurChitin::GetObjectGame', 'kind': 'func',
                 'addr': addrs['gog_' + side], 'conv': 'thiscall',
@@ -296,7 +363,8 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CInfGame::GetArea', 'kind': 'func',
                 'addr': addrs['ga_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4,
-                'default': {'ret': parea if inp.get('area') else 0}})
+                'default': {'ret': parea if inp.get('area') else 0},
+                'arg_dwords': {1: [0]}})
     m.add_stub({'name': 'CGameArea::GetVariables', 'kind': 'func',
                 'addr': addrs['gva_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'default': {'ret': vh}})
@@ -306,21 +374,23 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CVariable::GetName', 'kind': 'func',
                 'addr': addrs['gn_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'action': 'store_arg',
-                'k': 0, 'sref': 0, 'val': nblob + 12, 'arg_masks': [0, 0]})
+                'k': 0, 'sref': 0, 'val': nblob + 12, 'arg_masks': [None, 0]})
     m.add_stub({'name': 'CResRef::GetResRefStr', 'kind': 'func',
                 'addr': addrs['grs_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'action': 'store_arg',
-                'k': 0, 'sref': 0, 'val': rblob + 12, 'arg_masks': [0, 0]})
+                'k': 0, 'sref': 0, 'val': rblob + 12, 'arg_masks': [None, 0]})
     # exe DisplayText ends `ret 4` @0x4EC241 (callee pops the by-value
     # CString temp); ours is cdecl (caller cleans) -> per-side pops
     m.add_stub({'name': 'CtrlAltDelete::DisplayText', 'kind': 'func',
                 'addr': addrs['dt_' + side],
                 'conv': 'stdcall' if side == 'orig' else 'cdecl',
                 'nargs': 1, 'pop': 4 if side == 'orig' else 0,
-                'default': {'ret': 0}, 'arg_masks': [0, 0]})
+                'default': {'ret': 0}, 'arg_masks': [0, 0],
+                'arg_dwords': {1: [0]}})
     m.add_stub({'name': 'CVariableHash::FindKey', 'kind': 'func',
                 'addr': hk, 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
-                'default': {'ret': var if inp.get('found') else 0}})
+                'default': {'ret': var if inp.get('found') else 0},
+                'arg_dwords': {1: [0]}})
     return m
 
 
@@ -336,4 +406,35 @@ SETS = {
     'global-hit-zero': dict(scope='GLOBAL', name='ZERO', found=True, value=0),
     'global-hit-neg': dict(scope='GLOBAL', name='NEG', found=True, value=-1),
     'global-miss-empty': dict(scope='GLOBAL', name='', found=False, value=0),
+    # ---- second read (Task 259) ----
+    # the strcmp dispatch edge: a prefix or a longer string is NOT "GLOBAL"
+    'scope-prefix-globalx': dict(scope='GLOBALX', name='MYVAR', found=True,
+                                 value=42, area=True),
+    'scope-globa': dict(scope='GLOBA', name='MYVAR', found=False, value=0,
+                        area=True),
+    'scope-empty': dict(scope='', name='X', found=True, value=5, area=True),
+    'scope-global-space': dict(scope='GLOBAL ', name='Y', found=True,
+                               value=9, area=False),
+    # a NULL area returns before FindKey: 'found' would be True
+    'area-null-found': dict(scope='AR1234', name='Z', found=True, value=3,
+                            area=False),
+    # lower-case tokens: both sides run their REAL MakeUpper (no stub)
+    'lower-scope-global': dict(scope='global', name='myvar', found=True,
+                               value=42, realmkup=True),
+    'mixed-case-global-miss': dict(scope='gLoBaL', name='MyVar', found=False,
+                                   value=0, realmkup=True),
+    'lower-area-hit': dict(scope='ar1234', name='foo', found=True, value=3,
+                           area=True, realmkup=True),
+    'lower-global-hit-neg': dict(scope='Global', name='neg', found=True,
+                                 value=-7, realmkup=True),
+    # CP1252 lower-case byte in the name (0xE1 -> 0xC1 through the planted
+    # exe table and ours' own g_case table)
+    'lower-cp1252-global-miss': dict(scope='gLoBal', name='v\xe1r', found=False,
+                                      value=0, realmkup=True),
+    'lower-cp1252-area-hit': dict(scope='ar12\xf6', name='n\xe0me', found=True,
+                                  value=99, area=True, realmkup=True),
+    # 0xB5 (micro sign) and 0xDF (sharp s) have no single-byte upper case:
+    # every table leaves them alone
+    'lower-nocase-bytes': dict(scope='global', name='a\xb5b\xdfc', found=True,
+                               value=5, realmkup=True),
 }
