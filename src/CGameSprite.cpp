@@ -9966,7 +9966,8 @@ void CGameSprite::SetSelectedWeaponButton(SHORT buttonNum)
         SHORT abilityNum = m_quickWeapons[buttonNum].m_abilityId.m_abilityNum;
         if (itemNum != -1 && abilityNum != -1) {
             // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
-            // __LINE_: 15877
+            // __LINE__: 15877
+            UTIL_ASSERT(buttonNum < CGAMESAVECHARACTER_NUM_QUICK_WEAPONS22);
             m_nTempSelectedWeapon = static_cast<BYTE>(itemNum);
             m_nTempSelectedWeaponAbility = static_cast<BYTE>(abilityNum);
             SelectWeaponAbility(static_cast<BYTE>(itemNum),
