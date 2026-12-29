@@ -1,9 +1,12 @@
 """0x655440 CScreenOptions::UpdatePopupPanel, in a made-up world (tools/emu/world.py).
 
-10 sets, found by the search in that module; they reach 18 of the 20
-basic blocks of the original.
-No set reaches the assertion at 0x6554EA.
+11 sets: 10 found by the search in that module, 1 written by hand ('bad-id'). They
+reach 19 of the 20 basic blocks of the original. The hand set reaches the default arm
+at 0x6554EA: UtilAssert 0x62F for a panel id without a case.
+No set reaches 0x655500, the dead add esp behind that assert, which does not return.
 """
+
+
 import world
 
 CASE = world.case(0x655440, 201, 'CScreenOptions', 'CScreenOptions::UpdatePopupPanel')
@@ -19,6 +22,7 @@ SETS = {
     'draw-7': {'seed': 0, 'set': {'arg0': 2}},
     'draw-8': {'seed': 6, 'set': {'arg0': 8}},
     'draw-9': {'seed': 8, 'set': {'arg0': 7}},
+    'bad-id': {'seed': 0, 'set': {'arg0': 11}},
 }
 
 

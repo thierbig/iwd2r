@@ -1399,8 +1399,8 @@ void CUIControlButtonMapAreaMap::OnLButtonClick(CPoint pt)
             ptWorld.x -= field_722;
             ptWorld.y -= field_726;
         } else {
-            ptWorld.x -= m_pArea->GetInfinity()->rViewPort.Width() / 2;
-            ptWorld.y -= m_pArea->GetInfinity()->GetClearView().Height() / 2;
+            ptWorld.x -= m_pArea->GetInfinity()->rViewPort.Width() >> 1;
+            ptWorld.y -= m_pArea->GetInfinity()->GetClearView().Height() >> 1;
         }
 
         CenterViewPort(ptWorld);
