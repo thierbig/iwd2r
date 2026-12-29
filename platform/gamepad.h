@@ -330,14 +330,25 @@ private:
     int wheelSelection_ = -1;
 };
 
-// The engine's read side (src/ControllerSources.cpp). Called on the main
-// thread while pumping the window, with out->wantTargets already set.
+// The engine's read side (src/ControllerSources.cpp). Called on the engine's
+// AI thread by SampleWorld, with out->wantTargets already set.
 using WorldReader = void (*)(World* world);
-void SetWorldReader(WorldReader reader);
-// Applies a dialog text scroll (Output::dialogScroll) on the main thread
-// through the engine's text display scroll, under its own lock.
+// Returns the reader set before.
+WorldReader SetWorldReader(WorldReader reader);
+// Applies a dialog text scroll (Output::dialogScroll) through the engine's
+// text display scroll. Called on the AI thread by SampleWorld.
 using DialogScroller = void (*)(int rows);
 void SetDialogScroller(DialogScroller scroller);
+
+// Called by the engine on its AI thread at the end of each AI update, the one
+// place where the party, the area's objects, the panels and the dialog's
+// lines cannot be changed or freed meanwhile: applies the dialog scroll asked
+// for since the last call, reads the world and keeps a copy for the main
+// thread's Pump. A no-op while no pad is in use.
+void SampleWorld();
+// The AI thread shows a loading screen: what was read is no longer on the
+// screen. Pump has no world until the next SampleWorld.
+void ForgetWorld();
 
 // Polls SDL and advances the controller. Called from platform::window::
 // PumpEvents on the main thread; a no-op unless Enabled() and not in the

@@ -5,9 +5,12 @@
 // src/StateDumpSources.cpp reads the replay dump. Nothing here is a recovered
 // function and nothing is written to the game.
 //
-// Called on the window's main thread from platform::gamepad::Pump. The area
-// lists are walked under CInfGame::BeginListManipulation as the state dump
-// does (the AI thread re-sorts them).
+// Called on the AI thread at the end of an update (CBaldurChitin::
+// AsynchronousUpdate, through platform::gamepad::SampleWorld). That thread is
+// the one that empties the party's group, deletes objects and areas, takes
+// panels down and rewrites the dialog's lines, some of it without a lock, so
+// none of it can happen during the read. The locks taken here are those the
+// frame's drawing on the main thread shares with the engine.
 
 #include "mfc.h"
 
@@ -40,10 +43,8 @@ using platform::gamepad::Target;
 using platform::gamepad::TargetKind;
 using platform::gamepad::World;
 
-// A CGameObject held under a THREAD_1 share, the CGameArea::Render pattern:
-// GetShare in a loop while it says DENIED, read under the share, ReleaseShare
-// when done. The AI thread may delete objects, so a bare array pointer is not
-// safe here (unlike the state dump, which runs with the engine stopped).
+// A CGameObject held under the AI thread's share: GetShare in a loop while it
+// says DENIED, ReleaseShare when done.
 class SharedObject {
 public:
     SharedObject(CGameObjectArray* objects, LONG id)
@@ -54,7 +55,7 @@ public:
             return;
         BYTE rc;
         do {
-            rc = objects_->GetShare(id_, CGameObjectArray::THREAD_1, &object_, INFINITE);
+            rc = objects_->GetShare(id_, CGameObjectArray::THREAD_ASYNCH, &object_, INFINITE);
         } while (rc == CGameObjectArray::DENIED);
         shared_ = rc == CGameObjectArray::SUCCESS;
         if (!shared_)
@@ -64,7 +65,7 @@ public:
     ~SharedObject()
     {
         if (shared_)
-            objects_->ReleaseShare(id_, CGameObjectArray::THREAD_1, INFINITE);
+            objects_->ReleaseShare(id_, CGameObjectArray::THREAD_ASYNCH, INFINITE);
     }
 
     SharedObject(const SharedObject&) = delete;
@@ -181,8 +182,7 @@ void CollectTargets(CInfGame* game, CGameArea* area, CInfinity* infinity, const 
 // The active non-world screen's focusable controls: the active, enabled
 // buttons on its active, enabled panels, in the manager's list order. Their
 // rectangles are in engine screen pixels (panel origin plus control origin),
-// the click path CScreen*::OnLButtonDown uses. Read under the manager's render
-// lock: the AI thread removes controls (map notes) while the frame is drawn.
+// the click path CScreen*::OnLButtonDown uses.
 // In the replay mode nothing runs here.
 void CollectFocusControls(CBaldurChitin* chitin, World* out)
 {

@@ -46,6 +46,7 @@
 #include "ScreenLayout.h"
 #include "resource.h"
 #include "platform/fs.h"
+#include "platform/gamepad.h"
 #include "platform/hang_watch.h"
 #include "platform/replay.h"
 #ifdef IWD2R_IWD2EE
@@ -878,6 +879,11 @@ void CBaldurChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, D
 
     if (!m_bReInitializing) {
         m_cMessageHandler.PostAsynchronousUpdate();
+
+        // iwd2r: what the gamepad may point at (platform/gamepad.h).
+        if (m_bEngineActive) {
+            platform::gamepad::SampleWorld();
+        }
     }
 }
 
@@ -1954,6 +1960,7 @@ void CBaldurChitin::SetProgressBar(BOOLEAN bEnabled, LONG nProgressBarCaption, I
 {
     if (bEnabled == TRUE) {
         g_pChitin->cProgressBar.m_bProgressBarActivated = TRUE;
+        platform::gamepad::ForgetWorld(); // iwd2r
         g_pChitin->cProgressBar.m_bTravelActive = bTravel;
     }
 

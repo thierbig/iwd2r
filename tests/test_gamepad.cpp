@@ -53,6 +53,16 @@ struct ControllerGuard {
     ~ControllerGuard() { platform::gamepad::SetEnabled(before); }
 };
 
+// The engine's world reader is back when a case that used its own ends.
+struct ReaderGuard {
+    platform::gamepad::WorldReader before;
+    explicit ReaderGuard(platform::gamepad::WorldReader reader)
+        : before(platform::gamepad::SetWorldReader(reader))
+    {
+    }
+    ~ReaderGuard() { platform::gamepad::SetWorldReader(before); }
+};
+
 bool HasKey(const Output& out, int vk)
 {
     for (const Key& key : out.keys) {
@@ -1668,4 +1678,56 @@ TEST_CASE("gamepad: a virtual pad of the control channel is read as a real one",
     OverlayView view;
     platform::gamepad::OverlayViewSnapshot(&view);
     CHECK_FALSE(view.active);
+}
+
+namespace {
+
+int g_reads = 0;
+std::thread::id g_readThread;
+
+void CountRead(World* world)
+{
+    ++g_reads;
+    g_readThread = std::this_thread::get_id();
+    world->partySize = 4;
+    world->leaderIndex = 1;
+}
+
+}
+
+TEST_CASE("gamepad: the pump works from the AI thread's copy and never reads the engine itself", "[gamepad]")
+{
+    ControllerGuard guard;
+    ReaderGuard reader(&CountRead);
+    g_reads = 0;
+    platform::gamepad::SetEnabled(true);
+    platform::gamepad::SampleWorld(); // no pad: nothing to read for
+    CHECK(g_reads == 0);
+    PadFrame("plug");
+    REQUIRE(PadFound());
+    PadFrame("rightshoulder=1");
+    PadFrame("rightshoulder=0");
+    CHECK(g_reads == 0);
+    CHECK(GetAsyncKeyState('3') == 0); // no party known yet
+    std::thread ai(&platform::gamepad::SampleWorld);
+    const std::thread::id aiThread = ai.get_id();
+    ai.join();
+    CHECK(g_reads == 1);
+    CHECK(g_readThread == aiThread);
+    PadFrame("rightshoulder=1");
+    PadFrame("rightshoulder=0");
+    CHECK(GetAsyncKeyState('3') != 0); // the leader is the second
+    CHECK(g_reads == 1);
+    // A loading screen: the party read before it is not used any more.
+    PadFrame("rest");
+    for (int n = 0; n < 4; ++n) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        PadFrame("rest");
+    }
+    REQUIRE(GetAsyncKeyState('3') == 0);
+    platform::gamepad::ForgetWorld();
+    PadFrame("rightshoulder=1");
+    PadFrame("rightshoulder=0");
+    CHECK(GetAsyncKeyState('3') == 0);
+    PadFrame("unplug");
 }

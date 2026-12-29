@@ -16,6 +16,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace platform::gamepad {
@@ -105,6 +106,14 @@ namespace {
         Mapper mapper;
         WorldReader reader = nullptr;
         DialogScroller dialogScroller = nullptr;
+        // The world as the AI thread last read it (SampleWorld); haveSample is
+        // false from ForgetWorld to the next one. Both under sampleMutex.
+        std::mutex sampleMutex;
+        World sample;
+        bool haveSample = false;
+        // What the main thread asks of the next SampleWorld.
+        std::atomic<bool> wantTargets { false };
+        std::atomic<int> dialogScroll { 0 };
         SDL_Gamepad* pad = nullptr;
         bool haveClock = false;
         std::chrono::steady_clock::time_point last;
@@ -127,9 +136,24 @@ namespace {
         return runtime;
     }
 
+    // The screen alone, before the engine's reader fills in the rest.
+    World EmptyWorld()
+    {
+        const SIZE screen = platform::present::ScreenSize();
+        World world;
+        world.width = std::max(1, static_cast<int>(screen.cx));
+        world.height = std::max(1, static_cast<int>(screen.cy));
+        world.view = { 0, 0, world.width, world.height };
+        return world;
+    }
+
     void PublishInactive()
     {
         Runtime& r = R();
+        if (r.active.load()) {
+            r.dialogScroll.store(0);
+            ForgetWorld();
+        }
         r.active.store(false);
         r.cursorOwned.store(false);
         r.mapper.ReleasePointer();
@@ -232,18 +256,17 @@ namespace {
         if (haveWorld) {
             world = testWorld;
         } else {
-            const SIZE screen = platform::present::ScreenSize();
-            world.width = std::max(1, static_cast<int>(screen.cx));
-            world.height = std::max(1, static_cast<int>(screen.cy));
-            world.view = { 0, 0, world.width, world.height };
-            if (r.reader) {
-                world.wantTargets = r.mapper.mode() == Mode::Drive;
-                r.reader(&world);
+            const std::lock_guard<std::mutex> lock(r.sampleMutex);
+            if (r.haveSample) {
+                world = r.sample;
+            } else {
+                world = EmptyWorld();
+                world.worldActive = false;
             }
         }
         const Output out = r.mapper.Update(pad, dt, world);
-        if (out.dialogScroll != 0 && r.dialogScroller)
-            r.dialogScroller(out.dialogScroll);
+        r.wantTargets.store(r.mapper.mode() == Mode::Drive);
+        r.dialogScroll.fetch_add(out.dialogScroll);
         PublishOverlay(world, out);
         Publish(out);
         EnqueueWheel(out);
@@ -360,7 +383,7 @@ void SetEnabled(bool enabled)
 
 bool Enabled() { return g_enabled.load(); }
 
-void SetWorldReader(WorldReader reader) { R().reader = reader; }
+WorldReader SetWorldReader(WorldReader reader) { return std::exchange(R().reader, reader); }
 
 void SetDialogScroller(DialogScroller scroller) { R().dialogScroller = scroller; }
 
@@ -1053,6 +1076,30 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
     out.cursorOwned = ownsPointer_;
     prev_ = pad;
     return out;
+}
+
+void SampleWorld()
+{
+    Runtime& r = R();
+    if (!r.active.load())
+        return;
+    const int scroll = r.dialogScroll.exchange(0);
+    if (scroll != 0 && r.dialogScroller)
+        r.dialogScroller(scroll);
+    World world = EmptyWorld();
+    world.wantTargets = r.wantTargets.load();
+    if (r.reader)
+        r.reader(&world);
+    const std::lock_guard<std::mutex> lock(r.sampleMutex);
+    r.sample = std::move(world);
+    r.haveSample = true;
+}
+
+void ForgetWorld()
+{
+    Runtime& r = R();
+    const std::lock_guard<std::mutex> lock(r.sampleMutex);
+    r.haveSample = false;
 }
 
 void Pump()
