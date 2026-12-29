@@ -181,15 +181,17 @@ TEST_CASE("text_layer_tags", "[text]")
         REQUIRE(layer.Add(under, &kept) != first);
         REQUIRE(kept.empty());
         REQUIRE(layer.Add(over, &kept) == first);
-        REQUIRE(layer.Glyphs()[1].serial == serial);
+        REQUIRE(layer.Glyphs().back().tag == first); // drawn after the other
+        REQUIRE(layer.Size() == 3);
         // The one under it owns the pixels beside it.
         REQUIRE(kept.size() == 1);
         // Nothing shows it any more: forgotten.
-        const uint32_t last = layer.Glyphs().back().serial;
         layer.Add(under);
+        const uint32_t last = layer.Glyphs()[1].serial;
         for (int frame = 0; frame < 10; frame++)
             layer.Presented({ last });
         REQUIRE(layer.Size() == 1);
+        REQUIRE(layer.Glyphs()[0].codepoint == 'A');
     }
     SECTION("an empty box is not kept")
     {

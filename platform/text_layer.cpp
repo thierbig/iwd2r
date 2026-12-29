@@ -117,6 +117,7 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
     std::lock_guard<std::mutex> lock(m_mutex);
     const bool eachFrame = (g.flags & kEachFrame) != 0;
     uint8_t there = 0;
+    bool again = false;
     bool used[256] = {};
     static thread_local std::vector<uint32_t> near;
     near.clear();
@@ -129,8 +130,11 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
             continue;
         if (there == 0 && Alike(e, g)) {
             there = e.tag;
-            e.covered = false;
             e.seen = m_presents;
+            if (e.covered) { // on top again, after the ones drawn since
+                Erase(e);
+                again = true;
+            }
             continue;
         }
         if (!eachFrame && Contains(g.box, e.box)) {
@@ -143,10 +147,10 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
         if (kept && !e.covered)
             kept->push_back(e);
     }
-    if (there != 0)
+    if (there != 0 && !again)
         return there;
-    int tag = 1;
-    while (tag < 255 && (!IsTag(static_cast<uint8_t>(tag)) || used[tag]))
+    int tag = there != 0 ? there : 1;
+    while (there == 0 && tag < 255 && (!IsTag(static_cast<uint8_t>(tag)) || used[tag]))
         tag++;
     if (tag >= 255) {
         // More than 250 live glyphs overlap this one: only when much is drawn
@@ -155,6 +159,7 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
     }
     Glyph added = g;
     added.tag = static_cast<uint8_t>(tag);
+    added.covered = false;
     added.serial = ++m_serial;
     added.seen = m_presents;
     Tidy();
@@ -172,11 +177,20 @@ void Layer::Clear()
         square.clear();
 }
 
-void Layer::Shade(const RECT& rect)
+void Layer::Shade(const RECT& rect, const uint32_t* frame, int pitchPixels)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    const auto shows = [&](const Glyph& g) {
+        for (LONG y = g.box.top; y < g.box.bottom; y++) {
+            for (LONG x = g.box.left; x < g.box.right; x++) {
+                if (TagOf(frame[static_cast<ptrdiff_t>(y) * pitchPixels + x]) == g.tag)
+                    return true;
+            }
+        }
+        return false;
+    };
     for (Glyph& g : m_glyphs) {
-        if ((g.flags & kShaded) == 0 && Contains(rect, g.box)) {
+        if (g.tag != 0 && (g.flags & kShaded) == 0 && Contains(rect, g.box) && shows(g)) {
             g.flags |= kShaded;
             g.colour = g.colour >> 1 & 0x7F7F7Fu;
             g.outline = g.outline >> 1 & 0x7F7F7Fu;

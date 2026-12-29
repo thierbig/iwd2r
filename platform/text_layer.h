@@ -84,9 +84,10 @@ public:
     // it was given there. A kEachFrame glyph covers none.
     uint8_t Add(const Glyph& g, std::vector<Glyph>* kept = nullptr);
     void Clear();
-    // The engine darkens rect by half: the glyphs in it are as dark, however
-    // often it does.
-    void Shade(const RECT& rect);
+    // The engine darkens rect of the surface frame by half: the glyphs that
+    // show there are as dark, however often it does. Those of a window over
+    // it that is not drawn yet, but stands in the other surface, are not.
+    void Shade(const RECT& rect, const uint32_t* frame, int pitchPixels);
     size_t Size() const;
     // Every glyph, in the order they were added.
     std::vector<Glyph> Glyphs() const;

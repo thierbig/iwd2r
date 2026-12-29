@@ -218,10 +218,14 @@ TEST_CASE("text_overlay_draws_where_tags_survive", "[text]")
         REQUIRE_FALSE(composer.Compose(layer, frame.data(), fw, fh, fw, placements, fw * s, fh * s, 1.0f));
 
         // A panel that is off: the glyphs in it are half as bright.
-        layer.Shade(R(0, 0, g.box.right - 1, fh)); // not all of this one
+        layer.Shade(R(0, 0, g.box.right - 1, fh), frame.data(), fw); // not all of this one
         REQUIRE_FALSE(composer.Compose(layer, frame.data(), fw, fh, fw, placements, fw * s, fh * s, 1.0f));
-        layer.Shade(R(0, 0, fw, fh));
-        layer.Shade(R(0, 0, fw, fh)); // another panel over it, off as well
+        // The other surface of the flip chain, without it: it stays as it is.
+        const std::vector<uint32_t> other(frame.size(), 0xFF000000u);
+        layer.Shade(R(0, 0, fw, fh), other.data(), fw);
+        REQUIRE_FALSE(composer.Compose(layer, frame.data(), fw, fh, fw, placements, fw * s, fh * s, 1.0f));
+        layer.Shade(R(0, 0, fw, fh), frame.data(), fw);
+        layer.Shade(R(0, 0, fw, fh), frame.data(), fw); // another panel over it, off as well
         REQUIRE(composer.Compose(layer, frame.data(), fw, fh, fw, placements, fw * s, fh * s, 1.0f));
         CHECK(std::count(o.pixels.begin(), o.pixels.end(), 0xFFFFFFFFu) == 0);
         CHECK(std::count(o.pixels.begin(), o.pixels.end(), 0xFF7F7F7Fu) > 0);

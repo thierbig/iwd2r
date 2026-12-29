@@ -1,8 +1,8 @@
 # Subsystem map
 
-Generated from commit `3a53aa945` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `5c0b1e870` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
-Totals: 640 files, 450280 lines, 0 `TODO: Incomplete`, 12350 address comments.
+Totals: 640 files, 450295 lines, 0 `TODO: Incomplete`, 12350 address comments.
 
 | Family | Files | Lines | `TODO: Incomplete` | Address comments | Platform headers included |
 |---|---:|---:|---:|---:|---|
@@ -17,5 +17,5 @@ Totals: 640 files, 450280 lines, 0 `TODO: Incomplete`, 12350 address comments.
 | Engine core | 10 | 8333 | 0 | 451 | area_pack.h, backdrop.h, creature_pack.h, data_dir.h, ddraw_shim.h, frame_gate.h, fs.h, hang_watch.h, map_layer.h, movie.h, portraits.h, present.h, replay.h, sprite_layer.h, test_knobs.h, text_layer.h, ui_pack.h, window.h |
 | Other | 148 | 66177 | 0 | 2086 | area_pack.h, backdrop.h, compose.h, creature_pack.h, ddraw_shim.h, frame_times.h, hang_watch.h, map_layer.h, pixel_rows.h, portraits.h, present.h, replay.h, script.h, smooth_line.h, sprite_layer.h, state_dump.h, text_fonts.h, text_layer.h, ui_layer.h, ui_pack.h, window.h, world_view.h |
 | compat | 39 | 4698 | 0 | 11 | win32_api.h |
-| platform | 115 | 26329 | 0 | 4 | affinity.h, area_pack.h, backdrop.h, clock.h, compose.h, crash.h, creature_pack.h, data_dir.h, ddraw_shim.h, dsound_shim.h, effect_runs.h, frame_times.h, fs.h, gl_compat.h, glow.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, map_layer.h, movie.h, pixel_rows.h, png.h, portraits.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, smooth_line.h, sprite_layer.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, ui_layer.h, ui_pack.h, win32_api.h, window.h, world_view.h |
-| **Total** | 640 | 450280 | 0 | 12350 | |
+| platform | 115 | 26344 | 0 | 4 | affinity.h, area_pack.h, backdrop.h, clock.h, compose.h, crash.h, creature_pack.h, data_dir.h, ddraw_shim.h, dsound_shim.h, effect_runs.h, frame_times.h, fs.h, gl_compat.h, glow.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, map_layer.h, movie.h, pixel_rows.h, png.h, portraits.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, smooth_line.h, sprite_layer.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, ui_layer.h, ui_pack.h, win32_api.h, window.h, world_view.h |
+| **Total** | 640 | 450295 | 0 | 12350 | |
