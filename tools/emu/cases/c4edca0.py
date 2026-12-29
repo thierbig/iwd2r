@@ -35,14 +35,34 @@ for the deny status enum (SUCCESS=0 SHARED=4 DENIED=5 THREAD_ASYNCH=0,
 verified equal in both images), the member walk, level loops, entry id
 arithmetic (the AddKnownSpell CResRef& argument is &m_pList[id], so the
 recorded argument token proves both sides computed the same id) and the
-bard arm's +0x14 read-modify-write.  The exe's five in-loop range/null
-asserts (0x780C00, ids 0x304/0x2D4/0x2D5/0x28C/0x28D) stay dead: highest
-level 2 <= 9, one entry per list, lists non-null, ids 0x11/0x22 < 64.
+bard arm's +0x14 read-modify-write.
 
-The 'retry' set flips GetDeny's scripted return sequence [SUCCESS] ->
-[DENIED, SHARED, SUCCESS], which must produce two extra GetDeny lane
-records (the do-while retry) -- control-flow-driving stub ret flip.
-The 'bard' set sets nClass=2 to open the GetSpellsAtLevel arm.
+Second read (task 259), whole listing 0x4EDCA0-0x4EDF53 against
+CtrlAltDelete.cpp: same, no src change.  Sets added: sorcerer (nClass 10,
+the other half of the arm), deny-fail-continue (DELETED: member skipped,
+no ReleaseDeny), empty-party, highest-zero, empty-bucket (count 0 skips a
+level), two-members-fail-then-ok (second member's id, object, receiver),
+two-entries-count-five (inner loop's second round, dwCount 5 on both
+lanes), two-members-retry (retries then skip, then retry then SUCCESS),
+count-wrap (+0x14 RMW wraps as UINT).  Exe flips after build, each !=
+EQUAL on the sets that run the instruction: 0x4EDD46/0x4EDD52 retry je ->
+nop (retry DIFF), 0x4EDD5E jne -> je (5 sets DIFF), 0x4EDD6F jbe -> jne
+(DIFF), 0x4EDCF0/0x4EDCE5 je -> jne (DIFF), 0x4EDD1D bType byte + 1
+(DIFF), 0x4EDDA1 jae -> jb and 0x4EDF12 jb -> jmp (loop bounds, DIFF /
+ERROR), 0x4EDE98 je -> jne and 0x4EDE9C jne -> je (class 2 / 10, DIFF on
+the set that owns the class, EQUAL on the other, as it must be),
+0x4EDE72 SIB scale 8 -> 4 (level stride, DIFF), 0x4EDE8A dwCount lane
+(DIFF), 0x4EDEBA [eax+ebx] -> [eax+ebp] (ERROR), 0x4EDEDD flag 0 -> 1
+(DIFF), 0x4EDEDE count lane (ERROR).  12 sets EQUAL, 33/45 blocks.
+
+NOT TESTED: the five assert bodies (ids 0x304/0x2D4/0x2D5/0x28C/0x28D,
+the 12 missed blocks) -- every set keeps highest <= 2, nLevel/nIndex < 9,
+ids < 64 and planted lists non-null; the callee bodies (all stubbed, the
+deny status values are bytes of each side's own image, never computed);
+the top-level callee pops; the +0x14 RMW is seen through the slist cell
+only (GetSpellsAtLevel always answers the same list, so a wrong choice
+between its three calls shows only through the call order, which is
+recorded).
 """
 
 import struct
@@ -98,17 +118,22 @@ def build(side, inp, pe, addrs, ctx):
     BLK_PTR[0] = BLK_LO
     chitin = blk_alloc(0x2000)     # fake CBaldurChitin (m_pGame at +0x1C54)
     pg = blk_alloc(0x5000)         # fake CInfGame
-    node = blk_alloc(0x10)         # CObList node {next, prev, data=id}
-    pobj = blk_alloc(0x40)         # the member object GetDeny hands out
-    l0 = blk_alloc(0x10)           # level-0 entry list
-    l1 = blk_alloc(0x10)           # level-1 entry list
+    members = inp.get('members', (MCOUNT,))
+    nodes = [blk_alloc(0x10) for _ in members]   # CObList {next, prev, data=id}
+    pobjs = [blk_alloc(0x40) for _ in range(2)]  # objects GetDeny hands out
+    buckets = inp.get('buckets', ((IDS[0],), (IDS[1],)))  # entry ids per level
+    highest = inp.get('highest', HIGHEST)
+    ls = [blk_alloc(0x20) for _ in range(9)]     # level entry lists
     spells = blk_alloc(NSPELLS * 8)  # m_spells.m_pList CResRef entries
     slist = blk_alloc(0x40)        # GetSpellsAtLevel return (bard arm)
 
     ncell = blk_alloc(4)           # arg0 block: &nClass (ref)
     dcell = blk_alloc(4)           # arg1 block: dwCount (val)
+
     nclass = inp.get('nClass', 1)
     dwcount = inp.get('dwCount', 1)
+    # which object the nth GetDeny hands out (pobjs index, cycles)
+    pseq = inp.get('pobj_seq', (0,))
 
     m = Machine(side, pe, addrs[side], 'cdecl', 0, 0,
                 [('nClass', ncell, 4, 'ref'), ('dwCount', dcell, 4, 'val')])
@@ -124,31 +149,45 @@ def build(side, inp, pe, addrs, ctx):
     # CInfGame fixture: member CObList head, master spells.  The embedded
     # CGameObjectArray needs no storage: exe computes &pg+0x372C inline
     # (lea) and ours' stub rets pg + ours' own m_cObjectArray offset.
-    w(pg + 0x388E, node)
+    # Party list: a chain of member nodes (empty -> head NULL).
+    for i, nd in enumerate(nodes):
+        w(nd, nodes[i + 1] if i + 1 < len(nodes) else 0)      # next
+        w(nd + 4, nodes[i - 1] if i else 0)                   # prev
+        w(nd + 8, members[i])                                 # member object id
+    w(pg + 0x388E, nodes[0] if nodes else 0)
     w(pg + 0x4BF8, spells)
     w(pg + 0x4BFC, NSPELLS)
-    w(node, 0)                     # next = NULL -> one-member walk
-    w(node + 4, 0)                 # prev
-    w(node + 8, MCOUNT)            # member object id
-    # m_spellsByClass[IDX]: m_lists[n] = {m_pList, m_nCount} at +n*8
+    # m_spellsByClass[IDX]: m_lists[n] = {m_pList, m_nCount} at +n*8;
+    # a level past len(buckets) keeps {0, 0}: the count test skips it
     base = pg + IDX * 76 + 0x4C18
-    w(base + 0x48, HIGHEST)        # m_nHighestLevel
-    w(base + 0, l0)
-    w(base + 4, 1)
-    w(base + 8, l1)
-    w(base + 12, 1)
-    w(l0, IDS[0])                  # entry {m_nID}
-    w(l1, IDS[1])
+    w(base + 0x48, highest)        # m_nHighestLevel
+    for n in range(9):
+        ent = buckets[n] if n < len(buckets) else ()
+        w(base + n * 8, ls[n])
+        w(base + n * 8 + 4, len(ent))
+        for k, eid in enumerate(ent):
+            w(ls[n] + k * 8, eid)  # entry {m_nID}
+            # the master-list cell that id names: distinctive both dwords,
+            # so the content lane tells entries apart
+            w(spells + eid * 8, 0xA000 + eid)
+            w(spells + eid * 8 + 4, 0xB000 + eid)
     # bard arm: GetSpellsAtLevel returns slist; its +0x14 is RMW'd
-    w(slist + 0x14, 3)
+    w(slist + 0x14, inp.get('field14', 3))
     m.uc.mem_write(ncell, struct.pack('<I', nclass))
     m.uc.mem_write(dcell, struct.pack('<I', dwcount))
 
+    # content lanes: every by-reference argument is recorded as what it
+    # points at (a pointer token alone cannot tell nLevel 0 from 1, nor
+    # dwCount 1 from 5).  Raw index 0 is the receiver.
+    def refs(spec, idxs):
+        spec['arg_dwords'] = {i: [0] for i in idxs}
+        return spec
+
     # GetSpellcasterIndex(&nClass) -> fixed caster index (drives the
     # m_spellsByClass stride arithmetic both sides perform inline)
-    m.add_stub({'name': 'CInfGame::GetSpellcasterIndex', 'kind': 'func',
-                'addr': addrs['gci_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'default': {'ret': IDX}})
+    m.add_stub(refs({'name': 'CInfGame::GetSpellcasterIndex', 'kind': 'func',
+                     'addr': addrs['gci_' + side], 'conv': 'thiscall',
+                     'nargs': 1, 'pop': 4, 'default': {'ret': IDX}}, (1,)))
 
     # GetDeny(id, bType, &pObject, owner): scripted status sequence drives
     # the do-while retry; out-param slot 2 receives the member object.
@@ -159,22 +198,37 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 4, 'pop': 16,
                 'arg_masks': [None, None, 0xFF, None, None],
                 'rets': deny_rets,
-                'rets_writes': [[(2, [(pobj, 4)])] for _ in deny_rets]})
+                'rets_writes': [[(2, [(pobjs[pseq[i % len(pseq)]], 4)])]
+                                for i in range(len(deny_rets))]})
 
     # AddKnownSpell(...): 6 by-reference args; the CResRef& argument is
-    # &m_spells.m_pList[id] -- its recorded token proves the id math.
-    # Return value is dead on both sides (al reloaded immediately).
-    m.add_stub({'name': 'CGameSprite::AddKnownSpell', 'kind': 'func',
+    # &m_spells.m_pList[id] -- its recorded token proves the id math and
+    # its content lane the entry.  Return value is dead on both sides
+    # (al reloaded immediately).
+    aks = refs({'name': 'CGameSprite::AddKnownSpell', 'kind': 'func',
                 'addr': addrs['aks_' + side], 'conv': 'thiscall',
-                'nargs': 6, 'pop': 24, 'default': {'ret': 0}})
+                'nargs': 6, 'pop': 24, 'default': {'ret': 0}},
+               (1, 2, 3, 4, 5, 6))
+    aks['arg_dwords'][3].append(4)      # the CResRef: both of its dwords
+    m.add_stub(aks)
 
     # bard arm callees (only reached with nClass in {2, 10})
-    m.add_stub({'name': 'CGameSprite::GetSpellsAtLevel', 'kind': 'func',
-                'addr': addrs['gsl_' + side], 'conv': 'thiscall',
-                'nargs': 2, 'pop': 8, 'default': {'ret': slist}})
+    m.add_stub(refs({'name': 'CGameSprite::GetSpellsAtLevel', 'kind': 'func',
+                     'addr': addrs['gsl_' + side], 'conv': 'thiscall',
+                     'nargs': 2, 'pop': 8, 'default': {'ret': slist}}, (1, 2)))
+    # sub_725D30(const BYTE& count, const BYTE& flag): the count cell is
+    # stored as a dword on both sides, the flag as ONE byte (exe
+    # `mov byte [esp+0x40],0` at 0x4eded9) into a cell whose other three
+    # bytes are dead stack -- compared at the widths the callee may read
+    def sub_args(mach, raw):
+        cnt = struct.unpack('<I', mach.uc.mem_read(raw[1], 4))[0]
+        flag = mach.uc.mem_read(raw[2], 1)[0]
+        return 0, [mach._norm(raw[0]), 'STACK*->%08x' % cnt,
+                   'STACK*->%02x' % flag]
+
     m.add_stub({'name': 'CGameSpriteSpellList::sub_725D30', 'kind': 'func',
                 'addr': addrs['sub_' + side], 'conv': 'thiscall',
-                'nargs': 2, 'pop': 8, 'default': {'ret': 0}})
+                'nargs': 2, 'pop': 8, 'action': sub_args})
     m.add_stub({'name': 'CGameObjectArray::ReleaseDeny', 'kind': 'func',
                 'addr': addrs['rd_' + side], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12,
@@ -211,4 +265,31 @@ SETS = {
     'retry': {'deny_rets': [5, 4, 0]},
     # nClass=2 (BARD) opens GetSpellsAtLevel x3 + +0x14 RMW + sub_725D30
     'bard': {'nClass': 2},
+    # --- second read (task 259) -------------------------------------------
+    # SORCERER (10) opens the same arm as BARD (2)
+    'sorcerer': {'nClass': 10},
+    # a status that is neither retryable nor SUCCESS (DELETED): the member
+    # is skipped -- no spell, no ReleaseDeny
+    'deny-fail-continue': {'deny_rets': [2]},
+    # no party at all: the head test returns before any deny
+    'empty-party': {'members': ()},
+    # highest level 0: no bucket is walked, straight to ReleaseDeny
+    'highest-zero': {'highest': 0},
+    # level 1 empty (count 0 skips it before the null-list assert)
+    'empty-bucket': {'buckets': ((0x11,), ()), 'nClass': 10},
+    # second member: the first is denied for good (continue), the second
+    # gets the spells and is released under ITS id, on ITS object
+    'two-members-fail-then-ok':
+        {'members': (0x2A, 0x2B), 'deny_rets': [2, 0], 'pobj_seq': (0, 1)},
+    # two entries per bucket (the inner loop's second round), dwCount 5,
+    # ids 0x11/0x22/0x33/0x05: the content lanes tell them apart
+    'two-entries-count-five':
+        {'buckets': ((0x11, 0x22), (0x33, 0x05)), 'dwCount': 5, 'nClass': 2},
+    # member 1: SHARED, DENIED, then DELETED (retries, then skipped);
+    # member 2: DENIED then SUCCESS
+    'two-members-retry':
+        {'members': (0x2A, 0x2B), 'deny_rets': [4, 5, 2, 5, 0],
+         'pobj_seq': (0, 0, 0, 1, 1)},
+    # field_14 + dwCount wraps as UINT
+    'count-wrap': {'nClass': 10, 'dwCount': 5, 'field14': 0xFFFFFFFD},
 }

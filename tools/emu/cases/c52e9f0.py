@@ -67,7 +67,20 @@ seeded 0x8000 against the exe's 0x8000?  no -- against NOTHING: exe
 also seeds 0x8000; the detector is 0xFFFF -> 0xFFFD (-1*3), a skipped
 store leaves 0xFFFF; 0x2AAB -> 0x8001 wraps into SHORT-negative).
 Everything else this ctor stores is unconditional, so the zeroed emu
-`this` is the missing-store detector for the whole tail.
+`this` is the missing-store detector for the whole tail.  (Wrong, see set 6.)
+
+Set 6 (second read, 2026-12-29): the whole object starts 0xA5.  The ctor
+was read again instruction by instruction (0x52E9F0-0x52EB0A against
+src/CProjectile.cpp:3474): same stores, calls and constants, and no
+branch -- the only thing sets 1-5 could not see was a store of 0 that one
+side leaves out, because blk_alloc zero-fills the object (a missing store
+leaves 0, the value the exe writes).  With the fill -- final_state
+replays onto this_init, re-snapshotted after the seeds -- field_1BE,
+field_1C2, field_1C6, field_1D4, m_trailTick and the eight zero resref
+bytes of the real op= 0x78AD40 are proven on both sides; a one-sided
+fill is a DIFF.  Not tested: the base ctor 0x52CCE0 body (stubbed,
+records the two resref dwords), the callee bodies of SequenceSet /
+SetRange / SetPalette, the SEH unwind.
 """
 
 import struct
@@ -120,6 +133,11 @@ def build(side, inp, pe, addrs, ctx):
     size = max(CASE['this_size'], ctx.get('our_end') or 0)
     this = blk_alloc(size)
     m = Machine(side, pe, addrs[side], 'thiscall', this, size, [])
+    # set6-seed-a5: every byte of the object starts 0xA5 before the function runs
+    # (blk_alloc zero-fills, so a store of 0 that one side leaves out was
+    # invisible); the member seeds and plants below are written over it
+    if inp.get('seed'):
+        m.set_this(0, b'\xa5' * (size))
     off = ctx['off'][side]
     m.set_this(off['m_speed'], struct.pack('<H', inp['speed'] & 0xFFFF))
     m.set_this(off['m_animation'],
@@ -169,6 +187,10 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['setpalette_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4,
                 'arg_masks': [None, 0]})
+    # final_state replays the write log onto the this_init snapshot taken in
+    # Machine.__init__ (all zero): re-snapshot after every seed, else the fill
+    # is invisible to the compare (a one-sided fill must read as a DIFF)
+    m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
     return m
 
 
@@ -181,4 +203,7 @@ SETS = {
     # leaves the seeded 0xFFFF against the exe's 0xFFFD
     'set4-speed-max': dict(speed=0xFFFF),
     'set5-speed-wrap': dict(speed=0x2AAB),  # 10923*3 = 32769 -> 0x8001
+
+    # whole object 0xA5 (second read): every store of the function must land on both sides
+    'set6-seed-a5': dict(speed=0x2A, seed=0xA5),
 }

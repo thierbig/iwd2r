@@ -11,10 +11,12 @@ src/CAIObjectType.h:489, so one plant serves both images), erase the
 rest, then hand the filtered list to the parent's one-shot strike
 0x5765F0 as a DIRECT (not virtual) call.  GetShare failure returns
 outright -- nothing released, the parent strike never runs.  The
-non-sprite arm (no advance -> infinite re-share, a genuine exe spin) is
-unreachable through the real gather and would hang the emulator, so
-every set's targets are sprites and the spin arm is not exercised (the
-spin itself is ported and NOTE'd in src).
+non-sprite arm (no advance -> the loop bottom releases THIS id and the
+same node is shared again; a sprite's type never changes, so the real
+program would spin forever there, and the gather it filters emits only
+sprite ids) is run up to its fail exit: the second share of the same
+id answers a failure status and the function returns (the spin itself
+is ported and NOTE'd in src).
 
 Compared surface: the GetShare walk (per-node ids, object identity,
 status), the fighter-bit keep/erase split (erase unlinks are REAL list
@@ -53,6 +55,27 @@ SETS: empty list (delegate only), first share fails (return, nothing
 else), fighter keep then fail (off-by-one bottom release of the NEXT
 id, fail exit), non-fighter erase then fail (erase unlink writes +
 strict operator delete, fail exit).
+
+Second read (task 259, listing 0x5768C0-0x576988 against
+src/CProjectile.cpp:4870): same, no src change.  CASE GAPS: the four
+sets above never took the non-sprite arm, never ran a second FULL round
+(a share that succeeds on the second node), never erased a middle node,
+and carried the Fighter bit alone (a wrong mask could not show).  Added:
+nonsprite-then-fail + nonsprite-then-keep-then-fail (no advance, the
+bottom releases THIS id, re-share of the same node; GetObjectType
+scripted 0x30 then 0x31), monk-erase-then-fail (0x20 is not Fighter),
+three-keep-erase-middle-then-fail (0x30 keeps, 0x20 erased from the
+middle on round two), three-erase-first-keep-then-fail,
+sprite-low-byte-only + rc-low-byte-only (both tests read AL: 0x131 is
+TYPE_SPRITE, status 0x100 is SUCCESS).  Flip proofs (exe bytes):
+0x576916 jne -> nops (both nonsprite sets DIFF), 0x576924 mask 0x20
+(monk set DIFF), 0x576915 0x30 (low-byte set DIFF), 0x57693a unlink
+store -> next+0 (middle-erase set EQUAL(state): the write lane),
+0x576903 cmp eax (rc set DIFF), 0x576927 advance -> nops (erase-first
+set DIFF: the bottom releases 0x4003 against 0x4004).  Not in SETS:
+every exit by exhaustion and the erase of a last node -- there the exe
+still releases the sentinel's value slot and ours does not (the NOTE'd
+deviation above).  Not run: callee bodies.
 """
 
 import struct
@@ -194,11 +217,16 @@ def build(side, inp, pe, addrs, ctx):
                 'default': {'ret': 0}})
 
     for i in range(3):
-        m.add_stub({'name': 'CGameObject::GetObjectType[%d]' % (i + 1),
-                    'kind': 'code', 'addr': STUB_PAGE + OFF_GOT[i],
-                    'conv': 'thiscall', 'nargs': 0, 'pop': 0,
-                    'arg_masks': [None],
-                    'default': {'ret': inp['typ%d' % (i + 1)]}})
+        typ = inp['typ%d' % (i + 1)]
+        got = {'name': 'CGameObject::GetObjectType[%d]' % (i + 1),
+               'kind': 'code', 'addr': STUB_PAGE + OFF_GOT[i],
+               'conv': 'thiscall', 'nargs': 0, 'pop': 0,
+               'arg_masks': [None]}
+        if isinstance(typ, tuple):
+            got['rets'] = list(typ)       # one ret per call: the type changes
+        else:
+            got['default'] = {'ret': typ}
+        m.add_stub(got)
         m.add_stub({'name': 'CGameObject::GetAIType[%d]' % (i + 1),
                     'kind': 'code', 'addr': STUB_PAGE + OFF_GV[i],
                     'conv': 'thiscall', 'nargs': 0, 'pop': 0,
@@ -212,9 +240,9 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 1, 'pop': 0, 'action': 'free'})
 
     # the parent strike, stubbed record-only on both sides (its body is
-    # c5765f0's row); this + list& are per-side fixture pointers at
-    # identical normalized addresses only if alloc order matches -- it
-    # does not have to, so mask both
+    # c5765f0's row); the receiver and the list& are both compared at
+    # full width (arg_masks None), like every other argument here: the
+    # INFINITE wait (raw index 4, past the short mask list) too
     m.add_stub({'name': 'CProjectileArea8507C8::ApplyToTargets (parent)',
                 'kind': 'code', 'addr': addrs['parent_' + side],
                 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
@@ -238,4 +266,31 @@ SETS = {
     # non-fighter erased (unlink writes + operator delete), bottom
     # release of the next id, next share fails -> return
     'erase-then-fail': dict(W, n=2, f1=0x00, sq=((0, 's1'), (2, None))),
+    # --- second read (task 259) -------------------------------------------
+    # non-sprite arm (jne 0x576916 -> loop bottom, NO advance): the bottom
+    # releases THIS id (the right one, the only path that does), then the
+    # same node is shared again; the second share fails -> plain return
+    'nonsprite-then-fail': dict(W, sq=((0, 's1'), (2, None)), typ1=0x30),
+    # non-sprite, then the same sprite answers TYPE_SPRITE on the re-share
+    # (GetObjectType rets scripted 0x30, 0x31): keep, bottom release of
+    # the NEXT id, next share fails
+    'nonsprite-then-keep-then-fail':
+        dict(W, sq=((0, 's1'), (0, 's1'), (2, None)), typ1=(0x30, 0x31)),
+    # Monk bit only (0x20): the mask is Fighter's 0x10, not "any class"
+    'monk-erase-then-fail': dict(W, f1=0x20, sq=((0, 's1'), (2, None))),
+    # three ids: a second full round on the SECOND node (share, keep,
+    # erase of the MIDDLE node: prev and next are both value nodes)
+    'three-keep-erase-middle-then-fail':
+        dict(W, n=3, ids=(0x4002, 0x4003, 0x4004), f1=0x30, f2=0x20,
+             sq=((0, 's1'), (0, 's2'), (2, None))),
+    # three ids: first erased (it = second node, bottom releases the id
+    # it now points at), second kept, third share fails
+    'three-erase-first-keep-then-fail':
+        dict(W, n=3, ids=(0x4002, 0x4003, 0x4004), f1=0x00, f2=0x10,
+             sq=((0, 's1'), (0, 's2'), (2, None))),
+    # the type is compared as a BYTE (cmp al,0x31): a high byte is dead
+    'sprite-low-byte-only':
+        dict(W, sq=((0, 's1'), (2, None)), typ1=0x131),
+    # the share status is a BYTE too (cmp al,[SUCCESS]): 0x100 is SUCCESS
+    'rc-low-byte-only': dict(W, sq=((0x100, 's1'), (2, None))),
 }
