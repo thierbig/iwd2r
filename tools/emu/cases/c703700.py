@@ -1,7 +1,26 @@
 """0x703700 CGameSprite::Render, in a made-up world (tools/emu/world.py).
 
-10 sets, found by the search in that module; they reach 187 of the 211
-basic blocks of the original. A normal view rectangle; the original hands the surface number to the mirror images by reference.
+19 sets, found by the search in that module plus the tint chains added
+for the task-261 reread; they reach 197 of the 211 basic blocks of the
+original with 0 diffs (18 EQUAL + 1 EQUAL(assert) on the corrupted-NULL
+arm). The 14 never reached: 5 behind asserts that only fire on a
+corrupted world (0x703717/0x70372c pVidMode, 0x703956 CalculateFxRect
+wrapper, 0x703a18/0x703a2e m_animation NULL), 0x703a90/0x703a97 where
+pActiveEngine is NULL and the follow-up GetGlobalTintColor reads a
+non-static member through the NULL engine on both sides (harness stops
+there as a NULL verdict), and the blur-loop body 0x704002/0x70404b/
+0x704061/0x704064/0x7040b0/0x7041d6/0x7041ec behind the IntersectRect
+gate at 0x703ff4 — provably unreachable in the emu for any set: its rc2
+top/right/bottom slots (S0+0x80/84/88) have no writer anywhere in the
+function (callees only write below esp), the machine stack is zero-init,
+so the empty test max(GCBounds.left,0) < min(GCBounds.right,0) is always
+false; the real exe passes only when stale stack there forms an
+overlapping rect. The added tint sets pin DetectedByInfravision/Animate
+rets to reach the 0x703a66 areaType-0x42 chain, 0x703b5b..0x703b7c night
+re-check, and the 0x703a9b white arm; both nAUCounter arms of the
+transparency chain (0x703be8/0x703bef, bit25 + pinned chitin.nAUCounter)
+and the same-position blur skip 0x703f2d (m_posOld == m_pos). A normal
+view rectangle; the original hands the surface number to the mirror images by reference.
 """
 import world
 
@@ -298,6 +317,336 @@ SETS = {
         'this.m_typeAI.m_nEnemyAlly': 2,
         'area.m_cInfinity.m_areaType': 0,
         'this.m_baseStats.field_294': 0,
+    }},
+    # 0x30A80010 = GREASE|SHIELD_OF_LATHANDER_2|GREATER_SHIELD_OF_LATHANDER_2|
+    # SEVEN_EYES_2|IWD_VFX_28|IWD_VFX_29: the six RenderSpriteCover sites the
+    # exe checks before the blur block (0x703d50..0x703e6f), none of the rest.
+    'fx-pre6': {'seed': 31, 'set': {
+        'arg0': '&area:CGameArea',
+        'this.m_pArea': '&area:CGameArea',
+        'this.m_active': 1,
+        'this.m_activeAI': 1,
+        'this.m_activeImprisonment': 1,
+        'this.m_baseStats.m_animationType': 24832,
+        'area.m_cInfinity.nAreaX': 640,
+        'area.m_cInfinity.nAreaY': 480,
+        'area.0x55c': 0,
+        'area.0x560': 0,
+        'area.0x514': 0,
+        'area.0x518': 0,
+        'area.0x51c': 640,
+        'area.0x520': 480,
+        'this.m_derivedStats.m_nMirrorImages': 0,
+        'this.m_derivedStats.m_nTranslucent': 0,
+        'this.m_canBeSeen': 20,
+        'this.m_derivedStats.m_generalState': 0,
+        'this.m_pos.0': 630,
+        'this.m_pos.4': 5,
+        'IsTileExplored#0.ret': 1,
+        'IsTileVisible#0.ret': 1,
+        'area.m_nInfravision': 0,
+        'this.m_listType': 1,
+        'this.m_typeAI.m_nEnemyAlly': 128,
+        'area.m_cInfinity.m_areaType': 2,
+        'this.m_baseStats.field_294': 0,
+        'this.m_derivedStats.m_visualEffects': 0x30A80010,
+    }},
+    # 0xC057FFEF = all bits except the six pre-blur ones and BLUR/INVISIBILITY:
+    # drives all 24 post-render RenderSpriteCover sites (0x7040f8..0x70460c,
+    # exe order ENTANGLE..WISP) including the DEATH_ARMOR special pair
+    # (0x586a90(FALSE) + 0x586ac0(TRUE,192)).
+    'fx-post24': {'seed': 32, 'set': {
+        'arg0': '&area:CGameArea',
+        'this.m_pArea': '&area:CGameArea',
+        'this.m_active': 1,
+        'this.m_activeAI': 1,
+        'this.m_activeImprisonment': 1,
+        'this.m_baseStats.m_animationType': 24832,
+        'area.m_cInfinity.nAreaX': 640,
+        'area.m_cInfinity.nAreaY': 480,
+        'area.0x55c': 0,
+        'area.0x560': 0,
+        'area.0x514': 0,
+        'area.0x518': 0,
+        'area.0x51c': 640,
+        'area.0x520': 480,
+        'this.m_derivedStats.m_nMirrorImages': 0,
+        'this.m_derivedStats.m_nTranslucent': 0,
+        'this.m_canBeSeen': 20,
+        'this.m_derivedStats.m_generalState': 0,
+        'this.m_pos.0': 630,
+        'this.m_pos.4': 5,
+        'IsTileExplored#0.ret': 1,
+        'IsTileVisible#0.ret': 1,
+        'area.m_nInfravision': 0,
+        'this.m_listType': 1,
+        'this.m_typeAI.m_nEnemyAlly': 128,
+        'area.m_cInfinity.m_areaType': 2,
+        'this.m_baseStats.field_294': 0,
+        'this.m_derivedStats.m_visualEffects': 0xC057FFEF,
+    }},
+    # BLUR only, m_posOld left at (0,0) != m_pos: the four-iteration
+    # CalculateGCBoundsRect loop arm (0x703ec6..0x703f8b). field_2F9=250 beats
+    # the 180 the blur arm sets, driving the last transparency max.
+    'fx-blur-loop': {'seed': 33, 'set': {
+        'arg0': '&area:CGameArea',
+        'this.m_pArea': '&area:CGameArea',
+        'this.m_active': 1,
+        'this.m_activeAI': 1,
+        'this.m_activeImprisonment': 1,
+        'this.m_baseStats.m_animationType': 24832,
+        'area.m_cInfinity.nAreaX': 640,
+        'area.m_cInfinity.nAreaY': 480,
+        'area.0x55c': 0,
+        'area.0x560': 0,
+        'area.0x514': 0,
+        'area.0x518': 0,
+        'area.0x51c': 640,
+        'area.0x520': 480,
+        'this.m_derivedStats.m_nMirrorImages': 0,
+        'this.m_derivedStats.m_nTranslucent': 0,
+        'this.m_canBeSeen': 20,
+        'this.m_derivedStats.m_generalState': 0,
+        'this.m_pos.0': 630,
+        'this.m_pos.4': 5,
+        'IsTileExplored#0.ret': 1,
+        'IsTileVisible#0.ret': 1,
+        'area.m_nInfravision': 0,
+        'this.m_listType': 1,
+        'this.m_typeAI.m_nEnemyAlly': 128,
+        'area.m_cInfinity.m_areaType': 2,
+        'this.m_baseStats.field_294': 0,
+        'this.m_derivedStats.m_visualEffects': 0x1000000,
+        'this.m_baseStats.field_2F9': 250,
+        # The blur body 0x704002.. is NOT coverable by any set: IntersectRect
+        # (0x703fae) reads rc1 = S0+0x6c whose top/right/bottom slots
+        # (S0+0x70/74/78) are the same frame slots the GCBoundsRect out-rect
+        # (pushed &S0+0x70 at 0x703f92) aliases, and rc2 = S0+0x7c whose top/
+        # right/bottom (S0+0x80/84/88) are never written by the function or any
+        # callee (grep of the full disassembly: zero references; the only writer
+        # above loop esp is the stub out-fill at 0x70..0x7f, and callee frames
+        # live below esp). The machine stack is zero-init (machine.py mem_map,
+        # emu_start is the first execution), so the empty test is
+        # max(GCBounds.left,0) < min(GCBounds.right,0) == false for ANY pin
+        # values: 0x703ffc always takes the empty arm 0x7040c5. The real exe
+        # reaches 0x704002 only when stale stack at those slots happens to form
+        # an overlapping rect (reads uninit stack), so out-rect pins would be
+        # dead weight and are deliberately omitted.
+    }},
+    # BLUR+INVISIBILITY with m_posOld pinned equal to m_pos (raw 0x5362/0x5366):
+    # the je-to-single-shot arm past the blur loop (0x703f90..0x703fa4) and the
+    # nAUCounter%80 INVISIBILITY alpha (0x7039d8..0x703a12, chitin is
+    # default-planted by world.py so the exe-side [0x8cf6dc] deref is live).
+    'fx-blur-same': {'seed': 34, 'set': {
+        'arg0': '&area:CGameArea',
+        'this.m_pArea': '&area:CGameArea',
+        'this.m_active': 1,
+        'this.m_activeAI': 1,
+        'this.m_activeImprisonment': 1,
+        'this.m_baseStats.m_animationType': 24832,
+        'area.m_cInfinity.nAreaX': 640,
+        'area.m_cInfinity.nAreaY': 480,
+        'area.0x55c': 0,
+        'area.0x560': 0,
+        'area.0x514': 0,
+        'area.0x518': 0,
+        'area.0x51c': 640,
+        'area.0x520': 480,
+        'this.m_derivedStats.m_nMirrorImages': 0,
+        'this.m_derivedStats.m_nTranslucent': 0,
+        'this.m_canBeSeen': 20,
+        'this.m_derivedStats.m_generalState': 0,
+        'this.m_pos.0': 630,
+        'this.m_pos.4': 5,
+        'this.m_posOld.0': 630,
+        'this.m_posOld.4': 5,
+        'IsTileExplored#0.ret': 1,
+        'IsTileVisible#0.ret': 1,
+        'area.m_nInfravision': 0,
+        'this.m_listType': 1,
+        'this.m_typeAI.m_nEnemyAlly': 128,
+        'area.m_cInfinity.m_areaType': 2,
+        'this.m_baseStats.field_294': 0,
+        'this.m_derivedStats.m_visualEffects': 0x3000000,
+    }},
+    # m_id != area m_iPicked (+0x246) and neither always-dither option set:
+    # the bDithered=FALSE arm (0x7039c6 jump taken into the chitin option
+    # reads 0x7039d0..0x7039e0, both default 0 on the planted CInfGame).
+    'fx-dither-false': {'seed': 35, 'set': {
+        'arg0': '&area:CGameArea',
+        'this.m_pArea': '&area:CGameArea',
+        'this.m_active': 1,
+        'this.m_activeAI': 1,
+        'this.m_activeImprisonment': 1,
+        'this.m_baseStats.m_animationType': 24832,
+        'area.m_cInfinity.nAreaX': 640,
+        'area.m_cInfinity.nAreaY': 480,
+        'area.0x55c': 0,
+        'area.0x560': 0,
+        'area.0x514': 0,
+        'area.0x518': 0,
+        'area.0x51c': 640,
+        'area.0x520': 480,
+        'this.m_derivedStats.m_nMirrorImages': 0,
+        'this.m_derivedStats.m_nTranslucent': 0,
+        'this.m_canBeSeen': 20,
+        'this.m_derivedStats.m_generalState': 0,
+        'this.m_pos.0': 630,
+        'this.m_pos.4': 5,
+        'this.m_id': 7,
+        'area.0x246': 0,
+        'IsTileExplored#0.ret': 1,
+        'IsTileVisible#0.ret': 1,
+        'area.m_nInfravision': 0,
+        'this.m_listType': 1,
+        'this.m_typeAI.m_nEnemyAlly': 128,
+        'area.m_cInfinity.m_areaType': 2,
+        'this.m_baseStats.field_294': 0,
+    }},
+    # areaType 0x42 (0x2|0x40) + infravision on: the third gate at 0x703a66
+    # (test [area+0x626],ds:0x851931) only executes when both bits are set.
+    'tint-0x42': {'seed': 61, 'set': {
+        'arg0': '&area:CGameArea',
+        'this.m_pArea': '&area:CGameArea',
+        'this.m_active': 1,
+        'this.m_activeAI': 1,
+        'this.m_activeImprisonment': 1,
+        'this.m_baseStats.m_animationType': 24832,
+        'area.m_cInfinity.nAreaX': 640,
+        'area.m_cInfinity.nAreaY': 480,
+        'area.0x55c': 0,
+        'area.0x560': 0,
+        'area.0x514': 0,
+        'area.0x518': 0,
+        'area.0x51c': 640,
+        'area.0x520': 480,
+        'this.m_derivedStats.m_nMirrorImages': 0,
+        'this.m_derivedStats.m_nTranslucent': 0,
+        'this.m_canBeSeen': 20,
+        'this.m_derivedStats.m_generalState': 0,
+        'this.m_pos.0': 630,
+        'this.m_pos.4': 5,
+        'IsTileExplored#0.ret': 1,
+        'IsTileVisible#0.ret': 1,
+        'area.m_nInfravision': 1,
+        'this.m_listType': 1,
+        'this.m_typeAI.m_nEnemyAlly': 128,
+        'area.m_cInfinity.m_areaType': 66,
+        'this.m_baseStats.field_294': 0,
+        # Pin the two gate rets to 1 (seed 61 draws 0, which je-skips the whole
+        # tint chain to 0x703b7e) so the walk reaches 0x703a66 (areaType 0x42
+        # passes both bit tests) and falls through [area+0x626] (bit1 clear) to
+        # the pActiveEngine/GetGlobalTintColor arm 0x703a74..0x703a97, then the
+        # night ladder: tint 0xFFFFFF x light 0x7F7F7F = 252 > 200 (RGB_NIGHT
+        # channel at ds:0x85194c) -> jg 0x703b5b, areaType 0x42 falls to
+        # 0x703b69/0x703b6e and bit1 clear falls to 0x703b7c -> or 0x10000.
+        'CGameAnimationType->DetectedByInfravision#0.ret': 1,
+        'Animate#0.ret': 1,
+        'GetTintColor#0.ret': 0x7F7F7F,
+        'GetGlobalTintColor#0.ret': 0xFFFFFF,
+    }},
+    # infravision on, areaType without 0x2: rets pinned 1 walk to 0x703a5f
+    # (test cl,0x2 je taken) into the pure-white arm 0x703a9b (ecx=0xffffff,
+    # no GetGlobalTintColor call); a big GetTintColor ret (0x7F7F7F) makes the
+    # first channel compare at 0x703ad5 exceed RGB_NIGHT_COLOR -> jg 0x703b5b
+    # covers the re-check head; areaType 0 then je's 0x703ba7 (0x703b69..0x703b7c
+    # need areaType 0x42, see tint-0x42).
+    'tint-night': {'seed': 62, 'set': {
+        'arg0': '&area:CGameArea',
+        'this.m_pArea': '&area:CGameArea',
+        'this.m_active': 1,
+        'this.m_activeAI': 1,
+        'this.m_activeImprisonment': 1,
+        'this.m_baseStats.m_animationType': 24832,
+        'area.m_cInfinity.nAreaX': 640,
+        'area.m_cInfinity.nAreaY': 480,
+        'area.0x55c': 0,
+        'area.0x560': 0,
+        'area.0x514': 0,
+        'area.0x518': 0,
+        'area.0x51c': 640,
+        'area.0x520': 480,
+        'this.m_derivedStats.m_nMirrorImages': 0,
+        'this.m_derivedStats.m_nTranslucent': 0,
+        'this.m_canBeSeen': 20,
+        'this.m_derivedStats.m_generalState': 0,
+        'this.m_pos.0': 630,
+        'this.m_pos.4': 5,
+        'IsTileExplored#0.ret': 1,
+        'IsTileVisible#0.ret': 1,
+        'area.m_nInfravision': 1,
+        'this.m_listType': 1,
+        'this.m_typeAI.m_nEnemyAlly': 128,
+        'area.m_cInfinity.m_areaType': 0,
+        'this.m_baseStats.field_294': 0,
+        'GetTintColor#0.ret': 0x7F7F7F,
+        'CGameAnimationType->DetectedByInfravision#0.ret': 1,
+        'Animate#0.ret': 1,
+    }},
+    # INVISIBILITY (bit25 of m_visualEffects) enters the transparency chain at
+    # 0x703bc1; nAUCounter%80 < 40 takes the neg arm 0x703be8 (eax=0x28-rem).
+    'transp-neg': {'seed': 70, 'set': {
+        'arg0': '&area:CGameArea',
+        'this.m_pArea': '&area:CGameArea',
+        'this.m_active': 1,
+        'this.m_activeAI': 1,
+        'this.m_activeImprisonment': 1,
+        'this.m_baseStats.m_animationType': 24832,
+        'area.m_cInfinity.nAreaX': 640,
+        'area.m_cInfinity.nAreaY': 480,
+        'area.0x55c': 0,
+        'area.0x560': 0,
+        'area.0x514': 0,
+        'area.0x518': 0,
+        'area.0x51c': 640,
+        'area.0x520': 480,
+        'this.m_derivedStats.m_nMirrorImages': 0,
+        'this.m_derivedStats.m_nTranslucent': 0,
+        'this.m_canBeSeen': 20,
+        'this.m_derivedStats.m_generalState': 0,
+        'this.m_pos.0': 630,
+        'this.m_pos.4': 5,
+        'IsTileExplored#0.ret': 1,
+        'IsTileVisible#0.ret': 1,
+        'area.m_nInfravision': 0,
+        'this.m_listType': 1,
+        'this.m_typeAI.m_nEnemyAlly': 128,
+        'area.m_cInfinity.m_areaType': 2,
+        'this.m_baseStats.field_294': 0,
+        'this.m_derivedStats.m_visualEffects': 0x2000000,
+        'chitin.nAUCounter': 5,
+    }},
+    # same chain, nAUCounter%80 >= 40 takes the jge at 0x703be1 to 0x703bef.
+    'transp-pos': {'seed': 71, 'set': {
+        'arg0': '&area:CGameArea',
+        'this.m_pArea': '&area:CGameArea',
+        'this.m_active': 1,
+        'this.m_activeAI': 1,
+        'this.m_activeImprisonment': 1,
+        'this.m_baseStats.m_animationType': 24832,
+        'area.m_cInfinity.nAreaX': 640,
+        'area.m_cInfinity.nAreaY': 480,
+        'area.0x55c': 0,
+        'area.0x560': 0,
+        'area.0x514': 0,
+        'area.0x518': 0,
+        'area.0x51c': 640,
+        'area.0x520': 480,
+        'this.m_derivedStats.m_nMirrorImages': 0,
+        'this.m_derivedStats.m_nTranslucent': 0,
+        'this.m_canBeSeen': 20,
+        'this.m_derivedStats.m_generalState': 0,
+        'this.m_pos.0': 630,
+        'this.m_pos.4': 5,
+        'IsTileExplored#0.ret': 1,
+        'IsTileVisible#0.ret': 1,
+        'area.m_nInfravision': 0,
+        'this.m_listType': 1,
+        'this.m_typeAI.m_nEnemyAlly': 128,
+        'area.m_cInfinity.m_areaType': 2,
+        'this.m_baseStats.field_294': 0,
+        'this.m_derivedStats.m_visualEffects': 0x2000000,
+        'chitin.nAUCounter': 45,
     }},
 }
 
