@@ -68,9 +68,19 @@ Waivers, all listing-verified:
 7.  UtilAssert: args masked to zero -- line/file/expr constants
     differ as bytes (ours' source lines 1313/1320/1356 vs exe push
     literals 0x521/0x528/0x54c are the same numbers in decimal) --
-    and 'noreturn': ours' compiler-noreturn assert tail falls through
-    the arms, so both sides stop at the first assert call and the
-    terminations compare.
+    and the stub RETURNS 0.  In the exe every one of the four assert
+    lanes in Add continues with a clean FALSE return (0x59af5c,
+    0x59b027, 0x59b04a and 0x59b0d6 each xor eax,eax then jmp the
+    0x59b1a3 epilogue), so a returning stub makes the post-assert
+    tails compare for real.  Ours routes its four assert-continue
+    sites through the AddAssertContinue volatile function pointer
+    (src; CProjectile.cpp idiom): CUtil::UtilAssert is
+    __declspec(noreturn), and under a direct call MSVC elided the
+    FALSE returns and ended the arms in int3 (pre-fix ours errored at
+    0x5D564D in the deny-fail set) or fell through into NULL-deref
+    stores (array/node new-fail lanes).  The noreturn stub this case
+    used before the fix HID both sides' tails -- the deciding sets
+    below drive all four lanes now.
 8.  Node store order: exe writes +C,+0,+4,+8 after its inline init
     (0x59b051..0x59b060), ours runs the real node ctor then stores
     0,+C,+4,+8 -- same multiset of stores and identical final bytes,
@@ -81,10 +91,11 @@ Waivers, all listing-verified:
     are real out-of-line calls on ours and inlined in the exe; all are
     read-only over planted memory and produce no stub events.
 
-Undriven arms: the array-alloc-fail assert (exe line 0x509), the
-node-alloc-fail assert (0x528), the NULL-message skip of AddMessage,
-and the unbounded GetDeny retry loop (bounded here by 'rets'
-exhausting to SUCCESS).
+Undriven arms: the NULL-message skip of AddMessage (message new
+returning NULL) and the unbounded GetDeny retry loop (bounded here by
+'rets' exhausting to SUCCESS).  The array-alloc-fail (0x509) and
+node-alloc-fail (0x528) assert lanes are driven by add-arraynew-null
+and add-nodenew-null.
 
 Fixture note: ours-side offsets (array/size/sprite fields, chitin
 members) are read live from the PDB via layout; nothing hard-codes an
@@ -288,15 +299,22 @@ def build(side, inp, pe, addrs, ctx):
     msgpath = (inp['ingame'] == 1 and inp['objtype'] == 49
                and inp['idlp'] == inp['rpid'] and inp['deny'] != 'fail')
 
+    # newfail deciding sets: the given new call returns NULL; the exe
+    # asserts and CONTINUES with FALSE (0x59af5c / 0x59b04a), so the
+    # stub must also keep returning -- the old noreturn stub hid both
+    # tails (and ours' pre-trampoline port int3'd / NULL-derefed there)
+    nf = inp.get('newfail')
+
     if side == 'ours':
         m.add_stub({'name': 'operator new', 'kind': 'code',
                     'addr': addrs['anew_' + side], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'inline_ok': True,
-                    'rets': [buck2]})
+                    'rets': [0] if nf == 'array' else [buck2]})
         m.add_stub({'name': 'operator new', 'kind': 'code',
                     'addr': addrs['snew_' + side], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'inline_ok': True,
-                    'rets': [node] + ([msg] if msgpath else [])})
+                    'rets': ([0] if nf == 'node' else [node])
+                    + ([msg] if msgpath else [])})
         m.add_stub({'name': 'operator delete', 'kind': 'code',
                     'addr': addrs['sdel_' + side], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'inline_ok': True,
@@ -310,17 +328,20 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub({'name': 'operator new', 'kind': 'code',
                     'addr': addrs['snew_' + side], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'inline_ok': True,
-                    'rets': ([buck2] if grow else [])
-                    + [node] + ([msg] if msgpath else [])})
+                    'rets': ([0] if nf else
+                             ([buck2] if grow else []))
+                    + ([node] if not nf else [])
+                    + ([msg] if msgpath else [])})
         m.add_stub({'name': 'operator delete', 'kind': 'code',
                     'addr': addrs['sdel_' + side], 'conv': 'cdecl',
                     'nargs': 1, 'pop': 0, 'inline_ok': True,
                     'action': 'free', 'default': {}})
 
-    m.add_stub({'name': 'UtilAssert', 'kind': 'code',
-                'addr': addrs['ua_' + side], 'conv': 'cdecl',
-                'nargs': 4, 'pop': 0, 'arg_masks': [0, 0, 0, 0],
-                'noreturn': True, 'default': {}})
+    ua = {'name': 'UtilAssert', 'kind': 'code',
+          'addr': addrs['ua_' + side], 'conv': 'cdecl',
+          'nargs': 4, 'pop': 0, 'arg_masks': [0, 0, 0, 0],
+          'default': {'ret': 0}}
+    m.add_stub(ua)
     return m
 
 
@@ -351,12 +372,22 @@ SETS = {
     # hit, localObjectID matches -> silent FALSE, no allocation
     'add-dup-swapped': dict(W, rpid=0x00020000, roid=0x00010000,
                             plant='one'),
-    # swapped hit with a different localObjectID -> assert, noreturn
+    # swapped hit with a different localObjectID -> assert then FALSE
+    # (0x59b024 add esp,0x10 / xor eax,eax / jmp epilogue); ours'
+    # pre-trampoline port ended the arm in int3 (noreturn elision)
     'add-dup-swapped-loidmiss': dict(W, rpid=0x00020000,
                                      roid=0x00010000, loid=999,
                                      plant='one'),
     # GetDeny SHARED then DENIED then SUCCESS (rets exhaust) -> full path
     'add-deny-retry': dict(W, ingame=1, deny='retry'),
-    # GetDeny returns 2 -> assert, noreturn, no ReleaseDeny
+    # GetDeny returns 2 -> assert then FALSE (0x59b0d3/0x59b0d6), no
+    # ReleaseDeny; ours' pre-trampoline port int3'd at 0x5D564C
     'add-deny-fail': dict(W, ingame=1, deny='fail'),
+    # array new returns NULL on the grow arm -> assert then FALSE
+    # (0x59af5c xor eax,eax / 0x59af5e jmp epilogue); ours'
+    # pre-trampoline port fell through into the pNewArray copy loop
+    'add-arraynew-null': dict(W, roid=0x00040000, newfail='array'),
+    # node new returns NULL -> assert then FALSE (0x59b04a/0x59b04c);
+    # ours' pre-trampoline port fell through into node->... stores
+    'add-nodenew-null': dict(W, newfail='node'),
 }
