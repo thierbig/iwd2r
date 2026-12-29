@@ -123,6 +123,10 @@ One more block has no address: `CGameEffect::CheckSave`. IWD2EE keeps flags of i
 
 IWD2EE has companions to recruit, some of them goblins, trolls or fiends. The original knows only the races a character is made of and stops with an assertion on the character record of any other. With IWD2EE, `B3RACE.2DA` gives the name and the favoured class of the others (`0x544DFA`, `0x7645A9`), they may take levels in every class their alignment allows (`0x5E8CE1`), and a level-up and the inventory leave a creature's animation as it is (`0x5E676C`, `0x62EFA1`). Whoever joins gets the action bar of its class and is saved with the party, whoever leaves is not (`0x72958F`, `0x7295F7`). The scripts of the slots SPECIAL_1 and TEAM are saved too (`0x71DB62`, `0x71DBB3`).
 
+### A creature that dies before it is in its area
+
+IWD2EE has a creature's effects processed at the end of its constructor (`IEex_EnsureSpriteEffectListProcessed`), before the creature is in an area. One that was shattered as the party left an area dies at that moment when the party comes back, and the original then stops with the assertion of `CGameObject::AddToArea` (`0x4C7BE0`): the pieces have no area to go to. Here the death waits for the engine's first pass in the area, which is when it comes without IWD2EE (`DeathWaits` in `ieex/engine_rules.cpp`, asked by `CGameEffectDeath::ApplyEffect` `0x4AB510`).
+
 ### Rules the mod keeps in its input listeners
 
 IEex calls some of its Lua on every key and every frame of the input. iwd2r asks for the same results where the engine needs them:

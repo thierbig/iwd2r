@@ -388,6 +388,37 @@ void PersistantEffectsEnd(CGameSprite* pSprite)
     }
 }
 
+// The Lua has a creature's effects processed from the end of its constructor
+// on, before it is in an area. A creature that was killed as the party left an
+// area dies there: in the original with IWD2EE the pieces of a shattered
+// one are then put into no area, which stops the game. The death waits for the
+// first pass the engine makes, which is when it comes without IWD2EE.
+namespace {
+    thread_local int t_forLua = 0;
+    thread_local bool t_deathWaits = false;
+} // namespace
+
+BOOL ProcessEffectListForLua(CGameSprite* pSprite)
+{
+    ++t_forLua;
+    t_deathWaits = false;
+    const BOOL bResult = pSprite->ProcessEffectList();
+    if (t_deathWaits) {
+        pSprite->field_562C = TRUE; // the engine's next pass is a full one
+    }
+    --t_forLua;
+    return bResult;
+}
+
+bool DeathWaits(CGameSprite* pSprite)
+{
+    if (t_forLua == 0 || pSprite->GetArea() != nullptr) {
+        return false;
+    }
+    t_deathWaits = true;
+    return true;
+}
+
 bool TimeStandsStill() { return RulesOn() && !g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_active; }
 
 // -- game objects

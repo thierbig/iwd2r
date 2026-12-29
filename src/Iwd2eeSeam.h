@@ -78,6 +78,10 @@ void OnWeaponDamage(CGameSprite* pSprite, CGameEffect* pDamage, CItem* pWeapon, 
 void PersistantEffectsBegin(CGameSprite* pSprite);
 void PersistantEffectsEnd(CGameSprite* pSprite);
 bool TimeStandsStill();
+// CGameSprite::ProcessEffectList when the Lua asks for it, and whether the
+// death it comes to there waits for the creature's area.
+BOOL ProcessEffectListForLua(CGameSprite* pSprite);
+bool DeathWaits(CGameSprite* pSprite);
 
 void OnGameObjectAdded(LONG nObjectId);
 void OnGameObjectBeingDeleted(LONG nObjectId);

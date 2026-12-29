@@ -156,6 +156,57 @@ TEST_CASE("IWD2EE opcodes 500-502 do nothing when applied", "[effects][data][iwd
     }
 }
 
+// IEex_EnsureSpriteEffectListProcessed at the end of the constructor
+// (0x6F296D) meets the death of a creature that was shattered as the party left.
+TEST_CASE("IWD2EE: a death waits until the creature is in an area", "[effects][data][iwd2ee]")
+{
+    StartOrSkip();
+    static FramePump pump;
+    std::vector<BYTE> bytes = FinishedCharacter();
+    if (bytes.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    static CGameSprite* pCharacter = NewGameInStartArea(bytes);
+    REQUIRE(pCharacter != NULL);
+    CGameArea* pArea = pCharacter->GetArea();
+    REQUIRE(pArea != NULL);
+    CGameSprite* pWolf = engine_world::AddCreature(pArea, "12WOLF", CPoint(pCharacter->GetPos().x + 60, pCharacter->GetPos().y));
+    REQUIRE(pWolf != NULL);
+
+    for (const DWORD type : { 0x40, 0x80 }) {
+        INFO("death type " << type);
+        ITEM_EFFECT effect;
+        std::memset(&effect, 0, sizeof(effect));
+        effect.effectID = CGAMEEFFECT_DEATH;
+        effect.dwFlags = type;
+        effect.durationType = 1;
+        effect.probabilityUpper = 100;
+        std::unique_ptr<CGameEffect> pEffect(CGameEffect::DecodeEffect(&effect, CPoint(-1, -1), -1, CPoint(-1, -1)));
+        REQUIRE(pEffect != nullptr);
+        pWolf->m_timedEffectList.AddTail(pEffect.release());
+
+        const bool bWasActive = iwd2ee::g_iwd2eeActive;
+        iwd2ee::g_iwd2eeActive = true;
+        pWolf->m_pArea = NULL;
+        pWolf->field_562C = TRUE;
+        iwd2ee::ProcessEffectListForLua(pWolf);
+        pWolf->m_pArea = pArea;
+        iwd2ee::g_iwd2eeActive = bWasActive;
+
+        CHECK((pWolf->m_baseStats.m_generalState & STATE_DEAD) == 0);
+        CHECK(pWolf->m_timedEffectList.IsTypeOnList(CGAMEEFFECT_DEATH));
+        CHECK(pWolf->field_562C == TRUE);
+        if (type == 0x40) {
+            delete pWolf->m_timedEffectList.RemoveTail();
+        }
+    }
+
+    // In its area it dies.
+    pWolf->ProcessEffectList();
+    CHECK((pWolf->m_baseStats.m_generalState & STATE_DEAD) != 0);
+    CHECK_FALSE(pWolf->m_timedEffectList.IsTypeOnList(CGAMEEFFECT_DEATH));
+}
+
 TEST_CASE("IWD2EE: a saved game without the mod's counter is asked about", "[iwd2ee]")
 {
     const std::filesystem::path file = std::filesystem::temp_directory_path()
