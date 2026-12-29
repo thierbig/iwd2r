@@ -356,8 +356,8 @@ BOOLEAN CGameSpy::sub_4D0DA0(const char* pData, DWORD nLength, const CString& sK
 // 0x4D0F40
 BOOLEAN CGameSpy::sub_4D0F40(unsigned long nAddress, unsigned short nPort, const BYTE* pSecure)
 {
+    CString sCode;
     if (pSecure != NULL) {
-        CString sCode;
         g_pChitin->GetGameSpyCode(sCode);
 
         BYTE key[7];
