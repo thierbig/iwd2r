@@ -8127,9 +8127,14 @@ void CUIControlButtonCharGenKnownArcaneSpellSelection::SetSpell(CResRef cResRef)
                 m_iconResRef.CopyToString(sIconResRef);
                 sIconResRef.SetAt(sIconResRef.GetLength() - 1, 'B');
                 m_iconResRef = sIconResRef;
-
-                SetToolTipStrRef(cSpell.GetGenericName(), -1, -1);
             }
+
+            // The exe (0x61B36D `je 0x61B3BF`) guards ONLY the icon block
+            // with `pRes != NULL`; the tooltip refresh runs even when the
+            // spell failed to load (join 0x61B3BF: call GetGenericName
+            // 0x54ACD0 then SetToolTipStrRef 0x61B3D1). GetGenericName()
+            // is total (see its pRes == NULL arm).
+            SetToolTipStrRef(cSpell.GetGenericName(), -1, -1);
 
             cSpell.Release();
         } else {
