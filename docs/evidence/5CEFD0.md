@@ -3,7 +3,7 @@ address: 0x5CEFD0
 name: CInfinity::Render
 oracle_case: c5cefd0
 kind: trace
-trace_source: emu c5cefd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:ddd8ae2fa43518dea6510d838f2af9e73d0de35f9475e5429a3766f6b07e3408 at:19cf710c479b sets=22 equal=22
+trace_source: emu c5cefd0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:0bc2f62ff624f05efe30f54faba993cc20001be3806b148c99b57f571e943c24 at:54e3b6eeee1c sets=22 equal=22
 ghidra_version: 12.1.4
 parity_waiver: "asm 2026-12-23 claude: the change adds the day branch of the WED switch and a signed compare and removes no call; the flagged callees (CString_Construct_FromRepeatedChar, CString_Destruct, CString_Left, CString_operator_equ, CUtil::UtilAssert, _rand, strcmp) were flagged before it and are CRT, CString, list, lock and destructor helpers the port spells inline or through its own classes"
 ---
