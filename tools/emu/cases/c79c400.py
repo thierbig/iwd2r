@@ -44,7 +44,20 @@ exe decode (0x79C400, thiscall ret 4; args: BOOL bRenderCursor @S+4):
 
 Stub plan: WindowedFlip3d, CVidBlitter::Blt, CVidMode::CheckResults,
 CVidCell::RestoreBackground stubbed at the listing/map addresses;
-RenderPointer via the fake vtable at a shared STUB_PAGE slot.
+RenderPointer via the fake vtable at a shared STUB_PAGE slot.  The
+RenderPointer stub models the real callee's contract (0x79F6A0, row 49
+sets): it redraws the pointer and UPDATES m_rPointerStorage -- the
+store_this actions rewrite [this+0xE4..0xF0] from the rl/rt/rr/rb set
+keys, mirroring that.  Necessary for reach: WindowedFlip zeroes
+m_rPointerStorage at 0x79C44B-45D BEFORE the call, so a ret-only stub
+leaves Width()==0 and the tail gates at 0x79C52B/0x79C543 + the
+RestoreBackground call 0x7AE140 are unreachable in EVERY set (the
+committed case's state: verbose shows 0 RestoreBackground records in
+all 10 sets).  With the refill, brender=1 ret!=0 sets reach both tail
+gates and the call (8 records), and width0/height0 flip the two jle
+arms individually.  What stays untested: WindowedFlip3d's body, the
+real RenderPointer internals, Blt/RestoreBackground internals, and the
+DoFlip loop's DDRAW surface behavior (all stubbed).
 g_pChitin seeded per side to one shared chitin block whose
 threed/ptrupd/field_e8/flag1932/blitter offsets come from _EXE_OFFS on
 the exe side and layout.nested_offset(CChitin -> cVideo.* / field_*) on
@@ -53,8 +66,9 @@ CChitin.h static_asserts).  CVidInf members (pSurfaces 0xA0,
 m_pPointerVidCell 0x8A, m_rPointerStorage 0xE4) come from
 layout.our_offsets (walks the base class) on ours, _EXE_OFFS on the
 exe side.  m_bPointerUpdated seeds 0xFFFFFFFF so the FALSE write is
-observable in the final state; m_rPointerStorage seeds a 50x40 rect
-so Width/Height>0 gating is exercised per set.
+observable in the final state; m_rPointerStorage seeds 50x40 but the
+tail gate runs on the STUB's refill values (rl/rt/rr/rb), since
+WindowedFlip zeroes the rect before RenderPointer.
 """
 
 from struct import pack
@@ -212,7 +226,14 @@ def build(side, inp, pe, addrs, ctx):
         # Reached through the fake vtable slot +0xF8 on both sides (same
         # address literal -- no per-side resolution).  this = CVidInf
         # (exact), nSurface 0 = CVIDINF_SURFACE_BACK (exact -- pins the
-        # enum value).
+        # enum value).  Refill m_rPointerStorage (the real
+        # RenderPointer redraws the pointer and updates its storage rect)
+        # so the tail's Width/Height gates go live.
+        'action': 'store_this',
+        'stores': [(off['rptr'], 4, inp['rl']),
+                   (off['rptr'] + 4, 4, inp['rt']),
+                   (off['rptr'] + 8, 4, inp['rr']),
+                   (off['rptr'] + 12, 4, inp['rb'])],
         'arg_masks': [None, None],
         'rets': (inp['rpret'],),
         'default': {'ret': 0},
