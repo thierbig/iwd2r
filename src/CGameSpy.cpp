@@ -421,8 +421,8 @@ BOOLEAN CGameSpy::sub_4D0F40(unsigned long nAddress, unsigned short nPort, const
 // 0x4D1220
 BOOLEAN CGameSpy::sub_4D1220(unsigned long nAddress, unsigned short nPort, const BYTE* pSecure)
 {
+    CString sCode;
     if (pSecure != NULL) {
-        CString sCode;
         g_pChitin->GetGameSpyCode(sCode);
 
         BYTE key[7];
