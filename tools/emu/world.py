@@ -2384,7 +2384,7 @@ EXE_CRT = {0x7E8160: 'rand', 0x7E8973: 'fputs', 0x7E7B03: 'atol', 0x7E7B99: 'ssc
 # RemoveAt of the original's CList templates (0x7fb689 is the CStringList
 # instantiation: same relink, then the out-of-line FreeNode 0x7fb545, whose
 # node recycling ours' compat list does not keep)
-LIST_REMOVE_AT = (0x727D50, 0x7FB689)
+LIST_REMOVE_AT = (0x727D50, 0x7FB3E3, 0x7FB689)  # 0x7FB3E3 = CList::RemoveAt (CTypedPtrList<CPtrList,int*>) used by CInfGame::m_lstGlobalCreatures
 
 # empty functions of the original that the linker folded with others of the
 # same shape (destroying a vector's plain elements ends in one of these)
