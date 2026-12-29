@@ -12,9 +12,11 @@ rest, then hand the filtered list to the parent's one-shot strike
 0x5765F0 as a DIRECT (not virtual) call.  GetShare failure returns
 outright -- nothing released, the parent strike never runs.  The
 non-sprite arm (no advance -> infinite re-share, a genuine exe spin) is
-unreachable through the real gather and would hang the emulator, so
-every set's targets are sprites and the spin arm is not exercised (the
-spin itself is ported and NOTE'd in src).
+unreachable through the real gather and would hang the emulator if the
+share kept succeeding, so every set's targets are sprites (the spin
+itself is ported and NOTE'd in src).  Second read: ONE round of the arm
+is driven after all -- the share script fails on the next round
+(nonsprite-then-fail, nonsprite-second-then-fail).
 
 Compared surface: the GetShare walk (per-node ids, object identity,
 status), the fighter-bit keep/erase split (erase unlinks are REAL list
@@ -33,9 +35,12 @@ memory, reading it in ours would dereference std::list::end(), which
 the brief forbids copying.  ours skips the call there (the
 `it != end()` guard, src/CProjectile.cpp, NOTE'd).  The sentinel
 value slot is seeded 0xC0DE5ED so the exe's trailing release logs a
-deterministic id.  A set that exits through exhaustion differs by exactly
-that one trailing ReleaseShare (measured 2026-12-25, kept out of SETS as
-c572c60 does); the fail-exit and empty sets pin every reachable arm.  The
+deterministic id.  Without a waiver a set that exits through exhaustion
+differs by exactly that one trailing ReleaseShare (measured 2026-12-25;
+re-measured in the second read on six sets: the call diff is that single
+record, writes and state equal).  Second read: those sets ARE in SETS
+now -- the ReleaseShare stub is a Python action that keeps exactly that
+one call (id == the sentinel slot) out of the compare, see build().  The
 deviation is documented in the port comment and docs/evidence/5767A0.md,
 and tests/test_visual_projectiles.cpp pins the decode.
 
@@ -53,6 +58,39 @@ SETS: empty list (delegate only), first share fails (return, nothing
 else), fighter keep then fail (off-by-one bottom release of the NEXT
 id, fail exit), non-fighter erase then fail (erase unlink writes +
 strict operator delete, fail exit).
+
+Second read (task 259, whole listing 0x5767A0-0x576868 against
+src/CProjectile.cpp:4798 and our listing 0x6F9D20): same, no src change.
+GAP FOUND AND CLOSED: no set ever let the loop run to exhaustion, so the
+function's whole purpose -- walk a non-empty list and hand the filtered
+list to the parent strike -- was driven only through the empty-list
+entry.  Every old set leaves through the fail return.  Six exhaustion
+sets now run two or three rounds and exit at the sentinel (keep/keep,
+erase/keep, keep/erase, erase/erase, three erases, three rounds with an
+erase in the middle); the unlink writes and the size decrement compare
+in the write lane and the parent call is present on both sides.  The
+non-sprite arm gets one round too (share OK, type != 0x31, bottom
+releases the SAME id, next share fails): 0x5767F6 taken.
+
+The waiver is narrow and proven: with every release on ONE side forced
+out of the compare, 12 of the 14 sets of that run read DIFF in each
+direction (only 'empty' and 'first-fail', which release nothing, stay
+EQUAL) -- a missing or shifted release of a real id is still a DIFF.
+
+Reading notes: the exe tests a BYTE at CAIObjectType+0x18
+(0x576801), ours a dword with the same 0xD1 mask (0x6F9D8D) -- same
+result, the mask has no bit above the low byte; the exe decrements the
+list size after operator delete (0x576826 after the call 0x57681B),
+ours before it (0x6F9DA6 before the call 0x6F9DA9) -- writes are not
+ordered against calls; our erase frees through the sized delete, whose
+body reaches the stubbed 1-arg operator delete.  And the share dance is
+inert in the game: ReleaseShare returns SUCCESS at once for
+THREAD_ASYNCH (src/CGameObjectArray.cpp:251, the 0x599E70 row), so
+neither the off-by-one nor the trailing sentinel release can be felt by
+a player, with or without our guard.  NOT TESTED: the parent strike body
+(c5765F0), the erase spin beyond one round.  16 sets EQUAL, 14/14 blocks
+(the blocks were all reached before; the new sets add the exit edge at
+0x576851 and the arm at 0x5767F6, not blocks).
 """
 
 import struct
@@ -187,11 +225,25 @@ def build(side, inp, pe, addrs, ctx):
                 'rets_writes': [[(2, [key2spr[k]])] if k else []
                                 for c, k in inp['sq']]})
 
-    m.add_stub({'name': 'CGameObjectArray::ReleaseShare', 'kind': 'code',
-                'addr': addrs['rs_' + side], 'conv': 'thiscall',
-                'nargs': 3, 'pop': 12,
-                'arg_masks': [None, None, 0xFF, None],
-                'default': {'ret': 0}})
+    # ReleaseShare is recorded and compared for every real id.  ONE call
+    # is kept out of the compare on purpose: the exe's trailing release
+    # at the loop bottom with the iterator on the sentinel (id = the
+    # seeded sentinel value slot), which ours skips by the NOTE'd
+    # `it != end()` guard.  A Python action hands back None for that id
+    # only, so the waiver cannot swallow any other call -- a missing or
+    # shifted release of a real id still reads DIFF (the keep-then-fail
+    # sets carry it).
+    rs_spec = {'name': 'CGameObjectArray::ReleaseShare', 'kind': 'code',
+               'addr': addrs['rs_' + side], 'conv': 'thiscall',
+               'nargs': 3, 'pop': 12,
+               'arg_masks': [None, None, 0xFF, None]}
+
+    def _release(mm, raw):                 # raw = [array, id, thread, time]
+        if raw[1] == TRAIL_ID:
+            return 0, None                 # out of the compare
+        return 0, mm._rec_args(rs_spec, raw)
+    rs_spec['action'] = _release
+    m.add_stub(rs_spec)
 
     for i in range(3):
         m.add_stub({'name': 'CGameObject::GetObjectType[%d]' % (i + 1),
@@ -243,4 +295,27 @@ SETS = {
     # delete), bottom release of the next id, next share fails -> return
     'erase-other-classes': dict(W, n=2, f1=0x2E, sq=((0, 's1'), (2, None))),
     'erase-none': dict(W, n=2, f1=0x00, sq=((0, 's1'), (2, None))),
+    # second read (task 259): the loop runs to EXHAUSTION and the parent
+    # strike gets the filtered list -- the function's whole purpose, which
+    # the sets above never reached (every one of them leaves through the
+    # fail return).  Two rounds each, three shapes of the walked list.
+    'exhaust-keep-keep': dict(W, sq=((0, 's1'), (0, 's2'))),
+    'exhaust-erase-keep': dict(W, f1=0x00, sq=((0, 's1'), (0, 's2'))),
+    'exhaust-keep-erase': dict(W, f2=0x00, sq=((0, 's1'), (0, 's2'))),
+    'exhaust-erase-erase': dict(W, f1=0x00, f2=0x00,
+                                sq=((0, 's1'), (0, 's2'))),
+    'exhaust-erase-erase-erase': dict(
+        W, n=3, ids=(0x4002, 0x4003, 0x4004), f1=0x00, f2=0x00, f3=0x00,
+        sq=((0, 's1'), (0, 's2'), (0, 's3'))),
+    'exhaust-three-rounds': dict(
+        W, n=3, ids=(0x4002, 0x4003, 0x4004), f2=0x00,
+        sq=((0, 's1'), (0, 's2'), (0, 's3'))),
+    # the non-sprite arm (0x5767F6 -> loop bottom, NO advance): one round
+    # of it is drivable without the spin -- the share script simply fails
+    # on the next round.  The bottom then releases the SAME id the round
+    # shared (the only path where the exe's release is the right one).
+    'nonsprite-then-fail': dict(W, n=1, ids=(0x4002,), typ1=0x32,
+                                sq=((0, 's1'), (2, None))),
+    'nonsprite-second-then-fail': dict(W, typ2=0x32,
+                                       sq=((0, 's1'), (0, 's2'), (2, None))),
 }

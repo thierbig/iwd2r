@@ -53,6 +53,22 @@ SETS: two resref cell names -- the ctor has no data-dependent branches
 (the only conditional in any user is the decoder's operator-new null
 check, excluded per brief), so the sets differ only in the eight bytes
 the CResRef temp carries into the base call.
+
+Second read (task 259, whole listing 0x5806C0-0x580747 against
+src/CProjectile.cpp:6529 and our listing 0x6F38C0): same, no src change.
+The body is straight-line and the call order (resref temp ctor, base
+ctor, map ctor) is the same.  Every member store carries a non-zero
+constant over the zero-filled object (beam 0x190, owner = this, 0x21, 2),
+so each is visible in the state without a seed and a skipped or swapped
+store would read DIFF (the two map constants differ, so the field map
+cannot hide a swap).  Only the interleaving differs: the exe stores the
+beam range BEFORE the map ctor call (store 0x580707, call 0x580711),
+ours after it (call 0x6F391C, store 0x6F3921); the map ctor is a stub and writes are not
+ordered against calls, so nothing can observe it.  Masked by design: the
+vtable stamp (vptr_norm), the stack temp and the try-level store
+([esp+0x14] = 0 at 0x5806FD, stack).  No branch, no set added: 2 sets
+EQUAL, 4/4 blocks.  NOT TESTED: the base ctor and the map ctor bodies
+(their own rows).
 """
 
 import struct

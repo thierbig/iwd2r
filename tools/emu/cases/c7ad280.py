@@ -65,6 +65,31 @@ would only normalize identical addresses.
 
 Returns 'void' -- the slot/new-block/period writes and the presence
 or absence of the operator new record carry the verdict.
+
+Second read (2026-12-29), 0x7AD280-0x7AD399 against src/CVidCell.cpp:67-100:
+same, no src change (range test `cmp di,[NUM_RANGES]; jb` 0x7AD288-0x7AD28F
+is the unsigned USHORT nRangeId < 7; the switch masks to 16 bits 0x7AD2AE
+with unsigned `ja` 0x7AD2B6; table 0x7AD388 = tints/adds/lights/adds; each
+arm tests the slot, calls new(4), stores it, RELOADS the slot, stores the
+dword colour and the byte period -- the source reloads too).  UtilAssert
+0x780C00 ends in the virtual ShutDown call 0x780C67 and `jmp 0x7E9BB9`
+(_purecall): it never returns, so the exe-only `add esp,0x10` continuations
+0x7AD2A7 and 0x7AD37E are dead code (the two blocks no set reaches; ours,
+declared noreturn, has no continuation at all).  CASE GAP closed: the slot
+blocks were standalone blk_alloc blocks, a region final_state never
+replays, so `*slot = rgbAffectColor` (0x7AD2EB/0x7AD327/0x7AD35D) was
+carried by the write sequence only -- a side skipping it read EQUAL(state),
+not DIFF.  Both blocks now sit inside the emu `this` (0x110 = new block,
+0x114 = pre-existing block), seeded with garbage, this_init re-snapshotted
+after the seeds.  Proof: a different content given to ONE side's new block
+reads EQUAL on all 23 new-path sets (both store the colour over it) and
+DIFF on the 6 reuse sets (the cell is compared); a one-sided stale colour
+in the reused block reads EQUAL on all 6 reuse sets; a one-sided seed in an
+unwritten cell reads DIFF on all 29 non-assert sets.  Six more sets: BYTE
+truncation with a non-zero low byte (0x1FF -> 0xFF, one per arm), a stale
+block overwritten with 0 and with 0xDEADBEEF, type 3 on a fresh slot at
+range 6.  29 -> 35 sets, 35 EQUAL, 17/19 blocks.  NOT TESTED: a failing
+operator new (throws), the real UtilAssert body.
 """
 
 CASE = {
@@ -97,8 +122,14 @@ def build(side, inp, pe, addrs, ctx):
     from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x120)
-    oldblk = blk_alloc(4)   # pre-existing slot block (reuse-path sets)
-    newblk = blk_alloc(4)   # operator-new stub return, same both sides
+    # second read: the slot blocks live INSIDE the emu `this` (cells
+    # 0x114 = pre-existing block, 0x110 = operator-new return; neither is
+    # touched by the function otherwise).  final_state only replays the
+    # 'this'/'arg:'/'heap' regions, so with standalone blk_alloc blocks the
+    # `*slot = rgbAffectColor` store (0x7AD2EB/0x7AD327/0x7AD35D) was in no
+    # compared state: a side that skipped it read EQUAL(state), not DIFF.
+    oldblk = this + 0x114  # pre-existing slot block (reuse-path sets)
+    newblk = this + 0x110  # operator-new stub return, same both sides
     atype = blk_alloc(4)
     rid = blk_alloc(4)
     color = blk_alloc(4)
@@ -113,6 +144,12 @@ def build(side, inp, pe, addrs, ctx):
     for arm in _SLOT:
         m.uc.mem_write(this + _SLOT[arm], struct.pack('<7I', *([0] * 7)))
         m.uc.mem_write(this + _PERIOD[arm], b'\x55' * 7)
+    m.uc.mem_write(newblk, b'\x5a\x5a\x5a\x5a')   # uninitialised new block
+    m.uc.mem_write(oldblk, b'\xa5\xa5\xa5\xa5')   # stale colour of the old block
+    # this_init was snapshotted (all zero) in Machine.__init__, before the
+    # seeds above: re-snapshot, else a store of 0 into slot/period cells
+    # (and the garbage seeds) is invisible to the compare
+    m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
     pre = inp.get('pre')            # ('tints'|'adds'|'lights', id)
     if pre:
         base, pid = _SLOT[pre[0]], pre[1]
@@ -188,4 +225,13 @@ SETS = {
     'color-ffffffff': _s(t=0, rid=4, color=0xFFFFFFFF),
     'color-80000000': _s(t=1, rid=1, color=0x80000000),
     'color-0': _s(t=2, rid=3, color=0),
+    # second read: BYTE truncation with a non-zero low byte (0x100 -> 0
+    # above could also be read as "period ignored"), reuse of a stale block
+    # (0xA5 -> colour), and type 3 on a fresh slot at the last range
+    'period-1ff-tints': _s(t=0, rid=1, period=0x1FF),
+    'period-1ff-adds': _s(t=1, rid=1, period=0x1FF),
+    'period-1ff-lights': _s(t=2, rid=1, period=0x1FF),
+    'reuse-stale-color-0': _s(t=0, rid=6, pre=('tints', 6), color=0),
+    'reuse-stale-color-adds': _s(t=3, rid=0, pre=('adds', 0), color=0xDEADBEEF),
+    't3-id6-fresh-lights-untouched': _s(t=3, rid=6),
 }
