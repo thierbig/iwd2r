@@ -377,11 +377,17 @@ void CGameObject84D624::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
     POSITION pos = m_particleList.GetHeadPosition();
     while (pos != NULL) {
         CParticle* pParticle = m_particleList.GetNext(pos);
-        COLORREF rgbColor = pParticle->m_rgbColor;
-        rgbColor = (g_pChitin->pActiveEngine != NULL ? g_pChitin->pActiveEngine->pVidMode : NULL)->ApplyFadeAmount(rgbColor);
-        pParticle->m_rgbColor = (g_pChitin->pActiveEngine != NULL ? g_pChitin->pActiveEngine->pVidMode : NULL)->ApplyBrightnessContrast(rgbColor);
+        // The exe saves the ORIGINAL colour before the fade call
+        // (mov [esp+0x10],ecx at 0x51cd85) and restores THAT after
+        // FXRender (mov eax,[esp+0x10] at 0x51cdd8 + mov [edi+6],eax
+        // at 0x51cddc); the fade result feeds only the brightness
+        // call.  Restoring the clobbered local instead would compound
+        // the per-frame fade tint into the stored colour.
+        COLORREF rgbOriginal = pParticle->m_rgbColor;
+        COLORREF rgbFaded = (g_pChitin->pActiveEngine != NULL ? g_pChitin->pActiveEngine->pVidMode : NULL)->ApplyFadeAmount(rgbOriginal);
+        pParticle->m_rgbColor = (g_pChitin->pActiveEngine != NULL ? g_pChitin->pActiveEngine->pVidMode : NULL)->ApplyBrightnessContrast(rgbFaded);
         static_cast<CVidInf*>(pInfinity->pVidMode)->FXRender(pParticle, m_rBounding, CParticle::DOTS, 5);
-        pParticle->m_rgbColor = rgbColor;
+        pParticle->m_rgbColor = rgbOriginal;
     }
 
     pInfinity->FXRenderClippingPolys(m_pos.x, m_pos.y, 0, CPoint(0, 0), m_rBounding, FALSE, dwFlags);
