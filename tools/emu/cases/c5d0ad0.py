@@ -1,52 +1,60 @@
-# Emulator case for CInfinity::RequestTile (orig 0x5D0AD0).
-#
-# void CInfinity::RequestTile(int x, int y, unsigned char a3, int priority)
-#   requests area tile (x, y): a3 bit0 = request the tile(s) directly,
-#   bit1 = request their dual-tile partners instead, bit2 = "layer" mode
-#   (v1 = 4) which requests only dual tiles during the layer walk.
-#
-# Flow (exe 5d0ad0..5d0e8a): v1 = (a3 & 4) ? 4 : 1, a3 &= 3; GetTileData(0,x,y)
-# NULL -> return; if !(bFlags & 1): GetTileList(0), then the secondary branch
-# (wFlags & [0x84EC0A] mask, nSecondary != -1, 0 <= nSecondary < m_nTiles)
-# requests pTileSets[0]->m_pResTiles[nSecondary], else the loop walks
-# nNumTiles entries of pTileList from nStartingTile and requests each
-# pTileSets[0]->m_pResTiles[nTile]; each tile: (bit0) SetPriority+Request on
-# the tile, (bit1) SetPriority+Request on m_pDualTileRes, (bit2) dead (a3
-# was masked to 3 -- the FIXME "will never be true" is faithful).  Then the
-# layer walk: bFlags & 0x1E picks nLayer (4->2, 8->3, 16->4, else 1),
-# GetLayerHeader(nLayer), and for every cell GetTileData(nLayer,x,y) /
-# GetTileList(nLayer) / requests pTileSets[**nLayer**]->m_pResTiles[nTile]
-# with the v1 triple (bit0 direct, bit2 dead, bit4 dual-only).
-# Finally, if the AREA tile's nSecondary != -1, the same bounded
-# SetPriority/Request pair runs once more against pTileSets[0] (5d0dfb..).
-#
-# FINDING (fixed in src/CInfinity.cpp): the exe layer walk reads
-# pTileSets[nLayer] -- 0x5d0d3f `mov ecx, [esi + ebx*4]` with ebx = nLayer,
-# bounds against [ecx+0xB8] at 0x5d0d46, array [ecx+0xB4] at 0x5d0d4e --
-# while ours read pTileSets[0] there.  The primary walk (0x5d0b58
-# `mov ecx, [esi]`) and the final secondary block (0x5d0e1a) do use
-# pTileSets[0] on both sides.  The 'layer-walk' set below pins this: exe
-# requests Q2's dual from tile set 4, the old ours code found tile set 0's
-# m_nTiles = 3 and dropped nTile 2 (NULL entry) -> the DIFF was exactly the
-# SetPriority/Request records on D2.
-#
-# Fixture: CInfinity receiver plus a planted CResWED world (WED_TILEDATA
-# blobs, WED_LAYERHEADER, tile-list WORD arrays) and fake CInfTileSets
-# (m_pResTiles/m_nTiles at exe +0xB4/+0xB8, ours via layout.our_offsets)
-# whose CResInfTile entries carry m_pDualTileRes at exe +0x6C (ours live).
-# All callees are stubbed; SetPriority/Request records (receiver + priority)
-# are the observable -- both sides must drive the exact same receivers in
-# the same order.  The getters are ret-scripted (deterministic order; a
-# wrong sequence exhausts the script -> 0 = visible fixture bug, not a pass).
-# The wFlags secondary mask [0x84EC0A] is CTiledObject::STATE_SECONDARY_TILE
-# (= 2) baked into each image's .data, so no planting is needed.
-#
-# exe side call sites (iwd2.exe, imagebase 0x400000):
-#   0x4011c0 ILT -> CResWED::GetTileData      (thiscall, 3 stack args)
-#   0x4012e0 ILT -> CResWED::GetTileList      (thiscall, 1 stack arg)
-#   0x401190 ILT -> CResWED::GetLayerHeader   (thiscall, 1 stack arg)
-#   0x77e670     CRes::SetPriority(unsigned)  (thiscall, 1 stack arg)
-#   0x77e610     CRes::Request()              (thiscall, 0 stack args)
+"""differential emu case: CInfinity::RequestTile (0x5D0AD0).
+
+Spec from the exe listing (0x5d0ad0..0x5d0e8a, verified instruction-by-
+instruction) against ours' ?RequestTile@CInfinity@@QAEXHHEH@Z
+(src/CInfinity.cpp).
+
+void CInfinity::RequestTile(int x, int y, unsigned char a3, int priority)
+  requests area tile (x, y): a3 bit0 = request the tile(s) directly,
+  bit1 = request their dual-tile partners instead, bit2 = "layer" mode
+  (v1 = 4) which requests only dual tiles during the layer walk.
+
+Flow: v1 = (a3 & 4) ? 4 : 1, a3 &= 3; GetTileData(0,x,y)
+NULL -> return; if !(bFlags & 1): GetTileList(0), then the secondary gate
+(wFlags & [0x84EC0A] mask, nSecondary != -1): taken and
+0 <= nSecondary < m_nTiles requests pTileSets[0]->m_pResTiles[nSecondary];
+gate FAILED (mask 0 or -1) the loop walks nNumTiles entries of pTileList
+from nStartingTile and requests each pTileSets[0]->m_pResTiles[nTile];
+branch taken but nSecondary OOB jumps 0x5d0b5f/0x5d0b67 PAST the loop
+straight to the layer walk.  Each primary tile: (bit0) SetPriority+Request
+on the tile, (bit1) SetPriority+Request on m_pDualTileRes, (bit2) dead (a3
+was masked to 3 -- the FIXME "will never be true" is faithful).  Then the
+layer walk: bFlags & 0x1E picks nLayer (4->2, 8->3, 16->4, else 1),
+GetLayerHeader(nLayer), and for every cell GetTileData(nLayer,x,y) /
+GetTileList(nLayer) / requests pTileSets[**nLayer**]->m_pResTiles[nTile]
+with the v1 triple (bit0 direct, bit2 dead, bit4 dual-only).
+Finally, if the AREA tile's nSecondary != -1, the same bounded
+SetPriority/Request pair runs once more against pTileSets[0] (5d0dfb..)
+-- reachable ONLY when bFlags & 0x1E (0x5d0bdd exits before it
+otherwise; 5d0cc8/5d0cdb skip into it on NULL header / zero height).
+
+FINDING (fixed in src/CInfinity.cpp): the exe layer walk reads
+pTileSets[nLayer] -- 0x5d0d3f `mov ecx, [esi + ebx*4]` with ebx = nLayer,
+bounds against [ecx+0xB8] at 0x5d0d46, array [ecx+0xB4] at 0x5d0d4e --
+while ours read pTileSets[0] there.  The primary walk (0x5d0b58
+`mov ecx, [esi]`) and the final secondary block (0x5d0e1a) do use
+pTileSets[0] on both sides.  The 'layer-walk' set below pins this: exe
+requests Q2's dual from tile set 4, the old ours code found tile set 0's
+m_nTiles = 3 and dropped nTile 2 (NULL entry) -> the DIFF was exactly the
+SetPriority/Request records on D2.
+
+Fixture: CInfinity receiver plus a planted CResWED world (WED_TILEDATA
+blobs, WED_LAYERHEADER, tile-list WORD arrays) and fake CInfTileSets
+(m_pResTiles/m_nTiles at exe +0xB4/+0xB8, ours via layout.our_offsets)
+whose CResInfTile entries carry m_pDualTileRes at exe +0x6C (ours live).
+All callees are stubbed; SetPriority/Request records (receiver + priority)
+are the observable -- both sides must drive the exact same receivers in
+the same order.  The getters are ret-scripted (deterministic order; a
+wrong sequence exhausts the script -> 0 = visible fixture bug, not a pass).
+The wFlags secondary mask [0x84EC0A] is CTiledObject::STATE_SECONDARY_TILE
+(= 2) baked into each image's .data, so no planting is needed.
+
+exe side call sites (iwd2.exe, imagebase 0x400000):
+  0x4011c0 ILT -> CResWED::GetTileData      (thiscall, 3 stack args)
+  0x4012e0 ILT -> CResWED::GetTileList      (thiscall, 1 stack arg)
+  0x401190 ILT -> CResWED::GetLayerHeader   (thiscall, 1 stack arg)
+  0x77e670     CRes::SetPriority(unsigned)  (thiscall, 1 stack arg)
+  0x77e610     CRes::Request()              (thiscall, 0 stack args)"""
 
 import struct
 
@@ -128,10 +136,13 @@ SETS = {
         'arr': {0: ['R0', 'R1', None]},
         'dual': {},
     },
-    # Secondary out of bounds (nSecondary = 5 >= m_nTiles): falls to the
-    # nNumTiles loop (TL[10]=0, TL[11]=1), and the final block's bounds
-    # check also rejects 5, so only the two loop tiles are driven.
-    # Expected: SP(R0,7) Req(R0) SP(R1,7) Req(R1).
+    # Secondary out of bounds (nSecondary = 5 >= m_nTiles): the bounds
+    # fail jumps 0x5d0b67 straight to the bFlags & 0x1E region (0 here)
+    # and exits -- NO loop runs (the nNumTiles loop is the ELSE arm of
+    # the secondary gate, CInfinity.cpp NOTE 0x5D0B44).  Drives only
+    # GetTileData + GetTileList; this set is the tripwire that ours
+    # does NOT fall into the loop (a buggy ours would emit SP(R0,7)
+    # Req(R0) SP(R1,7) Req(R1) and DIFF).
     'secondary-oob': {
         'x': 13, 'y': 14, 'a3': 1, 'priority': 7,
         'tds': {'P': (10, 2, 5, 0, 0, 2)},
@@ -156,6 +167,37 @@ SETS = {
         'ntiles': {0: 3, 4: 5},
         'arr': {0: ['R0', 'R1', None], 4: ['Q0', 'Q1', 'Q2', 'Q3', 'Q4']},
         'dual': {'Q2': 'D2'},
+    },
+    # Layer walk with v1 = 1 (a3 = 3, bit2 clear): the direct arm
+    # (5d0d5b v1&1) fires on the LAYER tile itself -- SP(Q2,9) Req(Q2)
+    # on the tile, NOT on its dual D2 (v1&2 and v1&4 both 0), while
+    # 'layer-walk' above drives only the dual via v1 = 4.
+    'layer-direct': {
+        'x': 15, 'y': 16, 'a3': 3, 'priority': 9,
+        'tds': {'P': (0, 0, -1, 0x10, 0, 0), 'L0': (30, 1, -1, 0, 0, 0)},
+        'lhs': {'LH': (2, 1)},
+        'tls': {'TL': _TL, 'TL2': _TL2},
+        'gtd': ['P', 'L0', None], 'gtl': ['TL', 'TL2'], 'glh': ['LH'],
+        'ntiles': {0: 3, 4: 5},
+        'arr': {0: ['R0', 'R1', None], 4: ['Q0', 'Q1', 'Q2', 'Q3', 'Q4']},
+        'dual': {'Q2': 'D2'},
+    },
+    # Final secondary block (5d0dfb..) -- reached only when
+    # bFlags & 0x1E (0x5d0bdd exits before it otherwise); here the
+    # layer header is NULL (5d0cc8 -> 5d0dfb) so ONLY the final block
+    # drives the area tile: primary loop first (nNumTiles 1, TL[10]=0
+    # -> R0, a3 bit0), then nSecondary = 1 -> GetTileList(0) AGAIN
+    # (5d0e06) -> R1 -> SP(R1,7) Req(R1) against pTileSets[0].
+    # Expected: SP(R0,7) Req(R0) SP(R1,7) Req(R1).
+    'final-block': {
+        'x': 17, 'y': 18, 'a3': 1, 'priority': 7,
+        'tds': {'P': (10, 1, 1, 0x10, 0, 0)},
+        'lhs': {},
+        'tls': {'TL': _TL},
+        'gtd': ['P'], 'gtl': ['TL', 'TL'], 'glh': [None],
+        'ntiles': {0: 3},
+        'arr': {0: ['R0', 'R1', None]},
+        'dual': {},
     },
 }
 
