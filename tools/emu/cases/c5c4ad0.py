@@ -1,7 +1,21 @@
 """0x5C4AD0 CInfGame::sub_5C4AD0, in a made-up world (tools/emu/world.py).
 
 17 sets, found by the search in that module; they reach 346 of the 598
-basic blocks of the original.
+basic blocks of the original (355 by a code-hook probe: 9 leaders sit
+mid-TB so the block hook never fires on them: 5c4d1e 5c4fb9 5c4fe4
+5c51c1 5c51e7 5c5d90 5c5f6e 5c6cb3 5c6db8). The 243 truly missed:
+196 in the multiplayer-only regions the NOTEs declare not ported (host
+wait 0x5C5FEE-0x5C686A, sprite drain 0x5C686B-0x5C6950, client arm
+0x5C6986-0x5C6CAE); 13 assert bodies ours ports (20366, 20610, 2093
+and 2081 inside ours' CGameAnimation, 21370); 15 exe-dead arms ours
+ports (the failed-new arms, the i>=6 INVALID_INDEX arm of the loop the
+byte 0x84D59D bounds at both ends, the CancelRequest chains a fresh
+CResHelper can never reach); 15 arms ours ports but no set drives (the
+not-connected selects, the empty-resref SetResRef arm, the familiars
+copy's view/UnselectAll/ptPos arms -- the same ours lines are covered
+through the first inlined copy); and 4 GetResObject-NULL arms where
+the exe walks into UB (writes through a NULL pRes) and ours stays
+bounded per the P4-10 NOTE.
 """
 import world
 
