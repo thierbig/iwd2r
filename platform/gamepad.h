@@ -18,28 +18,35 @@
 //   Start                 pause (Space)
 //   Left stick            tactical: move the virtual cursor; drive: move the
 //                         party leader (clicks the ground ahead of the leader);
-//                         menu: move the focus ring; open wheel: pick an entry
+//                         menu: move the focus ring; open wheel: pick an entry;
+//                         dialog: pick an option
 //   Right stick / D-pad   pan the camera (the engine's arrow keys); on a menu
-//                         the D-pad moves the focus ring
+//                         the D-pad moves the focus ring and the right stick
+//                         moves a free pointer (maps, sliders, lists) until
+//                         the focus is moved again
 //   A                     tactical: left click; drive: activate the target;
-//                         menu: click the focused control's centre
+//                         menu: click the focused control's centre (or the
+//                         free pointer); dialog: confirm the picked option
 //   B                     right click (on a menu screen: cancel, Escape)
 //   X                     character record (R)
 //   Y                     inventory (I)
-//   L1 / R1               previous / next party member
-//   L1 + R1 together      toggle Clean HUD (HideInterface/UnhideInterface)
+//   L1 / R1               previous / next party member (held briefly so the
+//                         L1+R1 chord is not lost to one arriving first)
+//   L1 + R1 together      tap H, the engine's own Clean HUD toggle
 //   LT / RT               zoom out / in (mouse wheel)
 //   LS click (hold)       quick-action radial wheel; release confirms
 //   RS click (hold)       screen radial wheel; release confirms
 //
 // In drive mode a cone in front of the leader (the direction the left stick
 // pushes, else the leader's facing) picks the nearest interactable (door,
-// container, ground loot, trigger, or a non-party sprite); the virtual cursor
-// sits on it and A clicks it. Targets come from the engine's read side
-// (src/ControllerSources.cpp). P2 draws the highlight ring and prompt, the
-// menu focus ring and the radial wheels as a text::Overlay
+// container, ground loot, travel/info trigger, or a non-party sprite); the
+// virtual cursor sits on it and A clicks it. Targets come from the engine's
+// read side (src/ControllerSources.cpp). P2 draws the highlight ring and
+// prompt, the menu focus ring and the radial wheels as a text::Overlay
 // (platform/gamepad_overlay.h); on a non-world screen the active panels'
-// focusable controls form the focus table that the stick and D-pad walk.
+// focusable controls form the focus table that the stick and D-pad walk, and
+// while a world conversation waits for a reply the cursor jumps to the first
+// option.
 #pragma once
 
 #include "compat/win_types.h"
@@ -96,7 +103,8 @@ enum class Mode { Tactical,
 
 enum class TargetKind { Door,
     Container,
-    Trigger,
+    TravelTrigger, // EXIT: a trigger that leaves the area
+    InfoTrigger, // LOOK: a trigger that shows its description
     Npc,
     Loot };
 
@@ -118,11 +126,17 @@ WheelItem WheelEntry(Wheel wheel, int index);
 int SelectWheelItem(int count, float x, float y, float threshold = 0.4f);
 
 // A focusable control on the active screen's panel, in engine screen pixels.
+// panelId and controlId are the engine's CUIPanel::m_nID and
+// CUIControlBase::m_nID, so the focus stays on the same control when the list
+// shifts as a control becomes enabled or disabled. The sentinel 0xFFFFFFFF
+// marks a rectangle without ids (pure mapping tests).
 struct ControlRect {
     int x = 0;
     int y = 0;
     int width = 0;
     int height = 0;
+    uint32_t panelId = 0xFFFFFFFFu;
+    uint32_t controlId = 0xFFFFFFFFu;
 };
 
 // The next control in direction (dx, dy), one of -1, 0 or 1 each, from the
@@ -183,6 +197,13 @@ struct World {
     // changes with the screen, resetting the focused control.
     std::vector<ControlRect> controls;
     uint64_t menuId = 0;
+    // The world screen's conversation options while the engine waits for a
+    // reply: the engine screen rectangles of the visible option lines, in
+    // order (empty when no dialog is up). dialogId changes with the entry,
+    // resetting the picked option.
+    std::vector<ControlRect> dialogOptions;
+    uint64_t dialogId = 0;
+    bool dialogActive = false;
 };
 
 // The drive-mode cone: the best target within maxRange of the leader and
@@ -198,6 +219,9 @@ int SelectTarget(const World& world, int facingDirection, int maxRange = 220, fl
 struct Key {
     int vk = 0;
     bool down = false;
+    // A held camera pan key: report a fresh press on every engine input poll
+    // so the view scrolls continuously while the stick or D-pad is held.
+    bool repeat = false;
 };
 
 struct Output {
@@ -211,10 +235,12 @@ struct Output {
     int target = -1;
     // Mouse-wheel notches this frame: positive zooms in, negative out.
     int wheel = 0;
-    // Menu focus navigation: focused control index, -1 when none.
+    // Menu focus navigation: focused control index, -1 when none (or while
+    // the right stick's free pointer is active).
     int focus = -1;
-    // The Clean HUD chord (L1+R1) was pressed this frame.
-    bool toggleCleanHud = false;
+    // Dialog option picked this frame (index into World::dialogOptions), or
+    // -1 when no dialog is up.
+    int dialogOption = -1;
     // The radial wheel held open this frame and its highlighted entry (-1
     // until the stick picks one).
     Wheel radial = Wheel::None;
@@ -243,13 +269,6 @@ struct OverlayView {
 // presenter reads).
 void OverlayViewSnapshot(OverlayView* out);
 
-// The engine's Clean HUD action (src/ControllerSources.cpp): hide or restore
-// the world screen's interface through CScreenWorld::HideInterface /
-// UnhideInterface. Returns whether the state is now clean; called with false
-// when the controller is disabled or the pad goes away.
-using CleanHudSetter = bool (*)(bool clean);
-void SetCleanHudSetter(CleanHudSetter setter);
-
 // The pure mapping: pad state and world in, virtual input out. No SDL, no
 // engine. dt is in seconds.
 class Mapper {
@@ -273,10 +292,25 @@ private:
     float movePulseMs_ = 0.0f;
     float wheelAccum_ = 0.0f;
     int focusIndex_ = -1;
+    uint32_t focusPanelId_ = 0xFFFFFFFFu;
+    uint32_t focusControlId_ = 0xFFFFFFFFu;
+    bool menuPointer_ = false;
     uint64_t lastMenuId_ = 0;
     bool menuWasActive_ = false;
     int focusStickDir_ = 0;
     float focusRepeatMs_ = 0.0f;
+    int dialogIndex_ = -1;
+    uint64_t lastDialogId_ = 0;
+    bool dialogWasActive_ = false;
+    int dialogStickDir_ = 0;
+    float dialogRepeatMs_ = 0.0f;
+    // L1/R1: one shoulder waits kShoulderWindowMs for the other so the
+    // chord is not lost to a button arriving a few frames first; a released
+    // shoulder acts at once, a held one after the window. A pending value of
+    // -1 means no action is waiting for that shoulder.
+    float pendingLbMs_ = -1.0f;
+    float pendingRbMs_ = -1.0f;
+    bool shoulderChord_ = false;
     Wheel openWheel_ = Wheel::None;
     int wheelSelection_ = -1;
 };
@@ -303,8 +337,9 @@ void MouseMoved();
 bool VirtualCursor(POINT* point);
 
 // The synthetic state of vk read by GetAsyncKeyState: 0x8000 while down plus
-// 0x0001 on the first read after the press. True only while a pad is active.
-// The fresh bit is consumed by the read, as Win32's is.
+// 0x0001 on the first read after the press, or 0x0001 on every read for a
+// held camera pan key (Key::repeat). True only while a pad is active. The
+// fresh bit is consumed by the read, as Win32's is.
 bool VirtualKeyState(int vk, SHORT* state);
 
 // Tests only: advances one frame from pad with an explicit world, as Pump

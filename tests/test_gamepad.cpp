@@ -54,6 +54,15 @@ bool HasKey(const Output& out, int vk)
     return false;
 }
 
+bool KeyRepeats(const Output& out, int vk)
+{
+    for (const Key& key : out.keys) {
+        if (key.vk == vk && key.down)
+            return key.repeat;
+    }
+    return false;
+}
+
 World BaseWorld()
 {
     World world;
@@ -246,30 +255,54 @@ TEST_CASE("gamepad: tactical clicks, hotkeys, party cycle, camera pan and zoom",
     CHECK(HasKey(hot.Update(p, 0.016f, world), VK_SPACE));
 
     // L1/R1 cycle the party by injecting the portrait's digit key ('1'+slot).
+    // A single shoulder waits briefly for the chord; releasing it acts at
+    // once, holding it past the window acts without waiting for release.
     Mapper cyc;
     p = PadState();
     p.lb = true;
-    CHECK(HasKey(cyc.Update(p, 0.016f, world), '1')); // leader slot 1 -> previous slot 0
+    out = cyc.Update(p, 0.016f, world);
+    CHECK_FALSE(HasKey(out, '1'));
+    out = cyc.Update(PadState(), 0.016f, world);
+    CHECK(HasKey(out, '1')); // leader slot 1 -> previous slot 0
     p = PadState();
-    cyc.Update(p, 0.05f, world);
     p.rb = true;
-    CHECK(HasKey(cyc.Update(p, 0.016f, world), '3')); // leader slot 1 -> next slot 2
+    out = cyc.Update(p, 0.016f, world);
+    CHECK_FALSE(HasKey(out, '3'));
+    out = cyc.Update(PadState(), 0.016f, world);
+    CHECK(HasKey(out, '3')); // leader slot 1 -> next slot 2
+    // Held alone past 80 ms it acts while still held, once, not on release.
+    Mapper held;
+    p = PadState();
+    p.lb = true;
+    out = held.Update(p, 0.05f, world);
+    CHECK_FALSE(HasKey(out, '1'));
+    out = held.Update(p, 0.05f, world); // 100 ms total
+    CHECK(HasKey(out, '1'));
+    out = held.Update(p, 0.12f, world); // much past the 110 ms tap pulse
+    out = held.Update(p, 0.016f, world);
+    CHECK_FALSE(HasKey(out, '1'));
+    out = held.Update(PadState(), 0.016f, world);
+    CHECK_FALSE(HasKey(out, '1'));
     // With one member there is nothing to cycle to.
     Mapper solo;
     p = PadState();
     p.rb = true;
-    CHECK_FALSE(HasKey(solo.Update(p, 0.016f, BaseWorld()), '1'));
+    solo.Update(p, 0.016f, world);
+    CHECK_FALSE(HasKey(solo.Update(PadState(), 0.016f, world), '1'));
 
     // Right stick pans the camera with the engine's scroll keys: east, then
-    // the north-east diagonal (numpad 9).
+    // the north-east diagonal (numpad 9). The held key repeats on every poll.
     Mapper pan;
     p = PadState();
     p.rx = 1.0f;
-    CHECK(HasKey(pan.Update(p, 0.016f, world), VK_RIGHT));
+    out = pan.Update(p, 0.016f, world);
+    CHECK(HasKey(out, VK_RIGHT));
+    CHECK(KeyRepeats(out, VK_RIGHT));
     p = PadState();
     p.rx = 0.7f;
     p.ry = -0.7f;
-    CHECK(HasKey(pan.Update(p, 0.016f, world), VK_NUMPAD9));
+    out = pan.Update(p, 0.016f, world);
+    CHECK(HasKey(out, VK_NUMPAD9));
     // Off returns no pan key.
     out = pan.Update(PadState(), 0.016f, world);
     CHECK(out.keys.empty());
@@ -278,7 +311,9 @@ TEST_CASE("gamepad: tactical clicks, hotkeys, party cycle, camera pan and zoom",
     Mapper dpad;
     p = PadState();
     p.dpadUp = true;
-    CHECK(HasKey(dpad.Update(p, 0.016f, world), VK_UP));
+    out = dpad.Update(p, 0.016f, world);
+    CHECK(HasKey(out, VK_UP));
+    CHECK(KeyRepeats(out, VK_UP));
 
     // RT/LT zoom through the mouse wheel: 4 notches per second at full tilt.
     Mapper zoom;
@@ -336,11 +371,16 @@ TEST_CASE("gamepad: the drive-mode cone selects the nearest interactable", "[gam
     skipped.targets.push_back(MakeTarget(TargetKind::Door, 300, 100, 400, 100, true)); // 200 north, but facing east
     CHECK(platform::gamepad::SelectTarget(skipped, 12) == -1);
 
-    // A trigger in front loses to a door slightly farther when close.
+    // A travel trigger in front loses to a door slightly farther when close.
     World prefer = BaseWorld();
-    prefer.targets.push_back(MakeTarget(TargetKind::Trigger, 330, 300, 430, 300)); // 30 ahead
+    prefer.targets.push_back(MakeTarget(TargetKind::TravelTrigger, 330, 300, 430, 300)); // 30 ahead
     prefer.targets.push_back(MakeTarget(TargetKind::Door, 360, 300, 460, 300)); // 60 ahead
     CHECK(platform::gamepad::SelectTarget(prefer, 12) == 1);
+    // An info trigger is penalised the same way.
+    World info = BaseWorld();
+    info.targets.push_back(MakeTarget(TargetKind::InfoTrigger, 330, 300, 430, 300));
+    info.targets.push_back(MakeTarget(TargetKind::Door, 360, 300, 460, 300));
+    CHECK(platform::gamepad::SelectTarget(info, 12) == 1);
 }
 
 TEST_CASE("gamepad: drive mode moves the leader and activates the target", "[gamepad]")
@@ -657,14 +697,19 @@ TEST_CASE("gamepad: drive-mode targets leave out hidden, off and unexplored thin
     vis.SetTileExplored(regionTile);
     vis.SetTileExplored(trapTile);
 
-    // A visible door and an explored container are targets.
+    // A visible door and an explored container are targets. A travel trigger
+    // (type 2) is the EXIT kind, an info trigger (type 1) the LOOK kind.
+    const TargetKind regionKind = region->m_triggerType == 2 ? TargetKind::TravelTrigger : TargetKind::InfoTrigger;
+    auto hasTriggerAt = [](const World& filled, const CPoint& pos) {
+        return HasTargetAt(filled, TargetKind::TravelTrigger, pos) || HasTargetAt(filled, TargetKind::InfoTrigger, pos);
+    };
     door->m_dwFlags = doorFlags & ~0x80u;
     World world = readTargets();
     const bool doorVisible = HasTargetAt(world, TargetKind::Door, door->m_pos);
     const bool containerVisible = HasTargetAt(world, containerKind, container->m_pos);
-    const bool triggerVisible = HasTargetAt(world, TargetKind::Trigger, region->m_pos);
+    const bool triggerVisible = HasTargetAt(world, regionKind, region->m_pos);
     // A type-0 trigger is a trap or a script area the player never sees.
-    const bool trapExcluded = !HasTargetAt(world, TargetKind::Trigger, trap->m_pos);
+    const bool trapExcluded = !hasTriggerAt(world, trap->m_pos);
 
     // A secret door (0x80) without the found flag (0x100) is invisible; with
     // the found flag it is a target again.
@@ -679,7 +724,7 @@ TEST_CASE("gamepad: drive-mode targets leave out hidden, off and unexplored thin
     // A trigger switched off (0x100) is not a target.
     region->m_dwFlags = regionFlags | 0x100u;
     world = readTargets();
-    const bool triggerOffExcluded = !HasTargetAt(world, TargetKind::Trigger, region->m_pos);
+    const bool triggerOffExcluded = !hasTriggerAt(world, region->m_pos);
     region->m_dwFlags = regionFlags;
 
     // Things on unexplored tiles are not targets either.
@@ -720,14 +765,16 @@ TEST_CASE("gamepad: the radial wheel table and selection are pure", "[gamepad]")
 {
     CHECK(platform::gamepad::WheelCount(Wheel::None) == 0);
     CHECK(platform::gamepad::WheelCount(Wheel::QuickAction) == 8);
-    CHECK(platform::gamepad::WheelCount(Wheel::Screen) == 8);
+    // ARBITRATION is multiplayer and its slot is gone.
+    CHECK(platform::gamepad::WheelCount(Wheel::Screen) == 7);
     CHECK(std::string(platform::gamepad::WheelEntry(Wheel::QuickAction, 0).label) == "PAUSE");
     CHECK(platform::gamepad::WheelEntry(Wheel::QuickAction, 0).vk == VK_SPACE);
-    CHECK(platform::gamepad::WheelEntry(Wheel::QuickAction, 6).vk == '=');
+    // SELECT ALL injects VK_OEM_PLUS, the key the engine polls for '='.
+    CHECK(platform::gamepad::WheelEntry(Wheel::QuickAction, 6).vk == VK_OEM_PLUS);
     CHECK(platform::gamepad::WheelEntry(Wheel::Screen, 0).vk == 'I');
-    CHECK(platform::gamepad::WheelEntry(Wheel::Screen, 7).vk == 'G');
+    CHECK(platform::gamepad::WheelEntry(Wheel::Screen, 6).vk == 'G');
     CHECK(platform::gamepad::WheelEntry(Wheel::Screen, -1).vk == 0);
-    CHECK(platform::gamepad::WheelEntry(Wheel::Screen, 8).vk == 0);
+    CHECK(platform::gamepad::WheelEntry(Wheel::Screen, 7).vk == 0);
 
     // Eight entries, 0 at the top, clockwise: top, top-right, right, ...;
     // within the threshold of centre nothing is selected.
@@ -884,7 +931,223 @@ TEST_CASE("gamepad: menu focus navigation walks controls, clicks the centre and 
     CHECK(out.cursorX == 480);
 }
 
-TEST_CASE("gamepad: both shoulders toggle Clean HUD instead of cycling the party", "[gamepad]")
+TEST_CASE("gamepad: the right stick moves a free pointer on menu screens until the focus moves", "[gamepad]")
+{
+    World world = BaseWorld();
+    world.worldActive = false;
+    world.menuId = 42;
+    world.controls = {
+        { 100, 100, 120, 30 },
+        { 300, 100, 120, 30 },
+    };
+    Mapper mapper;
+    Output out = mapper.Update(PadState(), 0.016f, world);
+    CHECK(out.focus == 0);
+    CHECK(out.cursorX == 160);
+    CHECK(out.cursorY == 115);
+
+    // Right stick right: the pointer leaves the focused control and the ring
+    // is hidden; A clicks where the pointer is.
+    PadState pad;
+    pad.rx = 1.0f;
+    out = mapper.Update(pad, 0.1f, world);
+    CHECK(out.focus == -1);
+    CHECK(out.cursorX == 240); // 80 px at 800 wide in 0.1 s
+    CHECK(out.cursorY == 115);
+    CHECK(out.cursorOwned);
+    pad = PadState();
+    pad.a = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(HasKey(out, VK_LBUTTON));
+    CHECK(out.cursorX == 240);
+    CHECK(out.focus == -1);
+
+    // Right stick down also moves the pointer.
+    pad = PadState();
+    pad.ry = 1.0f;
+    out = mapper.Update(pad, 0.1f, world);
+    CHECK(out.focus == -1);
+    CHECK(out.cursorX == 240);
+    CHECK(out.cursorY == 175);
+
+    // Moving the focus with the D-pad takes the pointer back to the focused
+    // control's centre, and A clicks there again.
+    pad = PadState();
+    pad.dpadRight = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.focus == 1);
+    CHECK(out.cursorX == 360);
+    CHECK(out.cursorY == 115);
+    pad = PadState();
+    pad.a = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(HasKey(out, VK_LBUTTON));
+    CHECK(out.cursorX == 360);
+
+    // The world screen still pans with the right stick, not a menu pointer.
+    World worldScreen = BaseWorld();
+    Mapper worldMapper;
+    pad = PadState();
+    pad.rx = 1.0f;
+    out = worldMapper.Update(pad, 0.1f, worldScreen);
+    CHECK(HasKey(out, VK_RIGHT));
+    CHECK(out.focus == -1);
+    CHECK(out.cursorX == 400);
+}
+
+TEST_CASE("gamepad: menu focus stays on the same panel and control when the list shifts", "[gamepad]")
+{
+    World world = BaseWorld();
+    world.worldActive = false;
+    world.menuId = 51;
+    world.controls = {
+        { 100, 100, 120, 30, 1, 10 },
+        { 300, 100, 120, 30, 1, 11 },
+        { 100, 160, 120, 30, 1, 12 },
+    };
+    Mapper mapper;
+    Output out = mapper.Update(PadState(), 0.016f, world);
+    CHECK(out.focus == 0);
+    PadState pad;
+    pad.dpadRight = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.focus == 1);
+    CHECK(out.cursorX == 360);
+
+    // Control 10 becomes disabled, so the list shifts up: control 11 moves
+    // from index 1 to index 0 and the ring and A follow it, not the index.
+    world.controls = {
+        { 300, 100, 120, 30, 1, 11 },
+        { 100, 160, 120, 30, 1, 12 },
+    };
+    out = mapper.Update(PadState(), 0.016f, world);
+    CHECK(out.focus == 0);
+    CHECK(out.cursorX == 360);
+    CHECK(out.cursorY == 115);
+    pad = PadState();
+    pad.a = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(HasKey(out, VK_LBUTTON));
+    CHECK(out.cursorX == 360);
+
+    // A control inserted before it shifts the same way: control 11 is at
+    // index 2 and the ring follows it there.
+    world.controls = {
+        { 100, 100, 120, 30, 1, 10 },
+        { 500, 100, 120, 30, 1, 13 },
+        { 300, 100, 120, 30, 1, 11 },
+        { 100, 160, 120, 30, 1, 12 },
+    };
+    out = mapper.Update(PadState(), 0.016f, world);
+    CHECK(out.focus == 2);
+    CHECK(out.cursorX == 360);
+    CHECK(out.cursorY == 115);
+
+    // The panel id is part of the identity: the same control id on another
+    // panel is not the focused control.
+    world.controls = {
+        { 100, 100, 120, 30, 1, 10 },
+        { 300, 100, 120, 30, 2, 11 },
+        { 100, 160, 120, 30, 1, 12 },
+    };
+    out = mapper.Update(PadState(), 0.016f, world);
+    CHECK(out.focus != 1); // control 11 on panel 2 is not the focused (panel 1, 11)
+    // When the focused control is gone entirely the focus stays valid.
+    CHECK(out.focus >= 0);
+    CHECK(out.focus < static_cast<int>(world.controls.size()));
+}
+
+TEST_CASE("gamepad: a dialog puts the cursor on its options and steps between them", "[gamepad]")
+{
+    World world = BaseWorld();
+    world.dialogActive = true;
+    world.dialogId = 3;
+    world.dialogOptions = {
+        { 100, 200, 300, 24 }, // option 0
+        { 100, 224, 300, 24 }, // option 1
+        { 100, 248, 300, 24 }, // option 2
+    };
+    Mapper mapper;
+    Output out = mapper.Update(PadState(), 0.016f, world);
+    CHECK(out.dialogOption == 0);
+    CHECK(out.cursorX == 250);
+    CHECK(out.cursorY == 212);
+    CHECK(out.cursorOwned);
+
+    // Left stick down moves to the next option and the cursor follows it.
+    PadState pad;
+    pad.ly = 1.0f;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.dialogOption == 1);
+    CHECK(out.cursorX == 250);
+    CHECK(out.cursorY == 236);
+    // Holding the stick does not jump again immediately.
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.dialogOption == 1);
+    out = mapper.Update(pad, 0.4f, world); // past the repeat delay
+    CHECK(out.dialogOption == 2);
+    // Past the last option it stays there.
+    out = mapper.Update(pad, 0.4f, world);
+    CHECK(out.dialogOption == 2);
+    // The D-pad moves too; up goes back.
+    pad = PadState();
+    pad.dpadUp = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.dialogOption == 1);
+    mapper.Update(PadState(), 0.016f, world);
+    pad = PadState();
+    pad.dpadUp = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.dialogOption == 0);
+
+    // A confirms the picked option at its own line.
+    pad = PadState();
+    pad.ly = 1.0f;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.dialogOption == 1);
+    pad = PadState();
+    pad.a = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(HasKey(out, VK_LBUTTON));
+    CHECK(out.cursorX == 250);
+    CHECK(out.cursorY == 236);
+
+    // A new dialog entry resets the pick to the first option.
+    world.dialogId = 4;
+    out = mapper.Update(PadState(), 0.016f, world);
+    CHECK(out.dialogOption == 0);
+    CHECK(out.cursorX == 250);
+    CHECK(out.cursorY == 212);
+
+    // Once the dialog is gone the world cursor behaves as before.
+    world.dialogActive = false;
+    world.dialogOptions.clear();
+    pad = PadState();
+    pad.lx = 1.0f;
+    out = mapper.Update(pad, 0.1f, world);
+    CHECK(out.dialogOption == -1);
+    CHECK(out.focus == -1);
+}
+
+TEST_CASE("gamepad: a held camera pan key repeats as a fresh press on every poll", "[gamepad]")
+{
+    ControllerGuard guard;
+    platform::gamepad::SetEnabled(false);
+    platform::gamepad::SetEnabled(true);
+    World world = BaseWorld();
+    PadState pad;
+    pad.rx = 1.0f;
+    platform::gamepad::StepTest(pad, 0.016f, world);
+    CHECK(GetAsyncKeyState(VK_RIGHT) == 1);
+    CHECK(GetAsyncKeyState(VK_RIGHT) == 1);
+    platform::gamepad::StepTest(pad, 0.016f, world);
+    CHECK(GetAsyncKeyState(VK_RIGHT) == 1);
+    platform::gamepad::StepTest(PadState(), 0.016f, world);
+    CHECK(GetAsyncKeyState(VK_RIGHT) == 0);
+    platform::gamepad::SetEnabled(false);
+}
+
+TEST_CASE("gamepad: both shoulders tap H instead of cycling the party", "[gamepad]")
 {
     World world = BaseWorld();
     world.partySize = 3;
@@ -894,24 +1157,64 @@ TEST_CASE("gamepad: both shoulders toggle Clean HUD instead of cycling the party
     pad.lb = true;
     pad.rb = true;
     Output out = mapper.Update(pad, 0.016f, world);
-    CHECK(out.toggleCleanHud);
+    CHECK(HasKey(out, 'H'));
     CHECK_FALSE(HasKey(out, '1'));
     CHECK_FALSE(HasKey(out, '3'));
-    // Held: no second toggle.
-    out = mapper.Update(pad, 0.016f, world);
-    CHECK_FALSE(out.toggleCleanHud);
-    // Released, then R1 alone cycles the party as before.
+    // Held: one tap only (its 110 ms pulse ends and does not fire again).
+    for (int i = 0; i < 10; ++i) {
+        out = mapper.Update(pad, 0.016f, world);
+        CHECK_FALSE(HasKey(out, '1'));
+        CHECK_FALSE(HasKey(out, '3'));
+        if (i >= 7)
+            CHECK_FALSE(HasKey(out, 'H'));
+    }
+    // Released, then R1 alone cycles the party as before, after release.
     mapper.Update(PadState(), 0.016f, world);
     pad = PadState();
     pad.rb = true;
     out = mapper.Update(pad, 0.016f, world);
-    CHECK_FALSE(out.toggleCleanHud);
+    CHECK_FALSE(HasKey(out, 'H'));
+    CHECK_FALSE(HasKey(out, '3'));
+    out = mapper.Update(PadState(), 0.016f, world);
     CHECK(HasKey(out, '3'));
     pad = PadState();
     pad.lb = true;
-    out = mapper.Update(pad, 0.016f, world);
-    CHECK_FALSE(out.toggleCleanHud);
+    mapper.Update(pad, 0.016f, world);
+    out = mapper.Update(PadState(), 0.016f, world);
     CHECK(HasKey(out, '1'));
+
+    // A few frames' skew between the shoulders is still the chord, not a
+    // party cycle from the first one.
+    Mapper skew;
+    pad = PadState();
+    pad.lb = true;
+    out = skew.Update(pad, 0.016f, world);
+    CHECK_FALSE(HasKey(out, 'H'));
+    CHECK_FALSE(HasKey(out, '1'));
+    pad.rb = true;
+    out = skew.Update(pad, 0.016f, world);
+    CHECK(HasKey(out, 'H'));
+    CHECK_FALSE(HasKey(out, '1'));
+    CHECK_FALSE(HasKey(out, '3'));
+    // Releasing one shoulder of the chord does not fire its own action.
+    pad = PadState();
+    pad.rb = true;
+    out = skew.Update(pad, 0.016f, world);
+    CHECK_FALSE(HasKey(out, '3'));
+    out = skew.Update(PadState(), 0.016f, world);
+    CHECK_FALSE(HasKey(out, '3'));
+
+    // On a menu screen (not the world screen) the chord does not tap H.
+    World menu = BaseWorld();
+    menu.worldActive = false;
+    menu.menuId = 9;
+    menu.controls = { { 100, 100, 120, 30 } };
+    Mapper menuMapper;
+    pad = PadState();
+    pad.lb = true;
+    pad.rb = true;
+    out = menuMapper.Update(pad, 0.016f, menu);
+    CHECK_FALSE(HasKey(out, 'H'));
 }
 
 TEST_CASE("gamepad overlay: the target ring, focus ring and wheels compose into an overlay", "[gamepad]")
@@ -955,6 +1258,20 @@ TEST_CASE("gamepad overlay: the target ring, focus ring and wheels compose into 
     CHECK(painted(*o, 435, 275, 485, 325) > 0); // the ring
     CHECK(painted(*o, 0, 0, 10, 10) == 0);
 
+    // Moving the target clears what was drawn last time and marks dirty only
+    // the old and new rectangles, not the whole screen.
+    const uint64_t version = o->version;
+    World moved = BaseWorld();
+    moved.targets.push_back(MakeTarget(TargetKind::Door, 360, 300, 600, 100));
+    platform::gamepad::StepTest(PadState(), 0.016f, moved);
+    o = platform::gamepad_overlay::Compose(placements, 800, 600);
+    REQUIRE(o != nullptr);
+    CHECK(o->version == version + 1);
+    CHECK(o->dirty.right - o->dirty.left < 800);
+    CHECK(o->dirty.bottom - o->dirty.top < 600);
+    CHECK(painted(*o, 435, 275, 485, 325) == 0); // the old ring is gone
+    CHECK(painted(*o, 580, 80, 620, 120) > 0); // the new ring is there
+
     // Menu focus ring paints over the focused control's rectangle.
     platform::gamepad::SetEnabled(false);
     platform::gamepad::SetEnabled(true);
@@ -990,7 +1307,7 @@ TEST_CASE("gamepad overlay: the target ring, focus ring and wheels compose into 
     CHECK(platform::gamepad_overlay::Compose(placements, 800, 600) == nullptr);
 }
 
-TEST_CASE("gamepad: the engine fills the focus table on menu screens and Clean HUD hides and restores the interface", "[gamepad][data]")
+TEST_CASE("gamepad: the engine fills the focus table with panel and control ids on menu screens", "[gamepad][data]")
 {
     if (engine_world::DataDir() == nullptr) {
         SKIP("[iwd2r-skip] IWD2_DATA unset");
@@ -1021,12 +1338,16 @@ TEST_CASE("gamepad: the engine fills the focus table on menu screens and Clean H
         return filled;
     };
 
-    // The world screen: no focus table (P1 drive/tactical mode only).
+    // The world screen: no focus table (P1 drive/tactical mode only), and no
+    // dialog options while no conversation is up.
     World onWorld = read();
     CHECK(onWorld.worldActive);
     CHECK(onWorld.controls.empty());
+    CHECK_FALSE(onWorld.dialogActive);
+    CHECK(onWorld.dialogOptions.empty());
 
-    // A menu screen: the active engine's panels give the focusable controls.
+    // A menu screen: the active engine's panels give the focusable controls,
+    // each with its panel and control id so the focus can follow them.
     CBaldurEngine* options = g_pBaldurChitin->m_pEngineOptions;
     REQUIRE(options != NULL);
     g_pBaldurChitin->pActiveEngine = options;
@@ -1037,11 +1358,14 @@ TEST_CASE("gamepad: the engine fills the focus table on menu screens and Clean H
     for (const ControlRect& rect : onMenu.controls) {
         CHECK(rect.width > 0);
         CHECK(rect.height > 0);
+        CHECK(rect.panelId != 0xFFFFFFFFu);
+        CHECK(rect.controlId != 0xFFFFFFFFu);
     }
     g_pBaldurChitin->pActiveEngine = previous;
 
-    // Clean HUD: L1+R1 on the world screen calls HideInterface and disabling
-    // the controller restores it through UnhideInterface.
+    // The Clean HUD chord taps H on the synthetic-key path; the engine's own
+    // key handler (CScreenWorld::OnKeyDown, keymap index 23) hides and shows
+    // the interface with its own checks.
     ControllerGuard guard;
     g_pBaldurChitin->pActiveEngine = world;
     platform::gamepad::SetEnabled(false);
@@ -1053,16 +1377,8 @@ TEST_CASE("gamepad: the engine fills the focus table on menu screens and Clean H
     chord.lb = true;
     chord.rb = true;
     platform::gamepad::StepTest(chord, 0.016f, plain);
-    CHECK(world->GetManager()->m_bHidden == TRUE);
+    CHECK(GetAsyncKeyState('H') == -32767);
     platform::gamepad::SetEnabled(false);
-    CHECK(world->GetManager()->m_bHidden == FALSE);
-
-    // Turning Clean HUD on from a menu screen does nothing to the interface.
-    platform::gamepad::SetEnabled(true);
-    g_pBaldurChitin->pActiveEngine = options;
-    platform::gamepad::StepTest(chord, 0.016f, plain);
-    CHECK(world->GetManager()->m_bHidden == FALSE);
-    CHECK_FALSE(options->GetManager()->m_bHidden);
-    platform::gamepad::SetEnabled(false);
+    CHECK(GetAsyncKeyState('H') == 0);
     g_pBaldurChitin->pActiveEngine = previous;
 }

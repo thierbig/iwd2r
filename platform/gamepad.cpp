@@ -29,6 +29,8 @@ namespace {
     constexpr float kMoveIntervalMs = 300.0f;
     constexpr float kWheelRate = 4.0f; // notches per second at full trigger
     constexpr float kMaxFrameSeconds = 0.1f;
+    // One shoulder waits this long for the other before acting on its own.
+    constexpr float kShoulderWindowMs = 80.0f;
 
     float Clamp(float v, float lo, float hi)
     {
@@ -95,7 +97,8 @@ namespace {
         std::atomic<bool> cursorOwned { false };
         std::atomic<int> cursorX { 0 };
         std::atomic<int> cursorY { 0 };
-        // Per virtual key: bit 0 down, bit 1 pressed since the last read.
+        // Per virtual key: bit 0 down, bit 1 pressed since the last read,
+        // bit 2 repeat (a fresh press on every read while held).
         std::array<std::atomic<unsigned char>, 256> keys;
         // Main thread only.
         std::vector<int> lastDown;
@@ -105,9 +108,6 @@ namespace {
         bool haveClock = false;
         std::chrono::steady_clock::time_point last;
         std::chrono::steady_clock::time_point nextScan;
-        // Clean HUD desired state and the engine's action for it.
-        bool cleanHud = false;
-        CleanHudSetter hudSetter = nullptr;
         // What the overlay producer draws this frame (main thread writes,
         // presenter reads under the mutex).
         std::mutex overlayMutex;
@@ -135,11 +135,6 @@ namespace {
         for (const int vk : r.lastDown)
             r.keys[static_cast<size_t>(vk)].store(0);
         r.lastDown.clear();
-        if (r.cleanHud) {
-            r.cleanHud = false;
-            if (r.hudSetter)
-                r.hudSetter(false);
-        }
         {
             const std::lock_guard<std::mutex> lock(r.overlayMutex);
             r.overlay = OverlayView();
@@ -183,9 +178,13 @@ namespace {
         r.cursorY.store(out.cursorY);
         r.cursorOwned.store(out.cursorOwned);
         bool now[256] = {};
+        bool repeat[256] = {};
         for (const Key& key : out.keys) {
-            if (key.down && key.vk > 0 && key.vk < 256)
+            if (key.down && key.vk > 0 && key.vk < 256) {
                 now[key.vk] = true;
+                if (key.repeat)
+                    repeat[key.vk] = true;
+            }
         }
         for (const int vk : r.lastDown) {
             if (!now[vk])
@@ -196,10 +195,16 @@ namespace {
             if (!now[vk])
                 continue;
             std::atomic<unsigned char>& slot = r.keys[static_cast<size_t>(vk)];
-            // Only a new press writes; a key already down needs no store, so
-            // the input thread's clear of the fresh bit cannot be undone.
-            if ((slot.load() & 1) == 0)
+            if (repeat[vk]) {
+                // A held camera pan key reads as a fresh press on every poll
+                // (see VirtualKeyState): the engine's own repeat waits for the
+                // keyboard delay and would stop a synthetic key from panning.
+                slot.store(5);
+            } else if ((slot.load() & 1) == 0) {
+                // Only a new press writes; a key already down needs no store,
+                // so the input thread's clear of the fresh bit cannot be undone.
                 slot.store(3);
+            }
             r.lastDown.push_back(vk);
         }
         r.active.store(true);
@@ -236,10 +241,6 @@ namespace {
             }
         }
         const Output out = r.mapper.Update(pad, dt, world);
-        if (out.toggleCleanHud) {
-            const bool desired = !r.cleanHud;
-            r.cleanHud = r.hudSetter ? r.hudSetter(desired) : desired;
-        }
         PublishOverlay(world, out);
         Publish(out);
         EnqueueWheel(out);
@@ -358,8 +359,6 @@ bool Enabled() { return g_enabled.load(); }
 
 void SetWorldReader(WorldReader reader) { R().reader = reader; }
 
-void SetCleanHudSetter(CleanHudSetter setter) { R().hudSetter = setter; }
-
 void OverlayViewSnapshot(OverlayView* out)
 {
     if (!out)
@@ -377,7 +376,8 @@ namespace {
         { "DIALOG", 'D' },
         { "FORMATION", 'F' },
         { "QUICK SAVE", 'Q' },
-        { "SELECT ALL", '=' },
+        // The engine polls VK_OEM_PLUS (the '=' key), not the character 0x3D.
+        { "SELECT ALL", VK_OEM_PLUS },
         { "TOGGLE AI", 'A' },
     };
     const WheelItem kScreens[] = {
@@ -387,7 +387,6 @@ namespace {
         { "MAP", 'M' },
         { "SPELLBOOK", 'S' },
         { "OPTIONS", 'O' },
-        { "ARBITRATION", 'C' },
         { "RETURN", 'G' },
     };
 }
@@ -490,7 +489,7 @@ int SelectTarget(const World& world, int facingDirection, int maxRange, float co
             score += nearRadius;
         }
         score += (1.0 - cosAngle) * dist * 0.5;
-        if (t.kind == TargetKind::Trigger)
+        if (t.kind == TargetKind::TravelTrigger || t.kind == TargetKind::InfoTrigger)
             score += 40.0;
         if (best < 0 || score < bestScore) {
             best = static_cast<int>(i);
@@ -512,10 +511,21 @@ void Mapper::Reset()
     movePulseMs_ = 0.0f;
     wheelAccum_ = 0.0f;
     focusIndex_ = -1;
+    focusPanelId_ = 0xFFFFFFFFu;
+    focusControlId_ = 0xFFFFFFFFu;
+    menuPointer_ = false;
     lastMenuId_ = 0;
     menuWasActive_ = false;
     focusStickDir_ = 0;
     focusRepeatMs_ = 0.0f;
+    dialogIndex_ = -1;
+    lastDialogId_ = 0;
+    dialogWasActive_ = false;
+    dialogStickDir_ = 0;
+    dialogRepeatMs_ = 0.0f;
+    pendingLbMs_ = -1.0f;
+    pendingRbMs_ = -1.0f;
+    shoulderChord_ = false;
     openWheel_ = Wheel::None;
     wheelSelection_ = -1;
 }
@@ -558,6 +568,9 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
     // Menu focus navigation runs on a non-world screen with a focus table;
     // the world screen's pad behaviour is P1's and does not use it.
     const bool menuNav = !world.worldActive && !world.controls.empty();
+    // While the world screen waits for a dialog reply the cursor sits on the
+    // option lines instead of the world.
+    const bool dialogUp = world.dialogActive && !world.dialogOptions.empty();
 
     // Mode and the buttons both modes share. On a menu screen Back cancels
     // instead of switching modes.
@@ -600,13 +613,61 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
         }
     }
 
+    auto firePartyCycle = [&](bool forward) {
+        if (world.partySize <= 1 || world.leaderIndex < 0 || world.leaderIndex >= world.partySize)
+            return;
+        const int next = forward
+            ? (world.leaderIndex + 1) % world.partySize
+            : (world.leaderIndex + world.partySize - 1) % world.partySize;
+        tap('1' + next);
+    };
+
     int panKey = 0;
     if (!wheelBusy) {
-        // Clean HUD: both shoulders pressed together.
-        const bool shoulders = pad.lb && pad.rb;
-        const bool shouldersBefore = prev_.lb && prev_.rb;
-        if (shoulders && !shouldersBefore)
-            out.toggleCleanHud = true;
+        // L1/R1: wait kShoulderWindowMs for both shoulders before a single
+        // one acts, so a few frames' skew between L1 and R1 is not a party
+        // cycle before the Clean HUD chord. A released shoulder acts at once.
+        const bool lbRising = Rising(pad.lb, prev_.lb);
+        const bool rbRising = Rising(pad.rb, prev_.rb);
+        if (!pad.lb && !pad.rb)
+            shoulderChord_ = false;
+        if (!shoulderChord_) {
+            if (lbRising)
+                pendingLbMs_ = kShoulderWindowMs;
+            if (rbRising)
+                pendingRbMs_ = kShoulderWindowMs;
+            if (pad.lb && pad.rb && pendingLbMs_ >= 0.0f && pendingRbMs_ >= 0.0f) {
+                if (world.worldActive)
+                    tap('H');
+                pendingLbMs_ = -1.0f;
+                pendingRbMs_ = -1.0f;
+                shoulderChord_ = true;
+            }
+        }
+        if (pendingLbMs_ >= 0.0f) {
+            if (!pad.lb) {
+                firePartyCycle(false);
+                pendingLbMs_ = -1.0f;
+            } else {
+                pendingLbMs_ -= dtMs;
+                if (pendingLbMs_ <= 0.0f) {
+                    firePartyCycle(false);
+                    pendingLbMs_ = -1.0f;
+                }
+            }
+        }
+        if (pendingRbMs_ >= 0.0f) {
+            if (!pad.rb) {
+                firePartyCycle(true);
+                pendingRbMs_ = -1.0f;
+            } else {
+                pendingRbMs_ -= dtMs;
+                if (pendingRbMs_ <= 0.0f) {
+                    firePartyCycle(true);
+                    pendingRbMs_ = -1.0f;
+                }
+            }
+        }
 
         if (Rising(pad.start, prev_.start))
             tap(VK_SPACE);
@@ -621,16 +682,6 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
                 tap(VK_ESCAPE);
         } else if (Rising(pad.b, prev_.b)) {
             tap(VK_RBUTTON);
-        }
-        if (!(shoulders || shouldersBefore) && world.partySize > 1 && world.leaderIndex >= 0 && world.leaderIndex < world.partySize) {
-            if (Rising(pad.lb, prev_.lb)) {
-                const int next = (world.leaderIndex + world.partySize - 1) % world.partySize;
-                tap('1' + next);
-            }
-            if (Rising(pad.rb, prev_.rb)) {
-                const int next = (world.leaderIndex + 1) % world.partySize;
-                tap('1' + next);
-            }
         }
 
         // LT/RT: zoom through the engine's mouse wheel.
@@ -649,16 +700,120 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
             wheelAccum_ = 0.0f;
         }
 
-        if (menuNav) {
+        if (dialogUp) {
+            if (!dialogWasActive_ || world.dialogId != lastDialogId_) {
+                lastDialogId_ = world.dialogId;
+                dialogIndex_ = 0;
+                dialogStickDir_ = 0;
+                dialogRepeatMs_ = 0.0f;
+                ownsPointer_ = true;
+            }
+            dialogWasActive_ = true;
+            menuWasActive_ = false;
+            focusIndex_ = -1;
+            focusStickDir_ = 0;
+            focusRepeatMs_ = 0.0f;
+
+            const int count = static_cast<int>(world.dialogOptions.size());
+            if (dialogIndex_ < 0 || dialogIndex_ >= count)
+                dialogIndex_ = 0;
+            int step = 0;
+            if (Rising(pad.dpadDown, prev_.dpadDown)) {
+                step = 1;
+            } else if (Rising(pad.dpadUp, prev_.dpadUp)) {
+                step = -1;
+            }
+            if (step != 0) {
+                dialogStickDir_ = 0;
+                dialogRepeatMs_ = 0.0f;
+            } else {
+                int dir = 0;
+                if (pad.ly >= 0.5f)
+                    dir = 1;
+                else if (pad.ly <= -0.5f)
+                    dir = -1;
+                if (dir != 0) {
+                    if (dir != dialogStickDir_) {
+                        dialogStickDir_ = dir;
+                        dialogRepeatMs_ = 350.0f;
+                        step = dir;
+                    } else {
+                        dialogRepeatMs_ -= dtMs;
+                        if (dialogRepeatMs_ <= 0.0f) {
+                            dialogRepeatMs_ = 150.0f;
+                            step = dir;
+                        }
+                    }
+                } else {
+                    dialogStickDir_ = 0;
+                    dialogRepeatMs_ = 0.0f;
+                }
+            }
+            if (step != 0) {
+                const int next = std::min(std::max(dialogIndex_ + step, 0), count - 1);
+                if (next != dialogIndex_) {
+                    dialogIndex_ = next;
+                    ownsPointer_ = true;
+                }
+            }
+            const ControlRect& option = world.dialogOptions[static_cast<size_t>(dialogIndex_)];
+            cursorX_ = option.x + option.width * 0.5f;
+            cursorY_ = option.y + option.height * 0.5f;
+            out.dialogOption = dialogIndex_;
+            out.focus = -1;
+            if (Rising(pad.a, prev_.a))
+                tap(VK_LBUTTON);
+            // The right stick still pans the camera behind the dialog; the
+            // D-pad and left stick pick the options.
+            panKey = PanKey(pad.rx, pad.ry);
+        } else if (menuNav) {
+            dialogWasActive_ = false;
+            dialogIndex_ = -1;
+            dialogStickDir_ = 0;
+            dialogRepeatMs_ = 0.0f;
+
+            auto storeFocus = [&](int index) {
+                focusIndex_ = index;
+                if (index >= 0 && index < static_cast<int>(world.controls.size())) {
+                    const ControlRect& control = world.controls[static_cast<size_t>(index)];
+                    focusPanelId_ = control.panelId;
+                    focusControlId_ = control.controlId;
+                } else {
+                    focusPanelId_ = 0xFFFFFFFFu;
+                    focusControlId_ = 0xFFFFFFFFu;
+                }
+            };
+            auto resolveFocus = [&]() {
+                if (world.controls.empty()) {
+                    storeFocus(-1);
+                    return;
+                }
+                const bool hasIds = focusPanelId_ != 0xFFFFFFFFu || focusControlId_ != 0xFFFFFFFFu;
+                if (hasIds) {
+                    for (size_t i = 0; i < world.controls.size(); ++i) {
+                        if (world.controls[i].panelId == focusPanelId_ && world.controls[i].controlId == focusControlId_) {
+                            focusIndex_ = static_cast<int>(i);
+                            return;
+                        }
+                    }
+                }
+                if (focusIndex_ < 0)
+                    focusIndex_ = 0;
+                if (focusIndex_ >= static_cast<int>(world.controls.size()))
+                    focusIndex_ = static_cast<int>(world.controls.size()) - 1;
+                storeFocus(focusIndex_);
+            };
+
             if (!menuWasActive_ || world.menuId != lastMenuId_) {
-                focusIndex_ = 0;
                 lastMenuId_ = world.menuId;
+                storeFocus(0);
+                menuPointer_ = false;
                 focusStickDir_ = 0;
                 focusRepeatMs_ = 0.0f;
             }
             menuWasActive_ = true;
-            if (focusIndex_ < 0 || focusIndex_ >= static_cast<int>(world.controls.size()))
-                focusIndex_ = 0;
+            resolveFocus();
+
             int dx = 0;
             int dy = 0;
             bool move = false;
@@ -708,12 +863,26 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
                 }
             }
             if (move && (dx != 0 || dy != 0)) {
-                focusIndex_ = MoveFocus(world.controls, focusIndex_, dx, dy, world.width / 2, world.height / 2);
-                if (focusIndex_ < 0 || focusIndex_ >= static_cast<int>(world.controls.size()))
-                    focusIndex_ = 0;
+                int next = MoveFocus(world.controls, focusIndex_, dx, dy, world.width / 2, world.height / 2);
+                if (next < 0 || next >= static_cast<int>(world.controls.size()))
+                    next = 0;
+                storeFocus(next);
+                menuPointer_ = false;
             }
-            out.focus = focusIndex_;
-            if (focusIndex_ >= 0 && focusIndex_ < static_cast<int>(world.controls.size())) {
+
+            // The right stick moves a free pointer on the menu screens (the
+            // world and area maps are one big button each, and sliders, scroll
+            // bars and text lists are not buttons): A clicks there until the
+            // focus is moved again by the D-pad or left stick.
+            if (pad.rx != 0.0f || pad.ry != 0.0f) {
+                cursorX_ += pad.rx * static_cast<float>(world.width) * dt;
+                cursorY_ += pad.ry * static_cast<float>(world.height) * dt;
+                cursorX_ = Clamp(cursorX_, 0.0f, static_cast<float>(std::max(world.width - 1, 0)));
+                cursorY_ = Clamp(cursorY_, 0.0f, static_cast<float>(std::max(world.height - 1, 0)));
+                menuPointer_ = true;
+            }
+            out.focus = menuPointer_ ? -1 : focusIndex_;
+            if (!menuPointer_ && focusIndex_ >= 0 && focusIndex_ < static_cast<int>(world.controls.size())) {
                 const ControlRect& control = world.controls[static_cast<size_t>(focusIndex_)];
                 cursorX_ = control.x + control.width * 0.5f;
                 cursorY_ = control.y + control.height * 0.5f;
@@ -723,8 +892,15 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
         } else {
             menuWasActive_ = false;
             focusIndex_ = -1;
+            focusPanelId_ = 0xFFFFFFFFu;
+            focusControlId_ = 0xFFFFFFFFu;
+            menuPointer_ = false;
             focusStickDir_ = 0;
             focusRepeatMs_ = 0.0f;
+            dialogWasActive_ = false;
+            dialogIndex_ = -1;
+            dialogStickDir_ = 0;
+            dialogRepeatMs_ = 0.0f;
 
             // Camera pan: right stick when deflected, else the d-pad.
             panKey = PanKey(pad.rx, pad.ry);
@@ -792,16 +968,17 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
 
     // Held and tapped keys for this frame.
     bool emitted[256] = {};
-    auto emit = [&](int vk) {
+    auto emit = [&](int vk, bool repeat = false) {
         if (vk <= 0 || vk >= 256 || emitted[vk])
             return;
         emitted[vk] = true;
         Key key;
         key.vk = vk;
         key.down = true;
+        key.repeat = repeat;
         out.keys.push_back(key);
     };
-    emit(panKey);
+    emit(panKey, true);
     for (int vk = 0; vk < 256; ++vk) {
         if (tapMs_[vk] > 0.0f)
             emit(vk);
@@ -883,6 +1060,13 @@ bool VirtualKeyState(int vk, SHORT* state)
         return false;
     std::atomic<unsigned char>& slot = r.keys[static_cast<size_t>(vk)];
     unsigned char cur = slot.load();
+    if ((cur & 4) != 0) {
+        // A held camera pan key: every poll is a fresh press without the down
+        // bit, which resets the engine's repeat counter each tick and makes
+        // its virtual-key loop report the arrow key on every AI update.
+        *state = 1;
+        return true;
+    }
     bool fresh = false;
     while ((cur & 2) != 0) {
         const unsigned char next = static_cast<unsigned char>(cur & ~2u);

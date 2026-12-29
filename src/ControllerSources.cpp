@@ -24,6 +24,7 @@
 #include "CScreenWorld.h"
 #include "CUIControlBase.h"
 #include "CUIControlButton.h"
+#include "CUIControlTextDisplay.h"
 #include "CUIManager.h"
 #include "CUIPanel.h"
 #include "platform/gamepad.h"
@@ -158,10 +159,12 @@ void CollectTargets(CInfGame* game, CGameArea* area, CInfinity* infinity, const 
             } else if (object->m_objectType == CGameObject::TYPE_TRIGGER) {
                 const CGameTrigger* trigger = static_cast<const CGameTrigger*>(object);
                 // CGameTrigger::IsOver: type 0 is a trap or a script area
-                // the player never sees; 0x100 switches a trigger off.
+                // the player never sees; 0x100 switches a trigger off. Type
+                // 2 is a travel trigger (the EXIT prompt), type 1 info (LOOK).
                 if (trigger->m_triggerType == 0 || (trigger->m_dwFlags & 0x100) != 0)
                     continue;
-                AddTarget(infinity, clear, object, TargetKind::Trigger, out);
+                AddTarget(infinity, clear, object,
+                    trigger->m_triggerType == 2 ? TargetKind::TravelTrigger : TargetKind::InfoTrigger, out);
             } else if (object->m_objectType == CGameObject::TYPE_SPRITE) {
                 if (IsPartyMember(game, id))
                     continue;
@@ -211,52 +214,73 @@ void CollectFocusControls(CBaldurChitin* chitin, World* out)
             rect.y = panel->m_ptOrigin.y + control->m_ptOrigin.y;
             rect.width = control->m_size.cx;
             rect.height = control->m_size.cy;
+            rect.panelId = static_cast<uint32_t>(panel->m_nID);
+            rect.controlId = static_cast<uint32_t>(control->m_nID);
             out->controls.push_back(rect);
         }
     }
 }
 
-// The pad's Clean HUD action: CScreenWorld::HideInterface /
-// UnhideInterface, the same calls the H key makes. Only the world screen can
-// hide its interface; the pad remembers that it was the one who hid it so it
-// restores it when the controller is turned off or the pad goes away.
-bool g_hudHiddenByPad = false;
-
-bool SetCleanHudFromPad(bool clean)
+// The visible dialog reply lines on the world screen, in reply order, as the
+// engine's CUIControlTextDisplay lays them out: each visible CDisplayString
+// row is m_nFontHeight high from the control's top plus field_A62, and the
+// reply's m_displayPosition points at its first row. Only the numbered player
+// replies (flags 0x1) are options.
+void CollectDialogOptions(CScreenWorld* world, World* out)
 {
-    CBaldurChitin* chitin = g_pBaldurChitin;
-    if (!chitin || !chitin->m_pEngineWorld) {
-        g_hudHiddenByPad = false;
-        return false;
-    }
-    CScreenWorld* world = chitin->m_pEngineWorld;
+    CGameDialogSprite& dialog = world->m_internalLoadedDialog;
+    if (!dialog.field_54 || !dialog.m_waitingForResponse)
+        return;
+    const DWORD entryIndex = dialog.m_currentEntryIndex;
+    if (entryIndex >= static_cast<DWORD>(dialog.m_dialogEntries.GetSize()))
+        return;
+    CGameDialogEntry* entry = dialog.m_dialogEntries[static_cast<INT>(entryIndex)];
+    if (!entry)
+        return;
+    CUIControlTextDisplay* display = world->m_pActiveDialogDisplay;
+    if (!display || !display->m_pPanel || !display->m_plstStrings)
+        return;
     CUIManager* manager = world->GetManager();
-    if (!manager || !manager->m_bInitialized) {
-        g_hudHiddenByPad = false;
-        return false;
+    if (!manager || !manager->m_bInitialized || manager->m_bHidden)
+        return;
+    if (!display->m_pPanel->m_bActive || !display->m_bActive)
+        return;
+
+    out->dialogActive = true;
+    out->dialogId = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(entry))
+        ^ (static_cast<uint64_t>(dialog.m_currentEntryIndex) << 32)
+        ^ static_cast<uint64_t>(dialog.m_talkerIndex);
+
+    const int top = display->field_5A;
+    const int visible = display->field_A6A;
+    const int fontHeight = display->m_nFontHeight > 0 ? display->m_nFontHeight : 1;
+    const int originX = display->m_pPanel->m_ptOrigin.x + display->m_ptOrigin.x;
+    const int originY = display->m_pPanel->m_ptOrigin.y + display->m_ptOrigin.y;
+    const int width = display->m_size.cx;
+
+    CSingleLock lock(&display->field_A8E, TRUE);
+    for (INT i = 0; i < entry->GetSize(); ++i) {
+        const CGameDialogReply* reply = entry->GetAt(i);
+        if (!reply || (reply->m_flags & 0x1) == 0 || reply->m_displayPosition == NULL)
+            continue;
+        int row = -1;
+        POSITION pos = display->m_plstStrings->GetHeadPosition();
+        for (int r = 0; pos != NULL; ++r) {
+            if (pos == reply->m_displayPosition) {
+                row = r;
+                break;
+            }
+            display->m_plstStrings->GetNext(pos);
+        }
+        if (row < 0 || row < top || row >= top + visible)
+            continue;
+        ControlRect rect;
+        rect.x = originX;
+        rect.y = originY + display->field_A62 + (row - top) * fontHeight;
+        rect.width = width;
+        rect.height = fontHeight;
+        out->dialogOptions.push_back(rect);
     }
-    if (clean) {
-        if (chitin->GetActiveEngine() != world || g_hudHiddenByPad || manager->m_bHidden)
-            return g_hudHiddenByPad;
-        if (!chitin->field_4A24)
-            return false;
-        CInfGame* game = chitin->GetObjectGame();
-        if (!game || !game->GetVisibleArea())
-            return false;
-        world->HideInterface();
-        if (!manager->m_bHidden)
-            return false;
-        if (chitin->GetObjectCursor() != NULL)
-            manager->ClearTooltip();
-        g_hudHiddenByPad = true;
-        return true;
-    }
-    if (g_hudHiddenByPad) {
-        g_hudHiddenByPad = false;
-        if (manager->m_bHidden)
-            world->UnhideInterface();
-    }
-    return false;
 }
 
 void ReadWorldForGamepad(World* out)
@@ -268,6 +292,8 @@ void ReadWorldForGamepad(World* out)
     out->worldActive = chitin->m_pEngineWorld != nullptr && chitin->GetActiveEngine() == chitin->m_pEngineWorld;
     if (!out->worldActive)
         CollectFocusControls(chitin, out);
+    if (out->worldActive && chitin->m_pEngineWorld)
+        CollectDialogOptions(chitin->m_pEngineWorld, out);
     CInfGame* game = chitin->m_pObjectGame;
     if (!game)
         return;
@@ -335,6 +361,5 @@ void ReadWorldForGamepad(World* out)
 }
 
 const bool g_worldReaderRegistered = (platform::gamepad::SetWorldReader(&ReadWorldForGamepad), true);
-const bool g_cleanHudRegistered = (platform::gamepad::SetCleanHudSetter(&SetCleanHudFromPad), true);
 
 }

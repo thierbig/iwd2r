@@ -2,6 +2,8 @@
 #include "platform/gamepad_overlay.h"
 
 #include "platform/gamepad.h"
+#include "platform/text_atlas.h"
+#include "platform/text_fonts.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,9 +28,27 @@ namespace {
     const uint32_t kInk = 0x10141C;
     const uint32_t kRim = 0xC8D6E8;
 
+    bool Empty(const RECT& r)
+    {
+        return r.left >= r.right || r.top >= r.bottom;
+    }
+
+    RECT Union(const RECT& a, const RECT& b)
+    {
+        if (Empty(a))
+            return b;
+        if (Empty(b))
+            return a;
+        return { std::min(a.left, b.left), std::min(a.top, b.top),
+            std::max(a.right, b.right), std::max(a.bottom, b.bottom) };
+    }
+
     struct State {
         text::Overlay overlay;
         uint64_t signature = 0;
+        text::Atlases atlases;
+        uint32_t frames = 0;
+        RECT drawn = { 0, 0, 0, 0 };
     };
 
     State& S()
@@ -53,69 +73,32 @@ namespace {
         return Mix(hash, &value, sizeof(value));
     }
 
-    // 5x7 uppercase glyphs, one byte per row (bit 4 is the left column).
-    const uint8_t* Glyph(char c)
+    // The embedded display face (Marcellus) draws the labels; its capitals
+    // match the HD interface's carved headings better than the old 5x7 font.
+    int LabelFace()
     {
-        static const uint8_t kLetters[26][7] = {
-            { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 }, // A
-            { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E }, // B
-            { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E }, // C
-            { 0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E }, // D
-            { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F }, // E
-            { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10 }, // F
-            { 0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F }, // G
-            { 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 }, // H
-            { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E }, // I
-            { 0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C }, // J
-            { 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11 }, // K
-            { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F }, // L
-            { 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11 }, // M
-            { 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11 }, // N
-            { 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E }, // O
-            { 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10 }, // P
-            { 0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D }, // Q
-            { 0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11 }, // R
-            { 0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E }, // S
-            { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 }, // T
-            { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E }, // U
-            { 0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04 }, // V
-            { 0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0A }, // W
-            { 0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11 }, // X
-            { 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04 }, // Y
-            { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F }, // Z
-        };
-        static const uint8_t kDigits[10][7] = {
-            { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E }, // 0
-            { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E }, // 1
-            { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F }, // 2
-            { 0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E }, // 3
-            { 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02 }, // 4
-            { 0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E }, // 5
-            { 0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E }, // 6
-            { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 }, // 7
-            { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E }, // 8
-            { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C }, // 9
-        };
-        static const uint8_t kSpace[7] = {};
-        static const uint8_t kDash[7] = { 0, 0, 0, 0x1F, 0, 0, 0 };
-        static const uint8_t kDot[7] = { 0, 0, 0, 0, 0, 0x06, 0x06 };
-        if (c >= 'a' && c <= 'z')
-            c = static_cast<char>(c - 'a' + 'A');
-        if (c >= 'A' && c <= 'Z')
-            return kLetters[c - 'A'];
-        if (c >= '0' && c <= '9')
-            return kDigits[c - '0'];
-        if (c == '-')
-            return kDash;
-        if (c == '.')
-            return kDot;
-        return kSpace;
+        static const int face = text::FaceAt(1) != nullptr ? 1 : text::FallbackFace();
+        return face;
     }
 
     struct Canvas {
         std::vector<uint32_t>& pixels;
         int width;
         int height;
+        text::Atlases& atlases;
+        RECT drawn = { 0, 0, 0, 0 };
+
+        void Touch(int x, int y)
+        {
+            if (Empty(drawn))
+                drawn = { x, y, x + 1, y + 1 };
+            else {
+                drawn.left = std::min<LONG>(drawn.left, x);
+                drawn.top = std::min<LONG>(drawn.top, y);
+                drawn.right = std::max<LONG>(drawn.right, x + 1);
+                drawn.bottom = std::max<LONG>(drawn.bottom, y + 1);
+            }
+        }
 
         void Blend(int x, int y, uint32_t rgb, float alpha)
         {
@@ -132,6 +115,7 @@ namespace {
             const uint32_t src = (a << 24) | (r << 16) | (g << 8) | b;
             uint32_t& dst = pixels[static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)];
             dst = text::Over(src, dst);
+            Touch(x, y);
         }
 
         void Disc(float cx, float cy, float radius, uint32_t rgb, float alpha)
@@ -189,44 +173,84 @@ namespace {
             Rect(x + w - thickness, y, thickness, h, rgb, alpha);
         }
 
-        static float TextWidth(const char* text, float scale)
+        text::Atlas* AtlasFor(uint16_t codepoint, float capPx, int* faceUsed = nullptr)
         {
-            const int n = static_cast<int>(std::strlen(text));
-            return n > 0 ? (n * 6 - 1) * scale : 0.0f;
+            int face = LabelFace();
+            text::Atlas* atlas = atlases.Get(face, capPx);
+            if (atlas != nullptr && !atlas->Has(codepoint) && text::FallbackFace() != face) {
+                face = text::FallbackFace();
+                atlas = atlases.Get(face, capPx);
+            }
+            if (faceUsed)
+                *faceUsed = face;
+            return atlas;
         }
 
-        void TextRun(const char* text, float x, float y, float scale, uint32_t rgb, float alpha)
+        // The width of text at a cap height (the height of 'H') in output
+        // pixels, measured from the embedded TrueType faces.
+        float TextWidth(const char* text, float capPx)
         {
-            for (const char* c = text; *c != '\0'; c++, x += 6.0f * scale) {
-                const uint8_t* rows = Glyph(*c);
-                for (int row = 0; row < 7; row++) {
-                    for (int col = 0; col < 5; col++) {
-                        if ((rows[row] & (0x10 >> col)) == 0)
+            if (!text)
+                return 0.0f;
+            float widthPx = 0.0f;
+            for (const unsigned char* c = reinterpret_cast<const unsigned char*>(text); *c != '\0'; ++c) {
+                uint16_t codepoint = text::DecodeCp1252(*c);
+                text::Atlas* atlas = AtlasFor(codepoint, capPx);
+                if (atlas == nullptr)
+                    return 0.0f;
+                if (!atlas->Has(codepoint))
+                    codepoint = text::Substitute(codepoint);
+                widthPx += atlas->Advance(codepoint);
+            }
+            return widthPx;
+        }
+
+        void TextRun(const char* text, float x, float baseline, float capPx, uint32_t rgb, float alpha, bool outline)
+        {
+            if (!text)
+                return;
+            for (const unsigned char* c = reinterpret_cast<const unsigned char*>(text); *c != '\0'; ++c) {
+                uint16_t codepoint = text::DecodeCp1252(*c);
+                text::Atlas* atlas = AtlasFor(codepoint, capPx);
+                if (atlas == nullptr)
+                    return;
+                if (!atlas->Has(codepoint))
+                    codepoint = text::Substitute(codepoint);
+                const float advance = atlas->Advance(codepoint);
+                const text::GlyphBitmap& bitmap = atlas->Glyph(codepoint, 1.0f);
+                if (bitmap.w > 0 && bitmap.h > 0) {
+                    const int ox = static_cast<int>(std::lround(x)) + bitmap.x0;
+                    const int oy = static_cast<int>(std::lround(baseline)) + bitmap.y0;
+                    for (int gy = 0; gy < bitmap.h; ++gy) {
+                        const int py = oy + gy;
+                        if (py < 0 || py >= height)
                             continue;
-                        const int px0 = static_cast<int>(std::lround(x + col * scale));
-                        const int px1 = static_cast<int>(std::lround(x + (col + 1) * scale));
-                        const int py0 = static_cast<int>(std::lround(y + row * scale));
-                        const int py1 = static_cast<int>(std::lround(y + (row + 1) * scale));
-                        for (int py = py0; py < py1; py++)
-                            for (int px = px0; px < px1; px++)
-                                Blend(px, py, rgb, alpha);
+                        for (int gx = 0; gx < bitmap.w; ++gx) {
+                            const int px = ox + gx;
+                            if (px < 0 || px >= width)
+                                continue;
+                            const size_t bi = static_cast<size_t>(gy) * static_cast<size_t>(bitmap.w) + static_cast<size_t>(gx);
+                            const uint32_t coverage = bitmap.coverage[bi];
+                            const uint32_t edge = outline ? bitmap.outline[bi] : 0;
+                            if (coverage == 0 && edge == 0)
+                                continue;
+                            if (outline && edge > 0)
+                                Blend(px, py, kInk, alpha * 0.9f * (static_cast<float>(edge) / 255.0f));
+                            if (coverage > 0)
+                                Blend(px, py, rgb, alpha * (static_cast<float>(coverage) / 255.0f));
+                        }
                     }
                 }
+                x += advance;
             }
         }
 
-        void Text(const char* text, float cx, float cy, float scale, uint32_t rgb, float alpha, bool outline)
+        void Text(const char* text, float cx, float cy, float capPx, uint32_t rgb, float alpha, bool outline)
         {
-            const float w = TextWidth(text, scale);
+            const float w = TextWidth(text, capPx);
             const float x = cx - w * 0.5f;
-            const float y = cy - 3.5f * scale;
-            if (outline) {
-                const float o = std::max(1.0f, scale * 0.75f);
-                static const float kOffsets[8][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } };
-                for (const auto& offset : kOffsets)
-                    TextRun(text, x + offset[0] * o, y + offset[1] * o, scale, kInk, 0.9f * alpha);
-            }
-            TextRun(text, x, y, scale, rgb, alpha);
+            const float baseline = cy + capPx * 0.5f;
+            TextRun(text, x, baseline, capPx, rgb, alpha, outline);
         }
     };
 
@@ -258,8 +282,10 @@ namespace {
             return "DOOR";
         case TargetKind::Container:
             return "CONTAINER";
-        case TargetKind::Trigger:
-            return "TRIGGER";
+        case TargetKind::TravelTrigger:
+            return "EXIT";
+        case TargetKind::InfoTrigger:
+            return "LOOK";
         case TargetKind::Loot:
             return "LOOT";
         default:
@@ -308,18 +334,21 @@ namespace {
         c.Disc(px, py, 3.0f * scale, kCyan, 0.9f);
 
         const char* label = TargetLabel(view.targetKind);
-        const float ts = std::max(1.2f, 1.25f * scale);
-        const float radiusChip = 9.0f * scale;
+        const char* chipText = "A";
+        const float labelCap = std::max(10.0f, 10.0f * scale);
+        const float chipCap = std::max(9.0f, 9.0f * scale);
+        const float chipRadius = std::max(9.0f * scale, chipCap * 0.72f);
         const float gap = 6.0f * scale;
-        const float textW = Canvas::TextWidth(label, ts);
-        const float total = radiusChip * 2.0f + gap + textW;
+        const float textW = c.TextWidth(label, labelCap);
+        const float total = chipRadius * 2.0f + gap + textW;
         const float labelY = py + radius + 16.0f * scale;
         const float left = px - total * 0.5f;
-        c.Rect(left - 6.0f * scale, labelY - 11.0f * scale, total + 12.0f * scale, 22.0f * scale, kDark, 0.72f);
-        const float chipX = left + radiusChip;
-        c.Disc(chipX, labelY, radiusChip, kGold, 0.95f);
-        c.Text("A", chipX, labelY, std::max(1.0f, 1.2f * scale), kInk, 1.0f, false);
-        c.Text(label, chipX + radiusChip + gap + textW * 0.5f, labelY, ts, kWhite, 0.96f, true);
+        const float boxH = std::max(22.0f * scale, labelCap + 10.0f * scale);
+        c.Rect(left - 6.0f * scale, labelY - boxH * 0.5f, total + 12.0f * scale, boxH, kDark, 0.72f);
+        const float chipX = left + chipRadius;
+        c.Disc(chipX, labelY, chipRadius, kGold, 0.95f);
+        c.Text(chipText, chipX, labelY, chipCap, kInk, 1.0f, false);
+        c.Text(label, chipX + chipRadius + gap + textW * 0.5f, labelY, labelCap, kWhite, 0.96f, true);
     }
 
     void DrawWheel(Canvas& c, const OverlayView& view, int outW, int outH)
@@ -336,7 +365,7 @@ namespace {
         c.Ring(cx, cy, radius, 3.0f * s, kRim, 0.9f);
         c.Ring(cx, cy, radius * 0.30f, 1.5f * s, kRim, 0.4f);
 
-        const float ts = std::max(1.2f, 1.2f * s);
+        const float labelCap = std::max(10.0f, 10.0f * s);
         for (int i = 0; i < count; i++) {
             const float angle = -kPi / 2.0f + static_cast<float>(i) * 2.0f * kPi / static_cast<float>(count);
             const float dx = std::cos(angle);
@@ -353,17 +382,18 @@ namespace {
             const float lx = cx + dx * radius * 0.58f;
             const float ly = cy + dy * radius * 0.58f;
             if (selected) {
-                const float tw = Canvas::TextWidth(item.label, ts);
+                const float tw = c.TextWidth(item.label, labelCap);
                 const float padX = 5.0f * s;
                 const float padY = 4.0f * s;
-                c.Rect(lx - tw * 0.5f - padX, ly - 3.5f * ts - padY, tw + 2.0f * padX, 7.0f * ts + 2.0f * padY, kGold, 0.94f);
-                c.Text(item.label, lx, ly, ts, kInk, 1.0f, false);
+                const float boxH = labelCap + 2.0f * padY;
+                c.Rect(lx - tw * 0.5f - padX, ly - boxH * 0.5f, tw + 2.0f * padX, boxH, kGold, 0.94f);
+                c.Text(item.label, lx, ly, labelCap, kInk, 1.0f, false);
             } else {
-                c.Text(item.label, lx, ly, ts, kWhite, 0.93f, true);
+                c.Text(item.label, lx, ly, labelCap, kWhite, 0.93f, true);
             }
         }
         const char* title = view.wheel == Wheel::QuickAction ? "QUICK ACTIONS" : "SCREENS";
-        c.Text(title, cx, cy - radius - 19.0f * s, std::max(1.2f, 1.35f * s), kWhite, 0.95f, true);
+        c.Text(title, cx, cy - radius - 19.0f * s, std::max(12.0f, 12.0f * s), kWhite, 0.95f, true);
     }
 
 }
@@ -413,22 +443,38 @@ const text::Overlay* Compose(const std::vector<text::Placement>& placements, int
     if (s.signature == signature && s.overlay.width == outW && s.overlay.height == outH)
         return &s.overlay;
     s.signature = signature;
+    s.frames++;
 
     text::Overlay& o = s.overlay;
-    o.width = outW;
-    o.height = outH;
-    o.pixels.assign(static_cast<size_t>(outW) * static_cast<size_t>(outH), 0u);
-    o.version = o.version == 0 ? (1ull << 43) : o.version + 1;
-    o.dirty = { 0, 0, outW, outH };
-    o.empty = false;
+    const bool resized = o.width != outW || o.height != outH;
+    if (resized) {
+        o.width = outW;
+        o.height = outH;
+        o.pixels.assign(static_cast<size_t>(outW) * static_cast<size_t>(outH), 0u);
+        s.drawn = RECT { 0, 0, 0, 0 };
+    } else if (!Empty(s.drawn)) {
+        // Clear only the rectangle drawn last time; the new shapes paint over
+        // an otherwise transparent overlay.
+        for (LONG y = s.drawn.top; y < s.drawn.bottom; y++)
+            std::fill(o.pixels.begin() + static_cast<ptrdiff_t>(y) * outW + s.drawn.left,
+                o.pixels.begin() + static_cast<ptrdiff_t>(y) * outW + s.drawn.right, 0u);
+    }
+    const RECT oldDrawn = s.drawn;
 
-    Canvas canvas { o.pixels, outW, outH };
+    Canvas canvas { o.pixels, outW, outH, s.atlases };
     if (view.hasFocus)
         DrawFocus(canvas, view, placements);
     if (view.hasTarget)
         DrawTarget(canvas, view, placements);
     if (view.wheel != Wheel::None)
         DrawWheel(canvas, view, outW, outH);
+
+    const RECT full { 0, 0, outW, outH };
+    o.dirty = resized ? full : Union(oldDrawn, canvas.drawn);
+    s.drawn = canvas.drawn;
+    o.empty = Empty(canvas.drawn);
+    o.version = o.version == 0 ? (1ull << 43) : o.version + 1;
+    s.atlases.Trim(s.frames);
     return &o;
 }
 
