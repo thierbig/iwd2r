@@ -4158,7 +4158,12 @@ DWORD CInfinity::RenderMessageScreen(CVidMode* pNewVidMode, INT nSurface)
     memcpy(labelInfo.refTextFont, "REALMS", 6);
     labelInfo.nForegroundColor = 0;
     labelInfo.nBackgroundColor = 0;
-    labelInfo.nTextFlags = 0x146;
+    // Exe builds this at runtime by ORing four .data WORD constants
+    // (0x5D25BE mov ax,ds:0x84C978 | 0x5D25C4 or ds:0x84C970 |
+    // 0x5D25CF or ds:0x84C96E | 0x5D25DB or ds:0x84C97C, stored to
+    // labelInfo.nTextFlags at 0x5D2640) — 0x40 | 0x4 | 0x2 |
+    // TYPE_WORD_WRAP (0x100) = 0x146.  The exe never writes those
+    // addresses (whole-image grep: reads only), so the fold is stable.
 
     CUIManager manager;
     manager.m_bDoubleSize = g_pBaldurChitin->field_4A2C;
