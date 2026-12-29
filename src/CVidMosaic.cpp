@@ -115,7 +115,9 @@ BOOL CVidMosaic::Render(INT nSurface, int x, int y, const CRect& rMosaic, const 
 
     for (INT nTileY = nFirstTileY; nTileY < nLastTileY; nTileY++) {
         int destY = y + nTileY * nTileSize;
-        if (destY + nTileSize < rClip.top || destY > rClip.bottom) {
+        // 0x7b0fca: cmp destY, rClip.bottom; jge exit -- the bottom edge
+        // itself is culled (>=), not only past it.
+        if (destY + nTileSize < rClip.top || destY >= rClip.bottom) {
             continue;
         }
 
@@ -123,7 +125,9 @@ BOOL CVidMosaic::Render(INT nSurface, int x, int y, const CRect& rMosaic, const 
 
         for (INT nTileX = nFirstTileX; nTileX < nLastTileX; nTileX++) {
             int destX = x + nTileX * nTileSize;
-            if (destX + nTileSize < rClip.left || destX > rClip.right) {
+            // 0x7b1125: cmp destX, rClip.right; jge skip -- the right
+            // edge itself is culled (>=), not only past it.
+            if (destX + nTileSize < rClip.left || destX >= rClip.right) {
                 continue;
             }
 
