@@ -2,7 +2,9 @@
 
 3 sets, found by the search in that module; they reach 11 of the 12
 basic blocks of the original.
-No set reaches 0x670316.
+No set reaches 0x670316, and none can: it is the 'xor eax,eax' behind
+'test eax,eax; je' (0x67030E), and the same eax was tested non-zero
+already at 0x670303.
 """
 import world
 
