@@ -47,6 +47,21 @@ Fixture notes
   the clip value itself lives inside a stack temp (normalized to STACK*), so
   this set pins path parity, not the pixel value (see tests/test_vid.cpp
   fx_blt_to_back_clips_left for the value-level check).
+* Retry loops: Blt/BltFast stubs return hr1 (default 0) on call #1 and 0 on
+  call #2, so the SURFACELOST/WASSTILLDRAWING round 2 is driven on both arms
+  (bltfast-retry: exe 0x79D016 je 0x79CFC6; blt-retry: exe 0x79CFAE je
+  0x79CF2C; GetFXSurfacePtr re-called each round -- proven by 5/5 stub calls
+  vs 3/3 on single-round sets).  Rounds beyond 2 stay untested.
+* Clip arms (nRef pins 0 -> v1/v2 = Width/Height when mirrored): all six
+  sub-arms driven -- non-mirror top/bottom/left/right (0x79CE11/0x79CE25/
+  0x79CEB1/0x79CECE), mirror-Y top / mirror-X left (0x79CDD0/0x79CE5D) via
+  clip-m-bottom/clip-m-right, and the far-edge FX arms 0x79CDDE (|=4,
+  MIRRORUPDOWN) / 0x79CE74 (|=2, MIRRORLEFTRIGHT) via clip-my-far /
+  clip-mx-far where the rect STAYS non-empty and the Blt call runs.
+  Empty-rect exits through the signed gate 0x79CF04 are exercised by four
+  of these sets (calls 1/1 = gate GetFXSurfacePtr only).
+* Still untested: 3d-arm internals (behind the RenderTexture stub) and the
+  ours-only render::ui_art::FxDrawn hook (DEVIATION, absorbed under emu).
 """
 
 from pathlib import Path
@@ -148,6 +163,131 @@ SET_LIST = [
         'y': 20,
         'clip_l': 100,  # rClip.left moved: Blt arm left-clip path (0x79CDD0 / :1166)
     },
+    {
+        # SECOND ROUND of the BltFast retry loop: hr 0x887601C2
+        # (DDERR_SURFACELOST) -> exe 0x79D016 je 0x79CFC6 re-pushes args,
+        # re-calls GetFXSurfacePtr and CheckResults, BltFast call #2
+        # (ours: while(1) round 2).  Then 0 -> break -> TRUE.
+        'key': 'bltfast-retry',
+        'is3d': 0,
+        'gsp_ret': 0x70000F00,
+        'flags': 0x0,
+        'x': 40,
+        'y': 20,
+        'clip_l': 0,
+        'hr1': 0x887601C2,
+    },
+    {
+        # SECOND ROUND of the Blt retry loop: hr 0x8876021C
+        # (DDERR_WASSTILLDRAWING) -> exe 0x79CFAE je 0x79CF2C reloads
+        # rSrc slots, rebuilds the dest rect temp, GSP call #2, Blt #2.
+        'key': 'blt-retry',
+        'is3d': 0,
+        'gsp_ret': 0x70000F00,
+        'flags': 0x30,
+        'x': 40,
+        'y': 20,
+        'clip_l': 0,
+        'hr1': 0x8876021C,
+    },
+    {
+        # pt.y = -20 < rClip.top, mirror bits CLEAR -> NON-mirror top clip
+        # (exe 0x79CE15: rSrc.top += rClip.top - pt.y, pt.y = rClip.top).
+        'key': 'clip-nm-top',
+        'is3d': 0,
+        'gsp_ret': 0x70000F00,
+        'flags': 0x0,
+        'x': 40,
+        'y': -20,
+        'clip_l': 0,
+    },
+    {
+        # pt.y = 200: height+pt.y-1 = 229 >= rClip.bottom -> NON-mirror
+        # bottom clip (exe 0x79CE47: rSrc.bottom = rSrc.top +
+        # rClip.bottom - pt.y = -40) -> empty rect -> exit 0x79D018.
+        'key': 'clip-nm-bottom',
+        'is3d': 0,
+        'gsp_ret': 0x70000F00,
+        'flags': 0x0,
+        'x': 40,
+        'y': 200,
+        'clip_l': 0,
+    },
+    {
+        # pt.x = -60 < rClip.left, mirror bits CLEAR -> NON-mirror left
+        # clip (exe 0x79CEBE: rSrc.left += rClip.left - pt.x, pt.x = left).
+        'key': 'clip-nm-left',
+        'is3d': 0,
+        'gsp_ret': 0x70000F00,
+        'flags': 0x0,
+        'x': -60,
+        'y': 20,
+        'clip_l': 0,
+    },
+    {
+        # pt.x = 300: width+pt.x-1 = 339 >= rClip.right -> NON-mirror
+        # right clip (exe 0x79CEF0: rSrc.right = rSrc.left +
+        # rClip.right - pt.x = -90) -> empty rect -> exit.
+        'key': 'clip-nm-right',
+        'is3d': 0,
+        'gsp_ret': 0x70000F00,
+        'flags': 0x0,
+        'x': 300,
+        'y': 20,
+        'clip_l': 0,
+    },
+    {
+        # mirror-Y only: pt.y = 200 - 30 = 170; height+pt.y-1 = 199 >=
+        # rClip.bottom -> MIRROR bottom clip (exe 0x79CDF8: rSrc.top =
+        # pt.y + rSrc.bottom - rClip.bottom = 60) -> empty rect -> exit.
+        'key': 'clip-m-bottom',
+        'is3d': 0,
+        'gsp_ret': 0x70000F00,
+        'flags': 0x20,
+        'x': 40,
+        'y': 200,
+        'clip_l': 0,
+    },
+    {
+        # mirror-X only: pt.x = 300 - 40 = 260; width+pt.x-1 = 299 >=
+        # rClip.right -> MIRROR right clip (exe 0x79CE8F: rSrc.left =
+        # pt.x + rSrc.right - rClip.right = 110) -> empty rect -> exit.
+        'key': 'clip-m-right',
+        'is3d': 0,
+        'gsp_ret': 0x70000F00,
+        'flags': 0x10,
+        'x': 300,
+        'y': 20,
+        'clip_l': 0,
+    },
+    {
+        # FAR mirror-X clip with the rect STAYING non-empty: v1 = Width -
+        # nRefX = 40 -> pt.x = 220 - 40 = 180; width+pt.x-1 = 219 >=
+        # rClip.right -> exe 0x79CE74 arm: rSrc.left = pt.x + rSrc.right
+        # - rClip.right = 30, fx.dwDDFX |= 2 (MIRRORLEFTRIGHT), bUseFX=1
+        # -> Blt with mirrored DDBLTFX (rect (30,10,50,40), no exit).
+        'key': 'clip-mx-far',
+        'is3d': 0,
+        'gsp_ret': 0x70000F00,
+        'flags': 0x10,
+        'x': 220,
+        'y': 20,
+        'clip_l': 0,
+    },
+    {
+        # FAR mirror-Y clip with the rect STAYING non-empty: v2 = Height
+        # - nRefY = 30 -> pt.y = 170 - 30 = 140; height+pt.y-1 = 169 >=
+        # rClip.bottom -> exe 0x79CDDE arm: rSrc.top = pt.y + rSrc.bottom
+        # - rClip.bottom = 30, fx.dwDDFX |= 4 (MIRRORUPDOWN), bUseFX=1
+        # -> Blt with mirrored DDBLTFX (rect (10,30,50,40), no exit).
+        'key': 'clip-my-far',
+        'is3d': 0,
+        'gsp_ret': 0x70000F00,
+        'flags': 0x20,
+        'x': 40,
+        'y': 170,
+        'clip_l': 0,
+    },
 ]
 
 SETS = {s['key']: {k: v for k, v in s.items() if k != 'key'} for s in SET_LIST}
@@ -205,8 +345,8 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(CH + offs['is3d'], pack('<I', inp['is3d']))
     gp = addrs['gpchitin_orig'] if side == 'orig' else addrs['gpchitin_ours']
     m.uc.mem_write(gp, pack('<I', CH))
-    m.uc.mem_write(xcell, pack('<I', inp['x']))
-    m.uc.mem_write(ycell, pack('<I', inp['y']))
+    m.uc.mem_write(xcell, pack('<I', inp['x'] & 0xFFFFFFFF))
+    m.uc.mem_write(ycell, pack('<I', inp['y'] & 0xFFFFFFFF))
     m.uc.mem_write(nrxcell, pack('<I', 0))
     m.uc.mem_write(nrycell, pack('<I', 0))
     m.uc.mem_write(fcell, pack('<I', inp['flags']))
@@ -237,7 +377,9 @@ def build(side, inp, pe, addrs, ctx):
         'nargs': 6,
         'pop': 24,
         'arg_masks': [None] * 7,
-        'rets': [0],
+        # call #1: 0 normally; hr1 (SURFACELOST/WASSTILLDRAWING) on retry
+        # sets -> exe 0x79CFAE je 0x79CF2C loop round 2; call #2: 0 -> break.
+        'rets': [inp.get('hr1', 0), 0],
     })
 
     # CVidBlitter::BltFast -- thiscall(blitter, destSurf, x, y, srcSurf,
@@ -250,7 +392,8 @@ def build(side, inp, pe, addrs, ctx):
         'nargs': 6,
         'pop': 24,
         'arg_masks': [None] * 7,
-        'rets': [0],
+        # same per-set hr1 -> exe 0x79D016 je 0x79CFC6 loop round 2.
+        'rets': [inp.get('hr1', 0), 0],
     })
 
     # CVidMode::CheckResults -- thiscall(this, hr) BOTH sides (exe 0x799F40
