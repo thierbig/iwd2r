@@ -97,7 +97,7 @@ def build(side, inp, pe, addrs, ctx):
     pin['u32s'] = {'m_bEquipHelmet': inp.get('equip', 1)}
     ef.plant_cells(m, side, ctx, pin, a, fake_cell, _CELLS, cancel_obj)
     cur = inp.get('curcell', 'fake')
-    if cur in _CELLS:
+    if cur in _CELLS or cur in ('m_g1VidCellBase', 'm_w2VidCellBase'):
         cur_abs = ef.embed_abs(a, ctx, cur)
         m.set_this(off['m_currentVidCell'], struct.pack('<I', cur_abs))
         m.set_this(off[cur] + 0xC4,
@@ -126,6 +126,17 @@ SETS = {
                              curcell='m_w2VidCellBase', base='w2'),
     'mirror-noextend': dict(_W, mirror=1, dir=2, ext=15, seq=1,
                             curcell='m_g1VidCellBase'),
+    # exe 0x6d79d2 selects on m_currentVidCellBase, not m_currentVidCell:
+    # base=w2 + fake curcell forces exe into the 16 arm while ours (which
+    # used to read m_currentVidCell) took the 17 arm; dir=18 makes them
+    # -1 vs 0.
+    'seqsel-w2base-fakecur': dict(_W, mirror=1, dir=18, ext=15, seq=0,
+                                  curcell='fake', base='w2'),
+    # reverse guard for the same fix: curcell IS &m_g1VidCellBase with
+    # seq==0, but base=NULL, so both sides must still take the 17 arm --
+    # a selector reading m_currentVidCell would take the 16 arm (-1).
+    'seqsel-g1cur-otherbase': dict(_W, mirror=1, dir=18, ext=15, seq=0,
+                                   curcell='m_g1VidCellBase', base='other'),
     'wc-bit4': dict(_W, wc=0x4),
     'wc-bit8': dict(_W, wc=0x8),
     'wc-bit10': dict(_W, wc=0x10),
