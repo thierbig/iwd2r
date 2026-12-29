@@ -17,7 +17,10 @@ for 0x1C..0x105 and >=0x107.
 ours (src/CChitin.cpp:60) implements the same shapes: wheel pre-arm
 (field_16C/field_170/m_bInMouseWheelQueue/m_lMouseWheel at the exe's
 0x16C/0x170/0x148/0x14C -- static_assert-pinned), the case arms driven
-below, and `return DefWindowProcA(...)` on the tail.  LONG-ported NOTE
+below, the `Msg == m_nQueryCancelAutoPlayMsgID -> return 1` tail check
+(exe 0x78DF81 `cmp esi,[ecx+0x17c]; jne 0x78DAA8` else fall into the
+shared ret-1 at 0x78DF8D), and `return DefWindowProcA(...)` on the
+tail.  LONG-ported NOTE
 in src/CChitin.cpp lists the deliberately-unposted exe branches
 (WM_KEYDOWN 0x78DCCC-0x78DD2F, WM_SYSKEYUP 0x78DD5C-0x78DD7E,
 WM_SYSCHAR 0x78D9CB-0x78D9D7, WM_IME_KEYDOWN 0x78DE39-0x78DE5E,
@@ -76,13 +79,22 @@ Fixture:
   frozen offsets (field_16C=1, field_170=Msg) and ours' live nested
   offsets, driving the shared pre-arm for real; the queue flag
   [chitin+0x148] reads 0 on both sides so the AddTail path is taken.
+- qcap / ime sets union-plant m_nQueryCancelAutoPlayMsgID (exe frozen
+  0x17C / ours nested ('m_nQueryCancelAutoPlayMsgID',)) and field_1A4
+  (exe 0x1A4 / ours nested ('field_1A4',)) the same way.
+- DefWindowProc seam: exe hooked at USER32 IAT 0x84747C (the default
+  arm 0x78DAA8 `call [0x84747C]`), ours at the iwd2r_platform wrapper
+  ?DefWindowProcA@@YAHPAUHWND__@@IIH@Z (kind 'code') -- 4 args, stub
+  ret 0x1234 so eaten(1) vs passed(0x1234) tails differ loudly.
 
 Undriven arms (documented, not emulated): WM_MOVE/WM_SIZE geometry
 (GetSystemMetrics/GetClientRect/ClientToScreen/RedrawScreen +
 byte_8FB950/OnAltTab), WM_CLOSE/WM_QUERYENDSESSION early-out guards,
 WM_SETCURSOR's GetFocus sub-arm, WM_ACTIVATEAPP's OnAltTab virtual
-dispatch, WM_DISPLAYCHANGE's OnDisplayChange, the IME flag arms
-(chitin+0x1A4 gate + cImm calls 0x7C29C0), WM_KEYDOWN's GetKeyState /
+dispatch, WM_DISPLAYCHANGE's OnDisplayChange, the cImm calls behind
+the 0x1A4 gate (0x7C2640 WM_IME_COMPOSITION 0x10F / 0x7C29C0
+WM_IME_NOTIFY 0x282 -- the gate itself is now driven by the
+langchange sets), WM_KEYDOWN's GetKeyState /
 CImm::OnComposition, WM_SYSKEYDOWN's Alt+Enter OnAltEnter dispatch,
 and the ADR-0002-removed branches listed in the NOTE -- each needs
 seams (real geometry, CImm, vtable slots 0xE4/0xE8) beyond this
@@ -90,7 +102,28 @@ case's scope; their shapes are covered by the read-only evidence.
 
 SETS (stub-driven control flow under test):
 - erasebkgnd      WM_ERASEBKGND (0x14) -> return 1, no calls, both sides.
-- langchange      WM_INPUTLANGCHANGE (0x106) -> return 0, no calls.
+- langchange-ime  WM_INPUTLANGCHANGE (0x51, chain-2 table 0x78E02C[0x35]),
+                  chitin+0x1A4 set -> shared IME gate 0x78DF3F falls
+                  through -> return 0, no calls, both sides.
+- langchange-noime same with chitin+0x1A4 == 0 -> gate je 0x78DAA8 ->
+                  DefWindowProc seam on both sides (ours reaches the
+                  seam only since the field_1A4 gate src fix; pre-fix
+                  ours returned 0 -- DIFF kept as evidence in the fix
+                  commit).
+- qcap-eat        registered-id Msg 0xC0A1 == planted chitin+0x17C
+                  (m_nQueryCancelAutoPlayMsgID; WinMain 0x7926D1
+                  RegisterWindowMessageA("QueryCancelAutoPlay") via IAT
+                  0x847464, stored 0x7926D7) -> exe default arm 0x78DF81
+                  cmp matches, falls into 0x78DF8D -> return 1 with NO
+                  DefWindowProc call, both sides.
+- qcap-miss       Msg 0xC0A2 != planted 0xC0A1 -> jne 0x78DAA8 ->
+                  DefWindowProc seam, both sides (one off the
+                  registered id must NOT be eaten: exact-match proof).
+- (the old msg=0x106 set is gone: 0x106 is WM_SYSCHAR, exe 0x78D9CB
+  unconditional ret 0 -- a deliberately-unported NOTE branch; that
+  set compared EQUAL only because ours' real DefWindowProcA wrapper
+  happened to return 0.  With the seam stubbed at 0x1234 it would
+  DIFF on the documented deviation, so it has no place in SETS.)
 - syskeydown-f10  WM_SYSKEYDOWN wParam VK_F10 (0x79) -> return 0, no
                   calls (the VK_RETURN/OnAltEnter arm stays undriven).
 - killfocus       WM_KILLFOCUS (8) -> LoadCursor(NULL,0x7F00) ->
@@ -121,6 +154,8 @@ EXE_ASKCLOSE = 0x78EEF0          # CChitin::AskCloseConfirmation (0x78DB24/9A)
 EXE_HWND_OFF = 0x94              # DAT_008cf6d8[0x25] = cWnd.m_hWnd
 EXE_FIELD_16C = 0x16C            # registered-message enable flag
 EXE_FIELD_170 = 0x170            # registered mouse-wheel message id
+EXE_FIELD_17C = 0x17C            # m_nQueryCancelAutoPlayMsgID (WinMain 0x7926D7)
+EXE_FIELD_1A4 = 0x1A4            # IME-enable flag behind the 0x78DF3F gate
 
 CASE = {
     'name': 'CChitin::WndProc',
@@ -162,6 +197,8 @@ CASE = {
                           '?EndPaint@@YAHPAUHWND__@@PBUPAINTSTRUCT@@@Z'),
         'destroywindow': 0x847480,                 # exe IAT DestroyWindow
         'destroywindow_ours': ('map', '?DestroyWindow@@YAHPAUHWND__@@@Z'),
+        'defwindowproc': 0x84747c,                 # exe IAT DefWindowProcA
+        'defwindowproc_ours': ('map', '?DefWindowProcA@@YAHPAUHWND__@@IIH@Z'),
     },
 }
 
@@ -175,7 +212,10 @@ _OWN = (('EnterCriticalSection', 'own0_ours', 1, 0),
 
 SETS = {
     'erasebkgnd': dict(msg=0x14, wp=0, lp=0, upd=0),
-    'langchange': dict(msg=0x106, wp=0, lp=0, upd=0),
+    'langchange-ime': dict(msg=0x51, wp=0, lp=0, upd=0, ime=1),
+    'langchange-noime': dict(msg=0x51, wp=0, lp=0, upd=0, ime=0),
+    'qcap-eat': dict(msg=0xC0A1, wp=0, lp=0, upd=0, qcap=0xC0A1),
+    'qcap-miss': dict(msg=0xC0A2, wp=0, lp=0, upd=0, qcap=0xC0A1),
     'syskeydown-f10': dict(msg=0x104, wp=0x79, lp=0xC0000001, upd=0),
     'killfocus': dict(msg=0x8, wp=0, lp=0, upd=0),
     'mousewheel': dict(msg=0x20A, wp=0x7788, lp=0x00120001, upd=0,
@@ -233,6 +273,18 @@ def build(side, inp, pe, addrs, ctx):
                                layout.nested_offset(ctx['pdb'], 'CChitin',
                                                     ('field_170',))),
                        pack('<I', inp['msg']))
+    if inp.get('qcap'):
+        # registered QueryCancelAutoPlay id: exe frozen 0x17C / ours nested
+        m.uc.mem_write(chit + (EXE_FIELD_17C if side == 'orig' else
+                               layout.nested_offset(ctx['pdb'], 'CChitin',
+                                                    ('m_nQueryCancelAutoPlayMsgID',))),
+                       pack('<I', inp['qcap']))
+    if inp.get('ime'):
+        # IME-enable flag behind the shared 0x78DF3F gate
+        m.uc.mem_write(chit + (EXE_FIELD_1A4 if side == 'orig' else
+                               layout.nested_offset(ctx['pdb'], 'CChitin',
+                                                    ('field_1A4',))),
+                       pack('<i', inp['ime']))
 
     # --- stubs ---
     def stub(name, addr, conv, nargs, pop, **kw):
@@ -262,6 +314,10 @@ def build(side, inp, pe, addrs, ctx):
     seam('EndPaint', a('endpaint'), 2,
          arg_masks=[None, 0], default={'ret': 1})
     seam('DestroyWindow', a('destroywindow'), 1, default={'ret': 1})
+    # default-arm tail seam: exe default arm 0x78DAA8 calls [0x84747C],
+    # ours the iwd2r_platform wrapper; stub ret 0x1234 makes eaten(1) vs
+    # passed(0x1234) loud
+    seam('DefWindowProc', a('defwindowproc'), 4, default={'ret': 0x1234})
 
     # wheel-queue seam: receiver chitin+0x14C both sides, arg = wParam;
     # return value discarded by both arms

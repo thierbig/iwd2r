@@ -1079,41 +1079,17 @@ void CGameAnimationTypeCharacterOld::EquipShield(const CString& resRef, BYTE* co
             }
         }
 
-        if ((m_weaponCode & 0x20) != 0) {
-            m_a1VidCellShieldBase.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A2"), FALSE, TRUE, TRUE);
-            if (!MIRROR_BAM) {
-                m_a1VidCellShieldExtend.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A2E"), FALSE, TRUE, TRUE);
-            }
-        }
-
-        if ((m_weaponCode & 0x40) != 0) {
-            m_a2VidCellShieldBase.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A4"), FALSE, TRUE, TRUE);
-            if (!MIRROR_BAM) {
-                m_a2VidCellShieldExtend.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A4E"), FALSE, TRUE, TRUE);
-            }
-        }
-
-        if ((m_weaponCode & 0x80) != 0) {
-            m_a3VidCellShieldBase.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A6"), FALSE, TRUE, TRUE);
-            if (!MIRROR_BAM) {
-                m_a3VidCellShieldExtend.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A6E"), FALSE, TRUE, TRUE);
-            }
-        }
-
-        if (m_weaponCode == 1) {
-            m_a1VidCellShieldBase.SetResRef(CResRef(m_heightCode + m_shieldResRef + "SA"), FALSE, TRUE, TRUE);
-            if (!MIRROR_BAM) {
-                m_a1VidCellShieldExtend.SetResRef(CResRef(m_heightCode + m_shieldResRef + "SAE"), FALSE, TRUE, TRUE);
-            }
-        }
-
-        if (m_weaponCode == 2) {
-            m_a1VidCellShieldBase.SetResRef(CResRef(m_heightCode + m_shieldResRef + "SX"), FALSE, TRUE, TRUE);
-            if (!MIRROR_BAM) {
-                m_a1VidCellShieldExtend.SetResRef(CResRef(m_heightCode + m_shieldResRef + "SXE"), FALSE, TRUE, TRUE);
-            }
-        }
-
+        // 0x6D8364 cmp BYTE PTR [esi+0x34b0],0x3 -- the FOURTH and LAST
+        // weaponCode read in the exe function (after 0x6D7E94 test 0x4,
+        // 0x6D7FED test 0x8, 0x6D8146 test 0x10): no 0x20/0x40/0x80/1/2
+        // arms exist (the suffix strings A2/A4/A6/SA/SX are absent from
+        // the .rdata pool), and this jne jumps straight to the palette
+        // loop.  Pre-fix ours had five invented arms here (&0x20->a1
+        // "A2"/"A2E", &0x40->a2 "A4"/"A4E", &0x80->a3 "A6"/"A6E",
+        // ==1->a1 "SA"/"SAE", ==2->a1 "SX"/"SXE") that zeroed the a1/a2/a3
+        // cells' m_bDoubleSize (cell+0xD6, cf. exe arm tail 0x6D7F20 mov
+        // [esi+0x1b7e],ebp) whenever those codes were set -- emu sets
+        // wc-bit20/40/80 and wc-1/2 DIFF on exactly those tails.
         if (m_weaponCode == 3) {
             m_a1VidCellShieldBase.SetResRef(CResRef(m_heightCode + m_shieldResRef + "A1"), FALSE, TRUE, TRUE);
             if (!MIRROR_BAM) {
