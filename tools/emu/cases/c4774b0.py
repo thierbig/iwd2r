@@ -228,6 +228,10 @@ SETS = {
     'empty-list': dict(W, count=0),
     # rand=2 of 3 -> node 0x1022, SUCCESS, sprite -> strike + ReleaseDeny
     'sprite-hit': dict(W),
+    # rand=4 of 3 -> 4%3=1 -> node 0x1011: pins the idiv remainder
+    # (0x4774cf) + FindIndex walk on a DIFFERENT node than the identity
+    # index; id compared in the GetDeny args
+    'rand-mod': dict(W, rand=4),
     # SHARED then SUCCESS: one retry, then the strike path
     'shared-retry-then-hit': dict(W, gd=[4, 0]),
     # two SHARED then SUCCESS: retry loop itself compared, id unchanged
