@@ -5650,12 +5650,6 @@ SHORT CGameAIBase::ForceSpell(CGameAIBase* target)
         return ACTION_ERROR;
     }
 
-    // DEVIATION: the exe launches the projectile into the area unchecked; a
-    // party member that was blown apart has none.
-    if (m_pArea == NULL) {
-        return ACTION_DONE;
-    }
-
     if (strcmp(m_curAction.GetString1(), "") == 0) {
         DecodeSpell(m_curAction.m_specificID, sResRef);
         if (strcmp(sResRef, "") == 0) {
@@ -5709,6 +5703,14 @@ SHORT CGameAIBase::ForceSpell(CGameAIBase* target)
         pSpell->Release();
         delete pSpell;
         return ACTION_ERROR;
+    }
+
+    // DEVIATION: the exe launches the projectile into the area unchecked; a
+    // party member that was blown apart has none.
+    if (m_pArea == NULL) {
+        pSpell->Release();
+        delete pSpell;
+        return ACTION_DONE;
     }
 
 #ifdef IWD2R_IWD2EE
@@ -6072,11 +6074,13 @@ SHORT CGameAIBase::ForceSpellPoint()
             0);
     }
 
-    LONG nHeight = pProjectile->DetermineHeight(static_cast<CGameSprite*>(this));
+    // The original allocates the message first (operator new(0x24) at
+    // 0x462309) and evaluates the height argument afterwards
+    // (CProjectile::DetermineHeight at 0x462333).
     CMessageFireProjectile* pFire = new CMessageFireProjectile(pProjectile->m_projectileType,
         -1,
         ptTarget,
-        nHeight,
+        pProjectile->DetermineHeight(static_cast<CGameSprite*>(this)),
         m_id,
         m_id,
         0);

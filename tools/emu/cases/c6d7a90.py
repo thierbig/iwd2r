@@ -7,6 +7,36 @@ w2-vs-g1 shield family from m_currentVidCellBase, weaponCode bit/SA/SX/A1
 arms on base+extend cells, palette SetRange 0..6, the MIRROR_BAM sequence
 formulas (g1+seq==0 and w2 special case), SequenceSet/FrameSet, and the
 colorRangeValues NULL assert.
+
+WeaponCode has exactly FOUR arms in the exe: test 0x4 (0x6D7E94, a1
+"A1"/"A1E"), test 0x8 (0x6D7FED, a2 "A3"/"A3E"), test 0x10 (0x6D8146,
+a3 "A5"/"A5E"), cmp ==3 (0x6D8364, a1 "A1"/"A1E"); the ==3 arm's jne
+0x6D863F is the palette loop, so NOTHING follows it.  wc 0x20/0x40/
+0x80/1/2 arm NOTHING in the exe (the suffixes A2/A4/A6/SA/SX are the
+armour's, 0x6D4FC0); ours' pre-fix &0x20/&0x40/&0x80/==1/==2 arms
+were extra invented code and got deleted.
+
+bdouble_live sets make an invented arm visible to the state compare:
+all SetResRef machinery is inline_ok stubs on both sides (exe '#cell'/
+'#hdr' have no action; ours' 4-arg stub action _cv_setresref_ours still
+writes), so an extra arm's CALL is absorbed -- only its WRITE can show.
+Machine.this_init is captured at construction, BEFORE build()'s plants,
+so a plain prestate plant is invisible to final_state (which replays
+the write log onto this_init).  The bdouble sets therefore re-take
+this_init after planting m_bDoubleSize = 0x33 on the six a1/a2/a3
+tails.  m_bDoubleSize is at cell+0xD6 on BOTH sides (exe arm tail
+0x6D7F20 mov [esi+0x1b7e],ebp = a1Base 0x1AA8+0xD6 -- NOT +0x32:
+0x6D7C87's mov [esi+0x1816],ebp is g1Base 0x1740+0xD6, another cell).
+run_case maps exe writes exe->ours via ctx['field_map'] and replays
+them onto the RAW exe snapshot -- the compare lives in ours-offset
+space -- so the exe snapshot carries the plant at fm(exe tail), the
+ours snapshot at the raw ours tail; fm(7038)=7042 etc. make the two
+coincide.  An arm firing zeroes the tail on one side only -> state
+DIFF at the tail; no arm -> 0x33 survives both sides -> EQUAL.
+'bdouble-probe' (wc=4, a real exe arm) is the alignment control: both
+sides zero the a1 tails -> EQUAL proves the plant positions line up;
+if it ever DIFFs the plants are misaligned and the five bdouble sets
+are void.
 """
 
 import struct
@@ -16,6 +46,7 @@ CASE = {
     'name': 'CGameAnimationTypeCharacterOld::EquipShield',
     'short': 'CharacterOld::EquipShield',
     'exe': 0x6D7A90,
+    'size': 3312,
     'ours': ('map',
              '?EquipShield@CGameAnimationTypeCharacterOld@@UAEXABVCString@@PAE@Z'),
     'convention': 'thiscall',
@@ -42,6 +73,10 @@ CASE = {
 _NAMES = ('g1', 'w2', 'a1', 'a2', 'a3')
 _CELLS = tuple('m_%sVidCellShield%s' % (n, sfx) for n in _NAMES
                for sfx in ('Base', 'Extend'))
+# only the a1/a2/a3 tails get the 0x33 m_bDoubleSize plant (g1/w2 stay
+# untouched so non-bdouble sets behave byte-identical to the committed run)
+_BD_CELLS = tuple('m_%sVidCellShield%s' % (n, sfx) for n in ('a1', 'a2', 'a3')
+                  for sfx in ('Base', 'Extend'))
 _SHIFT_MEMBERS = (
     'm_weaponCode', 'm_currentVidCell', 'm_currentVidCellBase',
     'm_currentVidCellShield', 'm_currentVidCellShieldBase',
@@ -88,6 +123,34 @@ def build(side, inp, pe, addrs, ctx):
     pin['u8s'] = {'m_extendDirectionTest': inp.get('ext', 0),
                   'm_weaponCode': inp.get('wc', 0)}
     ef.plant_cells(m, side, ctx, pin, a, fake_cell, _CELLS, cancel_obj)
+    if inp.get('bdouble_live'):
+        # live-memory plant (set_this does not record a write, so this is
+        # prestate only -- keeps the run-time cells consistent)
+        for name in _BD_CELLS:
+            m.set_this(off[name] + 0xD6, struct.pack('<I', 0x33))
+        # Machine.this_init is captured in Machine.__init__, BEFORE build()'s
+        # plants, and final_state replays the (filtered) write log onto that
+        # snapshot -- a plain plant is invisible to the state compare.
+        # Re-take this_init with 0x33 baked into the six a1/a2/a3 tails.
+        # m_bDoubleSize sits at cell+0xD6 on BOTH sides (exe arm tail
+        # 0x6D7F20 mov [esi+0x1b7e],ebp = a1Base 0x1AA8+0xD6, and 0x6D7FCC
+        # mov [esi+0x1c58],ebp = a1Extend 0x1B82+0xD6; ours 6828+0xD6 /
+        # 7046+0xD6 -- NOT +0x32: 0x6D7C87's mov [esi+0x1816],ebp is
+        # g1Base 0x1740+0xD6, a different cell).  run_case maps exe writes
+        # exe->ours via field_map and replays them onto the RAW exe
+        # snapshot, i.e. the whole compare lives in ours-offset space: the
+        # exe snapshot must carry the plant at fm(exe tail); the ours
+        # snapshot at the raw ours tail (fm maps exe 7038->7042, 7256->7260
+        # etc., so the two positions coincide).
+        fm = ctx['field_map'] or {}
+        off_o = ctx['off']['orig']
+        off_u = ctx['off']['ours']
+        buf = bytearray(m.this_init)
+        for name in _BD_CELLS:
+            p = (fm.get(off_o[name] + 0xD6, off_o[name] + 0xD6)
+                 if side == 'orig' else off_u[name] + 0xD6)
+            buf[p:p + 4] = struct.pack('<I', 0x33)
+        m.this_init = bytes(buf)
     ef.add_common_stubs(m, side, addrs, inp)
     return m
 
@@ -112,13 +175,18 @@ SETS = {
     'wc-bit4': dict(_W, wc=0x4),
     'wc-bit8': dict(_W, wc=0x8),
     'wc-bit10': dict(_W, wc=0x10),
-    'wc-bit20': dict(_W, wc=0x20),
-    'wc-bit40': dict(_W, wc=0x40),
-    'wc-bit80': dict(_W, wc=0x80),
+    # alignment control: wc=4 is a REAL exe arm (both sides zero the a1
+    # tails) -> EQUAL proves the field_map translation lines the plants up;
+    # if this ever DIFFs the plant positions misalign and the five bdouble
+    # sets are void
+    'bdouble-probe': dict(_W, wc=4, bdouble_live=1),
+    'wc-bit20': dict(_W, wc=0x20, bdouble_live=1),
+    'wc-bit40': dict(_W, wc=0x40, bdouble_live=1),
+    'wc-bit80': dict(_W, wc=0x80, bdouble_live=1),
     'wc-all-bits': dict(_W, wc=0xFC),
     'wc-all-bits-mirror': dict(_W, wc=0x42, mirror=1),
-    'wc-1': dict(_W, wc=1),
-    'wc-2': dict(_W, wc=2),
+    'wc-1': dict(_W, wc=1, bdouble_live=1),
+    'wc-2': dict(_W, wc=2, bdouble_live=1),
     'wc-3': dict(_W, wc=3),
     'empty-cancel': dict(_W, resref=b'', cancel_live=1),
     'empty-cancel-mirror': dict(_W, resref=b'', cancel_live=1, mirror=1),

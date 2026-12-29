@@ -2,7 +2,7 @@
 address: 0x7AEAD0
 name: CVidCell::Render
 kind: trace
-trace_source: emu c7aead0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:38979b746de02e74c35054778c0aabe4c0a4238f7229e9d746dd75056bf8157f at:02855b5b84d7 sets=6 equal=6
+trace_source: emu c7aead0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:5414ce385cfd76ca4a1986ec28d5cef6f0bba39f6a3a63431910dc53b4e65338 at:24235974f812 sets=34 equal=34
 parity_waiver: "asm 2026-12-22 driver: CUtil::UtilAssert (0x780C00) is UTIL_ASSERT; GetNumSurfaces (0x7AEB4F) is called in that assert condition, inside the macro"
 ghidra_version: 12.1.4
 ---
@@ -286,5 +286,34 @@ Ours differs (2026-12-27, HD pack): src/render/ui_art.h lives through the body a
 - `lockfail`: EQUAL
 - `bpp-other`: EQUAL
 - `assert-badsurf`: EQUAL
+- `r3d`: EQUAL
+- `r3d-zero`: EQUAL
+- `fx-get`: EQUAL
+- `fx-get-fail`: EQUAL
+- `fx-get-0`: EQUAL
+- `frame-get`: EQUAL
+- `frame-get-fail`: EQUAL
+- `frame-get-zero`: EQUAL
+- `bpp16`: EQUAL
+- `bpp16-zero`: EQUAL
+- `bpp24`: EQUAL
+- `bpp24-lockfail`: EQUAL
+- `shadow-off`: EQUAL
+- `shadow-off16`: EQUAL
+- `trans16`: EQUAL
+- `trans24`: EQUAL
+- `trans16-zero`: EQUAL
+- `trans24-lockfail`: EQUAL
+- `trans-bad-bpp`: EQUAL
+- `shadow16`: EQUAL
+- `shadow24`: EQUAL
+- `shadow24-lockfail`: EQUAL
+- `shadow-both`: EQUAL
+- `poly1`: EQUAL
+- `poly3-blitzero`: EQUAL
+- `poly0`: EQUAL
+- `poly-neg`: EQUAL
+- `poly2-trans16`: EQUAL
 
 Case module: tools/emu/cases/c7aead0.py
+

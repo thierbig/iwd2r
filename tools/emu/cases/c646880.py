@@ -2,7 +2,9 @@
 
 5 sets, found by the search in that module; they reach 19 of the 20
 basic blocks of the original.
-No set reaches 0x6468D0.
+No set reaches 0x6468D0, and none can: it is the 'xor ecx,ecx' behind
+'jge 0x6468D9' (0x6468CE), which tests ecx = nSequence & 0xFF, always
+0..255. It is the dead '< 0' side of min(BYTE, 7).
 """
 import world
 

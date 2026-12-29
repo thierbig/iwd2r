@@ -682,6 +682,8 @@ void CUIControlEdit::OnKeyDown(SHORT nKey)
             // its US-layout character unshifted (0x8ABA24: ;=,-./`[\]') and
             // shifted (0x8ABA30: :+<_>?~{|}"). The console needs ':',
             // shift+VK_OEM_1, to separate its prefix from the command.
+            // The exe's key table counts its NUL too (0x4D8558: cmp al,0xc):
+            // key 0 finds it and inserts that NUL of the character tables.
             static const SHORT oemKeys[] = {
                 VK_OEM_1,
                 VK_OEM_PLUS,
@@ -694,11 +696,12 @@ void CUIControlEdit::OnKeyDown(SHORT nKey)
                 VK_OEM_5,
                 VK_OEM_6,
                 VK_OEM_7,
+                0,
             };
             static const char oemChars[] = ";=,-./`[\\]'";
             static const char oemShiftChars[] = ":+<_>?~{|}\"";
 
-            for (int nIndex = 0; nIndex < 11; nIndex++) {
+            for (int nIndex = 0; nIndex < 12; nIndex++) {
                 if (nKey != oemKeys[nIndex]) {
                     continue;
                 }

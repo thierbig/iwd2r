@@ -2,6 +2,10 @@
 
 iwd2r (Icewind Dale 2 Resurrected) is a source recovery of the Icewind Dale II engine: the original `iwd2.exe` (v2.01) turned back into C++ that builds natively on Linux, Windows and macOS (Apple silicon). The recovered code is checked against the original exe function by function: oracle cases call the original's code and ours with the same inputs, replays compare both games' state at every checkpoint, Frida traces and an x86 emulator run the two side by side. It contains no game data; you bring your own copy of the game.
 
+[![The same moment in Targos: the original look on the left of the moving line, iwd2r with the HD pack on the right](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/compare.webp)](https://github.com/thierbig/iwd2r-hd-pack/blob/main/pack/review/readme/original-vs-hd.mp4)
+
+*Both sides are iwd2r: the original look on the left of the line, the [HD pack](https://github.com/thierbig/iwd2r-hd-pack) (in the making) on the right. [Watch the one-minute video](https://github.com/thierbig/iwd2r-hd-pack/blob/main/pack/review/readme/original-vs-hd.mp4), or see [more pictures](#how-it-looks).*
+
 <!-- The three percentages below repeat the generated Recovery status block further down; update them when `tools/re_status.py compute` changes that block. -->
 
 | Code recovered | Functions recovered | Verified against the original | Scenarios matched |
@@ -20,9 +24,21 @@ IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/I
 
 The game plays from the prologue to the ending; expect bugs, and the odd crash. Use a copy of the game folder, since the engine writes saves and INI files into it. Without Vulkan it falls back to the classic presenter by itself. More under [Playing](#playing) and [Recommended settings](#build).
 
-> **Looking for contributors: the community HD pack.** An HD art pack for iwd2r (upscaled UI, portraits, area tiles and creature animations) is being made as a separate project, [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack): the interface, the portraits and the intro are done, the areas and creatures are under way. It is a fan work, kept out of this repository, and it needs help: people with AI upscaling experience, Infinity Engine BAM and palette know-how, or an eye for pixel art. See its README.
+> **Looking for contributors: the community HD pack.** An HD art pack for iwd2r (upscaled UI, portraits, area tiles and creature animations) is being made as a separate project, [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack): the interface, the portraits and the intro are done, 80 of about 105 areas are in the game, and the creatures are under way. It is a fan work, kept out of this repository, and it needs help: people with AI upscaling experience, Infinity Engine BAM and palette know-how, or an eye for pixel art. See its README.
 
 **Want to help?** Read **[CONTRIBUTING.md](CONTRIBUTING.md)**: there is work for players, modders, translators, artists and programmers, and [docs/TODO.md](docs/TODO.md) lists everything that is left. One outside contributor, [bartschneider](https://github.com/bartschneider), has landed more than 300 pull requests.
+
+## How it looks
+
+Both halves of each picture are iwd2r at 1440p: with the game's own art and nearest-pixel scaling on the left, and with the [HD pack](https://github.com/thierbig/iwd2r-hd-pack), the sharp filter and TrueType text on the right. The pack is not out yet; the first download comes with iwd2r's first release.
+
+![A drow camp in the Underdark, original and HD](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/drow-camp.jpg)
+
+![The crashed airship in the snow, original and HD](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/crashed-airship.jpg)
+
+![A fight in Targos from afar and up close, original and HD](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/fight.webp)
+
+[More pictures](https://github.com/thierbig/iwd2r-hd-pack#pictures) are on the pack's page.
 
 ## Playing
 
@@ -45,8 +61,8 @@ The work is split into numbered projects; other documents refer to them by numbe
 | **4. Renderer**: drawing the game | Done | Draws exactly like the original by default. An optional GPU mode (Vulkan) adds scaling filters: nearest, sharp, smooth, FSR and NIS |
 | **3. Game engine**: the rules, the world, the screens | Playable to the end, being checked | **Recovered: 96% of the original's code** (87% of its functions; what is left is mostly compiler-generated code and multiplayer). **Proven against the original: 85.5% of functions**, plus 43 recorded play scenarios that match it at every checkpoint, among them a new party entering the world, moving and talking, fights, shops, level-ups and saving and loading. The story plays from the prologue to the ending. Left: finding the remaining bugs by playing, and proving the last recovered code. Details in [Recovery status](#recovery-status) |
 | **7. Imports from the other recoveries** | Ongoing | WillScarlettOhara's tree: caught up. Deoroot's: under way. See [Other recoveries](#other-recoveries) |
-| **5. IWD2EE as an optional build** | Playable, being tested | IWD2EE runs inside iwd2r on Linux and Windows: its rules (all but two of its options, the sneak attack and grapple rules), its interface features and its saves. All 368 rule checks and all 13 test saves pass. Left: large fights are slow, and more play testing. The default build stays vanilla. See [IWD2EE](#iwd2ee) |
-| **6. HD renderer** | Done except lighting; the art is being made | Already there, from project 4: desktop resolutions with the UI and the world scaled separately (the UI can be 2× while the world stays 1×), crisp TrueType text as an option, and the GPU mode with its filters. The HD pack's 1080p movies and 16:9 chapter screens (by smeagolheart, the intro by bartschneider) play when the pack is installed. Also in: camera zoom on the mouse wheel, and HD areas, interface, portraits, spell effects and creatures from the pack. The art so far: 25 of about 105 areas and 21 of about 110 character sets; the monsters come after them. Still to come: the rest of that art, and lighting ([docs/hd-plan.md](docs/hd-plan.md)) |
+| **5. IWD2EE as an optional build** | Playable, being tested | IWD2EE runs inside iwd2r on Linux and Windows: its rules (all but two of its options, the sneak attack and grapple rules), its interface features and its saves. All 368 rule checks and all 13 test saves pass. Left: more play testing. The default build stays vanilla. See [IWD2EE](#iwd2ee) |
+| **6. HD renderer** | Done except lighting; the art is being made | Already there, from project 4: desktop resolutions with the UI and the world scaled separately (the UI can be 2× while the world stays 1×), crisp TrueType text as an option, and the GPU mode with its filters. The HD pack's 1080p movies and 16:9 chapter screens (by smeagolheart, the intro by bartschneider) play when the pack is installed. Also in: camera zoom on the mouse wheel, and HD areas, interface, portraits, spell effects and creatures from the pack. The art so far: 80 of about 105 areas and 22 of about 110 character sets; the monsters come after them. Still to come: the rest of that art, and lighting ([docs/hd-plan.md](docs/hd-plan.md)) |
 
 ### Recovery status
 

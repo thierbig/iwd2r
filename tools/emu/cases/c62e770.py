@@ -1,8 +1,9 @@
 """0x62E770 CUIControlButtonInventoryAppearance::OnLButtonDown, in a made-up world (tools/emu/world.py).
 
-6 sets, found by the search in that module; they reach 9 of the 10
-basic blocks of the original.
-No set reaches 0x62E7A7.
+7 sets; the first six were found by the search in that module, the last is
+written by hand. They reach all 10 basic blocks of the original: 'draw-6'
+has the inventory not multiplayer viewable (m_bMultiPlayerViewable 0), so
+the button answers FALSE before BeginSwap (the je 0x62E7A7).
 """
 import world
 
@@ -15,6 +16,7 @@ SETS = {
     'draw-3': {'seed': 13},
     'draw-4': {'seed': 20},
     'draw-5': {'seed': 5, 'set': {'BeginSwap#0.ret': 4}},
+    'draw-6': {'seed': 5, 'set': {'chitin.m_pEngineInventory.m_bMultiPlayerViewable': 0}},
 }
 
 

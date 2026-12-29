@@ -24,7 +24,7 @@ public:
     COLORREF m_rgbTextColor;
     INT m_nNumLines;
     SHORT m_nOffset;
-    SHORT m_nLine;
+    WORD m_nLine;
 };
 
 // The exe lays CUIControlTextDisplay out packed to 2 behind the packed

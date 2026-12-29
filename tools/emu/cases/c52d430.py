@@ -79,9 +79,15 @@ Waivers (all listing-verified under /tmp/task97-nsb9f):
  7. CResRef plumbing: the PBD-string ctor (exe 0x78a990 /
     ??0CResRef@@QAE@PBD@Z) takes a string LITERAL whose address
     differs per binary (0x8c5cf8 vs 0xc434cb) -> arg_masks [None, 0]
-    (zero-width compare).  Ctor and the sret operator= copy (exe
-    0x78ac30 / ??4CResRef@@QAE?AV0@ABV0@@Z, ours both copies go
-    through ILT 0x409f98 -> 0x6ebd10) are stubbed plain ret 0; their
+    (zero-width compare).  The ctor stubs plain with ret 'ecx' --
+    "ctor returns this": ours' compiled caller takes the CResRef("")
+    temp's address from the ctor's EAX (0x708f48 call ctor, 0x708f4d
+    push eax; real body 0x71c340 ends `mov ebx,eax` = this) and pushes
+    it as operator='s source, while the exe lea's the temp instead
+    (0x52d708) and never reads EAX; with ret 0 ours recorded operator=
+    sa1=0x0 and DIFFed on every spawn set.  The sret operator= copy
+    (exe 0x78ac30 / ??4CResRef@@QAE?AV0@ABV0@@Z, ours both copies go
+    through ILT 0x409f98 -> 0x6ebd10) is stubbed plain ret 0; its
     sret results are only ever pushed on as src pointers, never
     dereferenced (the copy's raw arg order is [sret-local, src-member]
     -- src masked 0xFFFF0000 per waiver 4).
@@ -172,8 +178,10 @@ CASE = {
     'name': 'CProjectileExploding::AreaEffect',
     'short': 'ProjExpAreaEffect',
     'exe': 0x52D430,
+    'size': 0x5C0,              # 0x52D430..0x52D9F0, 1472 bytes
     'ours': ('map', '?AreaEffect@CProjectileExploding@@QAEHE@Z'),
     'convention': 'thiscall',
+    'object': None,               # custom build(): world.assemble/settle need the key
     'this_class': 'CProjectileExploding',
     'this_size': 0x420,         # exe extent 0x408 + 4
     'members': (),
@@ -207,6 +215,13 @@ CASE = {
         'dl_ours': ('map', '??3@YAXPAXI@Z'),
         'chitin_orig': 0x8CF6DC,
         'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+        # world.py search() requires both chitin_ours and base_ours in
+        # extra (it replaces hand-written tables that lack either with a
+        # generated default, which needs a sizes.tsv row this address has
+        # no entry for); base_* mirrors the g_pChitin pair world.py's own
+        # preset uses and is inert on the oracle.py emu path
+        'base_orig': 0x8CF6D8,
+        'base_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
     },
     'returns': 'u32',
 }
@@ -396,9 +411,14 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['copy_' + side], 'conv': 'thiscall',
                 'nargs': 2, 'pop': 8, 'action': 'plain', 'ret': 0,
                 'arg_masks': [None, None, 0xFFFF0000]})
+    # ret 'ecx' = "ctor returns this": ours' compiled caller pushes the
+    # ctor's EAX as operator='s source arg (0x708f48 call ctor, 0x708f4d
+    # push eax; real ctor 0x71c340 epilogue `mov ebx,eax` returns this),
+    # the exe lea's the temp instead (0x52d708) and never reads EAX --
+    # with ret 0 ours recorded operator= sa1=0x0 and DIFFed.
     m.add_stub({'name': 'CResRef::CResRef(PBD)', 'kind': 'code',
                 'addr': addrs['pbd_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'action': 'plain', 'ret': 0,
+                'nargs': 1, 'pop': 4, 'action': 'plain', 'ret': 'ecx',
                 'arg_masks': [None, 0]})
     m.add_stub({'name': 'CPtrList::AddTail', 'kind': 'code',
                 'addr': addrs['at_' + side], 'conv': 'thiscall',
@@ -418,7 +438,7 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub(s1)
     m.add_stub({'name': 'shared slot7 (pos)', 'kind': 'code',
                 'addr': S7, 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
-                'action': 'plain', 'ret': POS})
+                'action': 'plain', 'default': {'ret': POS}})
     m.add_stub({'name': 'child slot27', 'kind': 'code',
                 'addr': S27, 'conv': 'thiscall', 'nargs': 7,
                 'pop': 0x1C, 'action': 'plain', 'ret': 0})
@@ -446,30 +466,37 @@ SETS = {
     'count-zero': dict(r1zero=1),
     # walk starts, GetShare fails (ret != SUCCESS) -> exit past the
     # tail: no slot-1, no release, no slot-34.
-    'walk-share-fail': dict(nodes=1, gs_fail=1),
+    'walk-share-fail': dict(scan=1, nodes=1, gs_fail=1),
     # two nodes, both mask-test misses -> two ReleaseShare, then tail
     # -> slot-34.
-    'walk-miss-loop': dict(nodes=2, sh1=[0, 0]),
+    'walk-miss-loop': dict(scan=1, nodes=2, sh1=[0, 0]),
     # non-sprite shared, pos (0,0) inside the ellipse -> full spawn, no
     # CheckLOS, release join, tail -> slot-34.
-    'spawn-basic': dict(nodes=1, sh1=[SET_T] * 3, spawn=1),
+    'spawn-basic': dict(scan=1, nodes=1, sh1=[SET_T] * 3, spawn=1),
     # sprite shared, cache (0,0) inside -> spawn; the sprite path takes
     # its cache pos and the join/slot-27 fetches.
-    'spawn-sprite': dict(nodes=1, sh1=[SET_SPR] * 3, spawn=1,
+    'spawn-sprite': dict(scan=1, nodes=1, sh1=[SET_SPR] * 3, spawn=1,
                          cache=(0, 0)),
     # sprite shared, cache (0,1000) outside -> CheckLOS fails ->
     # release join, no spawn.
-    'spawn-sprite-los-fail': dict(nodes=1, sh1=[SET_SPR, SET_SPR],
+    'spawn-sprite-los-fail': dict(scan=1, nodes=1, sh1=[SET_SPR, SET_SPR],
                                   cache=(0, 1000), los=0),
     # non-sprite, pos (0,1000) outside -> CheckLOS fails -> release
     # join, no spawn.
-    'outside-los-fail': dict(nodes=1, sh1=[SET_T, SET_T],
+    'outside-los-fail': dict(scan=1, nodes=1, sh1=[SET_T, SET_T],
                              posxy=(0, 1000), los=0),
     # arg == 0: ellipse+LOS skipped entirely (CheckLOS scripted 1 but
     # unconsumed), straight to spawn.
-    'arg-zero': dict(nodes=1, sh1=[SET_T] * 3, spawn=1, arg=0,
+    'arg-zero': dict(scan=1, nodes=1, sh1=[SET_T] * 3, spawn=1, arg=0,
                      posxy=(0, 1000), los=1),
     # full spawn with a one-element effect list: elem slot-1 -> SUB, fx
     # WORD copy, AddTail into the child.
-    'spawn-children': dict(nodes=1, sh1=[SET_T] * 3, spawn=1, child=1),
+    'spawn-children': dict(scan=1, nodes=1, sh1=[SET_T] * 3, spawn=1,
+                           child=1),
+    # ellipse boundary EQUALITY: dx=100, dy=0 -> dy^2*16/9 + dx^2 ==
+    # range^2 (100*100) -> the exe's `jl` (strict, 0x52D668) is NOT
+    # taken -> CheckLOS runs (scripted 1) and the spawn still happens;
+    # proves ours' `<` is strict (a `<=` would skip CheckLOS -> DIFF).
+    'boundary-equal': dict(scan=1, nodes=1, sh1=[SET_T] * 3, spawn=1,
+                           posxy=(100, 0), los=1),
 }

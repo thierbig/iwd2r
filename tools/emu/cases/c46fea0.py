@@ -56,6 +56,36 @@ The sets below cover the activation gate, the day/night classification
 chances, and both zero gates.
 
 Expected verdict: EQUAL per set.
+
+READ (2026-12-28, exe 0x4700xx-0x470957 vs src/CGameArea.cpp:3190-3303,
+arm-for-arm; undriven but read): the CGameSprite ctor arg list matches
+(exe pushes 0x0, pt.y, pt.x, 0x7fffffff, w18E, w18C, life*byte+gameTime,
+1, 0 then GetDataSize 0x7123c0 ret / GetData 0x7123b0 ret as args 2/1
+into ctor 0x6ef990 = ours' 10-arg ctor with CPoint by value); the
+lifespan multiplier byte ds:0x84ec0c == 0x0f == ours' CTimerWorld::
+TIMESCALE_MSEC_PER_SEC (15, BYTE); FeedBack id word ds:0x8518ca == 7 ==
+ours' FEEDBACK_TIMEPASSEDREST; the GetOffsets call is 3-arg (exe ret
+0xc; arg3 TRUE is the dangling push 0x1 at 0x4705d4, unconsumed by the
+GetDirection helper call 0x706d50 which pops only its pointer arg),
+receiver = [this+0x234]+0x3884 == pGame->m_group (header comments
+0234/3884 pinned by static_assert); GetDirection*360/16%360 matches
+ours' signed arithmetic; the SetResRef chain matches: exe SetResRef
+0x42fdc0 takes CString by value and converts via operator=(const
+CString&) 0x78acc0 (copy min(len,8) + zero-pad + uppercase 0x60<al<0x7b
+tail loop 0x78ad06-0x78ad23), ours passes a CResRef built by
+operator=(BYTE*) = memcpy 8 + MakeUpper (uppercase until first NUL then
+zero the rest) -- identical 8-byte m_resRef at sprite+0x598 for every
+input; SetResRef#1 (GetResRefStr 0x78aa30 Format "%.*s"/8) matches;
+ReleaseData 0x5c7b00 (deletes [this+4], ret 4) before the pSprite NULL
+check matches ours' order; SetResRef#2 source = CString from the RAW
+&m_randomCreature[idx] (0x7fcd57) == ours' operator=(BYTE*) result (the
+first-NUL zero arm of MakeUpper is exactly the zero-pad).  Dead code
+both sides noted: exe `add bl,dl` accumulating [pSprite+0x966] is dead
+(bl overwritten at 0x470129); the placement-loop head `cmp si,cx jl`
+-1 arm is dead (m_nCharacters > 0 guaranteed at this point).  Ours'
+NOTE at src/CGameArea.cpp:3230 on nBestRay % FORMATION_MAX_SIZE reading
+past max(members,6) entries is ours' bounded version of the exe's
+unbounded index -- kept.
 """
 
 import struct

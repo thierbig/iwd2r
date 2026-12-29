@@ -17,6 +17,8 @@ namespace {
     // second: longer than the pointer rests over one character, whose
     // save-under brings the tags back when it moves).
     const uint32_t kForgetAfter = 1800;
+    // A covered one: longer than the flip chain, whose surfaces show in turn.
+    const uint32_t kForgetCoveredAfter = 8;
     const size_t kSoftLimit = 4096;
     // Above this, the glyphs not shown in the last present go too.
     const size_t kHardLimit = 32768;
@@ -115,6 +117,7 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
     std::lock_guard<std::mutex> lock(m_mutex);
     const bool eachFrame = (g.flags & kEachFrame) != 0;
     uint8_t there = 0;
+    bool again = false;
     bool used[256] = {};
     static thread_local std::vector<uint32_t> near;
     near.clear();
@@ -128,28 +131,35 @@ uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
         if (there == 0 && Alike(e, g)) {
             there = e.tag;
             e.seen = m_presents;
+            if (e.covered) { // on top again, after the ones drawn since
+                Erase(e);
+                again = true;
+            }
             continue;
         }
         if (!eachFrame && Contains(g.box, e.box)) {
-            Erase(e);
-            continue;
+            if (!e.covered) {
+                e.covered = true;
+                e.seen = m_presents;
+            }
         }
         used[e.tag] = true;
-        if (kept)
+        if (kept && !e.covered)
             kept->push_back(e);
     }
-    if (there != 0)
+    if (there != 0 && !again)
         return there;
-    int tag = 1;
-    while (tag < 255 && (!IsTag(static_cast<uint8_t>(tag)) || used[tag]))
+    int tag = there != 0 ? there : 1;
+    while (there == 0 && tag < 255 && (!IsTag(static_cast<uint8_t>(tag)) || used[tag]))
         tag++;
     if (tag >= 255) {
-        // More than 250 live glyphs overlap this one: impossible for text
-        // drawn line by line; reuse the first tag rather than drop it.
-        tag = 1;
+        // More than 250 live glyphs overlap this one: only when much is drawn
+        // without a present. The oldest one's tag, rather than none.
+        tag = Find(near.front())->tag;
     }
     Glyph added = g;
     added.tag = static_cast<uint8_t>(tag);
+    added.covered = false;
     added.serial = ++m_serial;
     added.seen = m_presents;
     Tidy();
@@ -167,11 +177,20 @@ void Layer::Clear()
         square.clear();
 }
 
-void Layer::Shade(const RECT& rect)
+void Layer::Shade(const RECT& rect, const uint32_t* frame, int pitchPixels)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    const auto shows = [&](const Glyph& g) {
+        for (LONG y = g.box.top; y < g.box.bottom; y++) {
+            for (LONG x = g.box.left; x < g.box.right; x++) {
+                if (TagOf(frame[static_cast<ptrdiff_t>(y) * pitchPixels + x]) == g.tag)
+                    return true;
+            }
+        }
+        return false;
+    };
     for (Glyph& g : m_glyphs) {
-        if ((g.flags & kShaded) == 0 && Contains(rect, g.box)) {
+        if (g.tag != 0 && (g.flags & kShaded) == 0 && Contains(rect, g.box) && shows(g)) {
             g.flags |= kShaded;
             g.colour = g.colour >> 1 & 0x7F7F7Fu;
             g.outline = g.outline >> 1 & 0x7F7F7Fu;
@@ -203,7 +222,8 @@ void Layer::Presented(const std::vector<uint32_t>& visibleSerials)
             g->seen = m_presents;
     }
     for (Glyph& g : m_glyphs) {
-        if (g.tag != 0 && (g.flags & kEachFrame) != 0 && g.seen != m_presents)
+        const uint32_t age = m_presents - g.seen;
+        if (g.tag != 0 && (((g.flags & kEachFrame) != 0 && age > 0) || (g.covered && age > kForgetCoveredAfter)))
             Erase(g);
     }
     const size_t live = m_glyphs.size() - m_erased;

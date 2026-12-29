@@ -648,7 +648,7 @@ bool Shade(const RECT& rClip)
             }
         }
     }
-    platform::text::BackLayer().Shade(r);
+    platform::text::BackLayer().Shade(r, pPixels, nPitch);
     pBack->Unlock(desc.lpSurface);
     return true;
 }
