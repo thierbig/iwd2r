@@ -297,10 +297,12 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub(ad)
     # compared stub: DetermineHeight -- thiscall this=projectile,
     # arg=pArea (exe 0x57623f-0x576255)
+    # The argument is masked: ours hands over the source (DEVIATION, the
+    # exe's area is no sprite).
     m.add_stub({'name': 'CProjectile::DetermineHeight', 'kind': 'code',
                 'addr': addrs['dh_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4,
-                'arg_masks': [None, None],
+                'arg_masks': [None, 0],
                 'default': {'ret': HEIGHT_V}})
     # compared stub: AddToArea -- thiscall this=projectile, args
     # pArea, &origin (masked, waiver 4), height, LIST_FRONT (exe

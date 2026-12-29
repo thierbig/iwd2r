@@ -6,6 +6,7 @@
 #include "CBlood.h"
 #include "CCreatureFile.h"
 #include "CGameAnimationType.h"
+#include "CGameAnimationTypeMonster.h"
 #include "CGameArea.h"
 #include "CGameObject84D624.h"
 #include "CGameSprite.h"
@@ -9100,6 +9101,14 @@ CGameEffect* CGameEffectAnimationChange::Copy()
 // 0x4B31D0
 BOOL CGameEffectAnimationChange::ApplyEffect(CGameSprite* pSprite)
 {
+    // DEVIATION: The original asserts on an animation it does not have and
+    // stops. IWD2EE's "Limha's Mink Drain" asks for one (0x7F20): the look
+    // stays as it is.
+    if (!CGameAnimationTypeMonster::HasAnimation(static_cast<USHORT>(m_effectAmount))) {
+        m_done = TRUE;
+        return TRUE;
+    }
+
     pSprite->field_5640 = field_188 == 0;
 
     if (m_durationType == 1) {
