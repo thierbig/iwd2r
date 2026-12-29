@@ -1634,14 +1634,10 @@ void CScreenCreateChar::ResetClericWizardSpecializationPanel(CUIPanel* pPanel, C
 {
     CAIObjectType typeAI(pSprite->m_startTypeAI);
 
-    // The exe (0x60A580 `mov edi,[esp+0x5c]`) seeds strDescription
-    // with the raw arg2 home slot on the fall-through path, so when
-    // the class is neither wizard nor cleric the exe passes the
-    // CGameSprite POINTER itself as the STRREF. Unreachable in
-    // normal play (this panel is only routed for cleric/wizard
-    // sprites) but deterministic; seed the local with that value so
-    // ours matches the exe byte for byte. The arms below overwrite.
-    STRREF strDescription = static_cast<STRREF>(reinterpret_cast<INT_PTR>(pSprite));
+    // DEVIATION: for any other class the exe reads the slot of pSprite here
+    // (0x60A580), so the sprite's address goes out as a string number. The
+    // panel is only opened for wizards and clerics; it is no text here.
+    STRREF strDescription = 0;
     switch (typeAI.m_nClass) {
     case CAIOBJECTTYPE_C_WIZARD:
         strDescription = 10942;
