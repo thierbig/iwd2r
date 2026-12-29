@@ -178,7 +178,12 @@ public:
     /* 0088 */ DWORD m_creatureOffset;
     /* 008C */ DWORD m_creatureSize;
     /* 0090 */ RESREF m_special1ScriptOverride;
-    /* 0098 */ DWORD m_notUsed[30];
+    // iwd2r: the name of a created hero (CGameSprite::Marshal 0x70AFD0), when the
+    // mark is there. Part of the original's 30 unused DWORDs.
+    static constexpr DWORD CREATED_NAME = 0x4D4E3252; // "R2NM"
+    /* 0098 */ DWORD m_createdNameMark;
+    /* 009C */ SCRIPTNAME m_createdName;
+    /* 00BC */ DWORD m_notUsed[21];
 };
 
 class CAreaFileRandomMonsterSpawningPoint {

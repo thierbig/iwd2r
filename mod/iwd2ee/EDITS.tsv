@@ -7,4 +7,5 @@ ieex_override/IEex_Core_State.lua	704	IEex_GetLuaState block returns at once	ass
 ieex_override/IEex_Core_State.lua	753	IEex_WriteDelayedPatches returns at once	assembles x86; the feat hooks (0x762890, 0x762E20, 0x7630A0, 0x763200, 0x763A40, 0x765D24) become seams
 ieex_override/IEex_Gui_State.lua	1315	IEex_MoveHighResolutionPaddingPanels returns at once	iwd2r lays out its own borders at any resolution
 ieex_override/IEex_Gui_State.lua	2761	IEex_CustomControls block returns at once	assembles x86; the UI features are rebuilt natively
+ieex_override/IEex_IWD2_State.lua	22168	MEGHOSTW turns AttackReevaluate into Attack only when its target is known, and hands it over	Attack takes the nearest creature of any side for a target that is not worked out; Veira hit her own party (owner, 2026-12-29)
 ieex_override/IEex_StartupFixes_State.lua	2	IEex_StartupFixes_Once block returns at once	writes the player's icewind2.ini [Alias]; iwd2r finds the game folder itself

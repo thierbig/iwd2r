@@ -22182,6 +22182,14 @@ function MEGHOSTW(effectData, creatureData, isSpecialCall)
 	end
 	if IEex_InCutsceneMode() and not IEex_IsPartyMember(sourceID) then return end
 	local actionID = IEex_ReadWord(creatureData + 0x476, 0x0)
+	-- iwd2r: AttackReevaluate (134) works out its target itself when it first runs, and keeps
+	-- it in the second object (0x4FA). Attack (3) never looks at that one, and took the
+	-- nearest creature of any side for "nearest enemy". So wait for the target and hand it over.
+	if actionID == 134 and not IEex_IsSprite(IEex_ReadDword(creatureData + 0x4BE), true) then
+		local decodedID = IEex_ReadDword(creatureData + 0x4FA)
+		if decodedID <= 0 or not IEex_IsSprite(decodedID, false) then return end
+		IEex_WriteDword(creatureData + 0x4BE, decodedID)
+	end
 	if actionID == 105 or actionID == 134 then
 		actionID = 3
 		IEex_WriteWord(creatureData + 0x476, actionID)
