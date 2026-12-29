@@ -1901,6 +1901,12 @@ def _i_clip(w, _a):
     return at, None
 
 
+def _i_setclip(w, a):
+    """The handle, unless the set says `SetClipboardData#n`: then that (0 = Windows refused the data)."""
+    key = f'SetClipboardData#{w.next("SetClipboardData")}'
+    return (w.sh.set[key] if key in w.sh.set else a[1], [hex(a[0]), repr(bytes(w.lib.chars(a[1])))])
+
+
 def _i_strlen(w, a):
     return len(w.lib.chars(a[0])), None
 
@@ -1994,7 +2000,7 @@ IMPORTS = {
     'strpbrk': ('C', 2, lambda w, a: (next((a[0] + i for i, c in enumerate(w.lib.chars(a[0])) if c in w.lib.chars(a[1])), 0), None)),
     'CloseHandle': ('S', 1, _i_quiet), 'IsDBCSLeadByte': ('S', 1, _i_flag('IsDBCSLeadByte')),
     'OpenClipboard': ('S', 1, _i_flag('OpenClipboard')), 'CloseClipboard': ('S', 0, lambda w, a: (1, [])),
-    'GetClipboardData': ('S', 1, _i_clip), 'SetClipboardData': ('S', 2, lambda w, a: (a[1], [hex(a[0]), repr(bytes(w.lib.chars(a[1])))])),
+    'GetClipboardData': ('S', 1, _i_clip), 'SetClipboardData': ('S', 2, _i_setclip),
     'GlobalAlloc': ('S', 2, lambda w, a: (w.sh.place(f'global#{w.next("global")}', ''), [hex(a[0]), hex(a[1])])),
     'GlobalLock': ('S', 1, lambda w, a: (a[0], None)), 'GlobalUnlock': ('S', 1, _i_quiet), 'GlobalFree': ('S', 1, lambda w, a: (0, [])),
     'malloc': ('C', 1, lambda w, a: (w.sh.place(f'heap#{w.next("heap")}', ''), None)),   # our strings' buffers
