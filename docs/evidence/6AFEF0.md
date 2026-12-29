@@ -3,7 +3,7 @@ address: 0x6AFEF0
 name: CGameAnimationTypeMonsterOld::SetColorEffect
 oracle_case:
 kind: trace
-trace_source: emu c6afef0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:b8967ebb962749e6a3955c3fe002c1ead36dc585fad5c1178b67c5fbafced6b3 at:b6d86febe601 sets=11 equal=11
+trace_source: emu c6afef0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:b26af1fe5c2194500dbe6a8a22775b74c6a444afb5a260764c12d69ed9712fe0 at:8cd26c1e929c sets=11 equal=11
 ghidra_version: 12.1.4
 ---
 
@@ -109,3 +109,4 @@ Exe body at 0x6AFEF0 and ours (src/CGameAnimationTypeMonsterOld.cpp:818 void CGa
 - `gate-null`: EQUAL
 
 Case module: tools/emu/cases/c6afef0.py
+
