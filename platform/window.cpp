@@ -8,6 +8,7 @@
 
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
+#include "platform/gamepad.h"
 #include "platform/input_settings.h"
 #include "platform/movie.h"
 #include "platform/present.h"
@@ -459,6 +460,9 @@ void PumpEvents()
         S().scriptFrame++;
         platform::script::Advance();
     }
+    // The optional gamepad (platform/gamepad.h): its virtual cursor and
+    // synthetic keys are published for the engine's input thread.
+    platform::gamepad::Pump();
 }
 
 void EnqueueMessage(UINT message, WPARAM wParam, LPARAM lParam)
@@ -974,6 +978,9 @@ BOOL GetCursorPos(LPPOINT point)
     // A running script's cursor is already in the engine's coordinates.
     if (platform::script::InjectedCursor(point))
         return TRUE;
+    // The optional gamepad's virtual cursor, after the script's.
+    if (platform::gamepad::VirtualCursor(point))
+        return TRUE;
     WindowRecord* rec = S().current;
     if (!VideoUp() || !rec)
         return TRUE;
@@ -1034,8 +1041,14 @@ SHORT GetAsyncKeyState(int vk)
     SHORT injected = 0;
     if (platform::script::InjectedKey(vk, &injected))
         return injected;
+    // The optional gamepad's synthetic state, after the script's (0x8000
+    // down plus 0x0001 on the first read after the press). Merged with the
+    // real input below: a pad adds input, it does not take the keyboard or
+    // mouse away.
+    SHORT pad = 0;
+    const bool padActive = platform::gamepad::VirtualKeyState(vk, &pad);
     if (!VideoUp())
-        return 0;
+        return padActive ? pad : 0;
     const SHORT down = -32768; // 0x8000: the key is down now.
 
     SDL_MouseButtonFlags mask = 0;
@@ -1049,31 +1062,36 @@ SHORT GetAsyncKeyState(int vk)
     // The engine treats a state with it as a new press and 0x8000 alone as
     // a held key.
     const SHORT since = TakePressed(vk) ? SHORT(1) : SHORT(0);
-    if (mask != 0)
-        return static_cast<SHORT>(((SDL_GetMouseState(nullptr, nullptr) & mask) ? down : 0) | since);
-
-    int count = 0;
-    const bool* keys = SDL_GetKeyboardState(&count);
-    auto pressed = [&](int sc) { return keys && sc > 0 && sc < count && keys[sc]; };
-    bool isDown = false;
-    switch (vk) {
-    case VK_SHIFT:
-        isDown = pressed(SDL_SCANCODE_LSHIFT) || pressed(SDL_SCANCODE_RSHIFT);
-        break;
-    case VK_CONTROL:
-        isDown = pressed(SDL_SCANCODE_LCTRL) || pressed(SDL_SCANCODE_RCTRL);
-        break;
-    case VK_MENU:
-        isDown = pressed(SDL_SCANCODE_LALT) || pressed(SDL_SCANCODE_RALT);
-        break;
-    case VK_RETURN:
-        isDown = pressed(SDL_SCANCODE_RETURN) || pressed(SDL_SCANCODE_KP_ENTER);
-        break;
-    default:
-        isDown = pressed(platform::window::ScancodeForVK(vk));
-        break;
+    SHORT real = 0;
+    if (mask != 0) {
+        real = static_cast<SHORT>(((SDL_GetMouseState(nullptr, nullptr) & mask) ? down : 0) | since);
+    } else {
+        int count = 0;
+        const bool* keys = SDL_GetKeyboardState(&count);
+        auto pressed = [&](int sc) { return keys && sc > 0 && sc < count && keys[sc]; };
+        bool isDown = false;
+        switch (vk) {
+        case VK_SHIFT:
+            isDown = pressed(SDL_SCANCODE_LSHIFT) || pressed(SDL_SCANCODE_RSHIFT);
+            break;
+        case VK_CONTROL:
+            isDown = pressed(SDL_SCANCODE_LCTRL) || pressed(SDL_SCANCODE_RCTRL);
+            break;
+        case VK_MENU:
+            isDown = pressed(SDL_SCANCODE_LALT) || pressed(SDL_SCANCODE_RALT);
+            break;
+        case VK_RETURN:
+            isDown = pressed(SDL_SCANCODE_RETURN) || pressed(SDL_SCANCODE_KP_ENTER);
+            break;
+        default:
+            isDown = pressed(platform::window::ScancodeForVK(vk));
+            break;
+        }
+        real = static_cast<SHORT>((isDown ? down : 0) | since);
     }
-    return static_cast<SHORT>((isDown ? down : 0) | since);
+    if (!padActive)
+        return real;
+    return static_cast<SHORT>((real & down) | (pad & down) | ((real & 1) | (pad & 1)));
 }
 
 HKL GetKeyboardLayout(DWORD) { return reinterpret_cast<HKL>(static_cast<uintptr_t>(0x04090409)); }
