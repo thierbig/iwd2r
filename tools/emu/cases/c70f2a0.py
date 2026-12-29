@@ -1,7 +1,7 @@
 """0x70F2A0 CGameSprite::RenderMirrorImage, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 17 of the 19
-basic blocks of the original. Images inside the map: at its edge ours asks for the height of the nearest place on the map (DEVIATION).  The original takes the surface by reference; here that cell holds its own address.
+6 sets, found by the search in that module; they reach 18 of the 19
+basic blocks of the original. Images inside the map: at its edge ours asks for the height of the nearest place on the map (DEVIATION).  The original takes the surface by reference; here that cell holds its own address.  x-sat parks the mirror image exactly on nAreaX-1, where our clamp is the identity too, so the GetHeightOffset point stays identical and the x-saturation arm still runs.
 """
 import world
 
@@ -131,6 +131,32 @@ SETS = {
         'GetLOSCost#0.ret': 3,
         'arg0': 1,
         'this.m_pos.0': 200,
+        'this.m_pos.4': 30,
+        'this.m_listType': 1,
+        'CGameAnimation->CalculateGCBoundsRect#0.out0.0': 10,
+        'arg6.m_nMapSize': 20000,
+        'arg6.m_nWidth': 0,
+        'this.m_pArea.m_cInfinity.nAreaX': 640,
+        'this.m_pArea.m_cInfinity.nAreaY': 480,
+    }},
+    'x-sat': {'seed': 3, 'set': {
+        'arg8': '&cell:DWORD',
+        'cell.0x0': '&cell:DWORD',
+        'arg6.m_pMap.0x0': 2155905152,
+        'arg6.m_pMap.0x4': 2155905152,
+        'arg6.m_pMap.0x8': 2155905152,
+        'arg6.m_pMap.0xc': 2155905152,
+        'CGameAnimation->CalculateGCBoundsRect#0.out0.4': 10,
+        'CGameAnimation->CalculateGCBoundsRect#0.out0.8': 900,
+        'CGameAnimation->CalculateGCBoundsRect#0.out0.12': 90,
+        'arg3.0x0': 0,
+        'arg3.0x4': 0,
+        'arg3.0x8': 640,
+        'arg3.0xc': 480,
+        'IsTileExplored#0.ret': 1,
+        'GetLOSCost#0.ret': 3,
+        'arg0': 2,
+        'this.m_pos.0': 639,
         'this.m_pos.4': 30,
         'this.m_listType': 1,
         'CGameAnimation->CalculateGCBoundsRect#0.out0.0': 10,
