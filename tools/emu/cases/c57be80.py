@@ -24,8 +24,15 @@ m_struckTargets offset: probe _Find_lower_bound 0x6EF870 twice, node
 init in the body, _Tree_val::_Insert_node 0x70C620).  Fixture: static
 offset tables planted at shared BLK entries at each side's own vector
 first pointer; local found-list header written by the GetAllInPoly
-stub (nodes shared BLK; stack/list/terrain/ANYONE args masked, count
-and flag compared).
+stub (nodes shared BLK; list/terrain/ANYONE args masked, count and
+flag compared).  The rect and the corner array live on each side's
+own stack, so the stub records what the callee reads: left/top/right/
+bottom and the four corners (arg_dwords lane).  Sets O-Q are the other
+arms of the unrolled min / max trees (0x57BF1B..0x57BFE8): an offset
+with a negative x, a target left of / right of the source, above /
+below, all-negative and equal positions.  Flip proofs of that lane:
+exe 0x57BEB7 add -> sub -> O, Q DIFF; exe 0x57BF2B (left arm) NOPed
+-> O DIFF.
 
 The struck set is DRIVEN (second read): each side holds one Python key
 model (seeded with 'struck', unsigned DWORD order) planted as a
@@ -243,6 +250,10 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['gip_' + side], 'conv': 'thiscall',
                 'nargs': 7, 'pop': 28,
                 'arg_masks': [0, 0, 0, None, 0, 0, 0, None],
+                # what the callee reads: the bounding rect and the four
+                # corners (stack addresses differ by frame -- their content
+                # is the claim)
+                'arg_dwords': {1: [0, 4, 8, 12], 2: [0, 4, 8, 12, 16, 20, 24, 28]},
                 'default': {'writes': [(5, lh)], 'ret': 0}})
     return m
 
@@ -291,4 +302,14 @@ SETS = {
                                     struck=[0x2000],
                                     ids=[0x3000, 0x2000, 0x3000, 0x4000,
                                          0x4000]),
+    # geometry: the corners and their bounding rect for an offset that
+    # points the other way (the table entry is the fixture's, sign
+    # free) and a target on the other side of the source -- the other
+    # arms of the unrolled min / max trees (0x57BF27..0x57BFE8)
+    'O-left-above': dict(dir=0, px=100, py=200, tx=90, ty=100, source=0x1000,
+                         ox=-3, oy=2, ids=[0x2000]),
+    'P-right-below': dict(dir=0, px=100, py=100, tx=104, ty=300,
+                          source=0x1000, ox=-3, oy=2, ids=[0x2000]),
+    'Q-neg-zero-off': dict(dir=2, px=-7, py=-9, tx=-7, ty=-9, source=0,
+                           ox=0, oy=-5, ids=[]),
 }
