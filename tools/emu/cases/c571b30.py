@@ -16,7 +16,9 @@ ReleaseShare 0x599E70 + advance; sprite: eax = zero-extended byte
 inlined accessors, no flag pick); level > budget (signed jg) OR > 9 ->
 ReleaseShare + advance; else KEPT: budget -= level, NewNode + caller-side
 linking ([esi+4]=eax, [newnode->prev]=eax) + SetP1ToP2 0x517000 (val=id,
-runs REAL unstubbed -- pops its own 8) -- then ReleaseShare always;
+runs REAL unstubbed, cdecl caller-pops: add esp,8 at 0x571c3a right
+before the counter read -- callee-pops would desync esp through the
+loop) -- then ReleaseShare always;
 advance [ebp]; after the walk base CProjectileArea::ApplyToTargets
 0x5701B0 DIRECT with &localList (0x571c80), local list dtor (unlink +
 operator delete 0x7FC984 per node) and the sentinel delete -- the exe
