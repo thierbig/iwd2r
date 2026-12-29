@@ -862,6 +862,10 @@ class World:
                          struct.pack('<I', self.text(text)))
         self.imports()
         self.callees()
+        for spec in self.case.get('add_stubs') or ():   # a callee deeper than callees() descends
+            at = spec['exe'] if self.side == 'orig' else 0x400000 + _publics(map_path)[spec['ours_map']]
+            if at not in self.m.stubs:
+                m.add_stub(dict(spec, addr=at, kind='code'))
         import unicorn
         uc.hook_add(unicorn.UC_HOOK_MEM_UNMAPPED, self.unmapped)
         uc.hook_add(unicorn.UC_HOOK_CODE, self.vcall, begin=VT_LO + VT_CODE,
