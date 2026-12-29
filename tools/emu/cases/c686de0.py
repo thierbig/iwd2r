@@ -9,7 +9,9 @@ draw-4 differ.
 """
 import world
 
-CASE = world.case(0x686DE0, 1253, 'CScreenWorld', 'CScreenWorld::EngineGameInit')
+# skip: the first use of iwd2r::CurrentScreenLayout() fills our own layout table (not in the exe).
+CASE = world.case(0x686DE0, 1253, 'CScreenWorld', 'CScreenWorld::EngineGameInit',
+                  skip=('new#0+0x4', 'new#0+0x8', 'new#0+0xc'))
 
 SETS = {
     'draw-0': {'seed': 0, 'set': {

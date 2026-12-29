@@ -2015,6 +2015,7 @@ IMPORTS = {
     'InitializeCriticalSection': ('S', 1, _i_quiet), 'DeleteCriticalSection': ('S', 1, _i_quiet),
     'EnterCriticalSection': ('S', 1, _i_quiet), 'LeaveCriticalSection': ('S', 1, _i_quiet),
     'AcquireSRWLockExclusive': ('S', 1, _i_quiet), 'ReleaseSRWLockExclusive': ('S', 1, _i_quiet),   # our CRT's TSS uses the SRW path
+    '_register_onexit_function': ('C', 2, lambda w, a: (0, None)),   # a function-local static's destructor, called once at exit
     'SleepConditionVariableSRW': ('S', 4, lambda w, a: (1, None)), 'WakeAllConditionVariable': ('S', 1, _i_quiet),
     'lstrcpynA': ('S', 3, lambda w, a: _i_lstrcpyn(w, a)),
     '_libm_sse2_cos_precise': ('C', 0, lambda w, a: _i_sse(w, 'cos')), '_libm_sse2_sin_precise': ('C', 0, lambda w, a: _i_sse(w, 'sin')),
