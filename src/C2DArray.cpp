@@ -240,11 +240,8 @@ BOOLEAN C2DArray::Find(CString& sSearchString, CString& sXLabel, CString& sYLabe
             if (bSearchLabels == TRUE) {
                 if (x == 0) {
                     if (m_pNamesY[y].Compare(sString) == 0) {
-                        // exe order: sYLabel = MakeUpper'd m_pNamesY[y] temp
-                        // FIRST (temp ctor 0x4036b8, MakeUpper 0x4036c6,
-                        // operator=(const CString&) 0x4036d4), sXLabel = ""
-                        // LAST (operator=(LPCSTR) 0x4036e2) -- the reordered
-                        // pair is observable under out-param aliasing.
+                        // The exe sets sYLabel first (0x4036D4), sXLabel last
+                        // (0x4036E2); it shows when both are the same string.
                         sYLabel = m_pNamesY[y];
                         sYLabel.MakeUpper();
                         sXLabel = "";
