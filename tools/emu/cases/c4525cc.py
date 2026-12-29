@@ -55,10 +55,19 @@ scca0, ot_obj, onl, stov, ot_obj, ot_this, stov, gseq, gspec, rs in
 order -- a set stopping at scca0 means the fixture is wrong, not
 EQUAL.  Reach: --verbose must show every claimed call in BOTH lists.
 
+The compare's widths are DRIVEN (task 260): 0x452615 `movsx esi,ax`
+reads only the low word of GetSequence's eax, sign-extended, and
+0x45261D `sub esi,eax` takes the WHOLE specifics dword (GetSpecifics
+returns LONG).  wa-negative-equal (seq 0x8000, spec 0xFFFF8000 ->
+SLAR 1), wa-negative-differs (seq 0x8000, spec 0x8000 -> SLAR -1),
+wa-seq-high-garbage (seq 0xDEAD0009, spec 9 -> SLAR 1: the stale high
+word is ignored), wa-spec-high-word (seq 9, spec 0x10009 -> SLAR -1:
+the specifics are not cut to a word).  All four EQUAL with the stores
+above; they add no block (the arms are the same two).
+
 exe-only arms NOT driven: every other switch arm of ExecuteAction
-(c44dc10 covers 290/291/294); the negative-GetSequence sign-extension
-corner (stub rets stay positive so both sides' compares see the same
-value; the exe movsx vs ours' SHORT conversion agree for small ints).
+(c44dc10 covers 254/287/290/291/294/304/318/325/164/315/default and
+the shared tails).
 
 Expected verdict: EQUAL per set -- the only this-window store is
 m_nLastActionReturn (field-mapped WORD: 1, -1, or -2 per set),
@@ -280,4 +289,18 @@ SETS = {
     # (ACTION_ERROR) and skips the release (ebp==0): SLAR(-2), no
     # gseq/gspec/rs.
     'wa-notarget': dict(W, scca_rets=[0], obj_rets=[]),
+    # 0x452615 `movsx esi,ax`: only the LOW WORD of GetSequence's eax
+    # is read, sign-extended, and the 0x45261D `sub esi,eax` compares
+    # it as a LONG with the WHOLE specifics dword.  Equal as negative
+    # shorts -> INTERRUPTABLE.
+    'wa-negative-equal': dict(W, seq=0x8000, spec=0xFFFF8000),
+    # -32768 against +32768: same bits, different LONGs -> DONE.
+    'wa-negative-differs': dict(W, seq=0x8000, spec=0x00008000),
+    # Stale high word in eax is ignored by the movsx: 9 == 9.
+    'wa-seq-high-garbage': dict(W, seq=0xDEAD0009, spec=9),
+    # The specifics are not cut to a word: 9 != 0x10009 -> DONE.
+    'wa-spec-high-word': dict(W, seq=9, spec=0x10009),
+    # OnList immunity gate nonzero: the lookup hands back NULL through
+    # its own release path -> ACTION_ERROR, no gseq/gspec/rs.
+    'wa-immune': dict(W, onlist=1),
 }
