@@ -1,9 +1,13 @@
 """0x6212D0 CUIControlButtonCharGenMemorizedDivineSpellSelection::Render, in a made-up world (tools/emu/world.py).
 
-7 sets, found by the search in that module; they reach 20 of the 21
+8 sets, found by the search in that module; they reach 21 of the 21
 basic blocks of the original.
-The sets keep to an enabled button at normal size: for a disabled one the
-original hands its dim flag to the size argument, which ours does not copy.
+The exe passes (m_bEnabled == 0) as RenderIcon's bDoubleSize argument
+(0x6213E3), so a disabled button renders double size; ours passes the real
+manager flag and does not copy that (NOTE in src/CScreenCreateChar.cpp).
+draw-7 drives the disabled arm by pinning m_bEnabled 0 under a double-size
+manager: both sides then pass bDoubleSize 1 and stay EQUAL - the quirk
+itself only shows on the search's random sets, which DIFF.
 """
 import world
 
@@ -17,6 +21,7 @@ SETS = {
     'draw-4': {'seed': 18, 'set': {'this.m_bEnabled': 1, 'this.m_pPanel.m_pManager.m_bDoubleSize': 0}},
     'draw-5': {'seed': 13, 'set': {'this.m_bEnabled': 1, 'this.m_pPanel.m_pManager.m_bDoubleSize': 0}},
     'draw-6': {'seed': 17, 'set': {'this.m_bEnabled': 1, 'this.m_pPanel.m_pManager.m_bDoubleSize': 0}},
+    'draw-7': {'seed': 2, 'set': {'this.m_bEnabled': 0, 'this.m_pPanel.m_pManager.m_bDoubleSize': 1}},
 }
 
 
