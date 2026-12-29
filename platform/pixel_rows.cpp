@@ -144,8 +144,16 @@ namespace plain {
 
     void CurveDown(float* to, const float* from, size_t stride, const float* weights, size_t count)
     {
-        for (size_t i = 0; i < count * 4; i++)
-            to[i] = weights[0] * from[i] + weights[1] * from[stride + i] + weights[2] * from[2 * stride + i] + weights[3] * from[3 * stride + i];
+        // Finish each row before adding the next, as in glow's Curve.
+        // With all four taps in one loop iteration, GCC can fuse the first
+        // product into the second and move a half across the rounding tie.
+        std::fill_n(to, count * 4, 0.0f);
+        for (size_t row = 0; row < 4; row++) {
+            const float weight = weights[row];
+            const size_t offset = row * stride;
+            for (size_t i = 0; i < count * 4; i++)
+                to[i] += weight * from[offset + i];
+        }
     }
 
     void CurveAcross(int16_t* to, size_t step, const float* from, const float* weights, size_t count)

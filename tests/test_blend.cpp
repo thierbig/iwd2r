@@ -403,6 +403,22 @@ TEST_CASE("The rows of the curve round as the plain loops, halves too", "[blend]
     }
 }
 
+TEST_CASE("The curve rounds a negative half as in the original loop", "[blend][sprites]")
+{
+    // The 3x3 neighbourhood of seed 347, drawing 9, reduced to one channel.
+    // Fusing the first product into the second moves -79.5 just above the tie.
+    const std::vector<uint32_t> before { 0, 66, 2, 0, 104, 0, 0, 31, 13 };
+    const std::vector<uint32_t> after { 23, 0, 0, 149, 0, 0, 26, 0, 0 };
+    const auto reference = ChangePlain(before, after, 3, 3, 1);
+    int centre = 0;
+    glow::EnlargeChange(before, after, 3, 3, 1, [&](size_t i, const int16_t* add) {
+        if (i == 4)
+            centre = add[0];
+    });
+    REQUIRE(centre == -80);
+    REQUIRE(centre == reference[4 * 3 + 2]); // ChangePlain stores RGB, add starts with blue.
+}
+
 TEST_CASE("Effects over the finer pixels are those of the first versions", "[blend][sprites]")
 {
     size_t compared = 0;
