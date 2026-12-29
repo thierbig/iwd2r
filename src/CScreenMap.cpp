@@ -2285,6 +2285,11 @@ void CUIControlButtonMapAreaMap::AddNote(DWORD id)
     // __LINE__: 4071
     UTIL_ASSERT_MSG(pControl != NULL, "Invalid map note control.");
 
+    // iwd2r: DEVIATION. The main thread goes through this list to draw the map,
+    // under these locks; the original changes it without them.
+    CSingleLock managerLock(&(m_pPanel->m_pManager->field_36), TRUE);
+    CSingleLock renderLock(&m_critSect, TRUE);
+
     POSITION pos = field_7BE.GetHeadPosition();
     while (pos != NULL) {
         DWORD nOtherId = field_7BE.GetAt(pos);
@@ -2316,6 +2321,11 @@ void CUIControlButtonMapAreaMap::RemoveNote(DWORD id)
     // __FILE__: C:\Projects\Icewind2\src\Baldur\InfScreenMap.cpp
     // __LINE__: 4107
     UTIL_ASSERT_MSG(pControl != NULL, "Invalid map note control.");
+
+    // iwd2r: DEVIATION. The main thread goes through this list to draw the map,
+    // under these locks; the original changes it without them.
+    CSingleLock managerLock(&(m_pPanel->m_pManager->field_36), TRUE);
+    CSingleLock renderLock(&m_critSect, TRUE);
 
     POSITION pos = field_7BE.GetHeadPosition();
     while (pos != NULL) {
