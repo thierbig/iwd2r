@@ -6,6 +6,8 @@
 #include "CUIControlBase.h"
 #include "CVidFont.h"
 
+class CUIControlScrollBar;
+
 class CDisplayString {
 public:
     CString& GetLabel() { return m_sLabel; }
@@ -56,6 +58,7 @@ public:
     void CopyDisplay(CUIControlTextDisplay* pOldDisplay);
     POSITION DisplayString(const CString& sLabel, const CString& sString, COLORREF rgbForegroundColor, COLORREF rgbBackgroundColor, LONG lMarker, BOOLEAN a6, BOOLEAN bTrim);
     void AdjustScrollBar();
+    CUIControlScrollBar* GetScrollBar();
     INT GetNumLines(POSITION posBossItem);
     void OnScroll(SHORT a1, SHORT a2);
     void OnScrollDown();

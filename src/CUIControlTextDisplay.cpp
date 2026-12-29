@@ -249,8 +249,8 @@ POSITION CUIControlTextDisplay::DisplayString(const CString& sLabel, const CStri
         // NOTE: Uninline.
         AdjustScrollBar();
     } else {
-        if (m_nScrollBarID == -1
-            || !static_cast<CUIControlScrollBar*>(m_pPanel->GetControl(m_nScrollBarID))->field_146) {
+        CUIControlScrollBar* pScrollBar = GetScrollBar();
+        if (pScrollBar == NULL || !pScrollBar->field_146) {
             if (m_plstStrings->GetCount() - field_5A > field_A6A) {
                 field_5A = max(nOldCount - field_A6A, 0);
 
@@ -278,12 +278,22 @@ POSITION CUIControlTextDisplay::DisplayString(const CString& sLabel, const CStri
     return posTopString;
 }
 
+// iwd2r: DEVIATION. The confirmation windows (panel 50 of most screens, panel
+// 53 of character creation) name their first button as the text's bar, and
+// the original writes a bar's fields into it (0x4E22F0). They have no bar.
+CUIControlScrollBar* CUIControlTextDisplay::GetScrollBar()
+{
+    if (m_nScrollBarID == -1) {
+        return NULL;
+    }
+    return dynamic_cast<CUIControlScrollBar*>(m_pPanel->GetControl(m_nScrollBarID));
+}
+
 // 0x4E22F0
 void CUIControlTextDisplay::AdjustScrollBar()
 {
-    if (m_nScrollBarID != -1) {
-        CUIControlScrollBar* pScrollBar = static_cast<CUIControlScrollBar*>(m_pPanel->GetControl(m_nScrollBarID));
-
+    CUIControlScrollBar* pScrollBar = GetScrollBar();
+    if (pScrollBar != NULL) {
         // NOTE: Uninline.
         pScrollBar->AdjustScrollBar(field_5A, m_plstStrings->GetCount(), field_A6A);
     }

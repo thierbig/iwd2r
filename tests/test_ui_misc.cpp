@@ -40,6 +40,7 @@
 #include "CScreenWorldMap.h"
 #include "CTimerWorld.h"
 #include "CUIControlFactory.h"
+#include "CUIControlEditMultiLine.h"
 #include "CUIControlScrollBar.h"
 #include "CUIControlTextDisplay.h"
 #include "CUIManager.h"
@@ -4837,6 +4838,75 @@ TEST_CASE("container: the window's bar scrolls by the container's own rows", "[u
     pWorld->m_nTopContainerRow = 0;
     pGame->m_iContainer = nOldContainer;
     pPile->RemoveFromArea();
+}
+
+// GUIREC's biography window names its Revert button (control 6) as the text's
+// scroll bar: the bar's fields were written into the button and the bar stood
+// still.
+TEST_CASE("character record: scrolling the biography moves its bar, not the Revert button", "[uimisc][ui][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    if (PartyMember() == NULL) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CUIPanel* pPanel = g_pBaldurChitin->m_pEngineCharacter->GetManager()->GetPanel(51);
+    REQUIRE(pPanel != NULL);
+    auto* pEdit = dynamic_cast<CUIControlEditMultiLineScroller*>(pPanel->GetControl(4));
+    auto* pBar = dynamic_cast<CUIControlScrollBar*>(pPanel->GetControl(3));
+    REQUIRE(pEdit != NULL);
+    REQUIRE(pBar != NULL);
+    REQUIRE(dynamic_cast<CUIControlScrollBar*>(pPanel->GetControl(6)) == NULL);
+    CHECK(pEdit->GetScrollBar() == pBar);
+
+    const int nTop = pEdit->field_86E;
+    const auto nVisible = pEdit->field_878;
+    const auto nLines = pEdit->field_87A;
+    const short nThumb = pBar->field_144;
+    pEdit->field_86E = 0;
+    pEdit->field_878 = 10;
+    pEdit->field_87A = 30;
+    pBar->field_144 = 0;
+    pEdit->OnPageDown(5);
+    CHECK(pEdit->field_86E == 5);
+    CHECK(pBar->field_144 > 0);
+    pEdit->field_86E = nTop;
+    pEdit->field_878 = nVisible;
+    pEdit->field_87A = nLines;
+    pBar->field_144 = nThumb;
+}
+
+// The record's confirmation window (GUIREC panel 50) names its first button as
+// the text's bar; it has none, and nothing may be written into the button.
+TEST_CASE("confirmation window: its text has no scroll bar", "[uimisc][ui][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    if (PartyMember() == NULL) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CUIPanel* pPanel = g_pBaldurChitin->m_pEngineCharacter->GetManager()->GetPanel(50);
+    REQUIRE(pPanel != NULL);
+    auto* pText = dynamic_cast<CUIControlTextDisplay*>(pPanel->GetControl(3));
+    REQUIRE(pText != NULL);
+    REQUIRE(pText->m_nScrollBarID == 0);
+    REQUIRE(dynamic_cast<CUIControlButton*>(pPanel->GetControl(0)) != NULL);
+    CHECK(pText->GetScrollBar() == NULL);
+    pText->RemoveAll();
+    CHECK(pText->DisplayString(CString(""), CString("Are you sure?"), 0xFFFFFF, 0xFFFFFF, -1, TRUE, TRUE) != NULL);
+    pText->RemoveAll();
 }
 
 // 0x68C236: the area under the pointer hears of the mouse with game input
