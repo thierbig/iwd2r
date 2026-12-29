@@ -6,6 +6,7 @@
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/state_dump.h"
+#include "platform/virtual_pad.h"
 #include "platform/window.h"
 
 #include <cstdio>
@@ -307,6 +308,7 @@ void PollControl()
     std::vector<fs::path> states;
     bool framesRequested = false;
     bool inputRequested = false;
+    bool padRequested = false;
     for (fs::directory_iterator it(fs::path(dir), ec), end; !ec && it != end; it.increment(ec)) {
         const std::string file = it->path().filename().string();
         const bool req = file.size() > 4 && file.compare(file.size() - 4, 4, ".req") == 0;
@@ -314,6 +316,8 @@ void PollControl()
             framesRequested = true;
         else if (file == "input.req")
             inputRequested = true;
+        else if (file == "pad.req")
+            padRequested = true;
         else if (req && file.size() > 8 && file.compare(0, 5, "shot-") == 0)
             requests.push_back(it->path());
         else if (req && file.size() >= 10 && file.compare(0, 6, "state-") == 0)
@@ -343,6 +347,18 @@ void PollControl()
         }
         fs::rename(temp, answer, ec);
         fs::remove(fs::path(dir) / "input.req", ec);
+    }
+    if (padRequested) {
+        const fs::path request = fs::path(dir) / "pad.req";
+        std::ifstream in(request, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
+        std::string why;
+        if (!platform::virtual_pad::Request(text, why)) {
+            std::printf("control: pad refused: %s\n", why.c_str());
+            std::fflush(stdout);
+        }
+        fs::remove(request, ec);
     }
     for (const fs::path& request : requests) {
         const std::string file = request.filename().string();

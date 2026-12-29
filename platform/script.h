@@ -117,9 +117,11 @@ int Line();
 // request (the pump also looks after each such poll, not only once per
 // frame). A shot request
 // made before the first frame waits for it. Called by the window pump once
-// per presented frame; it injects no input, so an outside driver can use
-// it alongside real input (the real-input drivers ask for a state dump at
-// every checkpoint line, tools/realinput.py).
+// per presented frame. These inject no input, so an outside driver can use
+// them alongside real input (the real-input drivers ask for a state dump at
+// every checkpoint line, tools/realinput.py). For pad.req, whose text is a
+// request of platform/virtual_pad.h, it plugs in, changes or pulls out a
+// virtual gamepad and deletes the request.
 void PollControl();
 
 // True while a started script has commands left.

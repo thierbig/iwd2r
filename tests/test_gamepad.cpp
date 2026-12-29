@@ -21,12 +21,17 @@
 #include "platform/gamepad_overlay.h"
 #include "platform/present.h"
 #include "platform/text_overlay.h"
+#include "platform/virtual_pad.h"
 #include "platform/win32_api.h"
 #include "platform/window.h"
 
+#include <SDL3/SDL.h>
+
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <string>
+#include <thread>
 #include <vector>
 
 using platform::gamepad::ControlRect;
@@ -1611,4 +1616,56 @@ TEST_CASE("gamepad: the engine fills the focus table with panel and control ids 
     platform::gamepad::SetEnabled(false);
     CHECK(GetAsyncKeyState('H') == 0);
     g_pBaldurChitin->pActiveEngine = previous;
+}
+
+namespace {
+
+// Sends a request to the virtual pad and runs one frame of the controller.
+void PadFrame(const char* request)
+{
+    std::string why;
+    INFO(request);
+    REQUIRE(platform::virtual_pad::Request(request, why));
+    SDL_UpdateJoysticks();
+    platform::gamepad::Pump();
+}
+
+// Pumps until the pad has been found (the scan runs twice a second).
+bool PadFound()
+{
+    for (int n = 0; n < 40; ++n) {
+        SDL_UpdateJoysticks();
+        platform::gamepad::Pump();
+        OverlayView view;
+        platform::gamepad::OverlayViewSnapshot(&view);
+        if (view.active)
+            return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    return false;
+}
+
+}
+
+TEST_CASE("gamepad: a virtual pad of the control channel is read as a real one", "[gamepad]")
+{
+    ControllerGuard guard;
+    std::string why;
+    CHECK_FALSE(platform::virtual_pad::Request("a=1", why)); // no pad yet
+    platform::gamepad::SetEnabled(true);
+    PadFrame("plug");
+    REQUIRE(PadFound());
+    CHECK(GetAsyncKeyState(VK_LBUTTON) == 0);
+    PadFrame("a=1");
+    CHECK((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0);
+    PadFrame("a=0 righty=1");
+    CHECK(GetAsyncKeyState(VK_DOWN) == 1);
+    PadFrame("rest");
+    CHECK(GetAsyncKeyState(VK_DOWN) == 0);
+    CHECK_FALSE(platform::virtual_pad::Request("nosuch=1", why));
+    CHECK_FALSE(platform::virtual_pad::Request("leftx=much", why));
+    PadFrame("unplug");
+    OverlayView view;
+    platform::gamepad::OverlayViewSnapshot(&view);
+    CHECK_FALSE(view.active);
 }
