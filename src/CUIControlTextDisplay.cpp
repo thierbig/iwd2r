@@ -836,7 +836,10 @@ BOOL CUIControlTextDisplay::Render(BOOL bForce)
     while (pt.y < rClip.bottom && pos != NULL) {
         CDisplayString* pDisplayString = m_plstStrings->GetAt(pos);
         if (pDisplayString->GetBossPos() != posBoss) {
-            posBoss = pDisplayString->GetBossPos();
+            // NOTE: the exe stores the loop POSITION here, not the boss pos
+            // (0x4E3526 'mov [esp+0x24],edi'); the stored value is only read by
+            // this same compare, so the two never diverge inside Render today.
+            posBoss = pos;
         }
 
         if (!pDisplayString->m_sLabel.IsEmpty()) {
@@ -860,9 +863,12 @@ BOOL CUIControlTextDisplay::Render(BOOL bForce)
         }
 
         if (rgbCurrentTextColor != pDisplayString->m_rgbTextColor) {
+            // NOTE: the exe gates this on the LABEL font's res ref too
+            // (0x4E3625 'lea ecx,[esi+0x60c]', same cell as the label gates at
+            // 0x4E3476/0x4E3588), not the text font's.
             if (!field_AAF
                 || (g_pChitin->m_sFontName.Compare("") != 0
-                    && m_textFont.GetResRef() != "STATES2")) {
+                    && m_labelFont.GetResRef() != "STATES2")) {
                 rgbCurrentTextColor = pDisplayString->m_rgbTextColor;
                 m_textFont.SetColor(rgbCurrentTextColor, m_rgbBackgroundColor, FALSE);
             }
