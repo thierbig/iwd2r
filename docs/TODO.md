@@ -6,7 +6,7 @@ The open work on iwd2r as a list anyone can pick from, people and coding agents 
 
 **Who works where.** No area is reserved right now (bartschneider released theirs on 2026-12-26). The maintainer's own workers go through the rest, so look at the latest commits on `main` before you pick a class, and claim it.
 
-Status as of 2026-12-26: 87.5% of functions recovered, 85.5% verified against the original ([Recovery status](../README.md#recovery-status)).
+Status as of 2026-12-28: 87.5% of functions recovered, 85.5% verified against the original ([Recovery status](../README.md#recovery-status)).
 
 ## Engine: verification (project 3, the bulk of the work)
 
@@ -16,7 +16,7 @@ Status as of 2026-12-26: 87.5% of functions recovered, 85.5% verified against th
 
 ## Engine: recovery and bugs
 
-- **T4. The last unrecovered functions.** 1,113 functions have no counterpart in our source, and [docs/unrecovered.md](unrecovered.md) says what each one is: 882 are compiler and library code, 94 only run in multiplayer, 135 are in our source under another shape, and 2 are really missing: a debug dump of a creature (0x6FD9F0) and a screenshot in the old 3D mode (0x7BE5A0), a mode iwd2r leaves out on purpose.
+- **T4. The last unrecovered functions.** 1,111 functions have no counterpart in our source, and [docs/unrecovered.md](unrecovered.md) says what each one was when there were 1,113: 882 are compiler and library code, 94 only run in multiplayer, 135 are in our source under another shape, and 2 are really missing: a debug dump of a creature (0x6FD9F0) and a screenshot in the old 3D mode (0x7BE5A0), a mode iwd2r leaves out on purpose.
 - **T5. Base-engine gaps — closed 2026-12-25.** The original never allocates the night light map either: `m_pbmLumNight` (+0x318) is only ever set to NULL (0x469EC7, 0x470C8F). `CVidBitmap`'s blits are ported (0x7B37A0, 0x7B3B70, 0x7CCE80, 0x7CD870).
 - **T6. Known divergences.** [followups.md](followups.md) lists engine differences found but not fixed yet: the missing item picture in the inventory's description popups and the split requester's +/- text (causes known), post-death RNG drift in `chr_druid_cast`, and others. Each needs a reproduction and a fix with its case.
 - **T8. Hang after a kill.** A player reported a freeze right after killing a goblin in the opening area. It has not been reproduced on Linux yet; a scripted repro is the first step.
