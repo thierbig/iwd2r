@@ -40,10 +40,8 @@ time-stop gate arms (other caster -> bare epilogue with an empty call list,
 self caster -> dispatch proceeds), and the switch default (m_nState 6 ->
 SetCoordinates tail only).
 
-Undriven on purpose: the reload's `if (pRes && !pRes->m_bCacheHeader)`
-arm -- pRes is planted 0 because CResCell::m_bCacheHeader sits at exe 0x7E
-but ours 0x80 (layout parity break flagged in the survey); with pRes 0 the
-store arm is skipped and the reload sequence itself is still fully driven.
+The reload's inlined SetResRef tail (pRes->m_bCacheHeader = m_header.GetResRef() == "", exe 0x53586F-0x535892 / 0x535951-0x535974; ours runs its out-of-line CVidCell::SetResRef body over the two stubbed COMDATs) is driven by the *-c1 / *-c0 sets: a planted CRes at cell+0xA8 and CResRef::operator==(const char*) scripted (0 / 1). The two CResHelper::SetResRef calls (exe COMDATs 0x4428A0 / 0x442990) are inline_ok and inlined by ours -- not compared; the CResRef they receive is a stub-built temp (op+ and the CResRef(CString) ctor are stubbed, the ctor record inline_ok), so the text "<m_sAnimation>1" / "2" is compared only by the literal pushed to op+ (masked) -- read, not measured.
+FrameSet takes a SHORT: its argument is masked at 16 bits because the exe parks with the full dword -1 on the stack (0x5359AB dec eax) where ours pushes the zero-extended word; the callee reads the word (state4-park-neg / state4-park-256).
 IsEndOfSequence's native internals are stubbed away, so nothing else reads
 the cell's CRes.
 """
@@ -93,7 +91,10 @@ CASE = {
         'cdtor_ours': ('map', '??1CString@@QAE@XZ'),
         'cset1_orig': 0x4428A0,   # CResHelper<CResCell>::SetResRef (cell)
         'cset2_orig': 0x442990,   # CResHelper<CResCellHeader>::SetResRef
-        'cset_ours': ('map', '?SetResRef@CVidCell@@QAEXABVCResRef@@HHH@Z'),
+        'cset1_ours': ('map', '?SetResRef@?$CResHelper@VCResCell@@$0DOI@@@QAEXABVCResRef@@HH@Z'),
+        'cset2_ours': ('map', '?SetResRef@?$CResHelper@VCResCellHeader@@$0EEM@@@QAEXABVCResRef@@HH@Z'),
+        'eqc_orig': 0x78ABB0,
+        'eqc_ours': ('map', '??8CResRef@@QBEHPBD@Z'),
         'og_ours': ('map', '?GetObjectGame@CBaldurChitin@@QAEPAVCInfGame@@XZ'),
         'gpb_orig': 0x8CF6DC,
         'gpb_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
@@ -148,6 +149,17 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(cell, struct.pack('<I', cvt))
     m.uc.mem_write(cvt, struct.pack('<I', fa))
     m.uc.mem_write(tvt + 0x70, struct.pack('<I', oa))
+    if 'pres' in inp:
+        # the cell's CRes: the inlined SetResRef stores m_bCacheHeader at +0x7E
+        # (exe 0x53588F / 0x535971; ours CResCell.h static_assert)
+        if side != 'orig':
+            assert layout.our_offsets(pdb, 'CResCell')['m_bCacheHeader'][0] == 0x7E
+            assert layout.our_offsets(pdb, 'CVidCell')['pRes'][0] == 0xA8
+        rescell = blk_alloc(0x100)
+        m.uc.mem_write(rescell + 0x70, b'\x5a' * 0x20)
+        m.uc.mem_write(cell + 0xA8, struct.pack('<I', rescell))
+
+    fa = STUB_PAGE + 0x100
 
     m.uc.mem_write(addrs['gpb_' + side], struct.pack('<I', chitin))
     m.uc.mem_write(chitin + pgame_off, struct.pack('<I', game))
@@ -177,7 +189,9 @@ def build(side, inp, pe, addrs, ctx):
             'default': {'ret': 1}})
     m.add_stub({'name': 'CVidCell::FrameSet(SHORT)',
             'kind': 'code', 'addr': addrs['frms_' + side], 'conv': 'thiscall',
-            'nargs': 1, 'pop': 4, 'arg_masks': [0, None],
+            # SHORT parameter: the exe parks with the full dword -1 on the
+            # stack (0x5359AB dec eax), ours with the zero-extended word
+            'nargs': 1, 'pop': 4, 'arg_masks': [0, 0xFFFF],
             'default': {'ret': 0}})
     m.add_stub({'name': 'CVidCell::GetSequenceLength(BYTE,BOOL)',
             'kind': 'code', 'addr': addrs['gsl_' + side], 'conv': 'thiscall',
@@ -194,26 +208,27 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CResRef::CResRef(CString const&)',
             'kind': 'code', 'addr': addrs['crctor_' + side],
             'conv': 'thiscall', 'nargs': 1, 'pop': 4,
-            'arg_masks': [0, 0], 'default': {'ret': 0}})
+            'arg_masks': [0, 0],
+            # hands back the receiver (ours reads eax: the CResRef temp)
+            'action': lambda mm, raw: (raw[0], None)})
     m.add_stub({'name': 'CString::~CString()',
             'kind': 'code', 'addr': addrs['cdtor_' + side],
             'conv': 'thiscall', 'nargs': 0, 'pop': 0,
             'arg_masks': [0], 'default': {'ret': 0}})
-    if side == 'orig':
-        for nm, aa in (('SetResRef cell [inline]',
-                        addrs['cset1_orig']),
-                       ('SetResRef header [inline]',
-                        addrs['cset2_orig'])):
-            m.add_stub({'name': nm, 'kind': 'code', 'addr': aa,
-                    'conv': 'thiscall', 'nargs': 3, 'pop': 12,
-                    'arg_masks': [0, 0, 0, 0], 'inline_ok': True,
-                    'default': {'ret': 0}})
-    else:
-        m.add_stub({'name': 'CVidCell::SetResRef(CResRef const&,int,int)',
-                'kind': 'code', 'addr': addrs['cset_ours'],
-                'conv': 'thiscall', 'nargs': 4, 'pop': 16,
-                'arg_masks': [0, 0, 0, 0, 0], 'inline_ok': True,
+    # the two CResHelper::SetResRef COMDATs: out-of-line in both builds, so
+    # ours' CVidCell::SetResRef runs its real body (the exe inlines it)
+    # ours inlines both COMDAT bodies (each a no-op here: the helper's res
+    # ref and the stub-built temp are both empty), so the records are inline_ok
+    for nm, key, io in (('SetResRef cell [inline]', 'cset1_', True),
+                        ('SetResRef header [inline]', 'cset2_', True)):
+        m.add_stub({'name': nm, 'kind': 'code', 'addr': addrs[key + side],
+                'conv': 'thiscall', 'nargs': 3, 'pop': 12,
+                'arg_masks': [0, 0, 0, 0], 'inline_ok': io,
                 'default': {'ret': 0}})
+    m.add_stub({'name': 'CResRef::operator==(char const*)',
+            'kind': 'code', 'addr': addrs['eqc_' + side], 'conv': 'thiscall',
+            'nargs': 1, 'pop': 4, 'arg_masks': [0, 0],
+            'default': {'ret': inp.get('eqc', 1)}})
     if side == 'ours':
         m.add_stub({'name': 'CBaldurChitin::GetObjectGame()',
                 'kind': 'code', 'addr': addrs['og_ours'], 'conv': 'thiscall',
@@ -251,4 +266,22 @@ SETS = {
     'timestop-self': dict(state=1, eis=0, tstop=1, caster=0x777),
     # m_nState 6 -> switch default, SetCoordinates tail only
     'state-default': dict(state=6),
+    # reload with a CRes present: m_bCacheHeader <- (header resref == "") both ways
+    'state0-reload-c1': dict(state=0, eis=1, pres=1, eqc=1),
+    'state0-reload-c0': dict(state=0, eis=1, pres=1, eqc=0),
+    'state4-reload-c1': dict(state=4, eis=1, gsl=2, frame=7, pres=1, eqc=1),
+    'state4-reload-c0': dict(state=4, eis=1, gsl=3, frame=7, pres=1, eqc=0),
+    # state 4 park: GetSequenceLength answers BYTE 0 -> FrameSet(-1); 0x100 truncates to 0
+    'state4-park-neg': dict(state=4, eis=1, gsl=0, frame=7),
+    'state4-park-256': dict(state=4, eis=1, gsl=0x100, frame=7),
+    'state4-park-255': dict(state=4, eis=1, gsl=255, frame=7),
+    # states 2 and 3 share the arm of 1 (jump table 0x535A1C: 1/2/3 -> 0x5358BD)
+    'state2-end': dict(state=2, eis=1),
+    'state3-end': dict(state=3, eis=1),
+    'state3-mid': dict(state=3, eis=0),
+    'state5-dec-1': dict(state=5, frame=1),
+    'state5-dec-wide': dict(state=5, frame=0x1FF),
+    # negative time stop counter, own caster -> dispatch proceeds
+    'timestop-neg-self': dict(state=1, eis=1, tstop=-1, caster=0x777),
+    'timestop-neg-other': dict(state=0, tstop=-1, caster=0x778),
 }
