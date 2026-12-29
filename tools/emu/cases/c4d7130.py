@@ -1,7 +1,10 @@
 """0x4D7130 CUIControlEdit::OnKeyDown, in a made-up world (tools/emu/world.py).
 
-45 sets, found by the search in that module; they reach 365 of the 367
-basic blocks of the original. Unreached: 0x4D8782, a character for a key the switch cannot hand it; left out: key 0, for which the exe adds an empty character.
+49 sets, found by the search in that module; they reach 366 of the 367
+basic blocks of the original. Unreached: 0x4D8782, the 'X' default of the
+numpad-operator table: the switch (0x4D850A..0x4D8536) only hands 0x4D8750
+the keys 0x6A, 0x6B and 0x6D..0x6F, all of which have an entry.
+A length limit of 0x8000 or more is tried by draw-47 and draw-48 only.
 """
 import world
 
@@ -663,6 +666,87 @@ SETS = {
         'clipboard': b'xyz',
         'chitin.cImm.field_128': 1,
         'arg0': 90,
+    }},
+    # Key 0 is the NUL the exe's OEM key table ends with (0x4D8558 counts 12): it inserts that NUL.
+    'draw-45': {'seed': 6, 'set': {
+        'chitin.field_1A0': 0,
+        'chitin.field_1A4': 1,
+        'this.field_873': 3,
+        'this.field_872': 2,
+        'this.m_nMaxLength': 9,
+        'this.m_sText': b'ABCD',
+        'this.m_nCursorIndex': 1,
+        'this.m_nVisibleIndex': 1,
+        'this.field_874[0]': b'one',
+        'this.field_874[1]': b'two',
+        'this.field_874[2]': b'six',
+        'this.field_868': b'old',
+        'this.field_85C': 0,
+        'CWarp->GetMenuKey#0.ret': 0,
+        'CWarp->GetCtrlKey#0.ret': 0,
+        'CWarp->GetShiftKey#0.ret': 0,
+        'CWarp->GetShiftKey#1.ret': 0,
+        'arg0': 0,
+    }},
+    # Ctrl+C and Windows refuses the data (0x4D7701 jne): the handle is freed before the clipboard closes.
+    'draw-46': {'seed': 6, 'set': {
+        'chitin.field_1A0': 0,
+        'chitin.field_1A4': 1,
+        'this.field_873': 3,
+        'this.field_872': 2,
+        'this.m_nMaxLength': 9,
+        'this.m_sText': b'ABCD',
+        'this.m_nCursorIndex': 1,
+        'this.m_nVisibleIndex': 1,
+        'this.field_874[0]': b'one',
+        'this.field_874[1]': b'two',
+        'this.field_874[2]': b'six',
+        'this.field_868': b'old',
+        'this.field_85C': 0,
+        'CWarp->GetMenuKey#0.ret': 0,
+        'CWarp->GetCtrlKey#0.ret': 1,
+        'CWarp->GetShiftKey#0.ret': 0,
+        'OpenClipboard#0': 1,
+        'SetClipboardData#0': 0,
+        'arg0': 67,
+    }},
+    # The length limit is read without a sign (0x4D71D1 xor ecx,ecx; mov cx,[ebp+0x858]): 0xFFFF is 65535,
+    # so the composition is inserted. Ours read the short signed (-1) and returned at once.
+    'draw-47': {'seed': 6, 'set': {
+        'chitin.field_1A0': 1,
+        'chitin.field_1A4': 1,
+        'chitin.cImm.field_128': 1,
+        'this.field_873': 3,
+        'this.m_nMaxLength': 0xFFFF,
+        'this.m_sText': b'ABCD',
+        'this.m_nCursorIndex': 1,
+        'this.m_nVisibleIndex': 1,
+        'this.field_874[0]': b'one',
+        'this.field_874[1]': b'two',
+        'this.field_874[2]': b'six',
+        'this.field_868': b'old',
+        'arg0': 65,
+    }},
+    # The same, typed: 0x4D81EF xor ecx,ecx; mov cx,[ebp+0x858]; cmp eax,ecx; jge: 'A' goes in.
+    'draw-48': {'seed': 6, 'set': {
+        'chitin.field_1A0': 0,
+        'chitin.field_1A4': 1,
+        'this.field_873': 3,
+        'this.field_872': 2,
+        'this.m_nMaxLength': 0xFFFF,
+        'this.m_sText': b'ABCD',
+        'this.m_nCursorIndex': 1,
+        'this.m_nVisibleIndex': 1,
+        'this.field_874[0]': b'one',
+        'this.field_874[1]': b'two',
+        'this.field_874[2]': b'six',
+        'this.field_868': b'old',
+        'this.field_85C': 0,
+        'CWarp->GetMenuKey#0.ret': 0,
+        'CWarp->GetCtrlKey#0.ret': 0,
+        'CWarp->GetShiftKey#0.ret': 0,
+        'CWarp->GetShiftKey#1.ret': 0,
+        'arg0': 65,
     }},
 }
 
