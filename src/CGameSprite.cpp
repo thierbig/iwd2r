@@ -15267,10 +15267,14 @@ SHORT CGameSprite::ExecuteAction()
         goto release;
     case 21:
         // LeaveParty (0x7295F5-0x729605)
+        returnValue = LeaveParty();
 #ifdef IWD2R_IWD2EE
+        // DEVIATION: IEex clears it before the call. LeaveParty puts a dead
+        // member back into the area, which counts only while it is set, and
+        // takes the member off the count: the area ended up one short, and
+        // was put away under a leader who stayed alone.
         IWD2EE_SEAM(0x7295F7, "IEex_Core_Patch.lua:871", m_bGlobal = FALSE);
 #endif
-        returnValue = LeaveParty();
         goto done;
     case 22:
         // MoveToObject (0x72B229-0x72B2E9)

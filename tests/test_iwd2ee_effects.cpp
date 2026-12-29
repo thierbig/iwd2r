@@ -207,6 +207,48 @@ TEST_CASE("IWD2EE: a death waits until the creature is in an area", "[effects][d
     CHECK_FALSE(pWolf->m_timedEffectList.IsTypeOnList(CGAMEEFFECT_DEATH));
 }
 
+// IWD2EE's Reform Party button sends a dead member away: LeaveParty puts the
+// body back into the area and takes the member off the area's count, which
+// still holds the one who stays.
+TEST_CASE("IWD2EE: a dead member who leaves is counted once", "[effects][data][iwd2ee]")
+{
+    StartOrSkip();
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CGameSprite* pLeader = NewGameInStartArea(cre);
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    CGameArea* pArea = pLeader->m_pArea;
+    REQUIRE(pArea != NULL);
+    const BYTE nCount = pArea->m_nCharacters;
+
+    CGameSprite* pLeaver = new CGameSprite(cre.data(), static_cast<LONG>(cre.size()), 0, 0,
+        static_cast<DWORD>(-1), 0, 0, INT_MAX, CPoint(-1, -1), 0);
+    REQUIRE(pGame->AddCharacterToParty(pLeaver->GetId(), -1) == TRUE);
+    pLeaver->m_bGlobal = TRUE;
+    pLeaver->AddToArea(pArea, pLeader->GetPos(), 0, CGameObject::LIST_FRONT);
+    REQUIRE(pArea->m_nCharacters == nCount + 1);
+    pLeaver->m_baseStats.m_hitPoints = 0;
+    pLeaver->m_baseStats.m_generalState |= STATE_DEAD;
+    pLeaver->m_derivedStats.m_generalState |= STATE_DEAD;
+    pLeaver->RemoveFromArea();
+    REQUIRE(pArea->m_nCharacters == nCount);
+
+    CAIAction leave;
+    leave.m_actionID = 21;
+    pLeaver->SetCurrAction(leave);
+    iwd2ee::g_iwd2eeActive = true;
+    pLeaver->ExecuteAction();
+    iwd2ee::g_iwd2eeActive = false;
+
+    CHECK(pLeaver->m_pArea == pArea);
+    CHECK_FALSE(pLeaver->m_bGlobal);
+    CHECK(pArea->m_nCharacters == nCount);
+}
+
 TEST_CASE("IWD2EE: a saved game without the mod's counter is asked about", "[iwd2ee]")
 {
     const std::filesystem::path file = std::filesystem::temp_directory_path()
