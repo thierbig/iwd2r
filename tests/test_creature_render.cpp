@@ -31,6 +31,7 @@
 #include "CVidPoly.h"
 #include "CWeather.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/sprite_layer.h"
 #include "platform/ui_layer.h"
 #include "platform/ui_pack.h"
@@ -631,12 +632,11 @@ bool NewWorld(World& world, std::string& why)
 // The first object of `type` on one of the area's lists for which `accept`
 // holds.
 template <class T, class F>
-T* FindObject(CTypedPtrList<CPtrList, int*>& list, BYTE type, F accept)
+T* FindObject(ObjectIds list, BYTE type, F accept)
 {
     CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
-    POSITION pos = list.GetHeadPosition();
-    while (pos != NULL) {
-        LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list.GetNext(pos)));
+    while (list.HasNext()) {
+        LONG id = list.NextId();
         CGameObject* pObject;
         if (pObjects->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
             pObjects->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
@@ -758,11 +758,11 @@ TEST_CASE("creature render: AR1000's doors and containers draw their highlight",
         SKIP("[iwd2r-skip] " + why);
     }
     CGameArea* pArea = world.pArea;
-    CGameDoor* pDoor = FindObject<CGameDoor>(pArea->m_lVertSort, CGameObject::TYPE_DOOR, [](CGameDoor* p) {
+    CGameDoor* pDoor = FindObject<CGameDoor>(ObjectIds::Front(pArea), CGameObject::TYPE_DOOR, [](CGameDoor* p) {
         return (p->m_dwFlags & 0x1) == 0 && (p->m_dwFlags & 0x2080) == 0 && p->m_nClosedPolygon > 2;
     });
     REQUIRE(pDoor != NULL);
-    CGameContainer* pContainer = FindObject<CGameContainer>(pArea->m_lVertSortBack, CGameObject::TYPE_CONTAINER, [](CGameContainer* p) {
+    CGameContainer* pContainer = FindObject<CGameContainer>(ObjectIds::Back(pArea), CGameObject::TYPE_CONTAINER, [](CGameContainer* p) {
         return p->m_containerType != 4 && p->m_nPolygon > 2;
     });
     REQUIRE(pContainer != NULL);
@@ -909,8 +909,8 @@ TEST_CASE("creature render: AR1000's traps and regions draw their highlight", "[
             return (p->m_triggerType == 0) == trap && p->m_nPolygon >= (trap ? 2 : 3) && p->m_rBounding.Width() <= 512
                 && p->m_rBounding.Height() <= 512;
         };
-        CGameTrigger* p = FindObject<CGameTrigger>(pArea->m_lVertSort, CGameObject::TYPE_TRIGGER, accept);
-        return p != NULL ? p : FindObject<CGameTrigger>(pArea->m_lVertSortBack, CGameObject::TYPE_TRIGGER, accept);
+        CGameTrigger* p = FindObject<CGameTrigger>(ObjectIds::Front(pArea), CGameObject::TYPE_TRIGGER, accept);
+        return p != NULL ? p : FindObject<CGameTrigger>(ObjectIds::Back(pArea), CGameObject::TYPE_TRIGGER, accept);
     };
     CGameTrigger* pTrap = find(true);
     REQUIRE(pTrap != NULL);
@@ -918,7 +918,8 @@ TEST_CASE("creature render: AR1000's traps and regions draw their highlight", "[
     REQUIRE(pRegion != NULL);
     // sub_481890 gave each its own bounding rectangle to fill.
     REQUIRE(pTrap->field_630.GetSize() == 1);
-    CHECK(pTrap->field_630[0] == &pTrap->m_rBounding);
+    const void* bounds = &pTrap->m_rBounding;
+    CHECK(pTrap->field_630[0] == bounds);
 
     AreaScope scope(pArea);
     REQUIRE(scope.Ok());
@@ -1097,9 +1098,9 @@ TEST_CASE("trigger: a travel region is picked inside its bounds", "[render][data
     // The mouse's world point at walk_and_talk's door_open checkpoint.
     const CPoint ptMouse(845, 900);
     auto accept = [&](CGameTrigger* p) { return p->m_triggerType == 2 && p->m_rBounding.PtInRect(ptMouse); };
-    CGameTrigger* pRegion = FindObject<CGameTrigger>(pArea->m_lVertSort, CGameObject::TYPE_TRIGGER, accept);
+    CGameTrigger* pRegion = FindObject<CGameTrigger>(ObjectIds::Front(pArea), CGameObject::TYPE_TRIGGER, accept);
     if (pRegion == NULL) {
-        pRegion = FindObject<CGameTrigger>(pArea->m_lVertSortBack, CGameObject::TYPE_TRIGGER, accept);
+        pRegion = FindObject<CGameTrigger>(ObjectIds::Back(pArea), CGameObject::TYPE_TRIGGER, accept);
     }
     REQUIRE(pRegion != NULL);
     CHECK(pRegion->m_cursorType == 42);
@@ -1220,9 +1221,9 @@ TEST_CASE("trigger: a creature inside a travel region sets it off", "[render][da
     // AR1000's To1005, inside the house door (its bounds 825,875-866,928).
     const CPoint ptInside(845, 900);
     auto accept = [&](CGameTrigger* p) { return p->m_triggerType == 2 && p->m_rBounding.PtInRect(ptInside); };
-    CGameTrigger* pRegion = FindObject<CGameTrigger>(pArea->m_lVertSort, CGameObject::TYPE_TRIGGER, accept);
+    CGameTrigger* pRegion = FindObject<CGameTrigger>(ObjectIds::Front(pArea), CGameObject::TYPE_TRIGGER, accept);
     if (pRegion == NULL) {
-        pRegion = FindObject<CGameTrigger>(pArea->m_lVertSortBack, CGameObject::TYPE_TRIGGER, accept);
+        pRegion = FindObject<CGameTrigger>(ObjectIds::Back(pArea), CGameObject::TYPE_TRIGGER, accept);
     }
     REQUIRE(pRegion != NULL);
     REQUIRE(pRegion->m_pPolygon != NULL);
@@ -1266,9 +1267,9 @@ TEST_CASE("container: a pile without bounds gets its search square", "[render][d
     }
     CGameArea* pArea = world.pArea;
     auto accept = [](CGameContainer* p) { return p->m_containerType == 4 && p->m_rBounding.left == 480 && p->m_rBounding.top == 948; };
-    CGameContainer* pPile = FindObject<CGameContainer>(pArea->m_lVertSortBack, CGameObject::TYPE_CONTAINER, accept);
+    CGameContainer* pPile = FindObject<CGameContainer>(ObjectIds::Back(pArea), CGameObject::TYPE_CONTAINER, accept);
     if (pPile == NULL) {
-        pPile = FindObject<CGameContainer>(pArea->m_lVertSort, CGameObject::TYPE_CONTAINER, accept);
+        pPile = FindObject<CGameContainer>(ObjectIds::Front(pArea), CGameObject::TYPE_CONTAINER, accept);
     }
     REQUIRE(pPile != NULL);
     CHECK(pPile->m_rBounding == CRect(480, 948, 496, 960));
@@ -1370,10 +1371,9 @@ TEST_CASE("area objects: AR1000's polygons keep the original's points", "[render
     std::map<std::pair<int, std::string>, std::multiset<int>> found;
     std::set<LONG> seen;
     CGameObjectArray* pObjects = g_pBaldurChitin->GetObjectGame()->GetObjectArray();
-    for (CTypedPtrList<CPtrList, int*>* pList : { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight, &pArea->m_lVertSortAdd, &pArea->m_lVertSortBackAdd, &pArea->m_lVertSortFlightAdd }) {
-        POSITION pos = pList->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(pList->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::All(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (!seen.insert(id).second
                 || pObjects->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) != CGameObjectArray::SUCCESS) {
@@ -1453,9 +1453,9 @@ TEST_CASE("door: its bounding rectangles end one past the file's", "[render][dat
     for (const Expected& e : expected) {
         INFO(e.name);
         auto accept = [&](CGameDoor* p) { return strncmp(p->m_scriptName, e.name, SCRIPTNAME_SIZE) == 0; };
-        CGameDoor* pDoor = FindObject<CGameDoor>(pArea->m_lVertSort, CGameObject::TYPE_DOOR, accept);
+        CGameDoor* pDoor = FindObject<CGameDoor>(ObjectIds::Front(pArea), CGameObject::TYPE_DOOR, accept);
         if (pDoor == NULL) {
-            pDoor = FindObject<CGameDoor>(pArea->m_lVertSortBack, CGameObject::TYPE_DOOR, accept);
+            pDoor = FindObject<CGameDoor>(ObjectIds::Back(pArea), CGameObject::TYPE_DOOR, accept);
         }
         REQUIRE(pDoor != NULL);
         CHECK(pDoor->m_rOpenBounding == CRect(e.open.left, e.open.top, e.open.right + 1, e.open.bottom + 1));

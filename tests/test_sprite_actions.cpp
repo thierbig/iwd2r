@@ -35,6 +35,7 @@
 #include "compat/msvc_rand.h"
 #include "data_view.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -212,11 +213,9 @@ CGameSprite* AddCreature(CGameArea* pArea, const char* resRef, const CPoint& pos
 // The sprite on the area's lists whose dialog is `dialog`.
 CGameSprite* FindSpeaker(CGameArea* pArea, const char* dialog)
 {
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        POSITION pos = list->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Sorted(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
@@ -1600,11 +1599,9 @@ namespace {
 std::vector<CGameObject*> ObjectsOfType(CGameArea* pArea, BYTE type)
 {
     std::vector<CGameObject*> objects;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        POSITION pos = list->GetHeadPosition();
-        while (pos != NULL) {
-            LONG id = static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos)));
+    for (ObjectIds list : ObjectIds::Sorted(pArea)) {
+        while (list.HasNext()) {
+            LONG id = list.NextId();
             CGameObject* pObject;
             if (g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(id, CGameObjectArray::THREAD_ASYNCH, &pObject, INFINITE) == CGameObjectArray::SUCCESS) {
                 g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
@@ -4609,7 +4606,7 @@ TEST_CASE("sprite: the inline item and state actions update the current sprite",
         CAIAction action;
         action.m_actionID = CAIAction::SETTARGETFLY;
         action.m_acteeID.m_nGeneral = 2;
-        action.m_acteeID.m_nEnemyAlly = CGameSprite::FLY_LEFT;
+        action.m_acteeID.m_nEnemyAlly = static_cast<BYTE>(CGameSprite::FLY_LEFT);
         action.m_specificID = 512;
         pCharacter->SetCurrAction(action);
         pCharacter->m_actionCount = 0;
@@ -7489,14 +7486,14 @@ TEST_CASE("sprite: AIUpdate merges the global tint into the area tint for infrav
 
     // The merge branch of the infravision block: area type bit 0x2 without the
     // day/night override (0x40 + render code 0x2), night-time infravision on.
-    const BYTE nOldAreaType = pInfinity->m_areaType;
+    const WORD nOldAreaType = pInfinity->m_areaType;
     const BYTE nOldRenderCode = pInfinity->m_renderDayNightCode;
     const COLORREF nOldBrightness = g_pBaldurChitin->GetCurrentVideoMode()->rgbGlobalTint;
     const BOOL bOldDarkvision = pGame->GetOptions()->m_bDarkvision;
     const BOOL bOldSelected = pCharacter->m_bSelected;
     const BOOLEAN bOldInfravisionOn = pCharacter->m_bInfravisionOn;
     const DWORD dwOldState = pCharacter->m_derivedStats.m_generalState;
-    const int nOldInfravision = pArea->m_nInfravision;
+    const BYTE nOldInfravision = pArea->m_nInfravision;
 
     pInfinity->m_areaType = static_cast<BYTE>((nOldAreaType | 0x20 | 0x2) & ~0x40);
     pInfinity->m_renderDayNightCode = 0;

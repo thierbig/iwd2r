@@ -251,7 +251,11 @@ public:
     ~AreaScope()
     {
         if (!m_vram.empty()) {
-            g_pBaldurChitin->GetObjectGame()->m_cVRamPool.DetachSurfaces();
+            m_pool.DetachSurfaces();
+            m_pInfinity->pVRPool = m_poolBefore;
+            for (int i = 0; i < 5; ++i) {
+                m_pInfinity->pTileSets[i]->m_pVRamPool = m_tilePoolsBefore[i];
+            }
             CVidInf* pVidInf = static_cast<CVidInf*>(m_pVidMode);
             pVidInf->m_pVRamSurfaces = NULL;
             pVidInf->m_nVRamSurfaces = 0;
@@ -297,7 +301,6 @@ public:
     std::vector<DWORD> RenderArea(CGameArea* pArea)
     {
         CVidInf* pVidInf = static_cast<CVidInf*>(m_pVidMode);
-        CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
         if (m_vram.empty()) {
             m_vram.assign(512, nullptr);
             for (IDirectDrawSurface*& pSurface : m_vram) {
@@ -305,9 +308,13 @@ public:
             }
             pVidInf->m_pVRamSurfaces = m_vram.data();
             pVidInf->m_nVRamSurfaces = static_cast<int>(m_vram.size());
-            pGame->m_cVRamPool.DetachSurfaces();
-            pGame->m_cVRamPool.AttachSurfaces(pVidInf);
-            m_pInfinity->AttachVRamPool(&(pGame->m_cVRamPool));
+            // Match the fixture surfaces with an aligned pool of their own.
+            m_poolBefore = m_pInfinity->pVRPool;
+            for (int i = 0; i < 5; ++i) {
+                m_tilePoolsBefore[i] = m_pInfinity->pTileSets[i]->m_pVRamPool;
+            }
+            m_pool.AttachSurfaces(pVidInf);
+            m_pInfinity->AttachVRamPool(&m_pool);
         }
         // The cache screen's flag fades the screen out on the area's first
         // render after a load; the game is past that here.
@@ -400,6 +407,9 @@ private:
     CVidMode* m_pInfinityModeBefore;
     CRect m_rScreen;
     std::vector<IDirectDrawSurface*> m_vram;
+    CVRamPool m_pool;
+    CVRamPool* m_poolBefore = nullptr;
+    CVRamPool* m_tilePoolsBefore[5] = {};
 };
 
 // The pixels that differ between two renders inside a screen rectangle, and

@@ -3579,7 +3579,7 @@ TEST_CASE("vid: BltBmp24To16 converts 24-bit pixels into the mode's 16-bit field
     constexpr int kW = 4;
     constexpr int kH = 4;
     constexpr size_t kPitch = kW * 2;
-    const auto index = [](int x, int y) { return static_cast<size_t>(y) * kW + x; };
+    const auto index = [&](int x, int y) { return static_cast<size_t>(y) * kW + x; };
 
     // 5-6-5: pure blue, green and red bytes land in their fields; the rows go
     // up from the pointer handed in (row 2 then row 1).
@@ -3652,7 +3652,7 @@ TEST_CASE("vid: BltBmp24To24Tint tints, adds, lights and keys 24-bit pixels", "[
     constexpr int kW = 4;
     constexpr int kH = 3;
     constexpr size_t kPitch = kW * 3;
-    const auto index = [](int x, int y) { return static_cast<size_t>(y) * kW + x; };
+    const auto index = [&](int x, int y) { return static_cast<size_t>(y) * kW + x; };
     const auto rowBytes = [&](const std::vector<BYTE>& canvas, int x, int y, int n) {
         std::vector<BYTE> out(n);
         std::copy_n(canvas.begin() + static_cast<ptrdiff_t>(index(x, y) * 3), n, out.begin());
@@ -3873,7 +3873,7 @@ TEST_CASE("vid: BltBmp24To16Tint applies the tint, add and light of the 24-to-16
     constexpr int kW = 4;
     constexpr int kH = 4;
     constexpr size_t kPitch = kW * 2;
-    const auto index = [](int x, int y) { return static_cast<size_t>(y) * kW + x; };
+    const auto index = [&](int x, int y) { return static_cast<size_t>(y) * kW + x; };
 
     setMode16(true);
 
@@ -4064,7 +4064,7 @@ TEST_CASE("vid: BltBmp8To16 paints 8-bit indices through the palette into 16-bit
 
     constexpr int kW = 4;
     constexpr size_t kPitch = kW * 2;
-    const auto index = [](int x, int y) { return static_cast<size_t>(y) * kW + x; };
+    const auto index = [&](int x, int y) { return static_cast<size_t>(y) * kW + x; };
     // Row 0's indices are 0,1,2,3; row 1's are 3,2,1,0.
     const BYTE data[8] = { 0, 1, 2, 3, 3, 2, 1, 0 };
 

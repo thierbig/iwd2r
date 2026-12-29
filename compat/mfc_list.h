@@ -304,6 +304,8 @@ protected:
 };
 
 class CPtrList : public CList<void*, void*> {
+    friend class ObjectIds; // Read-only test walks of lists in packed engine objects.
+
 public:
     CPtrList(int blockSize = 10)
         : CList<void*, void*>(blockSize)

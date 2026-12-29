@@ -76,7 +76,7 @@ public:
         for (CDimmKeyTableEntry& entry : m_entries) {
             entry.resRef = "";
             entry.pRes = NULL;
-            entry.nID = -1;
+            entry.nID = static_cast<RESID>(-1);
             entry.field_10 = 0;
             entry.nResType = 0xFFFF;
             entry.bUpdated = FALSE;
@@ -259,7 +259,7 @@ namespace {
 // empty overrides.
 class TickProjectile : public CProjectileArea {
 public:
-    explicit TickProjectile(int id)
+    explicit TickProjectile(WORD id)
         : CProjectileArea(id)
     {
     }

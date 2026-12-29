@@ -689,7 +689,7 @@ TEST_CASE("text display: an item's first two lines come back joined", "[textdisp
         CDisplayString* pLine = pDisplay->m_plstStrings->GetNext(pos);
         // Only the first line carries the speaker's name: the original empties
         // its copy of it once that line is in the list (0x4E30FC).
-        CHECK(pLine->GetLabel().IsEmpty() == (n > 0));
+        CHECK(pLine->GetLabel().IsEmpty() == static_cast<BOOL>(n > 0));
         if (n > 0) {
             CHECK(pLine->GetNumLines() == 0);
         }

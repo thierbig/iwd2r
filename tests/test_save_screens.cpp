@@ -457,7 +457,7 @@ TEST_CASE("save screen: saving a new slot and overwriting one and the load scree
     REQUIRE(delta - pLoad->m_nTopGameSlot < 5);
     // The world screen it selects sets the channel volumes: the mixer that
     // CChitin::InitializeServices (0x790240) starts with the video.
-    g_pChitin->cSoundMixer.Initialize(&g_pChitin->cWnd, 16, g_pChitin->GetNumberSoundChannels());
+    engine_world::InitializeSoundMixer();
     pLoad->LoadGame(delta - pLoad->m_nTopGameSlot);
     CHECK(pLoad->m_nNumGameSlots == 0);
     CHECK(pGame->m_sSaveGame == "000000004-Delta");

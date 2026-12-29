@@ -104,10 +104,12 @@ TEST_CASE("the save picture waits for the frame under way", "[save][data]")
             return;
         }
         drawing = true;
-        EnterCriticalSection(&(pArea->field_214));
+        // The shim owns the mutex on the heap. Borrow it through an aligned handle.
+        CRITICAL_SECTION section { pArea->field_214.impl, {} };
+        EnterCriticalSection(&section);
         Sleep20ms();
         pGame->field_366E = 0;
-        LeaveCriticalSection(&(pArea->field_214));
+        LeaveCriticalSection(&section);
         frameOver = true;
         End();
     });

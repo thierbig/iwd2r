@@ -32,6 +32,7 @@
 #include "ScreenLayout.h"
 #include "data_view.h"
 #include "engine_world.h"
+#include "object_ids.h"
 #include "platform/data_dir.h"
 #include "platform/window.h"
 
@@ -252,12 +253,9 @@ STRREF PortraitToolTip(CBaldurEngine* pEngine, DWORD nPortrait)
 int TimesInArea(CGameArea* pArea, LONG id)
 {
     int count = 0;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight,
-        &pArea->m_lVertSortAdd, &pArea->m_lVertSortBackAdd, &pArea->m_lVertSortFlightAdd };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        POSITION pos = list->GetHeadPosition();
-        while (pos != NULL) {
-            if (static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos))) == id)
+    for (ObjectIds list : ObjectIds::All(pArea)) {
+        while (list.HasNext()) {
+            if (list.NextId() == id)
                 count++;
         }
     }
@@ -1695,10 +1693,8 @@ namespace {
 int ObjectsInArea(CGameArea* pArea)
 {
     int count = 0;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight,
-        &pArea->m_lVertSortAdd, &pArea->m_lVertSortBackAdd, &pArea->m_lVertSortFlightAdd };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        count += static_cast<int>(list->GetCount());
+    for (ObjectIds list : ObjectIds::All(pArea)) {
+        count += list.Count();
     }
     return count;
 }
@@ -1921,12 +1917,9 @@ namespace {
 std::vector<LONG> SpritesInArea(CGameArea* pArea)
 {
     std::vector<LONG> ids;
-    CTypedPtrList<CPtrList, int*>* lists[] = { &pArea->m_lVertSort, &pArea->m_lVertSortBack, &pArea->m_lVertSortFlight,
-        &pArea->m_lVertSortAdd, &pArea->m_lVertSortBackAdd, &pArea->m_lVertSortFlightAdd };
-    for (CTypedPtrList<CPtrList, int*>* list : lists) {
-        POSITION pos = list->GetHeadPosition();
-        while (pos != NULL) {
-            ids.push_back(static_cast<LONG>(reinterpret_cast<INT_PTR>(list->GetNext(pos))));
+    for (ObjectIds list : ObjectIds::All(pArea)) {
+        while (list.HasNext()) {
+            ids.push_back(list.NextId());
         }
     }
     std::sort(ids.begin(), ids.end());
@@ -2664,7 +2657,7 @@ TEST_CASE("gam: CheckReputation drops a paladin below reputation 70 to fighter",
         &CGameSprite::SPIN125, &CGameSprite::SPIN152 };
     UINT spellIds[5] = {};
     for (int n = 0; n < 5; n++) {
-        REQUIRE(pGame->GetInnateSpells()->Find(*spells[n], spellIds[n]) == TRUE);
+        REQUIRE(pGame->GetInnateSpells()->Find(*spells[n], spellIds[n]));
         REQUIRE(pSprite->m_innateSpells.Add(spellIds[n], 1, 0, 0) == TRUE);
     }
 

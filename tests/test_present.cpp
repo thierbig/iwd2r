@@ -155,7 +155,7 @@ platform::compose::Region MakeRegion(RECT frame, LONG wx, LONG wy, LONG ww, LONG
     platform::compose::Region r = {};
     r.frame = frame;
     r.window = { wx, wy, wx + ww, wy + wh };
-    r.scale = scale;
+    r.scale = static_cast<float>(scale);
     return r;
 }
 
