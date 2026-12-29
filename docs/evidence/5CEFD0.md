@@ -608,3 +608,24 @@ Case module: tools/emu/cases/c5cefd0.py
 `render::hd_map::BeginFrame` and `EndTiles` (after the tile loops) bracket the ground for the HD pack's maps (`Program Options/HD Pack`, off by
 default). They read the frame and the tile's own colours and change neither.
 The emulator case stubs them.
+
+thiscall, ret 0x10.  The case drives the part that decides WHERE the view
+is: the scroll dispatch (0x5CF09F-0x5CF0DC), the screen shake
+(0x5CF110-0x5CF225), the tile arithmetic (0x5CF5F8-0x5CF73A), the request
+and attach rects (0x5CF559-0x5CF7C3), the tile walk's coordinates
+(0x5CF7C3-0x5CFAA6, every GetTileData answers NULL so each tile is one
+RenderBlack) and the end of the shake (0x5CFAA6-0x5CFAF8).  The day/night
+reload is off (m_oldRenderDayNightCode equals the current code), the 3D
+branches are off, the area has no weather bit.  Not driven: the tile layer
+draws (0x5CF85A-0x5CFA43) and the WED reload (0x5CF235-0x5CF428).
+
+Every callee that receives a position is a compared stub: Scroll,
+AdjustViewPosition, SetViewPosition, RequestRect, ScrollingRequestRect,
+AttachVRamRect, CancelRequestRect, DetachVRamRect, GetTileData,
+RenderBlack, rand.  SetViewPosition is a stub, so nNewX/nNewY keep the
+values planted here; the exe reads them back after the shake (0x5CF428).
+
+2026-12-25: this case is what the five fixes of that day are held to (the
+shake drift, its end, its vertical flip, nVisibleTilesY, the reload
+margins). The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
