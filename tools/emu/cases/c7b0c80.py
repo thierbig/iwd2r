@@ -29,8 +29,12 @@ Geometry: rMosaic (0,0,32,32) tiles of 16 inside a 64x64 mosaic, and
 rClip (0,0,64,64) covers every tile, so the kept exe/ours call-count
 divergence documented in the evidence Notes (exe renders the pointer
 per tile even for clip-culled tiles; ours skips tiles failing the
-clip test, and tiles exactly at rClip's right/bottom edge copy
-nothing) never produces a mismatched calls lane.
+clip test) never produces a mismatched calls lane.  The 'clip-edge'
+set instead shrinks rClip to (0,0,16,16) so the right/bottom edges
+land exactly on tile boundaries and decides the edge comparison
+(exe culls destX == rClip.right / destY == rClip.bottom, jge
+0x7b1125 / 0x7b0fca; ours used strict > and rendered those tiles --
+fixed to >=, the set stays as the regression guard).
 
 Stub plan: every callee stubbed.  The desc-pointer/rect-pointer
 argument lanes are masked (per-side stack addresses); the desc CONTENT
@@ -157,6 +161,10 @@ SETS = {
     'unlock0':  dict(_BASE, unlock_ret=0),
     'blt0':     dict(_BASE, blt_ret=0, loaded=0),
     'emptyclip': dict(_BASE, clip=(0, 0)),
+    # rClip right/bottom exactly on the last tile edge: the exe culls
+    # those tiles (destX >= rClip.right jge 0x7b1125; destY >=
+    # rClip.bottom jge 0x7b0fca) -- decides the clip-edge comparison.
+    'clip-edge': dict(_BASE, clip=(16, 16)),
     'assert-badsurf': dict(_BASE, getnum=1, nsurf=3),
     'bpp-bad':  dict(_BASE, bpp=0x8),
 }
