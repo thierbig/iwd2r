@@ -205,7 +205,16 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CGameObject::AddToArea', 'kind': 'code',
                 'addr': addrs['ata_' + side], 'conv': 'thiscall',
                 'nargs': 4, 'pop': 16, 'default': {'ret': 0},
-                'arg_masks': [None, None, None, None, 0xFF]})
+                'arg_masks': [None, None, None, None, 0xFF],
+                # the point handed over is compared, not just its address
+                'arg_dwords': {2: [0, 4]}})
+    # Second read (task 259), whole listing 0x535d20-0x535f12 against the
+    # source (src/CProjectile84E940.cpp:165): same, no src change.  The
+    # point AddToArea receives is compared now ({x, y-1} through the
+    # arg_dwords lane; before, only its stack address did).  Not run: the
+    # arm 0x535e5c-0x535e77 of the inlined sound block, where the new
+    # res ref answers empty only at the SECOND gate (0x78abb0) after
+    # answering non-empty at the first (0x78ab40) -- the stub answers 0.
 
     m.add_stub({'name': 'CProjectile::DeliverEffects', 'kind': 'code',
                 'addr': DELIV, 'conv': 'thiscall',
