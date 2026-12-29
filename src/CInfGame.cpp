@@ -12303,6 +12303,12 @@ CInfButtonArray* CInfGame::GetButtonArray()
 // 0x452FE0
 LONG CInfGame::GetCharacterId(SHORT nPortrait)
 {
+    // NOTE: A screen has -1 while nobody is selected. The exe reads the LONG
+    // in front of the portraits then: the sixth character, or -1 again.
+    if (nPortrait == -1) {
+        return m_characters[CINFGAME_MAXCHARACTERS - 1];
+    }
+
     if (nPortrait < m_nCharacters) {
         return m_characterPortraits[nPortrait];
     }

@@ -1585,10 +1585,8 @@ void CGameDoor::OnActionButton(const CPoint& pt)
                 // Disarm the detected trap: the selected character's Disable
                 // Device skill gates the group action (28).
                 SHORT nSelected = static_cast<SHORT>(g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter());
-                LONG nSelectedId = CGameObjectArray::INVALID_INDEX;
-                if (nSelected < pGame->m_nCharacters) {
-                    nSelectedId = pGame->m_characterPortraits[nSelected];
-                }
+                // NOTE: Uninline.
+                LONG nSelectedId = pGame->GetCharacterId(nSelected);
 
                 CGameSprite* pSelected;
                 BYTE rc;
@@ -1631,10 +1629,8 @@ void CGameDoor::OnActionButton(const CPoint& pt)
                 // Pick the lock: the selected character's Open Lock skill
                 // gates the group action (145).
                 SHORT nSelected = static_cast<SHORT>(g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter());
-                LONG nSelectedId = CGameObjectArray::INVALID_INDEX;
-                if (nSelected < pGame->m_nCharacters) {
-                    nSelectedId = pGame->m_characterPortraits[nSelected];
-                }
+                // NOTE: Uninline.
+                LONG nSelectedId = pGame->GetCharacterId(nSelected);
 
                 CGameSprite* pSelected;
                 BYTE rc;

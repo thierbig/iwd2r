@@ -6420,11 +6420,8 @@ BOOL CUIControlButtonWorldContainerSlot::Render(BOOL bForce)
                 cState.Render(0, pos.x, pos.y, rClip, NULL, 0, 2, 0xC0);
             } else {
                 SHORT nSelected = static_cast<SHORT>(pWorld->GetSelectedCharacter());
-                LONG nLooterId = CGameObjectArray::INVALID_INDEX;
-
-                if (nSelected < pGame->m_nCharacters) {
-                    nLooterId = pGame->m_characterPortraits[nSelected];
-                }
+                // NOTE: Uninline.
+                LONG nLooterId = pGame->GetCharacterId(nSelected);
 
                 if (nLooterId != CGameObjectArray::INVALID_INDEX) {
                     CGameSprite* pLooter;
