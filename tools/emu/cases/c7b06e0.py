@@ -8,8 +8,9 @@ src/CVidCell.cpp:1956.
 Shape: m_nFxSurface (this+4) == -1 -> UTIL_ASSERT (noreturn both
 sides, terminated-compare).  Then the frame rectangle comes from
 m_pFrame (this+0xD0, FRAMEENTRY width/height shorts at +0/+2) placed
-at (x, y), intersected with rClip (all clip math into stack locals,
-dropped): srcX/srcY keep the clip offsets and the width/height clamp
+at (x, y), intersected with rClip (the clip math lands in stack
+locals, compared through arg_dwords since the second read):
+srcX/srcY keep the clip offsets and the width/height clamp
 against the clip's right/bottom.  Gate: srcY < height && srcX < width
 (an empty/disjoint clip blits nothing).  dwFlags 0x10/0x20 ->
 CVidBlitter::Blt branch (stack RECT {x,y,w,h} + DDBLTFX dwSize 100
@@ -25,16 +26,34 @@ GetCurrentVideoMode (inline_ok).  Blt/BltFast/CheckResults receiver is
 the embedded cVideo.cVidBlitter blob (chitin+0x7f2, same address both
 sides).  Stub plan identical to c7b0490: recorded BltFast/Blt with
 scripted 'rets' hr sequences (iteration count + each hr measured),
-stack-local rect/DDBLTFX pointers masked, value lanes unmasked
-(swapped surface or clipped x/y DIFFs); recorded CheckResults (the
-receiver lane proves the per-iteration re-pick); noreturn UtilAssert
-with all args masked.
+recorded CheckResults (the receiver lane proves the per-iteration
+re-pick), noreturn UtilAssert with all args masked.
+
+Second read (task 259), listing 0x7B06E0-0x7B097F against
+src/CVidCell.cpp:1976: same, no src change.  CASE DEFECT: the stack
+RECT / DDBLTFX pointers were MASKED, so the clip arithmetic -- the
+whole body -- was never compared ("all clip math into stack locals,
+dropped").  Now arg_dwords record what they point to: BltFast &rSrc
+(left, top, right, bottom), Blt &rDest (x, y, w, h), &rSrc, &fx
+(dwSize +0, dwDDFX +4).  Both sides read x and y as full dwords
+(exe 0x7B06F3 / 0x7B06E7, ours 0x85DAD7 / 0x85DADB): a short
+parameter is a 32-bit slot.
 
 Sets cover: plain blit inside the clip, clipped entry (negative x/y
 -> nonzero src offsets), WASSTILL retry, retry then field_1932 flip
 exit, mirror-x Blt, mirror-xy Blt, mirror with disjoint clip (no gate
 -> still blits), disjoint clip non-mirror (no calls, returns 1),
-m_nFxSurface == -1 assert.  Expected EQUAL(state) on every set.
+m_nFxSurface == -1 assert; edges (x == rClip.left: no cut, one below:
+src.left 1; x + w - 1 == rClip.right still cuts by one, one less
+does not; same for the bottom; both; negative origin with the far
+edges cut; one pixel left), empty frame (w or h 0: no calls),
+foreign flag bits (0x4080 fast path, 0x8010 mirror), Blt do-while
+over three and four rounds (both hr arms, rDest / rSrc read again
+each round), four BltFast rounds, field_1932 flipped at the 2nd call.
+Expected EQUAL on every set.
+
+Not tested here: the real CVidBlitter::Blt / BltFast / CheckResults
+(own cases), m_pFrame beyond the width/height shorts.
 """
 
 import struct
@@ -94,6 +113,34 @@ SETS = {
     'mirror-empty': dict(_BASE, flags=0x10, x=500, y=500),
     'empty':       dict(_BASE, x=500, y=500),
     'badfx':       dict(_BASE, nfx=-1),
+    # second read (task 259): the clip arithmetic and the DDBLTFX were
+    # never compared -- the RECT / DDBLTFX pointers were masked (arg_dwords
+    # now records what they point to).  Edges are signed and '>=':
+    # x + w - 1 == rClip.right still cuts, one less does not.
+    'edge-x-eq-cl':   dict(_BASE, x=0),
+    'edge-x-below':   dict(_BASE, x=-1),
+    'right-hit-1':    dict(_BASE, x=37),          # 37+63 == 100
+    'right-miss-1':   dict(_BASE, x=36),          # 36+63 == 99
+    'bottom-hit-1':   dict(_BASE, y=37),
+    'both-hit':       dict(_BASE, x=90, y=95),
+    'neg-and-hit':    dict(_BASE, x=-10, y=-20, fw=200, fh=200),
+    'clip-1px':       dict(_BASE, cr=11, cb=21),
+    'clip-neg-origin': dict(_BASE, x=-60, cl=-50, ct=-50, cr=0, cb=0),
+    'zero-w':         dict(_BASE, fw=0),
+    'zero-h':         dict(_BASE, fh=0),
+    'flags-other-fast': dict(_BASE, flags=0x4080),
+    'flags-other-mirror': dict(_BASE, flags=0x10 | 0x8000),
+    # Blt do-while: three rounds, rDest / rSrc read again each round
+    'mirror-retry':   dict(_BASE, flags=0x10,
+                           hrs=(HR_LOST, HR_WASSTILL, 0)),
+    'mirror-y-retry': dict(_BASE, flags=0x20,
+                           hrs=(HR_WASSTILL, HR_WASSTILL, HR_LOST, 0)),
+    'fast-retry-long': dict(_BASE,
+                            hrs=(HR_WASSTILL, HR_LOST, HR_WASSTILL, 0)),
+    'lost-flip-2nd':  dict(_BASE, hrs=(HR_LOST, HR_LOST, 0), flip=True,
+                           flip_nth=2),
+    'mirror-clip-retry': dict(_BASE, flags=0x30, x=37, y=37, cl=2, ct=3,
+                              hrs=(HR_WASSTILL, HR_LOST, 0)),
 }
 
 _OFFS = {}
@@ -183,11 +230,16 @@ def build(side, inp, pe, addrs, ctx):
         kw['flips'] = [{'nth': inp['flip_nth'],
                         'addr': chitin + off['f1932'], 'val': 1}]
     # BltFast(pSurface, x, y, pSurfaces[nFx], &stackRect, 0x11)
+    # arg_dwords: the clip arithmetic IS this function -- the pointed-to
+    # RECT (left, top, right, bottom) is the claim, not the stack address.
     stub('CVidBlitter::BltFast', addrs['bltfast_' + side], 'thiscall',
-         6, 24, arg_masks=[None, None, None, None, None, 0, None], **kw)
+         6, 24, arg_masks=[None, None, None, None, None, 0, None],
+         arg_dwords={5: [0, 4, 8, 12]}, **kw)
     # Blt(pSurface, &rDest, pSurfaces[nFx], &rSrc, 0x1008800, &fx)
+    # rDest (x, y, w, h), rSrc RECT, DDBLTFX dwSize +0 / dwDDFX +4.
     stub('CVidBlitter::Blt', addrs['blt_' + side], 'thiscall',
-         6, 24, arg_masks=[None, None, 0, None, 0, None, 0], **kw)
+         6, 24, arg_masks=[None, None, 0, None, 0, None, 0],
+         arg_dwords={2: [0, 4, 8, 12], 4: [0, 4, 8, 12], 6: [0, 4]}, **kw)
     stub('CVidMode::CheckResults', addrs['checkres_' + side],
          'thiscall', 1, 4)
     stub('CUtil::UtilAssert', addrs['assert_' + side], 'cdecl',
