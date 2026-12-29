@@ -16,7 +16,7 @@ goes to the sprite with AddEffect [+0x78] (TIMED = byte [0x8485E8], FALSE,
 TRUE).  With index >= 100 the same block runs once, guarded by
 field_44.length() != 0.  ReleaseShare 0x599E70 and return.
 
-Ours (src/CGameEffect.cpp:18918) is the same code: index < 100 loops, the
+Ours (src/CGameEffect.cpp:19173) is the same code: index < 100 loops, the
 >= 100 arm is guarded by field_44.length(), the effect fields and the
 AddEffect arguments are identical, CGameEffect is byte-identical on both
 sides (0x48C310 measured).
@@ -47,6 +47,22 @@ just inside the game block; GetShare/ReleaseShare mask their receiver,
 each side's own array address), a sprite block with a synthetic vtable
 (+0x1C GetPos -> a planted CPoint, +0x78 AddEffect), and one planted
 0x190 block per effect value the list stub links in.
+
+Later sets, from the arm-for-arm re-read (2026-12-29): set6-index0 pins
+the loop counter's `<= 0` short-circuit (exe `cmp eax,ebp / jle` at
+0x4C2313/0x4C2315, ours `n > 0`) with a non-empty field_44 so an
+`index <= 100` misjudge in ours would show as a record difference;
+set7-res34empty runs a tick whose field_34 is the empty TEXT -- exe
+m_pData non-NULL with m_nLen 0 (the 0x8485BC literal hop at 0x4C232A/je
+not taken), ours a size-0 short string -- so "" reaches
+GetSpellResrefEffects by content on both sides.
+
+Honest gaps, unreachable on both sides from representable states: the
+exe's NULL-m_pData fallbacks (arm A 0x4C2259, arm B 0x4C232A taken) need
+m_nLen != 0 with m_pData == NULL, an inconsistent VC6 TString ours'
+std::string cannot encode honestly; ours' own `c_str() != NULL`
+ternary-false arms are equally dead (std::string::c_str is never NULL).
+Both fallbacks hand "" either way, so no behavior hides behind them.
 
 MEASURED (oracle emu, 2026-12-13, fresh x86 RelWithDebInfo link of
 3773a3dde86c): all 5 sets EQUAL -- set1-miss and set5-index100-empty plain EQUAL,
@@ -220,4 +236,22 @@ SETS = {
                                 res34=b'', res44=b'', field29=b'Z',
                                 spriteId=0, sourceId=0, tx=0, ty=0,
                                 x=0, y=0, nEffects=0),
+    # index 0: the loop counter short-circuits (exe `cmp eax,ebp / jle`,
+    # ours `n > 0`) -- no tick at all, straight to the release.  res44 is
+    # non-empty on purpose: an `index <= 100` bug in ours would take the
+    # >= 100 arm here and call GetSpellResrefEffects with field_44, which
+    # the record stream would show.
+    'set6-index0':  dict(share='ok', sourceID=0x16, index=0,
+                         res34=b'', res44=b'LATE', field29=b'Q',
+                         spriteId=0x7B, sourceId=0x25, tx=1, ty=-1,
+                         x=-32768, y=32767, nEffects=0),
+    # a tick whose field_34 is the empty TEXT: exe hands the planted
+    # non-NULL pointer to zero-length bytes (no 0x8485BC literal hop),
+    # ours hands c_str() of a size-0 short string -- arg_cstr compares
+    # "" against "".  One effect through the full real CResRef copy of an
+    # 8-char field_29 (max resref width).
+    'set7-res34empty': dict(share='ok', sourceID=0x17, index=1,
+                            res34=b'', res44=b'', field29=b'ABCDEFGH',
+                            spriteId=0x7C, sourceId=0x26, tx=9, ty=-9,
+                            x=100, y=-100, nEffects=1),
 }
