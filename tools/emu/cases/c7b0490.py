@@ -44,6 +44,35 @@ rect (no gate -> still blits), non-mirror empty clipped rect (no
 calls), m_nFxSurface == -1 assert.  Expected EQUAL(state) throughout:
 no state outside stack is written by either side (the flips write is a
 blk-lane recorded on both sides).
+
+Second read (Task 259): the whole listing 0x7B0490..0x7B06D4 against
+src/CVidCell.cpp:1902, the same everywhere: the m_nFxSurface == -1 assert
+(line 0x132C = 4908), the rSrc copy, the two strict-< dest tests (destX /
+destY = clip - ORIGINAL rSrc edge, 0x7B04F5 / 0x7B0508), the two >= clamps
+(0x7B0515 / 0x7B0522), the mirror pick and eax,0x10 / test cl,0x20, the
+BltFast gate top < bottom && left < right (jge 0x7B06CA), the DDBLTFX
+(dwSize 0x64, dwDDFX 2 / |4), rDest from destX / destY and the original
+rSrc width / height, Blt(&rDest, pSurface, &rSrc, 0x1000800, &fx) rebuilt
+per round, the two retry loops (Blt: je 0x7B0627 for either hr; BltFast:
+the field_1932 test at 0x7B05DE with ecx = g_pChitin reloaded at 0x7B05D8).
+
+CASE GAP found here and closed: the &rSrcSurface / &rDest / &fx arguments
+were masked, so the intersection result and the rDest / DDBLTFX built by
+the function were never compared (they live only in stack writes) -- the
+records now carry their fields through the pointers (arg_dwords): the
+clipped rect in every BltFast call, rDest + rSrc + fx in every Blt call.
+
+12 new sets, written by hand: edge-equal (strict < vs >=), clip-right-only,
+clip-all-four, mirror-y (dwDDFX 4), mirror-lost-flip-ignored (Blt loop has
+no field_1932 exit), mirror-retry-mixed, lost-flip-nth2, retry-3,
+flags-0x40-fast, flags-0x11, flags-hi-bit, nfx-3.
+
+NOT TESTED: the four pActiveEngine == NULL arms (0x7B0578 / 0x7B05BA /
+0x7B0663 / 0x7B06A8: the next instruction reads [0xA0] through the NULL
+in the exe too -- UB); m_nFxSurface other negatives (pSurfaces[-n]: an
+out-of-bounds read in the exe); the uninitialized DDBLTFX fields beyond
+dwSize / dwDDFX; UtilAssert arguments; the callee bodies (Blt, BltFast,
+CheckResults -- own cases).
 """
 
 import struct
@@ -104,6 +133,39 @@ SETS = {
                          cl=300, ct=300, cr=400, cb=400),
     'empty':       dict(_BASE, cl=300, ct=300, cr=400, cb=400),
     'badfx':       dict(_BASE, nfx=-1),
+    # ---- second read (Task 259) ----
+    # left == clip.left and right == clip.right: the strict < of the two
+    # dest tests (jge 0x7B04F3 / 0x7B0506) leaves destX/destY at 0, the >=
+    # of the two clamps (jl 0x7B051C / 0x7B0527) rewrites the same values
+    'edge-equal':  dict(_BASE, cl=100, ct=100, cr=200, cb=200),
+    # only the right edge clipped: dest stays 0, rSrcSurface = (100,100,
+    # 150,200) must arrive in the BltFast record
+    'clip-right-only': dict(_BASE, cr=150),
+    # both dest offsets at once and both far edges clipped
+    'clip-all-four': dict(_BASE, cl=120, ct=140, cr=180, cb=170),
+    # 0x20 alone: DDBLTFX dwDDFX = 4 (or al,4 at 0x7B061A)
+    'mirror-y':    dict(_BASE, flags=0x20),
+    # the Blt loop has no field_1932 exit: three LOST results = three Blt
+    # calls although the flag flips on the first (je 0x7B0627 twice)
+    'mirror-lost-flip-ignored': dict(_BASE, flags=0x10,
+                                     hrs=(HR_LOST, HR_LOST, HR_LOST),
+                                     flip=True, flip_nth=1),
+    # WASSTILLDRAWING, then SURFACELOST, then OK on the Blt path
+    'mirror-retry-mixed': dict(_BASE, flags=0x30,
+                               hrs=(HR_WASSTILL, HR_LOST, 0)),
+    # the field_1932 exit fires on the SECOND call (the first LOST result
+    # goes round the loop): two BltFast calls, not three
+    'lost-flip-nth2': dict(_BASE, hrs=(HR_LOST, HR_LOST, HR_LOST),
+                           flip=True, flip_nth=2),
+    # three retries on the BltFast path (4 calls)
+    'retry-3':     dict(_BASE, hrs=(HR_WASSTILL, HR_LOST, HR_WASSTILL)),
+    # other dwFlags bits: 0x40 alone is no mirror (BltFast), 0x11 is
+    # mirror-x plus a bit nobody reads (and eax,0x10 / test cl,0x20)
+    'flags-0x40-fast': dict(_BASE, flags=0x40),
+    'flags-0x11':  dict(_BASE, flags=0x11),
+    'flags-hi-bit': dict(_BASE, flags=0x80000010),
+    # a surface further up the pSurfaces array ([nFx*4] at 0x7B059B)
+    'nfx-3':       dict(_BASE, nfx=3),
 }
 
 _OFFS = {}
@@ -185,12 +247,17 @@ def build(side, inp, pe, addrs, ctx):
     if inp['flip']:
         kw['flips'] = [{'nth': inp['flip_nth'],
                         'addr': chitin + off['f1932'], 'val': 1}]
-    # BltFast(pSurfaces[nFx], destX, destY, pSurface, &rSrcSurface, 0x10)
+    # BltFast(pSurfaces[nFx], destX, destY, pSurface, &rSrcSurface, 0x10):
+    # the clipped rect is a stack temporary -- its four fields are recorded
+    # through the pointer (arg_dwords), so the intersection itself compares
     stub('CVidBlitter::BltFast', addrs['bltfast_' + side], 'thiscall',
-         6, 24, arg_masks=[None, None, None, None, None, 0, None], **kw)
-    # Blt(pSurfaces[nFx], &rDest, pSurface, &rSrc, 0x1000800, &fx)
+         6, 24, arg_masks=[None] * 7, arg_dwords={5: [0, 4, 8, 12]}, **kw)
+    # Blt(pSurfaces[nFx], &rDest, pSurface, &rSrc, 0x1000800, &fx): rDest
+    # (4 fields), the rSrc passed through (4) and the DDBLTFX (dwSize,
+    # dwDDFX) are stack temporaries -- recorded through their pointers
     stub('CVidBlitter::Blt', addrs['blt_' + side], 'thiscall',
-         6, 24, arg_masks=[None, None, 0, None, None, None, 0], **kw)
+         6, 24, arg_masks=[None] * 7,
+         arg_dwords={2: [0, 4, 8, 12], 4: [0, 4, 8, 12], 6: [0, 4]}, **kw)
     stub('CVidMode::CheckResults', addrs['checkres_' + side],
          'thiscall', 1, 4)
     # __LINE__/__FILE__/#cond/text are per-image artifacts; both real
