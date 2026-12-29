@@ -1978,7 +1978,7 @@ def _i_fread(w, a):
 
 IMPORTS = {
     # dynamic_cast: a made-up object is of the class the function asks for
-    '__RTDynamicCast': ('cdecl', 5, lambda _m, raw: (raw[0], None)),
+    '__RTDynamicCast': ('C', 5, lambda _m, raw: (raw[0], None)),
     'SetRect': ('S', 5, _i_setrect), 'CopyRect': ('S', 2, _i_copyrect),
     'SetRectEmpty': ('S', 1, lambda w, a: (_put_rect(w, a[0], [0] * 4), (1, None))[1]),
     'UnionRect': ('S', 3, _i_union),
