@@ -2,7 +2,7 @@
 address: 0x4BBCB0
 name: CGameEffect_opcode_141_2
 kind: trace
-trace_source: emu c4bbcb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:e61dea94796f sets=23 equal=23
+trace_source: emu c4bbcb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:12924b0bdc65b28c926180453fa134f954992dcf2a0f41452d3db3f2ff5332cf at:3a0df8b396ff sets=27 equal=27
 ghidra_version: 12.1.4
 ---
 
@@ -462,6 +462,10 @@ disagreed with WSO at e8dd16a: his body needs CProjectileSPBOOM/CProjectileCallL
 - `draw-20`: EQUAL
 - `draw-21`: EQUAL
 - `draw-22`: EQUAL
+- `draw-23`: EQUAL
+- `draw-24`: EQUAL
+- `draw-25`: EQUAL
+- `draw-26`: EQUAL
 
 Case module: tools/emu/cases/c4bbcb0.py
 
