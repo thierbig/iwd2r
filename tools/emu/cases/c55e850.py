@@ -27,4 +27,8 @@ SETS = {
     'set6-already': dict(eff=dict(m_dwFlags=0), spr={('derived', 0xEC, 2): 0x1000}),
     'set7-attacks': dict(eff=dict(m_dwFlags=1), spr={('derived', 0x1A, 2): 5}),
     'set8-few-attacks': dict(eff=dict(m_dwFlags=1), spr={('derived', 0x1A, 2): 4}),
+    # SPLSTATE_DETRIMENTAL_PRAYER (13) preset: the exe tests this bit inline
+    # (test ah,0x20 at 0x55e879) while block 0 goes through 0x4c4bf0 -- the
+    # skip arm of the inline test must run too (set6 only covers block 0).
+    'set9-already-bad': dict(eff=dict(m_dwFlags=1), spr={('derived', 0xEC, 2): 0x2000}),
 }

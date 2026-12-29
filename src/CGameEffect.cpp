@@ -13525,7 +13525,7 @@ BOOL CGameEffectTeleport::ApplyEffect(CGameSprite* pSprite)
     case 2:
         // Back to the creature file's saved point and facing.
         pSprite->JumpToPoint(CPoint(pSprite->m_baseStats.field_2E4, pSprite->m_baseStats.field_2E6), TRUE);
-        pSprite->SetDirection(static_cast<SHORT>(static_cast<char>(pSprite->m_baseStats.field_2E8)));
+        pSprite->SetDirection(static_cast<SHORT>(pSprite->m_baseStats.field_2E8));
         m_done = TRUE;
         return TRUE;
     case 3:
