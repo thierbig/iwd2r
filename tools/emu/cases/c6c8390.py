@@ -136,6 +136,13 @@ SETS = {
     'twohanded-inline-left': dict(_W, itemFlags=0x82),
     'twohanded-inline-extend': dict(_W, itemFlags=0x2, dir=16, ext=15,
                                     seq=5, frame=9),
+    # exe zero-extends m_currentBamDirection (xor eax,eax; mov ax) before the
+    # add/sub @0x6c99e1-0x6c9a11 while ours reads a SHORT; the branch is a
+    # signed 16-bit jle @0x6c99e8 so dir>=0x8000 takes the PLUS arm, and the
+    # two sides differ by exactly 65536 in the dead high bits (stub compares
+    # 0xFFFF; ours' SequenceSet takes a short) -- deciding set:
+    'twohanded-inline-dir-high': dict(_W, itemFlags=0x2, dir=0x8000,
+                                      seq=0x9000, ext=15, frame=9),
     'twohanded-helmet': dict(_W, itemFlags=0x2, helmet=1),
     'twohanded-nores-cancel': dict(_W, itemFlags=0x2, resref=b'',
                                    cancel_live=1),
