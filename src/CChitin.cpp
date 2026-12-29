@@ -184,8 +184,6 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lPara
             return 1;
         }
         break;
-    case WM_INPUTLANGCHANGE:
-        return 0;
     case WM_DISPLAYCHANGE:
         g_pChitin->OnDisplayChange();
         break;
@@ -220,6 +218,11 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lPara
             return 0;
         }
         break;
+    case WM_INPUTLANGCHANGE:
+    // Msg 0x51 reaches the same gate as the IME arms: the chain-2 table
+    // 0x78E02C[0x35] jumps to 0x78DF3F `cmp [ecx+0x1A4],ebp;
+    // je 0x78DAA8 (DefWindowProcA); else return 0`, exactly where
+    // 0x281/0x283/0x284 land.
     case WM_IME_SETCONTEXT:
     case WM_IME_CONTROL:
     case WM_IME_COMPOSITIONFULL:
