@@ -465,3 +465,58 @@ disagreed with WSO at e8dd16a: his body needs CProjectileSPBOOM/CProjectileCallL
 
 Case module: tools/emu/cases/c4bbcb0.py
 
+27 sets, found by the search in that module (+4 deciding sets for the
+UtilAssert lanes, the outer-ja default's inner default, and the 0x23/0x25
+arms).
+
+draw-24 (first tried as flags=0x30) first ran DIFF: the
+exe calls CProjectile::DetermineHeight twice on the same unchanged sprite
+(once as the CMessageFireProjectile ctor arg at 0x4bc1c2, once as Fire's
+height arg at 0x4bc24c), ours calls it once (the message is the documented
+NOTE deviation, src/CGameEffect.cpp ~14398 -- deliberate, keep). The stub
+draws per CALL ORDINAL (`DetermineHeight#0.ret` vs `#1.ret`, world.py
+next()/answer()), so exe's second call drew 0x0 while ours' only call drew
+0xffffffff -> the compared Fire-height arg differed for a reason that is
+not in either binary. The real function is a lookup on the sprite, i.e.
+pure; pure=('CProjectile::DetermineHeight',) makes the tag
+receiver+args-based so both calls to it draw the SAME value and the height
+arg compares equal again.
+
+flags=48=0x30 had landed in the outer-switch default (exe 0x4bbd07
+`cmp eax,0x7 / ja` then 0x4bc12f `cmp ecx,0x1e / ja 0x4bc24b`; ours: outer
+switch default -> inner switch default -> `switch (m_dwFlags & 3)`) with
+0x30 % 4 == 0, i.e. the one family of values this case can never compare:
+the exe builds its labels there (CString::Format 0x7fd114 with
+'0'+(flags>>2), 0x4bc28a) AND still sends CMessageFireProjectile (ctor
+0x500470 called at 0x4bc3b1) + AddMessage (0x4f7500 at 0x4bc3ce) before
+Fire, while ours' outer default leaves nProjectile = -1 and sends no
+message (the NOTE deviation at src/CGameEffect.cpp ~14398 -- deliberate,
+keep: the exe keeps the projectile type in its sprite argument, an
+address-dependent value, inert in single player). That DIFF is the
+documented deviation itself, not a bug, so no set drives a default value
+with flags % 4 != 3; `mute=` cannot express it either -- it stubs the orig
+side only (world.py callees()), and in the 21 ordinary sets BOTH sides
+send and compare the identical message, so muting broke all of them. The
+compared message stream (MsgCtor + AddMessage + Fire + changed + returns)
+stays compared and EQUAL in every other arm. draw-24 instead drives the
+default arm's own inner default: flags=43=0x2b (>= 0x28, % 4 == 3) hits
+UtilAssert(19999) at exe 0x4bc326 and ours' inner-default UTIL_ASSERT --
+both sides terminate 'assert' with no calls yet, the same EQUAL shape as
+draw-23 but reached through the outer `ja` default instead of a
+jump-table case.
+
+BLOCKED-LAYOUT (player-inert, not fixed): sizeof(CProjectile84E9C0) exe
+0x32C vs ours 0x330 -- everything after the CVidBitmap m_palette base at
+0x26c sits 2 higher in ours: exe m_dwFlags 0x326 (ctor 0x535f20, store at
+0x536256 `mov [esi+0x326],edx`, unaligned => exe pack(2)), m_nTransValue
+0x32b (0x53624f); ours m_dwFlags 0x328 (ctor 0x70e750, store at 0x70e9f1
+`mov %ecx,0x328(%ebx)`), m_nTransValue 0x32d (0x70e9e8), m_bPalette 0x32c
+(0x70e8c4). Ours' compiled CVidBitmap region is 0xBC vs the exe's 0xBA
+while CVidBitmap.h's own trailing members (pack(2), m_nBitCount 0xb0 /
+CString 0xb2 / m_bDoubleSize 0xb6) end at 0xba => the +2 lives in ours'
+compiled CVidImage or CResHelper<CResBitmap,1> base, not here. Every
+offset stays self-consistent inside each binary (all ours' code uses
+0x328; the emu compares field-by-field, never raw dumps), projectiles are
+transient heap objects with no cross-binary overlay => no player-visible
+difference. Struct layouts are off-limits per task rules. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
