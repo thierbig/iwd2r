@@ -1,8 +1,11 @@
 """0x621CE0 CUIControlButtonMonkPaladinSpecializationSelection::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
-5 sets, found by the search in that module; they reach 17 of the 18
-basic blocks of the original.
-No set reaches 0x621D20 (CGameObjectArray::GetDeny).
+6 sets.  draw-0..4 are the search's seeds; they reach 17 of the 18
+basic blocks of the original.  'retry' (added by hand) pins the
+GetDeny stub's returns - first call DENIED (5), second SUCCESS (0) -
+so the do/while retry je (0x621d4d SHARED / 0x621d55 DENIED) fires
+once and the loop head 0x621D20, which the first pass enters by
+fallthrough, counts as a block.
 """
 import world
 
@@ -14,6 +17,7 @@ SETS = {
     'draw-2': {'seed': 8},
     'draw-3': {'seed': 1},
     'draw-4': {'seed': 3},
+    'retry': {'seed': 6, 'set': {'GetDeny#0.ret': 5, 'GetDeny#1.ret': 0}},
 }
 
 
