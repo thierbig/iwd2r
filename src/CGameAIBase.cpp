@@ -6029,11 +6029,13 @@ SHORT CGameAIBase::ForceSpellPoint()
             0);
     }
 
-    LONG nHeight = pProjectile->DetermineHeight(static_cast<CGameSprite*>(this));
+    // The original allocates the message first (operator new(0x24) at
+    // 0x462309) and evaluates the height argument afterwards
+    // (CProjectile::DetermineHeight at 0x462333).
     CMessageFireProjectile* pFire = new CMessageFireProjectile(pProjectile->m_projectileType,
         -1,
         ptTarget,
-        nHeight,
+        pProjectile->DetermineHeight(static_cast<CGameSprite*>(this)),
         m_id,
         m_id,
         0);
