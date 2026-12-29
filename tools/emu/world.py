@@ -826,6 +826,13 @@ class World:
                 m.uc.mem_write(0x7FF9E02C, struct.pack('<I', 0x7FF9E800))
                 m.uc.mem_write(0x7FF9E800, struct.pack('<I', 0x7FF9E900))
                 m.uc.mem_write(0x7FF9E900, struct.pack('<64I', *[0x7FFFFFFF] * 64))
+                # the real loader copies the .tls template, and our CRT seeds both
+                # epochs INT_MIN (thread_safe_statics.cpp epoch_start) — so the inline
+                # `cmp guard,[epoch]; jg` fires for image-zero guards and the lazy copy
+                # from .rdata runs (0x6FB440's two action tables, etc.); a 0/positive
+                # epoch at the cell instead takes the fast path and reads zeroed tables
+                tls = [va for name, va, _vs, _rs, _ro in m.pe.sections if name == '.tls'][0]
+                m.uc.mem_write(0x7FF9E900 + (hit - tls), struct.pack('<i', -0x80000000))
             hit = _publics(map_path).get('?SetToken@CTlkTable@@QAEXABVCString@@0@Z')
             if hit:
                 m.add_stub({'name': 'SetToken', 'kind': 'code', 'addr': 0x400000 + hit, 'conv': 'thiscall',
@@ -864,6 +871,10 @@ class World:
                          struct.pack('<I', self.text(text)))
         self.imports()
         self.callees()
+        for spec in self.case.get('add_stubs') or ():   # a callee deeper than callees() descends
+            at = spec['exe'] if self.side == 'orig' else 0x400000 + _publics(map_path)[spec['ours_map']]
+            if at not in self.m.stubs:
+                m.add_stub(dict(spec, addr=at, kind='code'))
         import unicorn
         uc.hook_add(unicorn.UC_HOOK_MEM_UNMAPPED, self.unmapped)
         uc.hook_add(unicorn.UC_HOOK_CODE, self.vcall, begin=VT_LO + VT_CODE,
@@ -2003,6 +2014,9 @@ IMPORTS = {
     'GetFullPathNameA': ('S', 4, lambda w, a: _i_fullpath(w, a)),
     'InitializeCriticalSection': ('S', 1, _i_quiet), 'DeleteCriticalSection': ('S', 1, _i_quiet),
     'EnterCriticalSection': ('S', 1, _i_quiet), 'LeaveCriticalSection': ('S', 1, _i_quiet),
+    'AcquireSRWLockExclusive': ('S', 1, _i_quiet), 'ReleaseSRWLockExclusive': ('S', 1, _i_quiet),   # our CRT's TSS uses the SRW path
+    '_register_onexit_function': ('C', 2, lambda w, a: (0, None)),   # a function-local static's destructor, called once at exit
+    'SleepConditionVariableSRW': ('S', 4, lambda w, a: (1, None)), 'WakeAllConditionVariable': ('S', 1, _i_quiet),
     'lstrcpynA': ('S', 3, lambda w, a: _i_lstrcpyn(w, a)),
     '_libm_sse2_cos_precise': ('C', 0, lambda w, a: _i_sse(w, 'cos')), '_libm_sse2_sin_precise': ('C', 0, lambda w, a: _i_sse(w, 'sin')),
     '_libm_sse2_sqrt_precise': ('C', 0, lambda w, a: _i_sse(w, 'sqrt')), '_libm_sse2_atan_precise': ('C', 0, lambda w, a: _i_sse(w, 'atan')),

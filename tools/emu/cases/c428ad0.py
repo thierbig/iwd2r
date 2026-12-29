@@ -38,10 +38,16 @@ Waivers:
 
 3. UNDRIVEN -- the exe's Fetch-fail arm (0x428dee: new[](9) + resref
    + Format + UtilAssert 0x780c00 then FALLS THROUGH to the loop
-   back-edge, i.e. recovers and continues) is drivable on the exe but
-   ours ends in UtilAssert + int3 (noreturn): FLAGGED FINDING -- the
-   exe tolerates a missing STR_RES index, ours traps.  All sets keep
-   Fetch returning 1.  Ours' two cmovb new[]-size overflow guards
+   back-edge) is drivable on the exe but ours ends in UtilAssert +
+   int3 (noreturn).  Resolved, NOT a tolerance difference: UtilAssert
+   0x780c00 is NORETURN in the exe -- its body ends 0x780C6D jmp
+   0x7E9BB9 with 0x780C72..0x780C7F nop-padded (next fn 0x780C80),
+   and 0x7E9BB9 raises SIGABRT (push 0x16, IAT 0x847200 = ExitProcess)
+   then exits 3 via the CRT abort chain 0x7E9DEE/0x7E9DFF.  The exe's
+   post-assert "fallthrough" to the back-edge is DEAD CODE the VC6
+   compiler emitted because it did not know the callee is noreturn --
+   exactly like ours' assert+int3.  Both sides terminate; all sets
+   keep Fetch returning 1.  Ours' two cmovb new[]-size overflow guards
    have no exe counterpart and are not driven (36-byte request).
 
 4. RECEIVER masking: the C2DArray/CSound/CString receivers and the
@@ -137,9 +143,21 @@ def build(side, inp, pe, addrs, ctx):
                 'rets': [inp['demand']]})
     m.add_stub({'name': 'C2DArray::Release', 'kind': 'code', 'addr': a('release'),
                 'conv': 'thiscall', 'nargs': 0, 'pop': 0, 'arg_masks': [0]})
-    m.add_stub({'name': 'C2DArray::GetAtLong', 'kind': 'code', 'addr': a('gal'),
-                'conv': 'thiscall', 'nargs': 1, 'pop': 4,
-                'arg_masks': [0, 0], 'rets': _gal_rets(inp)})
+    gal = {'name': 'C2DArray::GetAtLong', 'kind': 'code', 'addr': a('gal'),
+           'conv': 'thiscall', 'nargs': 1, 'pop': 4, 'arg_masks': [0, 0]}
+    if inp.get('cell_keyed'):
+        # Deciding set for the row-offset question: key each GetAtLong on
+        # the CPoint it names ((x<<16)|y) instead of call order.  Order-based
+        # rets cannot see a row shift; this set can.  Verdict: exe reads
+        # colors at (0,0),(0,1),(0,2) then fills rows from (0,3) — its third
+        # color-loop y-increment (0x428CDE inc esi / 0x428CDF store, between
+        # call3 0x428CC0 and the *pnColor store 0x428CEE) leaves y=3, matching
+        # ours' CPoint pt(0, 3).  Per-cell rets identical both sides; this
+        # set is the regression tripwire for the row indexing.
+        gal['action'] = 'point_key'
+    else:
+        gal['rets'] = _gal_rets(inp)
+    m.add_stub(gal)
     m.add_stub({'name': 'CTlkTable::Fetch', 'kind': 'code', 'addr': a('fetch'),
                 'conv': 'thiscall', 'nargs': 2, 'pop': 8,
                 'arg_masks': [0, 0, None],
@@ -198,4 +216,6 @@ SETS = {
                     'rows': ()},
     'new-null': {'height': 6, 'demand': 1, 'new_null': True,
                  'rows': ()},
+    'cellkeyed-3rows': {'height': 6, 'demand': 1, 'new_null': False,
+                        'cell_keyed': True, 'rows': ((0, 0), (0, 1), (0, 2))},
 }

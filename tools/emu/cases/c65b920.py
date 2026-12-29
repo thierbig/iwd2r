@@ -1,8 +1,10 @@
 """0x65B920 CScreenSave::OnCancelButtonClick, in a made-up world (tools/emu/world.py).
 
 6 sets, found by the search in that module; they reach 19 of the 21
-basic blocks of the original.
-Every block is reached.
+basic blocks of the original. The 2 misses (0x65b98d, 0x65b9c2) are the
+dead add esp,0x10 tails behind the noreturn UtilAssert 0x780c00 — both
+assert arms (line 1252 pPanel!=NULL via both inlined-GetTopPopup null
+paths, and line 1268 default) DO run on both sides (EQUAL(assert)).
 """
 import world
 

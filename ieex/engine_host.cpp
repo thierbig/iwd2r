@@ -776,7 +776,7 @@ namespace {
 
         rt.bind_call(0x72DE60, "CGameSprite::ProcessEffectList", [](Runtime& r, const Args&, Addr ecx) -> Addr {
             CGameSprite* pSprite = Sprite(r, ecx, "CGameSprite::ProcessEffectList");
-            return pSprite == nullptr ? 0 : static_cast<Addr>(pSprite->ProcessEffectList());
+            return pSprite == nullptr ? 0 : static_cast<Addr>(ProcessEffectListForLua(pSprite));
         });
         rt.bind_call(0x726800, "CGameSprite::sub_726800", [](Runtime& r, const Args&, Addr ecx) -> Addr {
             CGameSprite* pSprite = Sprite(r, ecx, "CGameSprite::sub_726800");

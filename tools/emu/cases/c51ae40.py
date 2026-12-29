@@ -17,7 +17,9 @@ g_pChitin->pActiveEngine ? ->pVidMode : NULL, m_rBounding = 0,0,0,0
 (exe via SetRect IAT stub; ours inlined stores), m_wType/m_nPuffs from
 args, m_nPuff=0, m_nGravity=50, then switch(nColorType) picks a
 sparkle-colour row (1->5, 2->0, 3->6, 4->1, 5->8, 6->2, 7->7, 8->9,
-9->3, 10->4, 11->10, 12->11) and a 5-column loop sscanf's
+9->3, 10->4, 11->10, 12->11 -- mapping proven both by reading the 12
+jump-table dwords at 0x51c2d4 (all 12 targets match) and at runtime:
+one set per row, all 12 arms driven) and a 5-column loop sscanf's
 "RGB(%u,%u,%u)" cells out of
 g_pBaldurChitin->GetObjectGame()->GetRuleTables().m_tSparkleColors
 (CInfGame+0x844 on the exe; live CInfGame::m_ruleTables +
@@ -213,4 +215,14 @@ SETS = {
     's06-narrow-fallback': _s('narrow', 1, 5, 8, 5, w=2),
     # nColorType 7 -> row 7 (the lea-coded width*7*4 branch)
     's07-row7': _s('row7', 7, 0, 99, 7),
+    # the six arms the original 7 sets never drove; each ct's exe row
+    # taken from the jump table bytes at 0x51c2d4 (idx 3->0x51b874 row6,
+    # 5->0x51bbc4 row8, 6->0x51b224 row2, 8->0x51bd5c row9, 10->0x51b545
+    # row4, 11->0x51bef5 row10)
+    's08-row6': _s('row6', 3, 6, 1, 6),
+    's09-row8': _s('row8', 5, 0, 2, 8),
+    's10-row2': _s('row2', 6, 7, 3, 2),
+    's11-row9': _s('row9', 8, 1, 4, 9),
+    's12-row4': _s('row4', 10, 2, 5, 4),
+    's13-row10': _s('row10', 11, 3, 6, 10),
 }

@@ -13,8 +13,31 @@ Log::Mute::~Mute() { --t_muted; }
 bool Log::note(const std::string& kind, const std::string& key, const std::string& detail,
     const std::string& site)
 {
+    bool fresh = false;
+    note(kind, key, detail, site, &fresh);
+    return fresh;
+}
+
+LogEntry* Log::entry(const std::string& kind, const std::string& key, const std::string& detail,
+    const std::string& site)
+{
+    bool fresh = false;
+    return note(kind, key, detail, site, &fresh);
+}
+
+void Log::again(LogEntry& e)
+{
     if (t_muted)
-        return false;
+        return;
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    ++e.count;
+}
+
+LogEntry* Log::note(const std::string& kind, const std::string& key, const std::string& detail,
+    const std::string& site, bool* first)
+{
+    if (t_muted)
+        return nullptr;
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto [it, fresh] = map_.try_emplace({ kind, key });
     LogEntry& e = it->second;
@@ -28,7 +51,8 @@ bool Log::note(const std::string& kind, const std::string& key, const std::strin
     ++e.count;
     if (fresh && on_first)
         on_first(e);
-    return fresh;
+    *first = fresh;
+    return &e;
 }
 
 void Log::info(const std::string& line)

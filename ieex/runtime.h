@@ -28,6 +28,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "ieex/log.h"
@@ -174,8 +175,8 @@ private:
     VcallFn vcall_;
     std::vector<lua_State*> owned_;
     std::map<Addr, lua_State*> states_; // _g_lua / IEex_AsyncState handles
-    std::map<Addr, std::pair<std::string, CallFn>> calls_; // exe functions
-    std::map<Addr, std::pair<std::string, CallFn>> labels_; // native labels
+    std::unordered_map<Addr, std::pair<std::string, CallFn>> calls_; // exe functions
+    std::unordered_map<Addr, std::pair<std::string, CallFn>> labels_; // native labels
     std::map<std::string, Addr> label_by_name_;
     Addr label_region_ = 0;
     std::uint32_t label_next_ = 0;

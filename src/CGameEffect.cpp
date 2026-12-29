@@ -5281,6 +5281,11 @@ void CGameEffectDeath::DisplayString(CGameSprite* pSprite)
 // 0x4AB510
 BOOL CGameEffectDeath::ApplyEffect(CGameSprite* pSprite)
 {
+#ifdef IWD2R_IWD2EE
+    if (::iwd2ee::g_iwd2eeActive && ::iwd2ee::DeathWaits(pSprite)) {
+        return TRUE;
+    }
+#endif
     CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
     CMessage* message;
     CGameObject* pObject;

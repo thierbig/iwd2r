@@ -6,9 +6,11 @@ Shapes
 exe   (vanilla iwd2.exe 0x7A1BB0): __thiscall ret 0x18 -- 6 stack args:
       (const CString& s @+4, int x @+8, int y @+0xC, const CRect& clip
       @+0x10, DWORD flags @+0x14, BOOL demanded @+0x18).  Prologue saves
-      esi/ebx/edi.  Demand guard @0x7A1BC7: receiver [this+0xA8] (pRes),
-      CResCell::Demand 0x77F4E0, eax==0 -> xor eax/eax, ret 0x18 (FALSE).
-      Palette arm @0x7A1BD7 on m_bPaletteChanged [this+0xCC]==0:
+      esi/ebp/ebx/edi.  Demand guard @0x7A1BBE: receiver [this+0xA8]
+      (pRes), CResCell::Demand 0x77F4E0 (call 0x7A1BC4); eax==0 -> pop
+      esi / add esp,0x44 / ret 0x18 (0x7A1BCD..0x7A1BD1; eax is the 0
+      Demand returned = FALSE).
+      Palette arm @0x7A1BD4 on m_bPaletteChanged [this+0xCC]==0:
       CVidPalette::SetPalette 0x7BF390 receiver this+8, args
       ([pRes+0x6A] m_pPalette, 0x100, word [0x85E848] low word = 0 =
       CVidPalette::TYPE_RESOURCE).  Else arm (any of [this+0x10]==0,
@@ -16,7 +18,7 @@ exe   (vanilla iwd2.exe 0x7A1BB0): __thiscall ret 0x18 -- 6 stack args:
       CVidFont::RealizePalette 0x793570 receiver this, TWO args (fg, bg).
       CVidPalette::Realize 0x7BF150 receiver this+8, FIVE args:
       (&CVidImage::rgbTempPal 0x9064F8, word [chitin+0x7EA] bpp,
-      flags|1 (or al,1 @0x7A1C04), &this[0x2C] m_paletteAffects, 255).
+      flags|1 (or al,1 @0x7A1C42), &this[0x2C] m_paletteAffects, 255).
       Char loop (ebp = index, len = [m_pchData-8], ebx = y, edi = x):
       ONE SequenceSet 0x7AE290 per char @0x7A1C88 (movzx dx, [str+ebp] /
       dec edx / push -- (BYTE)ch - 1 zero-extended); DBCS gate @0x7A1C96
@@ -28,13 +30,15 @@ exe   (vanilla iwd2.exe 0x7A1BB0): __thiscall ret 0x18 -- 6 stack args:
       x+cx, y+cy-pt.y); IntersectRect via IAT 0x8474D0 (ret drives the
       render gate); IsRectEmpty via IAT 0x8474C0; FXClear block
       @0x7A1D5F: [chitin+0x924] != 0 -> size = dword [0x85DE54] * cy
-      (FX_WIDTH 512), else cx*cy; receiver = [chitin+0x3C4] chain (0
-      here), call 0x79D030 with (&CVideo3d::texImageData 0x907B20,
-      size); Render3d 0x7C4E20 receiver this, 5 args (x+pt.x, y,
+      (FX_WIDTH 512), else cx*cy; ecx = [chitin+0x3C4]
+      (CChitin::pActiveEngine) ->+4, or 0 when it is NULL, loaded at
+      0x7A1DB3 but never read by 0x79D030 (push ebp / mov ebp,esp /
+      rep stosd / ret 8); call 0x79D030 with
+      (&CVideo3d::texImageData 0x907B20, size); Render3d 0x7C4E20 receiver this, 5 args (x+pt.x, y,
       &clip, 1, flags|1); x advance @0x7A1DD5 = cx + movsx word
       [0x85DD3C].  Epilogue: !demanded -> CResCell::Release 0x77F820;
       mov eax,1, ret 0x18.  Function ends 0x7A1E15; NOPs 0x7A1E16-1D.
-ours  (src/CVidFont.cpp:1162 TextOutEx3d, map
+ours  (src/CVidFont.cpp:1180 TextOutEx3d, map
       ?TextOutEx3d@CVidFont@@QAEHABVCString@@HHABVCRect@@IH@Z): same
       callee set; /GS epilogue -> __security_check_cookie stub
       (ours-only, keep_eax).  Fixes applied this row (vs pre-fix ours):
@@ -45,6 +49,9 @@ ours  (src/CVidFont.cpp:1162 TextOutEx3d, map
       movsx word [0x85DD3C] to the x advance; word[0x85DD3C] = 0 at
       static init (probed), so the term is unobservable until written
       and no reconstructed global exists -- documented, not modeled.
+      Whole-image objdump xref (task 260): the word has exactly five
+      references, all movsx reads (0x4D6FAA, 0x4D9224, 0x4D9309,
+      0x7A1B1E, 0x7A1DD5) and no store.
 
 Fixture notes
 -------------
@@ -63,18 +70,25 @@ Fixture notes
   params masked 0xFFFF at width -- VC6 pushes sub-dword params with
   dead high-word garbage), GetCurrentFrameSize/GetCurrentCenterPoint
   (arg0 &stack-local masked; rets_writes plants size/point contents
-  through the slot-0 pointer), FXClear (declared cdecl pop 8 BOTH
-  sides: the exe call site is really a thiscall with receiver
-  [chitin+0x3C4]->+4 chain, but that chain reads 0 unplanted and
-  ours' static SAX member is genuine cdecl, so dropping the receiver
-  keeps both records comparable; arg1 texImageData masked --
+  through the slot-0 pointer, per round from the set's sizes/pts
+  scripts), FXClear (record of 2 args: the exe callee 0x79D030 pops
+  its own 2 args (ret 8), ours' static cdecl member is cleaned up by
+  the caller, so the stub pops 8 on the exe and 0 on ours; the ecx
+  the exe loads ([chitin+0x3C4]->+4, pActiveEngine) is not recorded
+  because 0x79D030 never reads it; arg1 texImageData masked --
   per-image global), Render3d (5 args, fully compared).
 * exe-only USER32 calls (SetRect 0x8474CC, IntersectRect 0x8474D0,
   IsRectEmpty 0x8474C0) hook the IAT slots ('kind':'iat') and are
   inline_ok: compat/win_types.h inlines all three in ours, so the exe
-  records are exempt, but the IntersectRect/IsRectEmpty rets still
-  DRIVE exe control flow and are scripted per set to match ours' real
-  inline rect math (clip-exclude set flips both).
+  records are exempt -- but they are EMULATED, not scripted: SetRect
+  stores its four arguments and asserts them against _expected_rects
+  ((x, y-pt.y, x+cx, y+cy-pt.y), x advanced by cx per round), so the
+  exe's rect formula is checked on every round; IntersectRect stores
+  the max/min rect and returns 0 when it is empty, IsRectEmpty tests
+  <= (Win32's contract).  The stack rects are not part of the compared
+  state, the render gate is.  Before task 260 the three stubs returned
+  scripted values: the char rect was computed on NEITHER side, so a
+  wrong rect formula in ours could not have been seen.
 * IsDBCSLeadByte IS compared both sides: exe hooks IAT slot 0x8472AC
   (stdcall pop 4), ours stubs its own platform impl
   ?IsDBCSLeadByte@@YAHE@Z (cdecl); same per-call rets sequence.
@@ -84,9 +98,18 @@ Fixture notes
   and FXClear are stubs) -- only their addresses enter records, and
   both are masked.
 * Flip proof: Demand rets [dret] (demand-fail vs demand-gate),
-  IntersectRect/IsRectEmpty rets (clip-exclude), IsDBCSLeadByte
-  rets [0,1] (dbl-byte) -- each drives control flow; --verbose shows
-  the divergent-then-convergent paths.
+  IsDBCSLeadByte rets (dbl-byte*: lead byte on the last char reads the
+  terminator, two pairs, per-ROUND sizes), and real clip edges:
+  rounds-3 renders three rounds at x 15 / 22 / 30 with FXClear sizes
+  160 / 35 / 120; clip-right-edge drops round 1 (clip.left == its
+  right edge 22), clip-left-edge drops round 3, clip-top-edge drops
+  round 2, clip-bottom-edge drops round 3, clip-inside keeps round 1
+  only; size-cx-zero / size-cy-zero / size-negative drop round 1 and
+  move x by 0 / 10 / -5.  A wrong _expected_rects (right edge +1)
+  turns 30 of the sets into ERROR, so the SetRect check is live.
+* Block counter: 42 of 42 blocks.  pActiveEngine non-NULL sets
+  (engine-nonnull, engine-nonnull-g924) reach 0x7A1D78 / 0x7A1D9D /
+  0x7A1DA4, which only choose the ecx that FXClear never reads.
 """
 
 from pathlib import Path
@@ -188,9 +211,16 @@ def _build_offsets(side, pe):
 BASE = dict(
     text=b'AB', demanded=1, dret=1, palchg=0,
     fg=0x000000FF, bg=0x00F0F0F0, palnull=0,  # lint: ok (COLORREF value, not an address)
-    clip=(0, 0, 200, 200), ixret=1, clipempty=0,
+    clip=(0, 0, 200, 200),
     gate=0, dbcs=[0, 0], f924=0, bpp=32, x=12, y=34, flags=0x20,
+    # per-ROUND GetCurrentFrameSize (cx, cy) / GetCurrentCenterPoint
+    # (pt.x, pt.y) results; the last entry repeats.
+    sizes=[(SIZE_CX, SIZE_CY)], pts=[(PT_X, PT_Y)],
 )
+
+# three rounds with different sizes and centers (x = 12, y = 34).
+_ROUNDS = dict(text=b'ABC', sizes=[(10, 16), (7, 5), (3, 40)],
+               pts=[(3, 8), (0, 0), (1, -2)])
 
 SET_LIST = [
     dict(key='happy', **BASE),
@@ -204,12 +234,60 @@ SET_LIST = [
     dict(BASE, key='pal1-realize', palchg=1, fg=0x000000FF, pfg=0x000000EE),
     # m_cPalette::m_pPalette NULL -> OR-arm forces RealizePalette.
     dict(BASE, key='pal1-nullpal', palchg=1, palnull=1),
-    # Disjoint clip -> IntersectRect/IsRectEmpty flip to empty -> no FXClear.
-    dict(BASE, key='clip-exclude', clip=(100, 100, 100, 100), ixret=0, clipempty=1),
+    # Disjoint clip -> the emulated IntersectRect returns 0 -> no FXClear.
+    dict(BASE, key='clip-exclude', clip=(100, 100, 100, 100)),
     # field_13A arm: FXClear size = cy * FX_WIDTH(512) instead of cx*cy.
     dict(BASE, key='g924', f924=1, bpp=16),
     # DBCS lead byte 0x81: IsDBCS rets [0,1] flip mid-string; 3 seq, 2 frames.
     dict(BASE, key='dbl-byte', gate=1, dbcs=[0, 1], text=b'A\x81B'),
+    # ---- real rect math.  USER32!SetRect / IntersectRect / IsRectEmpty are
+    # emulated on the exe side (ours inlines them), so whether a round
+    # renders follows the geometry on BOTH sides; the exe's SetRect arguments
+    # are asserted against the formula per round.  _ROUNDS rects:
+    # (12,26,22,42), x 22 -> (22,34,29,39), x 29 -> (29,36,32,76).
+    dict(BASE, key='rounds-3', **_ROUNDS),
+    # clip.left == round 1's right edge (22): rounds 2 and 3 render.
+    dict(BASE, key='clip-right-edge', clip=(22, 0, 200, 200), **_ROUNDS),
+    # clip.right 25: round 3 (left edge 29) is cut.
+    dict(BASE, key='clip-left-edge', clip=(0, 0, 25, 200), **_ROUNDS),
+    # clip.top 39: round 2 (34..39) is cut, round 3 (36..76) still renders.
+    dict(BASE, key='clip-top-edge', clip=(0, 39, 200, 200), **_ROUNDS),
+    # clip.bottom 36: round 3 (top 36) is cut.
+    dict(BASE, key='clip-bottom-edge', clip=(0, 0, 200, 36), **_ROUNDS),
+    # clip inside round 1: only round 1 renders.
+    dict(BASE, key='clip-inside', clip=(13, 27, 21, 41), **_ROUNDS),
+    # field_13A: FXClear size = cy * FX_WIDTH per round (8192, 2560, 20480).
+    dict(BASE, key='rounds-3-g924', f924=1, **_ROUNDS),
+    # empty char rect: cx 0 / cy 0 / negative cx -> round 1 is not rendered
+    # and x does not move (or moves left); round 2 renders at the new x.
+    dict(BASE, key='size-cx-zero', sizes=[(0, 16), (10, 16)]),
+    dict(BASE, key='size-cy-zero', sizes=[(10, 0), (10, 16)]),
+    dict(BASE, key='size-negative', sizes=[(-5, 16), (4, 4)]),
+    dict(BASE, key='neg-xy', x=-5, y=-7),
+    # ---- string contents.
+    dict(BASE, key='empty-string', text=b''),
+    dict(BASE, key='nul-char', text=b'A\x00B'),
+    dict(BASE, key='high-char', text=b'\xff\x01'),
+    # ---- DBCS: lead byte on the last char reads the terminator
+    # (FrameSet 0xFFFF), two pairs, gate on without a lead byte, and sizes
+    # that advance per ROUND, not per index.
+    dict(BASE, key='dbl-byte-last', gate=1, dbcs=[0, 1], text=b'A\x81'),
+    dict(BASE, key='dbl-byte-two-pairs', gate=1, dbcs=[1, 1], text=b'\x81A\x81B'),
+    dict(BASE, key='dbl-byte-no-lead', gate=1, dbcs=[0, 0], text=b'AB'),
+    dict(BASE, key='dbl-byte-rounds', gate=1, dbcs=[0, 1, 1], text=b'A\x81B\x81C',
+         sizes=_ROUNDS['sizes'], pts=_ROUNDS['pts']),
+    # ---- flag / demand / palette edge values.
+    dict(BASE, key='demanded-2', demanded=2),
+    dict(BASE, key='demand-gate-empty', demanded=0, text=b''),
+    dict(BASE, key='pal1-realize-bg', palchg=2, pbg=0x00EEEEEE),  # lint: ok
+    dict(BASE, key='flags-max', flags=0xFFFFFF00),
+    dict(BASE, key='flags-min', flags=0),
+    dict(BASE, key='g924-bpp8', f924=1, bpp=8),
+    # CChitin::pActiveEngine non-NULL: the exe's ecx for FXClear is
+    # [engine+4] (0x7A1D78 / 0x7A1D9D) instead of 0; FXClear never
+    # reads it, so the records cannot change.
+    dict(BASE, key='engine-nonnull', engine=1),
+    dict(BASE, key='engine-nonnull-g924', engine=1, f924=1),
 ]
 
 SETS = {s['key']: {k: v for k, v in s.items() if k != 'key'} for s in SET_LIST}
@@ -223,6 +301,29 @@ def _plant_cstring(m, buf, obj, data):
     m.uc.mem_write(buf + 4, pack('<I', len(data)))
     m.uc.mem_write(buf + 12, data + b'\x00')
     m.uc.mem_write(obj, pack('<I', buf + 12))
+
+
+def _per_round(lst, n):
+    """Per-round script padded to n rounds with its last entry."""
+    return [lst[i] if i < len(lst) else lst[-1] for i in range(max(n, 1))]
+
+
+def _expected_rects(inp):
+    """Char rect per round as the exe's SetRect gets it (0x7A1D15):
+    (x, y - pt.y, x + cx, y + cy - pt.y), x advanced by cx each round."""
+    def s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+
+    n = len(inp['text'])
+    out = []
+    x = s32(inp['x'])
+    y = s32(inp['y'])
+    for (cx, cy), (_px, py) in zip(_per_round(inp['sizes'], n),
+                                   _per_round(inp['pts'], n)):
+        out.append(tuple(s32(v) for v in (x, y - py, x + cx, y + cy - py)))
+        x = s32(x + cx)
+    return out
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -272,6 +373,12 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(CH + offs['f1a0'], pack('<I', inp['gate']))
     m.uc.mem_write(CH + offs['bpp'], pack('<H', inp['bpp']))
     m.uc.mem_write(CH + offs['f924'], pack('<I', inp['f924']))
+    # CChitin::pActiveEngine at chitin+0x3C4 on both sides (CChitin.h
+    # offsets match the exe, asserted in _build_offsets).
+    if inp.get('engine'):
+        eng = blk_alloc(8)
+        m.uc.mem_write(eng + 4, pack('<I', 0x11223344))
+        m.uc.mem_write(CH + 0x3C4, pack('<I', eng))
     gp = addrs['gpchitin_orig'] if is_orig else addrs['gpchitin_ours']
     m.uc.mem_write(gp, pack('<I', CH))
 
@@ -369,8 +476,9 @@ def build(side, inp, pe, addrs, ctx):
     # GetCurrentFrameSize(&size, TRUE) / GetCurrentCenterPoint(&pt, TRUE):
     # arg0 &stack-local masked; rets_writes materializes the contents
     # through the slot-0 pointer (cx/cy and pt.x/pt.y) -- one entry PER
-    # call (the engine exhausts to none, and a later char with no write
-    # would read size (0,0), emptying its rect and dropping its FXClear).
+    # round from the set's sizes/pts scripts (the engine exhausts to none,
+    # and a later char with no write would read size (0,0), emptying its
+    # rect and dropping its FXClear).
     m.add_stub({
         'name': 'CVidCell::GetCurrentFrameSize(CSize&, BOOLEAN)',
         'kind': 'code',
@@ -379,7 +487,8 @@ def build(side, inp, pe, addrs, ctx):
         'nargs': 2,
         'pop': 8,
         'arg_masks': [None, 0, None],
-        'rets_writes': [[(0, [(SIZE_CX, 4), (SIZE_CY, 4)])]] * 4,
+        'rets_writes': [[(0, [(cx, 4), (cy, 4)])]
+                        for cx, cy in _per_round(inp['sizes'], len(inp['text']))],
         'default': {'ret': 1},
     })
     m.add_stub({
@@ -390,7 +499,8 @@ def build(side, inp, pe, addrs, ctx):
         'nargs': 2,
         'pop': 8,
         'arg_masks': [None, 0, None],
-        'rets_writes': [[(0, [(PT_X, 4), (PT_Y, 4)])]] * 4,
+        'rets_writes': [[(0, [(px, 4), (py, 4)])]
+                        for px, py in _per_round(inp['pts'], len(inp['text']))],
         'default': {'ret': 1},
     })
 
@@ -439,38 +549,66 @@ def build(side, inp, pe, addrs, ctx):
     })
 
     # exe-only USER32 rect helpers: IAT hooks, inline_ok (ours inlines
-    # all three in compat/win_types.h), rets scripted per set to mirror
-    # ours' real inline math (clip-exclude flips IntersectRect/IsRectEmpty).
-    m.add_stub({
-        'name': 'USER32!SetRect',
-        'kind': 'iat',
-        'addr': addrs['setrect_orig'],
-        'conv': 'stdcall',
-        'nargs': 5,
-        'pop': 20,
-        'inline_ok': True,
-        'default': {'ret': 1},
-    })
-    m.add_stub({
-        'name': 'USER32!IntersectRect',
-        'kind': 'iat',
-        'addr': addrs['ixrect_orig'],
-        'conv': 'stdcall',
-        'nargs': 3,
-        'pop': 12,
-        'inline_ok': True,
-        'default': {'ret': inp['ixret']},
-    })
-    m.add_stub({
-        'name': 'USER32!IsRectEmpty',
-        'kind': 'iat',
-        'addr': addrs['clipempty_orig'],
-        'conv': 'stdcall',
-        'nargs': 1,
-        'pop': 4,
-        'inline_ok': True,
-        'default': {'ret': inp['clipempty']},
-    })
+    # all three in compat/win_types.h).  They are EMULATED, not scripted:
+    # SetRect stores its arguments (asserted against _expected_rects, so
+    # the exe's rect formula is checked, not assumed), IntersectRect
+    # stores the max/min rect and returns 0 when it is empty, IsRectEmpty
+    # tests <= (Win32's contract; the stack rects are not part of the
+    # compared state, the render gate is).  So a clip edge that cuts a
+    # round must cut it on both sides.
+    if is_orig:
+        from struct import pack, unpack
+        _exp = _expected_rects(inp)
+        _nset = [0]
+
+        def _s32(v):
+            v &= 0xFFFFFFFF
+            return v - 0x100000000 if v & 0x80000000 else v
+
+        def _rect(a):
+            return unpack('<4i', m.uc.mem_read(a, 16))
+
+        def _empty(r):
+            return r[2] <= r[0] or r[3] <= r[1]
+
+        def _set_rect(mm, raw):
+            k = _nset[0]
+            _nset[0] += 1
+            got = tuple(_s32(v) for v in raw[1:5])
+            assert k < len(_exp) and got == _exp[k], (
+                'SetRect #%d: got %r, expected %r'
+                % (k, got, _exp[k] if k < len(_exp) else None))
+            mm.uc.mem_write(raw[0], pack('<4i', *got))
+            return 1, None
+
+        def _intersect(mm, raw):
+            ra, rb = _rect(raw[1]), _rect(raw[2])
+            r = (max(ra[0], rb[0]), max(ra[1], rb[1]),
+                 min(ra[2], rb[2]), min(ra[3], rb[3]))
+            if _empty(r):
+                mm.uc.mem_write(raw[0], pack('<4i', 0, 0, 0, 0))
+                return 0, None
+            mm.uc.mem_write(raw[0], pack('<4i', *r))
+            return 1, None
+
+        def _is_empty(mm, raw):
+            return (1 if _empty(_rect(raw[0])) else 0), None
+
+        for nm, slot, nargs, pop, fn in (
+            ('USER32!SetRect', 'setrect_orig', 5, 20, _set_rect),
+            ('USER32!IntersectRect', 'ixrect_orig', 3, 12, _intersect),
+            ('USER32!IsRectEmpty', 'clipempty_orig', 1, 4, _is_empty),
+        ):
+            m.add_stub({
+                'name': nm,
+                'kind': 'iat',
+                'addr': addrs[slot],
+                'conv': 'stdcall',
+                'nargs': nargs,
+                'pop': pop,
+                'inline_ok': True,
+                'action': fn,
+            })
 
     # ours-only /GS epilogue.
     if not is_orig:

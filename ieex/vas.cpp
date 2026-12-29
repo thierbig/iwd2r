@@ -76,7 +76,67 @@ namespace {
         return c->w32_size + 0x800;
     }
 
+    // Cells of 16 bytes find() looks heap blocks up in: 32 MB, more than the
+    // Lua ever has at once; blocks past it are searched for.
+    constexpr std::uint32_t kHeapCells = 0x200000;
+
 } // namespace
+
+// What the Lua finds at each byte of a class, worked out at the first read
+// and kept: the walk through members, embedded classes and arrays is the
+// same every time.
+struct Layout {
+    enum What : std::uint8_t {
+        Unknown,
+        Plain, // a byte here: `host`
+        Zero, // past a member that is narrower here
+        Pointer, // the first byte of a pointer: infos[info]
+        List, // a byte of a CPtrList at `host`: infos[info]
+        Hole, // no member's, nothing else's: reads zero, and is counted in the log
+        Other, // the long way
+    };
+    enum Dword : std::uint8_t {
+        NotSeen,
+        Whole, // four bytes in a row
+        Mixed, // of Plain, Zero and Hole bytes
+        View, // a pointer, or a list's pointer to a node or its count
+        Bytes, // the long way
+    };
+    struct Slot {
+        std::int32_t host = 0;
+        What kind = Unknown;
+        Dword dword = NotSeen;
+        std::uint16_t info = 0;
+    };
+    struct Info {
+        const TypeDesc* type; // of the pointer, or what the list's data is
+        const ClassInfo* owner = nullptr; // Pointer: the class it is a member of
+        std::int32_t owner_host = 0;
+        const char* name = nullptr; // Pointer: its name when it has an extent rule
+        std::uint32_t field = 0; // List: the byte of it
+    };
+    explicit Layout(const ClassInfo* c)
+        : cls(c)
+        , slots(c->w32_size)
+    {
+    }
+    Slot& at(std::uint32_t off)
+    {
+        Slot& s = slots[off];
+        if (s.kind == Unknown)
+            find(s, off);
+        return s;
+    }
+    Dword dword_at(std::uint32_t off);
+
+    const ClassInfo* cls;
+    std::vector<Slot> slots;
+    std::vector<Info> infos;
+    std::unordered_map<std::uint32_t, LogEntry*> holes; // the entry of each one read
+
+private:
+    void find(Slot& s, std::uint32_t off);
+};
 
 using Guard = std::lock_guard<std::recursive_mutex>;
 
@@ -104,6 +164,7 @@ Vas::~Vas()
 Vas::Vas(Log& log)
     : log_(log)
     , exe_(kExeEnd - kExeBase, 0)
+    , view_pages_(new Region*[(kViewEnd - kViewBase) >> 12]())
 {
 }
 
@@ -146,23 +207,45 @@ bool Vas::load_exe_image(const std::string& path)
 Addr Vas::alloc(std::uint32_t size, RegionKind kind, const std::string& name)
 {
     Guard lock(mutex_);
+    if (size == 0)
+        size = 1;
+    // The Lua allocates a few bytes hundreds of thousands of times a second:
+    // freed blocks of the same rounded size are used again. A gap follows
+    // each, so a short overrun reads unmapped space.
+    const std::uint32_t rounded = ((size + 0xF) & ~0xFu) + 0x10;
+    if (kind == RegionKind::Heap) {
+        Unused& u = unused(rounded);
+        if (u.first) {
+            Region& r = *u.first;
+            u.first = r.next_unused;
+            r.unused = r.holds = false;
+            r.size = size;
+            r.name = name;
+            const bool away = r.bytes.capacity() == 0;
+            if (away)
+                r.bytes.reserve(rounded);
+            r.bytes.assign(size, 0); // (never moves: it has the room)
+            if (away)
+                host_blocks_[reinterpret_cast<std::uintptr_t>(r.bytes.data())] = r.base;
+            return r.base;
+        }
+    }
     auto r = std::make_unique<Region>();
-    r->size = size ? size : 1;
+    r->size = size;
     r->kind = kind;
     r->name = name;
+    if (kind == RegionKind::Heap)
+        r->bytes.reserve(rounded);
     r->bytes.assign(r->size, 0);
     if (kind == RegionKind::Heap) {
-        // The Lua allocates a few bytes thousands of times a second: freed
-        // blocks of the same rounded size are used again. A gap follows
-        // each, so a short overrun reads unmapped space.
-        const std::uint32_t rounded = ((r->size + 0xF) & ~0xFu) + 0x10;
-        auto f = free_heap_.find(rounded);
-        if (f != free_heap_.end()) {
-            r->base = f->second;
-            free_heap_.erase(f);
-        } else {
-            r->base = next_;
-            next_ += rounded;
+        r->base = next_;
+        next_ += rounded;
+        const std::uint32_t cell = (r->base - kSyntheticBase) >> 4;
+        const std::uint32_t end = cell + (rounded >> 4);
+        if (end <= kHeapCells) {
+            if (heap_cells_.size() < end)
+                heap_cells_.resize(std::max<std::size_t>(end, heap_cells_.size() * 2));
+            std::fill(heap_cells_.begin() + cell, heap_cells_.begin() + end, r.get());
         }
     } else {
         next_ = (next_ + 0xFFF) & ~0xFFFu;
@@ -177,13 +260,34 @@ Addr Vas::alloc(std::uint32_t size, RegionKind kind, const std::string& name)
     return base;
 }
 
+void Vas::put_away(Region& block)
+{
+    Unused& u = unused(((block.size + 0xF) & ~0xFu) + 0x10);
+    (u.first ? u.last->next_unused : u.first) = &block;
+    u.last = &block;
+    block.next_unused = nullptr;
+    block.unused = true;
+    if (block.size > 0x10000) { // the address stays its own, the memory goes back
+        host_blocks_.erase(reinterpret_cast<std::uintptr_t>(block.bytes.data()));
+        std::vector<std::uint8_t>().swap(block.bytes);
+    }
+}
+
 bool Vas::free(Addr a)
 {
     std::vector<Addr> inside;
     {
         Guard lock(mutex_);
+        const std::uint32_t cell = (a - kSyntheticBase) >> 4;
+        if (a >= kSyntheticBase && cell < heap_cells_.size() && heap_cells_[cell] && !heap_cells_[cell]->holds) {
+            Region& r = *heap_cells_[cell];
+            if (r.base != a || r.unused)
+                return false;
+            put_away(r);
+            return true;
+        }
         auto it = regions_.find(a);
-        if (it == regions_.end() || it->second->kind != RegionKind::Heap)
+        if (it == regions_.end() || it->second->kind != RegionKind::Heap || it->second->unused)
             return false;
         for (auto o = adopted_.lower_bound(a); o != adopted_.end() && o->first < a + it->second->size; ++o)
             inside.push_back(o->first);
@@ -193,11 +297,7 @@ bool Vas::free(Addr a)
             drop(o); // the engine's object: only the view ends
     Guard lock(mutex_);
     auto it = regions_.find(a);
-    Region& r = *it->second;
-    host_blocks_.erase(reinterpret_cast<std::uintptr_t>(r.bytes.data()));
-    free_heap_.emplace(((r.size + 0xF) & ~0xFu) + 0x10, a);
-    forget_recent();
-    regions_.erase(it);
+    put_away(*it->second);
     return true;
 }
 
@@ -207,9 +307,10 @@ bool Vas::adopt_region(Addr at, std::uint32_t size, std::unique_ptr<Region> r)
     if (it == regions_.begin())
         return false;
     --it;
-    const Region& block = *it->second;
-    if (block.kind != RegionKind::Heap || at - it->first >= block.size || at - it->first + size > block.size)
+    Region& block = *it->second;
+    if (block.kind != RegionKind::Heap || block.unused || at - it->first >= block.size || at - it->first + size > block.size)
         return false;
+    block.holds = true;
     // The Lua constructed over an object it never destroyed.
     std::vector<Addr> old;
     for (auto o = adopted_.begin(); o != adopted_.end() && o->first < at + size; ++o)
@@ -223,7 +324,7 @@ bool Vas::adopt_region(Addr at, std::uint32_t size, std::unique_ptr<Region> r)
     r->kind = RegionKind::Object;
     r->count = 1;
     r->pinned = static_cast<bool>(r->dispose);
-    host_views_[r->host] = at;
+    set_view(r->host, at);
     host_index_[reinterpret_cast<std::uintptr_t>(r->host)] = at;
     touch(*r);
     adopted_[at] = std::move(r);
@@ -298,21 +399,54 @@ void Vas::drop(Addr base)
     if (it == in.end())
         return;
     const void* host = it->second->host;
-    auto hv = host_views_.find(host);
-    if (hv != host_views_.end() && hv->second == base)
-        host_views_.erase(hv);
+    if (seen_view(host) == base)
+        forget_view(host);
     auto hi = host_index_.find(reinterpret_cast<std::uintptr_t>(host));
     if (hi != host_index_.end() && hi->second == base)
         host_index_.erase(hi);
     forget_recent();
+    index_view(*it->second, false);
     in.erase(it);
+}
+
+Addr Vas::seen_view(const void* host)
+{
+    Seen& s = seen(host);
+    if (s.host == host && host)
+        return s.view;
+    auto it = host_views_.find(host);
+    if (it == host_views_.end())
+        return 0;
+    s = { host, it->second };
+    return it->second;
+}
+
+void Vas::set_view(const void* host, Addr view)
+{
+    host_views_[host] = view;
+    seen(host) = { host, view };
+}
+
+void Vas::forget_view(const void* host)
+{
+    host_views_.erase(host);
+    if (seen(host).host == host)
+        seen(host) = {};
+}
+
+void Vas::index_view(Region& r, bool in)
+{
+    if (r.base < kViewBase || r.base + r.size > kViewEnd)
+        return;
+    for (Addr p = (r.base - kViewBase) >> 12; p <= (r.base + std::max(r.size, 1u) - 1 - kViewBase) >> 12; ++p)
+        if (in || view_pages_[p] == &r)
+            view_pages_[p] = in ? &r : nullptr;
 }
 
 void Vas::object_gone(const void* host, const ClassInfo* what)
 {
     Guard lock(mutex_);
-    auto it = host_views_.find(host);
-    Region* r = it == host_views_.end() ? nullptr : find(it->second);
+    Region* r = find(seen_view(host));
     if (!r || r->host != host)
         return;
     // Seen in the last entry of either state. (fresh() says yes to everything
@@ -341,12 +475,12 @@ void Vas::object_gone(const void* host, const ClassInfo* what)
             for (std::uint32_t off = 0; off < last.size(); ++off)
                 if (member_at(r->cls, off))
                     object_byte(*r, off, &last[off], nullptr);
-            r = find(host_views_.find(host)->second); // new views were made
+            r = find(seen_view(host)); // new views were made
             r->bytes = std::move(last);
         }
     }
     r->gone = true;
-    host_views_.erase(host);
+    forget_view(host);
     auto hi = host_index_.find(reinterpret_cast<std::uintptr_t>(host));
     if (hi != host_index_.end() && hi->second == r->base)
         host_index_.erase(hi);
@@ -400,15 +534,15 @@ Region& Vas::new_view(const void* host, std::uint32_t reserve)
     r->host = const_cast<void*>(host);
     next_view_ += span;
     const Addr base = r->base;
-    auto old = host_views_.find(host);
-    if (old != host_views_.end()) {
-        const Region* o = find(old->second);
+    if (const Addr old = seen_view(host)) {
+        const Region* o = find(old);
         if (o && !o->pinned)
-            drop(old->second);
+            drop(old);
     }
-    host_views_[host] = base;
+    set_view(host, base);
     host_index_[reinterpret_cast<std::uintptr_t>(host)] = base;
     Region& ref = *r;
+    index_view(ref, true);
     regions_[base] = std::move(r);
     touch(ref);
     return ref;
@@ -417,12 +551,11 @@ Region& Vas::new_view(const void* host, std::uint32_t reserve)
 Addr Vas::map_object(void* host, const ClassInfo* cls, const std::string& name, std::uint32_t count)
 {
     Guard lock(mutex_);
-    auto it = host_views_.find(host);
-    if (it != host_views_.end()) {
-        Region* r = find(it->second);
+    if (const Addr view = seen_view(host)) {
+        Region* r = find(view);
         if (r && r->cls == cls && r->count >= count) {
             touch(*r);
-            return it->second;
+            return view;
         }
     }
     Region& r = new_view(host, cls ? cls->w32_size * count : 0);
@@ -452,7 +585,7 @@ Addr Vas::map_object_at(Addr at, void* host, const ClassInfo* cls, const std::st
     r->host = host;
     r->cls = r->static_cls = cls;
     r->pinned = true;
-    host_views_[host] = at;
+    set_view(host, at);
     host_index_[reinterpret_cast<std::uintptr_t>(host)] = at;
     forget_recent();
     regions_[at] = std::move(r);
@@ -462,12 +595,11 @@ Addr Vas::map_object_at(Addr at, void* host, const ClassInfo* cls, const std::st
 Addr Vas::map_flat(void* host, std::uint32_t size, const std::string& name)
 {
     Guard lock(mutex_);
-    auto it = host_views_.find(host);
-    if (it != host_views_.end()) {
-        Region* r = find(it->second);
+    if (const Addr view = seen_view(host)) {
+        Region* r = find(view);
         if (r && !r->cls && !r->elem && !r->is_node && !r->lazy_string && r->flat_size >= size) {
             touch(*r);
-            return it->second;
+            return view;
         }
     }
     // Reads just past the end log flat-overrun.
@@ -480,6 +612,21 @@ Addr Vas::map_flat(void* host, std::uint32_t size, const std::string& name)
 const Region* Vas::find(Addr a) const
 {
     Guard lock(mutex_);
+    return look(a);
+}
+
+// With the lock held.
+const Region* Vas::look(Addr a) const
+{
+    if (a >= kViewBase) {
+        const Region* r = a < kViewEnd ? view_pages_[(a - kViewBase) >> 12] : nullptr;
+        return r && a - r->base < r->size ? r : nullptr;
+    }
+    const std::uint32_t cell = (a - kSyntheticBase) >> 4;
+    if (a >= kSyntheticBase && cell < heap_cells_.size() && heap_cells_[cell] && !heap_cells_[cell]->holds) {
+        const Region* r = heap_cells_[cell];
+        return a - r->base < r->size && !r->unused ? r : nullptr;
+    }
     for (const Region* r : recent_)
         if (r && a - r->base < r->size)
             return r;
@@ -493,7 +640,7 @@ const Region* Vas::find(Addr a) const
             return nullptr;
         --it;
         r = it->second.get();
-        if (a - r->base >= r->size)
+        if (a - r->base >= r->size || r->unused)
             return nullptr;
     }
     if (r->kind != RegionKind::Heap) // (adopted objects lie inside those)
@@ -504,6 +651,11 @@ const Region* Vas::find(Addr a) const
 Region* Vas::find(Addr a)
 {
     return const_cast<Region*>(static_cast<const Vas*>(this)->find(a));
+}
+
+Region* Vas::look(Addr a)
+{
+    return const_cast<Region*>(static_cast<const Vas*>(this)->look(a));
 }
 
 void Vas::bind_global(Addr a, const std::string& name, std::function<std::uint32_t()> get,
@@ -584,19 +736,36 @@ bool Vas::w32_to_host_offset(const ClassInfo* c, std::uint32_t w32, std::uint32_
     return false;
 }
 
+const Vas::Known& Vas::known(const void* key)
+{
+    Known& k = known_[reinterpret_cast<std::uintptr_t>(key) % std::size(known_)];
+    if (k.key != key) {
+        k.key = key;
+        k.cls = find_class(key);
+        k.reserve = k.cls ? dynamic_reserve(k.cls) : 0;
+    }
+    return k;
+}
+
 Addr Vas::to_view(const void* host, const TypeDesc* t, std::uint32_t count)
+{
+    Guard lock(mutex_);
+    return view_for(host, t, count);
+}
+
+// With the lock held.
+Addr Vas::view_for(const void* host, const TypeDesc* t, std::uint32_t count)
 {
     if (!host)
         return 0;
-    Guard lock(mutex_);
-    const ClassInfo* cls = t && t->key ? find_class(t->key) : nullptr;
-    auto hv = host_views_.find(host);
-    if (hv != host_views_.end()) {
-        Region* r = find(hv->second);
+    const Known k = t && t->key ? known(t->key) : Known();
+    const ClassInfo* cls = k.cls;
+    if (const Addr view = seen_view(host)) {
+        Region* r = look(view);
         if (r && r->count >= count) {
             // One object seen through pointers to its base and to its own
             // class keeps one address.
-            const bool family = r->dynamic && t && t->dynamic && cls && dynamic_reserve(cls) <= r->size;
+            const bool family = r->dynamic && t && t->dynamic && cls && k.reserve <= r->size;
             if (family && !fresh(*r))
                 r->static_cls = cls;
             const bool same = cls                    ? (family || r->static_cls == cls || r->cls == cls)
@@ -612,7 +781,7 @@ Addr Vas::to_view(const void* host, const TypeDesc* t, std::uint32_t count)
                 }
                 if (r->lazy_string)
                     r->flat_size = 0; // its text may have changed: measure again
-                return hv->second;
+                return view;
             }
         }
     }
@@ -649,7 +818,7 @@ Addr Vas::to_view(const void* host, const TypeDesc* t, std::uint32_t count)
         if (cls->polymorphic && t->dynamic && count == 1) {
             // Which class it is, is read off the object at the first use:
             // a pointer the Lua only compares is never followed.
-            Region& r = new_view(host, dynamic_reserve(cls));
+            Region& r = new_view(host, k.reserve);
             r.name = cls->name;
             r.static_cls = cls;
             r.dynamic = t->dynamic;
@@ -688,12 +857,11 @@ Addr Vas::node_view(const void* node, const TypeDesc* data)
 {
     if (!node)
         return 0;
-    auto hv = host_views_.find(node);
-    if (hv != host_views_.end()) {
-        Region* r = find(hv->second);
+    if (const Addr view = seen_view(node)) {
+        Region* r = look(view);
         if (r && r->is_node && r->node == data) {
             touch(*r);
-            return hv->second;
+            return view;
         }
     }
     Region& r = new_view(node, 0xC);
@@ -717,28 +885,28 @@ bool Vas::list_byte(const TypeDesc* t, std::uint8_t* host, std::uint32_t o, std:
             site ? site() : "");
         return false;
     }
+    if (rd)
+        *rd = static_cast<std::uint8_t>(list_field(t->elem, host, o / 4) >> (8 * (o % 4)));
+    return true;
+}
+
+// One of its seven dwords.
+Addr Vas::list_field(const TypeDesc* elem, const std::uint8_t* host, std::uint32_t field)
+{
     ListShape l;
     std::memcpy(&l, host, sizeof l);
-    std::uint32_t v = 0;
-    switch (o / 4) {
+    switch (field) {
     case 1:
-        v = node_view(l.head, t->elem);
-        break;
+        return node_view(l.head, elem);
     case 2:
-        v = node_view(l.tail, t->elem);
-        break;
+        return node_view(l.tail, elem);
     case 3:
-        v = static_cast<std::uint32_t>(l.count);
-        break;
+        return static_cast<std::uint32_t>(l.count);
     case 6:
-        v = static_cast<std::uint32_t>(l.block_size);
-        break;
+        return static_cast<std::uint32_t>(l.block_size);
     default: // vtable, free nodes, blocks
-        break;
+        return 0;
     }
-    if (rd)
-        *rd = static_cast<std::uint8_t>(v >> (8 * (o % 4)));
-    return true;
 }
 
 void Vas::resolve(Region& r)
@@ -829,12 +997,23 @@ void* Vas::object_of(Addr a, const void* key, bool cstring)
         return nullptr;
     host += std::size_t(off / r->cls->w32_size) * r->cls->host_size;
     off %= r->cls->w32_size;
-    for (const ClassInfo* c = r->cls; c;) {
+    Part& p = parts_[(off * 31 + reinterpret_cast<std::uintptr_t>(key) + (reinterpret_cast<std::uintptr_t>(r->cls) >> 4)) % std::size(parts_)];
+    if (p.cls != r->cls || p.key != key || p.off != off || p.cstring != cstring)
+        p = Part { r->cls, key, off, cstring, find_part(r->cls, off, key, cstring) };
+    return p.host < 0 ? nullptr : host + p.host;
+}
+
+// Where in a `c` of this build the object of class `key` (or the CString) is
+// that lies at the exe's offset `off`; -1 when there is none.
+std::int64_t Vas::find_part(const ClassInfo* c, std::uint32_t off, const void* key, bool cstring)
+{
+    std::int64_t host = 0;
+    while (c) {
         if (off == 0 && !cstring && class_is_a(c->key, key))
             return host;
         const MemberInfo* m = member_at(c, off);
         if (!m)
-            return nullptr;
+            return -1;
         const TypeDesc* t = m->type;
         std::uint32_t size = m->w32_size;
         off -= m->w32_off;
@@ -842,19 +1021,19 @@ void* Vas::object_of(Addr a, const void* key, bool cstring)
         while (t->kind == Kind::Array) {
             const std::uint32_t each = t->count ? size / t->count : 0;
             if (!each || off / each >= t->count)
-                return nullptr;
-            host += std::size_t(off / each) * t->elem->host_size;
+                return -1;
+            host += std::int64_t(off / each) * t->elem->host_size;
             off %= each;
             size = each;
             t = t->elem;
         }
         if (t->kind != Kind::Class)
-            return cstring && t->is_cstring && off == 0 ? host : nullptr;
+            return cstring && t->is_cstring && off == 0 ? host : -1;
         if (off == 0 && !cstring && t->key == key)
             return host;
         c = find_class(t->key);
     }
-    return nullptr;
+    return -1;
 }
 
 bool Vas::typed_byte(const TypeDesc* t, std::uint32_t w32_size, std::uint8_t* host, std::uint32_t o,
@@ -1043,6 +1222,130 @@ static std::int64_t int_member(const ClassInfo* c, const std::uint8_t* host, con
     return 0;
 }
 
+// Whether pointer_extent has a rule for the member at all.
+static bool has_extent(const ClassInfo* c, const char* member)
+{
+    if (std::strcmp(member, "m_pArray") == 0 && std::strcmp(c->name, "C2DArray") == 0)
+        return true;
+    const char* leaf = std::strrchr(member, ':');
+    leaf = leaf ? leaf + 1 : member;
+    if (std::strcmp(leaf, "m_pData") == 0 || std::strcmp(leaf, "m_pHeader") == 0)
+        return true;
+    return std::any_of(std::begin(kExtents), std::end(kExtents), [&](const ExtentRule& e) {
+        return std::strcmp(e.cls, c->name) == 0 && std::strcmp(e.pointer, member) == 0;
+    });
+}
+
+// The same walk as member_byte's and typed_byte's, for a read.
+void Layout::find(Slot& s, std::uint32_t off)
+{
+    const ClassInfo* c = cls;
+    std::int32_t host = 0;
+    s.kind = Other;
+    const auto plain = [&s](std::int32_t at) {
+        s.kind = Plain;
+        s.host = at;
+    };
+    const auto list = [&](const TypeDesc* elem, std::int32_t at, std::uint32_t field) {
+        if (infos.size() == 0xFFFF)
+            return;
+        s.kind = List;
+        s.host = at;
+        s.info = static_cast<std::uint16_t>(infos.size());
+        infos.push_back({ elem, nullptr, 0, nullptr, field });
+    };
+    for (;;) {
+        const MemberInfo* m = member_at(c, off);
+        if (!m) {
+            if (c->flat && off < c->host_size)
+                plain(host + static_cast<std::int32_t>(off));
+            else if (c->list && off < 0x1C)
+                list(c->list->elem, host, off);
+            else if (!c->polymorphic || off >= 4) // (a vtable)
+                s.kind = Hole;
+            return;
+        }
+        const TypeDesc* t = m->type;
+        std::uint32_t size = m->w32_size;
+        const std::int32_t owner_host = host;
+        host += static_cast<std::int32_t>(m->host_off);
+        off -= m->w32_off;
+        while (t->kind == Kind::Array) {
+            const std::uint32_t each = t->count && t->elem ? size / t->count : 0;
+            if (!each || off / each >= t->count)
+                return;
+            host += static_cast<std::int32_t>(off / each * t->elem->host_size);
+            off %= each;
+            size = each;
+            t = t->elem;
+        }
+        switch (t->kind) {
+        case Kind::Scalar:
+            if (off >= t->host_size)
+                s.kind = Zero;
+            else
+                plain(host + static_cast<std::int32_t>(off));
+            return;
+        case Kind::PtrList:
+            if (off < 0x1C)
+                list(t->elem, host, off);
+            return;
+        case Kind::Pointer:
+            if (off >= 4) {
+                s.kind = Zero;
+            } else if (off == 0 && infos.size() < 0xFFFF) {
+                s.kind = Pointer;
+                s.host = host;
+                s.info = static_cast<std::uint16_t>(infos.size());
+                // (An array's pointers have no extent: member_byte.)
+                const char* name = m->type->kind == Kind::Pointer && has_extent(c, m->name) ? m->name : nullptr;
+                infos.push_back({ t, c, owner_host, name, 0 });
+            }
+            return;
+        case Kind::Class: {
+            const ClassInfo* sub = find_class(t->key);
+            if (!sub) {
+                if (t->host_size == size && off < size)
+                    plain(host + static_cast<std::int32_t>(off));
+                return;
+            }
+            c = sub;
+            continue;
+        }
+        case Kind::Opaque:
+            if (t->host_size == size && off < size)
+                plain(host + static_cast<std::int32_t>(off));
+            return;
+        default: // a vector
+            return;
+        }
+    }
+}
+
+Layout::Dword Layout::dword_at(std::uint32_t off)
+{
+    if (off + 4 > slots.size())
+        return Bytes;
+    const Dword known = slots[off].dword;
+    if (known != NotSeen)
+        return known;
+    Dword d = Whole;
+    const Slot first = at(off);
+    if (first.kind == Pointer || (first.kind == List && infos[first.info].field % 4 == 0)) {
+        d = View;
+    } else {
+        for (std::uint32_t i = 0; i < 4 && d != Bytes; ++i) {
+            const Slot& s = at(off + i);
+            if (s.kind == Zero || s.kind == Hole || (s.kind == Plain && (first.kind != Plain || s.host != first.host + std::int32_t(i))))
+                d = Mixed;
+            else if (s.kind != Plain)
+                d = Bytes;
+        }
+    }
+    slots[off].dword = d;
+    return d;
+}
+
 std::uint32_t Vas::pointer_extent(const ClassInfo* c, const std::uint8_t* host, const char* member)
 {
     if (std::strcmp(member, "m_pArray") == 0 && std::strcmp(c->name, "C2DArray") == 0) {
@@ -1099,7 +1402,7 @@ bool Vas::member_byte(const ClassInfo* c, std::uint8_t* host, std::uint32_t off,
         bool beside = false;
         for (std::uint32_t o = off & ~3u; rd && !beside && o < (off & ~3u) + 4; ++o)
             beside = member_at(c, o) != nullptr;
-        log_.note(beside ? "padding-read" : "field-unmapped", key, "no member covers this exe offset (padding, bitfield, or left out)",
+        hole_ = log_.entry(beside ? "padding-read" : "field-unmapped", key, "no member covers this exe offset (padding, bitfield, or left out)",
             site ? site() : "");
         if (rd)
             *rd = 0;
@@ -1263,6 +1566,17 @@ void Vas::write8(Addr a, std::uint8_t v)
     r->bytes[off] = v;
 }
 
+Layout& Vas::layout_of(Region& r)
+{
+    if (!r.layout || r.layout->cls != r.cls) {
+        auto& l = layouts_[r.cls];
+        if (!l)
+            l = std::make_unique<Layout>(r.cls);
+        r.layout = l.get();
+    }
+    return *r.layout;
+}
+
 // Most reads are one whole dword of one member, or of flat bytes.
 bool Vas::fast_read32(Region& r, std::uint32_t off, std::uint32_t* v)
 {
@@ -1275,44 +1589,99 @@ bool Vas::fast_read32(Region& r, std::uint32_t off, std::uint32_t* v)
     if (!usable(r))
         return false;
     auto* host = static_cast<std::uint8_t*>(r.host);
+    if (r.is_node) {
+        NodeShape n;
+        std::memcpy(&n, host, sizeof n);
+        if (off == 8)
+            *v = r.node ? view_for(n.data, r.node)
+                        : static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(n.data));
+        else if (off == 0 || off == 4)
+            *v = node_view(off ? n.prev : n.next, r.node);
+        else
+            return false;
+        return true;
+    }
     if (!r.cls) {
-        if (r.is_node || r.elem || off + 4 > r.flat_size)
+        if (r.elem || off + 4 > r.flat_size)
             return false;
         *v = le32(host + off);
         return true;
     }
-    const ClassInfo* c = r.cls;
-    if (off / c->w32_size >= r.count)
-        return false;
-    std::uint32_t rel = off % c->w32_size;
-    host += std::size_t(off / c->w32_size) * c->host_size;
-    for (;;) {
-        const MemberInfo* m = member_at(c, rel);
-        if (!m)
+    const std::uint32_t each = r.cls->w32_size;
+    const std::uint32_t whole = off;
+    if (off >= each) {
+        if (off / each >= r.count)
             return false;
-        rel -= m->w32_off;
-        host += m->host_off;
-        if (m->type->kind == Kind::Class) {
-            c = find_class(m->type->key);
-            if (!c)
-                return false;
-            continue;
+        host += std::size_t(off / each) * r.cls->host_size;
+        off %= each;
+    }
+    Layout& l = layout_of(r);
+    switch (l.dword_at(off)) {
+    case Layout::Whole:
+        *v = le32(host + l.slots[off].host);
+        return true;
+    case Layout::Mixed:
+        *v = 0;
+        for (std::uint32_t i = 0; i < 4; ++i) {
+            const Layout::Slot& s = l.slots[off + i];
+            if (s.kind == Layout::Plain) {
+                *v |= std::uint32_t(host[s.host]) << (8 * i);
+            } else if (s.kind == Layout::Hole) {
+                if (whole != off)
+                    return false; // (an array's element has a name of its own)
+                read_hole(r, l, off + i);
+            }
         }
-        if (rel || m->w32_size != 4)
-            return false;
-        if (m->type->kind == Kind::Scalar && m->type->host_size >= 4) {
-            *v = le32(host);
+        return true;
+    case Layout::View: {
+        const Layout::Slot s = l.slots[off];
+        const Layout::Info i = l.infos[s.info];
+        std::uint8_t* const at = host + s.host;
+        if (s.kind == Layout::List) {
+            *v = list_field(i.type, at, i.field / 4);
             return true;
         }
-        if (m->type->kind == Kind::Pointer && !pending_.count(host)) {
-            const void* p = nullptr;
-            std::memcpy(&p, host, sizeof p);
-            const std::uint32_t n = pointer_extent(c, host - m->host_off, m->name);
-            *v = to_view(p, m->type, n ? n : 1);
-            return true;
-        }
+        if (!pending_.empty() && pending_.count(at))
+            return false;
+        const void* p = nullptr;
+        std::memcpy(&p, at, sizeof p);
+        const std::uint32_t n = i.name ? pointer_extent(i.owner, host + i.owner_host, i.name) : 0;
+        *v = view_for(p, i.type, n ? n : 1);
+        return true;
+    }
+    default:
         return false;
     }
+}
+
+void Vas::read_hole(Region& r, Layout& l, std::uint32_t off)
+{
+    LogEntry*& e = l.holes[off];
+    if (e) {
+        log_.again(*e);
+        return;
+    }
+    hole_ = nullptr;
+    std::uint8_t v;
+    object_byte(r, off, &v, nullptr);
+    e = hole_;
+}
+
+const std::uint8_t* Vas::plain_byte(Region& r, std::uint32_t off)
+{
+    if (r.holds)
+        return nullptr; // an adopted object may lie here: read8 finds it
+    if (r.kind != RegionKind::Object)
+        return &r.bytes[off];
+    if (r.gone || !fresh(r))
+        return nullptr; // the long way logs it
+    resolve(r);
+    if (!r.cls)
+        return !r.is_node && !r.elem && off < r.flat_size ? static_cast<const std::uint8_t*>(r.host) + off : nullptr;
+    if (off >= r.cls->w32_size) // (an array's element: the long way)
+        return nullptr;
+    const Layout::Slot& s = layout_of(r).at(off);
+    return s.kind == Layout::Plain ? static_cast<const std::uint8_t*>(r.host) + s.host : nullptr;
 }
 
 std::uint32_t Vas::read32(Addr a)
@@ -1320,7 +1689,7 @@ std::uint32_t Vas::read32(Addr a)
     Guard lock(mutex_);
     std::uint32_t v = 0;
     if (a >= kExeEnd) {
-        Region* r = find(a);
+        Region* r = look(a);
         if (r && fast_read32(*r, a - r->base, &v))
             return v;
         v = 0;
@@ -1337,6 +1706,14 @@ std::uint32_t Vas::read32(Addr a)
 void Vas::write32(Addr a, std::uint32_t v)
 {
     Guard lock(mutex_);
+    if (a >= kSyntheticBase) {
+        Region* r = find(a);
+        if (r && r->kind != RegionKind::Object && !r->holds && a - r->base + 4 <= r->bytes.size()) {
+            for (int i = 0; i < 4; ++i)
+                r->bytes[a - r->base + i] = static_cast<std::uint8_t>(v >> (8 * i));
+            return;
+        }
+    }
     for (int i = 0; i < 4; ++i)
         write8(a + i, static_cast<std::uint8_t>(v >> (8 * i)));
 }
@@ -1345,8 +1722,13 @@ std::string Vas::read_cstring(Addr a, std::size_t max)
 {
     Guard lock(mutex_);
     std::string s;
+    Region* r = a >= kSyntheticBase ? find(a) : nullptr;
     for (std::size_t i = 0; i < max; ++i) {
-        const std::uint8_t c = read8(a + static_cast<Addr>(i));
+        const std::uint32_t off = r ? a - r->base + static_cast<std::uint32_t>(i) : 0;
+        const std::uint8_t* const p = r && off < r->size ? plain_byte(*r, off) : nullptr;
+        const std::uint8_t c = p ? *p : read8(a + static_cast<Addr>(i));
+        if (!p && r)
+            r = find(a); // a view that was made may have taken its place
         if (!c)
             break;
         s.push_back(static_cast<char>(c));

@@ -1,8 +1,11 @@
 """0x67CBD0 CScreenStore::OnDoneButtonClick, in a made-up world (tools/emu/world.py).
 
-11 sets, found by the search in that module; they reach 53 of the 55
-basic blocks of the original.
-No set reaches the assertion at 0x67CC64.
+12 sets; they reach 54 of the 55 basic blocks of the original.
+draw-11 makes the top popup m_nID 13, which is no case of the switch,
+so both sides fire the UTIL_ASSERT(FALSE) at 0x67CC64 (InfScreenStore.cpp
+line 7642) and end EQUAL(assert).
+No set reaches 0x67CC79: it is only the add esp,0x10 / jmp tail behind the
+noreturn CUtil::UtilAssert 0x780c00.
 
 Without the fix (0x67CD43 to 0x67CD7C) the sets draw-0, draw-7 differ.
 """
@@ -118,6 +121,14 @@ SETS = {
         'this.m_lPopupStack.n2.data.m_nID': 20,
         'this.field_14E6': 1,
         'this.field_14E2': 1,
+        'this.m_lStoreItems.count': 3,
+        'this.m_lGroupItems.count': 3,
+    }},
+    'draw-11': {'seed': 31, 'set': {
+        'this.m_lPopupStack.count': 1,
+        'this.m_lPopupStack.n0.data.m_nID': 13,
+        'this.field_14E6': 0,
+        'this.field_14E2': 0,
         'this.m_lStoreItems.count': 3,
         'this.m_lGroupItems.count': 3,
     }},
