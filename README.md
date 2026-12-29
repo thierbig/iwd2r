@@ -4,7 +4,7 @@ iwd2r (Icewind Dale 2 Resurrected) is a source recovery of the Icewind Dale II e
 
 [![The same moment in Targos: the original look on the left of the moving line, iwd2r with the HD pack on the right](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/compare.webp)](https://github.com/thierbig/iwd2r-hd-pack/blob/main/pack/review/readme/original-vs-hd.mp4)
 
-*Both sides are iwd2r: the original look on the left of the line, the [HD pack](https://github.com/thierbig/iwd2r-hd-pack) (in the making) on the right. [Watch the one-minute video](https://github.com/thierbig/iwd2r-hd-pack/blob/main/pack/review/readme/original-vs-hd.mp4), or see [more pictures](#how-it-looks).*
+*Both sides are iwd2r: the original look on the left of the line, the [HD pack](https://github.com/thierbig/iwd2r-hd-pack) (in the making) on the right. [Download the one-minute video](https://github.com/thierbig/iwd2r-hd-pack/blob/main/pack/review/readme/original-vs-hd.mp4?raw=true) (9 MB), or see [more pictures](#how-it-looks).*
 
 <!-- The three percentages below repeat the generated Recovery status block further down; update them when `tools/re_status.py compute` changes that block. -->
 
