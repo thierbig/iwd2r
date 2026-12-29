@@ -169,7 +169,11 @@ def _cv_setresref_ours(m, raw):
     so this action reproduces the tail's observable writes or the states
     diverge by pRes+0x7E on every armed cell.  The helper-level effects
     (pRes/cResRef/bLoading updates inside 0x4428A0/0x442990) stay absent
-    on BOTH sides, mirroring the exe-side stubs.  pRes layout per
+    on BOTH sides, mirroring the exe-side stubs.  When the case registers
+    the arg-pair probe (arm_probe), _cv_setresref_ours_probe additionally
+    records the (bSetAutoRequest, bWarningIfMissing) pair this stub
+    receives into per-cell probe cells -- those are the compared probe
+    writes, not helper-level effects.  pRes layout per
     src/CRes.h pack(2) CResHelper: bLoading +0, pRes +4, cResRef +8, so
     on a CVidCell this: pRes = this+0xA8, header cResRef = this+0xBC,
     m_bDoubleSize = this+0xD6.
@@ -196,6 +200,117 @@ def _cv_setresref_ours(m, raw):
     return 0, None
 
 
+def _probe_cell(m, raw):
+    """exe cell-helper (0x4428A0) probe: record its (bSetAutoRequest,
+    bWarningIfMissing) argument pair into the receiver cell's probe slot.
+    raw[0] = cellbase+0xA4 (ecx), raw[2]/raw[3] = the two BOOL stack args
+    (pushed right-to-left: first push = warn, second = auto).  Writes go
+    through mem_write+_rec_write so they land in the compared write
+    stream; with no registered probe this is inert."""
+    slots = getattr(m, '_probe_cell_slots', None)
+    if slots:
+        slot = slots.get(raw[0] - 0xA4)
+        if slot is not None:
+            v = (raw[2] & 1) | ((raw[3] & 1) << 8)
+            m.uc.mem_write(slot, struct.pack('<I', v))
+            m._rec_write(slot, 4, v)
+    return 0, None
+
+
+def _probe_hdr(m, raw):
+    """exe header-helper (0x442990) probe: same pair, receiver
+    cellbase+0xB4."""
+    slots = getattr(m, '_probe_hdr_slots', None)
+    if slots:
+        slot = slots.get(raw[0] - 0xB4)
+        if slot is not None:
+            v = (raw[2] & 1) | ((raw[3] & 1) << 8)
+            m.uc.mem_write(slot, struct.pack('<I', v))
+            m._rec_write(slot, 4, v)
+    return 0, None
+
+
+def _cv_setresref_ours_probe(m, raw):
+    """ours-side SetResRef action: the arg-pair probe wrapped around the
+    native-tail stand-in.  ours reaches CVidCell::SetResRef out-of-line
+    with raw[3]=bSetAutoRequest, raw[4]=bWarningIfMissing and its body
+    forwards (bSetAutoRequest, FALSE) to the header helper
+    (src/CVidCell.cpp:4494), so the hdr slot records (raw[3]&1) -- the
+    warn bit is structurally 0 in ours.  The exe's tail G1 site runs the
+    helper machinery FULLY INLINED (no 0x4428A0 call, but a real
+    0x442990 header call at 0x6ca70b with receiver edi+0xB4,
+    edi=lea [esi+0x88e] m_g1VidCellWeaponBase), so that cellbase is
+    cell-skip-listed by the case while its hdr slot still records on
+    both sides."""
+    if getattr(m, '_probe_cell_slots', None) is not None:
+        base = raw[0]
+        slot = m._probe_cell_slots.get(base)
+        if slot is not None and base not in m._probe_cell_skip:
+            v = (raw[3] & 1) | ((raw[4] & 1) << 8)
+            m.uc.mem_write(slot, struct.pack('<I', v))
+            m._rec_write(slot, 4, v)
+        hslot = m._probe_hdr_slots.get(base)
+        if hslot is not None:
+            v = raw[3] & 1
+            m.uc.mem_write(hslot, struct.pack('<I', v))
+            m._rec_write(hslot, 4, v)
+    return _cv_setresref_ours(m, raw)
+
+
+def _probe_concat(m, raw):
+    """CString::operator+ probe: when the LEFT operand (stack [esp+8],
+    first param after the sret slot) is a registered planted member
+    CString, record its first-4-data-bytes into the shared concat probe
+    cell.  Each member-left concat becomes one compared write, so an
+    operand-identity divergence (m_heightCode vs m_heightCodeHelmet)
+    surfaces even though the concat result itself is phantom on both
+    sides (inline_ok stubs materialize nothing).  Inert without a
+    registered probe."""
+    slots = getattr(m, '_probe_cstrs', None)
+    if slots:
+        from unicorn.x86_const import UC_X86_REG_ESP
+        esp = m.uc.reg_read(UC_X86_REG_ESP)
+        left = struct.unpack('<I', m.uc.mem_read(esp + 8, 4))[0]
+        v = slots.get(left)
+        if v is not None:
+            cell = m._probe_concat_cell
+            m.uc.mem_write(cell, struct.pack('<I', v))
+            m._rec_write(cell, 4, v)
+    return 0, None
+
+
+def arm_probe(m, side, ctx, a, cell_members, cstr_members, inp,
+              cell_skip=()):
+    """Register the opt-in observability probes (inp['probe']).
+
+    Allocates one 4-byte cell slot and one hdr slot per member cellbase
+    plus the shared concat probe cell -- deterministic aux order on both
+    sides gives identical addresses.  Registration must happen AFTER
+    plant_cells so the CString data pointers are planted when read.
+    CAVEAT: any probe set whose run concatenates an UNPLANTED member
+    CString records 0x00000000 on the side that reads it -- plant every
+    member the exe concatenates in probe sets (e.g. m_heightCodeHelmet)
+    or the lane is a fixture artifact, not a real diff."""
+    if not inp.get('probe'):
+        return
+    m._probe_cell_skip = frozenset(
+        embed_abs(a, ctx, name) for name in cell_skip)
+    m._probe_cell_slots = {}
+    m._probe_hdr_slots = {}
+    for name in cell_members:
+        base = embed_abs(a, ctx, name)
+        m._probe_cell_slots[base] = aux(m, 4)
+        m._probe_hdr_slots[base] = aux(m, 4)
+    m._probe_concat_cell = aux(m, 4)
+    off = ctx['off'][side]
+    m._probe_cstrs = {}
+    for name in cstr_members:
+        cobj = m.this_addr + off[name]
+        dptr = struct.unpack('<I', m.uc.mem_read(cobj, 4))[0]
+        val = struct.unpack('<I', m.uc.mem_read(dptr, 4))[0] if dptr else 0
+        m._probe_cstrs[cobj] = val
+
+
 def add_common_stubs(m, side, addrs, inp, assert_noreturn=True):
     """Install every helper stub on one side."""
     # virtual ClearColorEffects
@@ -206,10 +321,12 @@ def add_common_stubs(m, side, addrs, inp, assert_noreturn=True):
     if side == 'orig':
         m.add_stub({'name': 'CVidCell::SetResRef#cell', 'kind': 'code',
                     'addr': addrs['setres_a_orig'], 'conv': 'thiscall',
-                    'nargs': 3, 'pop': 12, 'inline_ok': True})
+                    'nargs': 3, 'pop': 12, 'inline_ok': True,
+                    'action': _probe_cell})
         m.add_stub({'name': 'CVidCell::SetResRef#hdr', 'kind': 'code',
                     'addr': addrs['setres_b_orig'], 'conv': 'thiscall',
-                    'nargs': 3, 'pop': 12, 'inline_ok': True})
+                    'nargs': 3, 'pop': 12, 'inline_ok': True,
+                    'action': _probe_hdr})
         m.add_stub({'name': 'CResRef::CResRef', 'kind': 'code',
                     'addr': addrs['resrefstr_orig'], 'conv': 'thiscall',
                     'nargs': 1, 'pop': 4, 'ret': 'ecx', 'inline_ok': True})
@@ -219,7 +336,8 @@ def add_common_stubs(m, side, addrs, inp, assert_noreturn=True):
         for key in ('csplus1_orig', 'csplus2_orig', 'csplus3_orig'):
             m.add_stub({'name': 'CString::operator+', 'kind': 'code',
                         'addr': addrs[key], 'conv': 'cdecl', 'nargs': 0,
-                        'pop': 12, 'inline_ok': True})
+                        'pop': 12, 'inline_ok': True,
+                        'action': _probe_concat})
         m.add_stub({'name': 'CString::~CString', 'kind': 'code',
                     'addr': addrs['csdtor_orig'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'inline_ok': True})
@@ -235,7 +353,7 @@ def add_common_stubs(m, side, addrs, inp, assert_noreturn=True):
         m.add_stub({'name': 'CVidCell::SetResRef', 'kind': 'code',
                     'addr': addrs['setres_ours'], 'conv': 'thiscall',
                     'nargs': 4, 'pop': 16, 'inline_ok': True,
-                    'action': _cv_setresref_ours})
+                    'action': _cv_setresref_ours_probe})
         m.add_stub({'name': 'CResRef::CResRef', 'kind': 'code',
                     'addr': addrs['resrefstr_ours'], 'conv': 'thiscall',
                     'nargs': 1, 'pop': 4, 'ret': 'ecx', 'inline_ok': True})
@@ -245,7 +363,8 @@ def add_common_stubs(m, side, addrs, inp, assert_noreturn=True):
         for key in ('csplus1_ours', 'csplus2_ours', 'csplus3_ours'):
             m.add_stub({'name': 'CString::operator+', 'kind': 'code',
                         'addr': addrs[key], 'conv': 'cdecl', 'nargs': 0,
-                        'pop': 0, 'inline_ok': True})
+                        'pop': 0, 'inline_ok': True,
+                        'action': _probe_concat})
         m.add_stub({'name': 'CString::~CString', 'kind': 'code',
                     'addr': addrs['csdtor_ours'], 'conv': 'thiscall',
                     'nargs': 0, 'pop': 0, 'inline_ok': True})
