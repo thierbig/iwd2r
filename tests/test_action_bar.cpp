@@ -1364,3 +1364,23 @@ TEST_CASE("edit: the IME's composition goes in at the cursor", "[edit][editml][d
     g_pBaldurChitin->cImm.field_130 = "";
     g_pBaldurChitin->field_1A0 = nDoubleByte;
 }
+
+// CInfGame::GetCharacterId (0x452FE0) while nobody is selected (-1): what the
+// exe reads in front of the portraits, the sixth character.
+TEST_CASE("party: with nobody selected the sixth character is meant", "[party][data]")
+{
+    if (engine_world::DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    INFO(error);
+    REQUIRE(engine_world::StartEngine(error));
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+
+    pGame->m_characters[5] = CGameObjectArray::INVALID_INDEX;
+    CHECK(pGame->GetCharacterId(-1) == CGameObjectArray::INVALID_INDEX);
+    pGame->m_characters[5] = 0x70007;
+    CHECK(pGame->GetCharacterId(-1) == 0x70007);
+    CHECK(pGame->GetCharacterId(pGame->m_nCharacters) == CGameObjectArray::INVALID_INDEX);
+    pGame->m_characters[5] = CGameObjectArray::INVALID_INDEX;
+}

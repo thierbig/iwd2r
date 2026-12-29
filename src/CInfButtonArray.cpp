@@ -4824,12 +4824,8 @@ BOOL CInfButtonArray::sub_5950F0(const CPoint& pt, const CRect& rClip, BOOL bPre
         CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
         SHORT nPortrait = static_cast<SHORT>(g_pBaldurChitin->m_pEngineWorld->GetSelectedCharacter());
 
-        LONG nCharacterId;
-        if (nPortrait < pGame->m_nCharacters) {
-            nCharacterId = pGame->m_characterPortraits[nPortrait];
-        } else {
-            nCharacterId = CGameObjectArray::INVALID_INDEX;
-        }
+        // NOTE: Uninline.
+        LONG nCharacterId = pGame->GetCharacterId(nPortrait);
 
         BOOL bTint = FALSE;
         CGameSprite* pSprite = NULL;

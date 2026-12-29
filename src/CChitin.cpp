@@ -1465,6 +1465,16 @@ void CChitin::SuspendThreads()
             SuspendThread(m_hThreadHandles[k]);
         }
     }
+
+#ifndef _WIN32
+    // DEVIATION: here SuspendThread cannot stop another thread
+    // (platform/threads.cpp), and UtilAssert, the only caller, frees the
+    // video next. An assertion on the AI thread crashed the frame under way
+    // before its message was written. That frame is waited for, and none
+    // starts any more: the process ends.
+    static const platform::frame_gate::Hold* const pHold = new platform::frame_gate::Hold();
+    pHold->WaitForFrame(2000);
+#endif
 }
 
 // 0x78EC70
