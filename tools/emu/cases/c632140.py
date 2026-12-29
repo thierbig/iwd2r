@@ -1,8 +1,10 @@
 """0x632140 CUIControlButtonInventoryColor::OnLButtonClick, in a made-up world (tools/emu/world.py).
 
 7 sets, found by the search in that module; they reach 15 of the 16
-basic blocks of the original.
-Every block is reached.
+basic blocks of the original: each of the four control ids (62, 63, 82, 83)
+has a set, and so has the default arm (its assert).
+Unreached: 0x6321D7, the 'add esp,0x10' behind the noreturn UtilAssert
+0x780C00.
 """
 import world
 

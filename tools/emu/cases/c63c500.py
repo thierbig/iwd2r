@@ -1,7 +1,10 @@
 """0x63C500 CScreenLoad::OnMainCancelButtonClick, in a made-up world (tools/emu/world.py).
 
 7 sets, found by the search in that module; they reach 28 of the 29
-basic blocks of the original.
+basic blocks of the original: both switch arms (states 0 and 2, states
+1 and 3) and the default arm (its assert).
+Unreached: 0x63C686, the 'add esp,0x10' behind the noreturn UtilAssert
+0x780C00.
 """
 import world
 
