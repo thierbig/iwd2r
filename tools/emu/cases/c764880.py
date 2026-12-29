@@ -10,7 +10,9 @@ target already has the state it brings, and the first yes ends it.
 Each of the 64 effect numbers the two switches know (byte tables 0x765600 and
 0x765774) runs with nine states of the target: state bit i (the 32 general ones,
 then the 256 spell states) is set in run k when bit k of i is.  No two bits
-agree in all nine, so another bit tested by ours shows.
+agree in all nine, so another bit tested by ours shows.  Two more sets plant
+effect flags: FIRESHIELD's blue arm (flags send it to spell state 6) and
+SETSPELLSTATE, whose flags are the state number itself.
 
 The spell's answers, the feat and the caster level come from the set.  The set
 of names the target is immune to is one node that both containers read.  A
@@ -89,7 +91,11 @@ CASE, make = sprite_model.case(
         'Evaluate': (0x4BF140, '?Evaluate@CGameEffectImmunitySpell@@QAEHPAVCGameSprite@@@Z', T, ['addr']),
     },
     virtuals={('effect0', 0): ('delete', ['u32']), ('effect1', 0): ('delete', ['u32'])},
-    extra={**sprite_model.STRING_N, 'nil': 0x8D13E8, 'nil_ours': ('map', '?g_pChitin@@3PAVCChitin@@A')},
+    extra={**sprite_model.STRING_N, 'nil': 0x8D13E8, 'nil_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
+           # world.py's search needs these two pairs in extra to keep the
+           # hand-written table (run.py resolves but never plants them)
+           'chitin_orig': 0x8CF6DC, 'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
+           'base_orig': 0x8CF6D8, 'base_ours': ('map', '?g_pChitin@@3PAVCChitin@@A')},
     args=[('pTarget', 'val'), ('nSpellId', 'val'), ('flags', 'val')])
 
 
@@ -203,4 +209,10 @@ SETS = {
        for v in (0, 1, 31, 32, 157, 255) for has in (1, 0)},
     **{'effect-%#x-bits-%d' % (e, k): _set([(e, 0)], ret={'IsVisibleToCaller': 1, 'Evaluate': 1}, **_bits(k))
        for e in EFFECTS for k in range(9)},
+    # the sweep plants flags 0; these two drive the arms that read the flags:
+    # FIRESHIELD with flags (76515a: id = (flags != 0) + 5, so 6 = blue, and
+    # only spell state 6 set keeps state 5 clear) and SETSPELLSTATE whose flags
+    # are the state number itself (765302).
+    'fireshield-flags-blue': _set([(0x196, 1)], spell_states=[0x40] + [0] * 7),
+    'setspellstate-flags-6': _set([(0x120, 6)], spell_states=[0x40] + [0] * 7),
 }
