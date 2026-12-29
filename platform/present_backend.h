@@ -55,6 +55,9 @@ struct Backend {
     // The HD pack's interface art (platform/ui_layer.h): a second overlay, under
     // the text's and over the regions and the world.
     virtual void DrawUi(const text::Overlay& overlay) = 0;
+    // The controller's overlay (platform/gamepad_overlay.h): the topmost
+    // overlay, over the text and everything else.
+    virtual void DrawOverlay(const text::Overlay& overlay) = 0;
     // Shows the frame, unless offscreen is set. lost is set when it failed.
     virtual void EndFrame() = 0;
     // The last frame's pixels as drawn (window size), XRGB8888.

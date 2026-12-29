@@ -200,7 +200,7 @@ namespace {
                 SDL_ReleaseGPUTexture(device_, target_);
             if (easu_)
                 SDL_ReleaseGPUTexture(device_, easu_);
-            for (Sheet* const s : { &ui_, &text_ }) {
+            for (Sheet* const s : { &ui_, &text_, &overlay_ }) {
                 if (s->texture)
                     SDL_ReleaseGPUTexture(device_, s->texture);
                 if (s->upload)
@@ -239,7 +239,7 @@ namespace {
             swapchain_ = nullptr;
             uploaded_ = false;
             worldW_ = worldH_ = 0;
-            ui_.pending = text_.pending = false;
+            ui_.pending = text_.pending = overlay_.pending = false;
             draws_.clear();
             const testing::GpuFault fault = testing::TakeAcquireFault();
             if (fault == testing::GpuFault::Acquire || fault == testing::GpuFault::AcquireOnce)
@@ -423,6 +423,7 @@ namespace {
         // drawn by EndFrame after the regions with the blending pipeline.
         void DrawText(const text::Overlay& overlay) override { Take(text_, overlay); }
         void DrawUi(const text::Overlay& overlay) override { Take(ui_, overlay); }
+        void DrawOverlay(const text::Overlay& overlay) override { Take(overlay_, overlay); }
 
         void Take(Sheet& s, const text::Overlay& overlay)
         {
@@ -459,7 +460,7 @@ namespace {
             for (const Draw& d : draws_)
                 Issue(d);
             draws_.clear();
-            for (Sheet* const s : { &ui_, &text_ }) {
+            for (Sheet* const s : { &ui_, &text_, &overlay_ }) {
                 if (s->pending)
                     IssueOverlay(*s);
                 s->pending = false;
@@ -972,6 +973,7 @@ namespace {
         std::vector<Draw> draws_;
         Sheet ui_; // DrawUi
         Sheet text_; // DrawText
+        Sheet overlay_; // DrawOverlay
         // The frame being recorded.
         SDL_GPUCommandBuffer* cmd_ = nullptr;
         SDL_GPUTexture* swapchain_ = nullptr;

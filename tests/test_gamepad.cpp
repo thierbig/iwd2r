@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "CBaldurChitin.h"
+#include "CBaldurEngine.h"
 #include "CGameArea.h"
 #include "CGameContainer.h"
 #include "CGameDoor.h"
@@ -9,10 +10,14 @@
 #include "CGameSprite.h"
 #include "CGameTrigger.h"
 #include "CInfGame.h"
+#include "CScreenOptions.h"
+#include "CUIManager.h"
 #include "engine_world.h"
 #include "platform/data_dir.h"
 #include "platform/gamepad.h"
+#include "platform/gamepad_overlay.h"
 #include "platform/present.h"
+#include "platform/text_overlay.h"
 #include "platform/win32_api.h"
 #include "platform/window.h"
 
@@ -21,13 +26,16 @@
 #include <string>
 #include <vector>
 
+using platform::gamepad::ControlRect;
 using platform::gamepad::Key;
 using platform::gamepad::Mapper;
 using platform::gamepad::Mode;
 using platform::gamepad::Output;
+using platform::gamepad::OverlayView;
 using platform::gamepad::PadState;
 using platform::gamepad::Target;
 using platform::gamepad::TargetKind;
+using platform::gamepad::Wheel;
 using platform::gamepad::World;
 
 namespace {
@@ -706,4 +714,355 @@ TEST_CASE("gamepad: drive-mode targets leave out hidden, off and unexplored thin
     CHECK(triggerOffExcluded);
     CHECK(doorUnexploredExcluded);
     CHECK(containerUnexploredExcluded);
+}
+
+TEST_CASE("gamepad: the radial wheel table and selection are pure", "[gamepad]")
+{
+    CHECK(platform::gamepad::WheelCount(Wheel::None) == 0);
+    CHECK(platform::gamepad::WheelCount(Wheel::QuickAction) == 8);
+    CHECK(platform::gamepad::WheelCount(Wheel::Screen) == 8);
+    CHECK(std::string(platform::gamepad::WheelEntry(Wheel::QuickAction, 0).label) == "PAUSE");
+    CHECK(platform::gamepad::WheelEntry(Wheel::QuickAction, 0).vk == VK_SPACE);
+    CHECK(platform::gamepad::WheelEntry(Wheel::QuickAction, 6).vk == '=');
+    CHECK(platform::gamepad::WheelEntry(Wheel::Screen, 0).vk == 'I');
+    CHECK(platform::gamepad::WheelEntry(Wheel::Screen, 7).vk == 'G');
+    CHECK(platform::gamepad::WheelEntry(Wheel::Screen, -1).vk == 0);
+    CHECK(platform::gamepad::WheelEntry(Wheel::Screen, 8).vk == 0);
+
+    // Eight entries, 0 at the top, clockwise: top, top-right, right, ...;
+    // within the threshold of centre nothing is selected.
+    CHECK(platform::gamepad::SelectWheelItem(8, 0.0f, -1.0f) == 0);
+    CHECK(platform::gamepad::SelectWheelItem(8, 0.7f, -0.7f) == 1);
+    CHECK(platform::gamepad::SelectWheelItem(8, 1.0f, 0.0f) == 2);
+    CHECK(platform::gamepad::SelectWheelItem(8, 0.7f, 0.7f) == 3);
+    CHECK(platform::gamepad::SelectWheelItem(8, 0.0f, 1.0f) == 4);
+    CHECK(platform::gamepad::SelectWheelItem(8, -0.7f, 0.7f) == 5);
+    CHECK(platform::gamepad::SelectWheelItem(8, -1.0f, 0.0f) == 6);
+    CHECK(platform::gamepad::SelectWheelItem(8, -0.7f, -0.7f) == 7);
+    CHECK(platform::gamepad::SelectWheelItem(8, 0.1f, 0.1f) == -1);
+    CHECK(platform::gamepad::SelectWheelItem(0, 0.0f, -1.0f) == -1);
+    // Four entries: top, right, bottom, left.
+    CHECK(platform::gamepad::SelectWheelItem(4, 1.0f, 0.0f) == 1);
+    CHECK(platform::gamepad::SelectWheelItem(4, 0.0f, 1.0f) == 2);
+    CHECK(platform::gamepad::SelectWheelItem(4, -1.0f, 0.0f) == 3);
+}
+
+TEST_CASE("gamepad: the menu focus walk picks the nearest control in the stick direction", "[gamepad]")
+{
+    const std::vector<ControlRect> grid = {
+        { 0, 0, 100, 30 }, // 0 top-left
+        { 200, 0, 100, 30 }, // 1 top-right
+        { 0, 100, 100, 30 }, // 2 bottom-left
+        { 200, 100, 100, 30 }, // 3 bottom-right
+    };
+    CHECK(platform::gamepad::MoveFocus(grid, 0, 1, 0, 400, 300) == 1);
+    CHECK(platform::gamepad::MoveFocus(grid, 1, 1, 0, 400, 300) == 1); // nothing to the right
+    CHECK(platform::gamepad::MoveFocus(grid, 1, -1, 0, 400, 300) == 0);
+    CHECK(platform::gamepad::MoveFocus(grid, 0, 0, 1, 400, 300) == 2);
+    CHECK(platform::gamepad::MoveFocus(grid, 1, 0, 1, 400, 300) == 3);
+    CHECK(platform::gamepad::MoveFocus(grid, 2, 1, 0, 400, 300) == 3);
+    CHECK(platform::gamepad::MoveFocus(grid, 3, 0, -1, 400, 300) == 1);
+    // Starting from the screen centre when no control is focused.
+    CHECK(platform::gamepad::MoveFocus(grid, -1, 1, 0, 150, 50) == 1);
+    CHECK(platform::gamepad::MoveFocus(grid, -1, -1, 0, 150, 50) == 0);
+    CHECK(platform::gamepad::MoveFocus({}, -1, 1, 0, 400, 300) == -1);
+}
+
+TEST_CASE("gamepad: the radial wheels open on a held stick click, pick and confirm on release", "[gamepad]")
+{
+    World world = BaseWorld();
+    Mapper mapper;
+    PadState pad;
+    pad.ls = true;
+    Output out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.radial == Wheel::QuickAction);
+    CHECK(out.wheelSelection == -1);
+    CHECK(out.keys.empty());
+
+    // No selection yet: releasing cancels without a key.
+    PadState release;
+    Mapper cancel;
+    pad = PadState();
+    pad.ls = true;
+    out = cancel.Update(pad, 0.016f, world);
+    CHECK(out.radial == Wheel::QuickAction);
+    out = cancel.Update(release, 0.016f, world);
+    CHECK(out.radial == Wheel::None);
+    CHECK(out.keys.empty());
+
+    // Stick right picks entry 2 (SPECIAL); the selection is sticky when the
+    // stick returns to centre, and releasing confirms it with its key.
+    pad.lx = 1.0f;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.radial == Wheel::QuickAction);
+    CHECK(out.wheelSelection == 2);
+    CHECK_FALSE(HasKey(out, 'V')); // not yet: release confirms
+    pad.lx = 0.0f;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.wheelSelection == 2);
+    pad = PadState();
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.radial == Wheel::None);
+    CHECK(HasKey(out, 'V'));
+
+    // RS opens the screen wheel; stick right is entry 2 (JOURNAL).
+    Mapper screens;
+    pad = PadState();
+    pad.rs = true;
+    out = screens.Update(pad, 0.016f, world);
+    CHECK(out.radial == Wheel::Screen);
+    pad.lx = 1.0f;
+    out = screens.Update(pad, 0.016f, world);
+    CHECK(out.wheelSelection == 2);
+    pad = PadState();
+    out = screens.Update(pad, 0.016f, world);
+    CHECK(out.radial == Wheel::None);
+    CHECK(HasKey(out, 'J'));
+}
+
+TEST_CASE("gamepad: menu focus navigation walks controls, clicks the centre and cancels", "[gamepad]")
+{
+    World world = BaseWorld();
+    world.worldActive = false;
+    world.menuId = 42;
+    world.controls = {
+        { 100, 100, 120, 30 }, // 0
+        { 300, 100, 120, 30 }, // 1
+        { 100, 160, 120, 30 }, // 2
+        { 300, 160, 120, 30 }, // 3
+    };
+    Mapper mapper;
+    Output out = mapper.Update(PadState(), 0.016f, world);
+    CHECK(out.focus == 0);
+    CHECK(out.cursorX == 160);
+    CHECK(out.cursorY == 115);
+
+    // D-pad right moves focus and the virtual cursor to the control centre.
+    PadState pad;
+    pad.dpadRight = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.focus == 1);
+    CHECK(out.cursorX == 360);
+    CHECK(out.cursorY == 115);
+    // A clicks at the focused control's centre.
+    pad = PadState();
+    pad.a = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(HasKey(out, VK_LBUTTON));
+    CHECK(out.cursorX == 360);
+    // Left stick down moves to the control below.
+    pad = PadState();
+    pad.ly = 1.0f;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.focus == 3);
+    CHECK(out.cursorY == 175);
+    // B and Back cancel with Escape; Back does not toggle drive mode here.
+    pad = PadState();
+    pad.b = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(HasKey(out, VK_ESCAPE));
+    CHECK_FALSE(HasKey(out, VK_RBUTTON));
+    pad = PadState();
+    pad.back = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK(HasKey(out, VK_ESCAPE));
+    CHECK(mapper.mode() == Mode::Tactical);
+
+    // A new screen resets focus to its first control.
+    world.menuId = 43;
+    out = mapper.Update(PadState(), 0.016f, world);
+    CHECK(out.focus == 0);
+    // The world screen ignores the table: P1 tactical cursor still moves.
+    World worldScreen = BaseWorld();
+    worldScreen.controls = world.controls;
+    worldScreen.menuId = 1;
+    Mapper tactical;
+    pad = PadState();
+    pad.lx = 1.0f;
+    out = tactical.Update(pad, 0.1f, worldScreen);
+    CHECK(out.focus == -1);
+    CHECK(out.cursorX == 480);
+}
+
+TEST_CASE("gamepad: both shoulders toggle Clean HUD instead of cycling the party", "[gamepad]")
+{
+    World world = BaseWorld();
+    world.partySize = 3;
+    world.leaderIndex = 1;
+    Mapper mapper;
+    PadState pad;
+    pad.lb = true;
+    pad.rb = true;
+    Output out = mapper.Update(pad, 0.016f, world);
+    CHECK(out.toggleCleanHud);
+    CHECK_FALSE(HasKey(out, '1'));
+    CHECK_FALSE(HasKey(out, '3'));
+    // Held: no second toggle.
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK_FALSE(out.toggleCleanHud);
+    // Released, then R1 alone cycles the party as before.
+    mapper.Update(PadState(), 0.016f, world);
+    pad = PadState();
+    pad.rb = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK_FALSE(out.toggleCleanHud);
+    CHECK(HasKey(out, '3'));
+    pad = PadState();
+    pad.lb = true;
+    out = mapper.Update(pad, 0.016f, world);
+    CHECK_FALSE(out.toggleCleanHud);
+    CHECK(HasKey(out, '1'));
+}
+
+TEST_CASE("gamepad overlay: the target ring, focus ring and wheels compose into an overlay", "[gamepad]")
+{
+    ControllerGuard guard;
+    platform::text::Placement place;
+    place.frame = { 0, 0, 800, 600 };
+    place.x = 0.0f;
+    place.y = 0.0f;
+    place.sx = 1.0f;
+    place.sy = 1.0f;
+    place.clip = { 0, 0, 800, 600 };
+    place.ui = true;
+    const std::vector<platform::text::Placement> placements = { place };
+
+    auto painted = [](const platform::text::Overlay& o, int x0, int y0, int x1, int y1) {
+        int count = 0;
+        for (int y = std::max(0, y0); y < std::min(o.height, y1); y++)
+            for (int x = std::max(0, x0); x < std::min(o.width, x1); x++)
+                if ((o.pixels[static_cast<size_t>(y) * static_cast<size_t>(o.width) + static_cast<size_t>(x)] >> 24) != 0)
+                    count++;
+        return count;
+    };
+
+    platform::gamepad::SetEnabled(false);
+    platform::gamepad::SetEnabled(true);
+    CHECK_FALSE(platform::gamepad_overlay::Active());
+    CHECK(platform::gamepad_overlay::Compose(placements, 800, 600) == nullptr);
+
+    // Drive mode target: the ring paints around its screen position.
+    World world = BaseWorld();
+    world.targets.push_back(MakeTarget(TargetKind::Door, 360, 300, 460, 300));
+    PadState pad;
+    pad.back = true;
+    platform::gamepad::StepTest(pad, 0.016f, world);
+    REQUIRE(platform::gamepad_overlay::Active());
+    const platform::text::Overlay* o = platform::gamepad_overlay::Compose(placements, 800, 600);
+    REQUIRE(o != nullptr);
+    CHECK(o->width == 800);
+    CHECK(o->height == 600);
+    CHECK(painted(*o, 435, 275, 485, 325) > 0); // the ring
+    CHECK(painted(*o, 0, 0, 10, 10) == 0);
+
+    // Menu focus ring paints over the focused control's rectangle.
+    platform::gamepad::SetEnabled(false);
+    platform::gamepad::SetEnabled(true);
+    World menu = BaseWorld();
+    menu.worldActive = false;
+    menu.menuId = 7;
+    menu.controls = { { 100, 100, 120, 30 } };
+    platform::gamepad::StepTest(PadState(), 0.016f, menu);
+    o = platform::gamepad_overlay::Compose(placements, 800, 600);
+    REQUIRE(o != nullptr);
+    CHECK(painted(*o, 98, 100, 104, 130) > 0);
+    CHECK(painted(*o, 600, 400, 610, 410) == 0);
+
+    // A held screen wheel paints its disc and labels while the stick picks.
+    platform::gamepad::SetEnabled(false);
+    platform::gamepad::SetEnabled(true);
+    pad = PadState();
+    pad.rs = true;
+    platform::gamepad::StepTest(pad, 0.016f, world);
+    pad.lx = 1.0f;
+    platform::gamepad::StepTest(pad, 0.016f, world);
+    OverlayView view;
+    platform::gamepad::OverlayViewSnapshot(&view);
+    CHECK(view.wheel == Wheel::Screen);
+    CHECK(view.wheelSelection == 2);
+    o = platform::gamepad_overlay::Compose(placements, 800, 600);
+    REQUIRE(o != nullptr);
+    CHECK(painted(*o, 380, 280, 420, 320) > 0); // the wheel's disc
+
+    // Disabled: nothing to draw.
+    platform::gamepad::SetEnabled(false);
+    CHECK_FALSE(platform::gamepad_overlay::Active());
+    CHECK(platform::gamepad_overlay::Compose(placements, 800, 600) == nullptr);
+}
+
+TEST_CASE("gamepad: the engine fills the focus table on menu screens and Clean HUD hides and restores the interface", "[gamepad][data]")
+{
+    if (engine_world::DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(engine_world::StartEngine(error));
+    INFO(error);
+    engine_world::FramePump pump;
+    std::vector<BYTE> cre = engine_world::FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* sprite = engine_world::NewGameInStartArea(cre);
+    REQUIRE(sprite != NULL);
+    CInfGame* game = g_pBaldurChitin->GetObjectGame();
+    REQUIRE(game != NULL);
+    CScreenWorld* world = g_pBaldurChitin->m_pEngineWorld;
+    REQUIRE(world != NULL);
+    CBaldurEngine* previous = g_pBaldurChitin->GetActiveEngine();
+
+    auto read = [&]() {
+        const SIZE screen = platform::present::ScreenSize();
+        World filled;
+        filled.width = screen.cx;
+        filled.height = screen.cy;
+        filled.view = { 0, 0, filled.width, filled.height };
+        REQUIRE(platform::gamepad::ReadWorldTest(&filled, false));
+        return filled;
+    };
+
+    // The world screen: no focus table (P1 drive/tactical mode only).
+    World onWorld = read();
+    CHECK(onWorld.worldActive);
+    CHECK(onWorld.controls.empty());
+
+    // A menu screen: the active engine's panels give the focusable controls.
+    CBaldurEngine* options = g_pBaldurChitin->m_pEngineOptions;
+    REQUIRE(options != NULL);
+    g_pBaldurChitin->pActiveEngine = options;
+    World onMenu = read();
+    CHECK_FALSE(onMenu.worldActive);
+    CHECK(onMenu.menuId != 0);
+    CHECK_FALSE(onMenu.controls.empty());
+    for (const ControlRect& rect : onMenu.controls) {
+        CHECK(rect.width > 0);
+        CHECK(rect.height > 0);
+    }
+    g_pBaldurChitin->pActiveEngine = previous;
+
+    // Clean HUD: L1+R1 on the world screen calls HideInterface and disabling
+    // the controller restores it through UnhideInterface.
+    ControllerGuard guard;
+    g_pBaldurChitin->pActiveEngine = world;
+    platform::gamepad::SetEnabled(false);
+    platform::gamepad::SetEnabled(true);
+    World plain;
+    plain.width = onWorld.width;
+    plain.height = onWorld.height;
+    PadState chord;
+    chord.lb = true;
+    chord.rb = true;
+    platform::gamepad::StepTest(chord, 0.016f, plain);
+    CHECK(world->GetManager()->m_bHidden == TRUE);
+    platform::gamepad::SetEnabled(false);
+    CHECK(world->GetManager()->m_bHidden == FALSE);
+
+    // Turning Clean HUD on from a menu screen does nothing to the interface.
+    platform::gamepad::SetEnabled(true);
+    g_pBaldurChitin->pActiveEngine = options;
+    platform::gamepad::StepTest(chord, 0.016f, plain);
+    CHECK(world->GetManager()->m_bHidden == FALSE);
+    CHECK_FALSE(options->GetManager()->m_bHidden);
+    platform::gamepad::SetEnabled(false);
+    g_pBaldurChitin->pActiveEngine = previous;
 }

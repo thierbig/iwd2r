@@ -2,6 +2,7 @@
 #include "platform/present.h"
 #include "platform/backdrop.h"
 #include "platform/frame_times.h"
+#include "platform/gamepad_overlay.h"
 #include "platform/movie.h"
 #include "platform/portraits.h"
 
@@ -249,12 +250,16 @@ namespace {
         const bool sprites = sprites::Enabled() || map_layer::Enabled();
         // The world under the camera zoom is drawn on its own, layers and all.
         const std::shared_ptr<const world_view::View> world = world_view::Shown();
-        if (!text::Enabled() && !sprites && !backdrop::Shown() && !portraits::Available() && !world && !ui_pack::Available())
+        if (!text::Enabled() && !sprites && !backdrop::Shown() && !portraits::Available() && !world && !ui_pack::Available() && !gamepad_overlay::Active())
             return;
         int ow = 0;
         int oh = 0;
         if (!b.OutputSize(&ow, &oh))
             return;
+        auto drawControllerOverlay = [&]() {
+            if (const text::Overlay* const pad = gamepad_overlay::Compose(b.placed, ow, oh))
+                b.DrawOverlay(*pad);
+        };
         std::optional<frame_times::Scope> timed;
         timed.emplace(frame_times::Part::Compose);
         if (ui_pack::Available()) {
@@ -267,6 +272,7 @@ namespace {
         if (backdrop::Shown()) {
             static const RECT kNone = {};
             b.DrawText(backdrop::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, text::Enabled() ? composer.Drawn() : kNone));
+            drawControllerOverlay();
             return;
         }
         // From the top: the text, the portraits, the creatures and the map.
@@ -277,11 +283,13 @@ namespace {
         timed.reset();
         if (world) {
             world_view::Draw(b, *world, xrgb, width, height, pitchBytes / 4, over, overDrawn);
+            drawControllerOverlay();
             return;
         }
         if (!sprites) {
             if (over != nullptr)
                 b.DrawText(*over);
+            drawControllerOverlay();
             return;
         }
         sprites::Layer& layer = sprites::WorldLayer();
@@ -289,6 +297,7 @@ namespace {
         layer.Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn);
         timed.reset();
         b.DrawText(layer.Result());
+        drawControllerOverlay();
     }
 
     // One frame through the backend; false when it was skipped.

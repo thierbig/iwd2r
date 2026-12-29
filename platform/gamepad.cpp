@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -104,6 +105,13 @@ namespace {
         bool haveClock = false;
         std::chrono::steady_clock::time_point last;
         std::chrono::steady_clock::time_point nextScan;
+        // Clean HUD desired state and the engine's action for it.
+        bool cleanHud = false;
+        CleanHudSetter hudSetter = nullptr;
+        // What the overlay producer draws this frame (main thread writes,
+        // presenter reads under the mutex).
+        std::mutex overlayMutex;
+        OverlayView overlay;
 
         Runtime()
         {
@@ -127,6 +135,45 @@ namespace {
         for (const int vk : r.lastDown)
             r.keys[static_cast<size_t>(vk)].store(0);
         r.lastDown.clear();
+        if (r.cleanHud) {
+            r.cleanHud = false;
+            if (r.hudSetter)
+                r.hudSetter(false);
+        }
+        {
+            const std::lock_guard<std::mutex> lock(r.overlayMutex);
+            r.overlay = OverlayView();
+        }
+    }
+
+    void PublishOverlay(const World& world, const Output& out)
+    {
+        OverlayView view;
+        view.active = out.active;
+        if (out.mode == Mode::Drive && out.target >= 0 && out.target < static_cast<int>(world.targets.size())) {
+            const Target& target = world.targets[static_cast<size_t>(out.target)];
+            if (target.inView) {
+                view.hasTarget = true;
+                view.targetX = target.screenX;
+                view.targetY = target.screenY;
+                view.targetKind = target.kind;
+            }
+        }
+        if (out.focus >= 0 && out.focus < static_cast<int>(world.controls.size())) {
+            const ControlRect& control = world.controls[static_cast<size_t>(out.focus)];
+            view.hasFocus = true;
+            view.focusX = control.x;
+            view.focusY = control.y;
+            view.focusWidth = control.width;
+            view.focusHeight = control.height;
+        }
+        if (out.radial != Wheel::None) {
+            view.wheel = out.radial;
+            view.wheelSelection = out.wheelSelection;
+        }
+        Runtime& r = R();
+        const std::lock_guard<std::mutex> lock(r.overlayMutex);
+        r.overlay = view;
     }
 
     void Publish(const Output& out)
@@ -189,6 +236,11 @@ namespace {
             }
         }
         const Output out = r.mapper.Update(pad, dt, world);
+        if (out.toggleCleanHud) {
+            const bool desired = !r.cleanHud;
+            r.cleanHud = r.hudSetter ? r.hudSetter(desired) : desired;
+        }
+        PublishOverlay(world, out);
         Publish(out);
         EnqueueWheel(out);
     }
@@ -306,6 +358,110 @@ bool Enabled() { return g_enabled.load(); }
 
 void SetWorldReader(WorldReader reader) { R().reader = reader; }
 
+void SetCleanHudSetter(CleanHudSetter setter) { R().hudSetter = setter; }
+
+void OverlayViewSnapshot(OverlayView* out)
+{
+    if (!out)
+        return;
+    Runtime& r = R();
+    const std::lock_guard<std::mutex> lock(r.overlayMutex);
+    *out = r.overlay;
+}
+
+namespace {
+    const WheelItem kQuickActions[] = {
+        { "PAUSE", VK_SPACE },
+        { "REST", 'Z' },
+        { "SPECIAL", 'V' },
+        { "DIALOG", 'D' },
+        { "FORMATION", 'F' },
+        { "QUICK SAVE", 'Q' },
+        { "SELECT ALL", '=' },
+        { "TOGGLE AI", 'A' },
+    };
+    const WheelItem kScreens[] = {
+        { "INVENTORY", 'I' },
+        { "CHARACTER", 'R' },
+        { "JOURNAL", 'J' },
+        { "MAP", 'M' },
+        { "SPELLBOOK", 'S' },
+        { "OPTIONS", 'O' },
+        { "ARBITRATION", 'C' },
+        { "RETURN", 'G' },
+    };
+}
+
+int WheelCount(Wheel wheel)
+{
+    switch (wheel) {
+    case Wheel::QuickAction:
+        return static_cast<int>(sizeof(kQuickActions) / sizeof(kQuickActions[0]));
+    case Wheel::Screen:
+        return static_cast<int>(sizeof(kScreens) / sizeof(kScreens[0]));
+    default:
+        return 0;
+    }
+}
+
+WheelItem WheelEntry(Wheel wheel, int index)
+{
+    const int count = WheelCount(wheel);
+    if (index < 0 || index >= count)
+        return { "", 0 };
+    return wheel == Wheel::QuickAction ? kQuickActions[index] : kScreens[index];
+}
+
+int SelectWheelItem(int count, float x, float y, float threshold)
+{
+    if (count <= 0)
+        return -1;
+    if (std::sqrt(x * x + y * y) < threshold)
+        return -1;
+    const float angle = std::atan2(x, -y); // clockwise from the top
+    const float sector = 2.0f * kPi / static_cast<float>(count);
+    int index = static_cast<int>(std::lround(angle / sector));
+    index = ((index % count) + count) % count;
+    return index;
+}
+
+int MoveFocus(const std::vector<ControlRect>& controls, int current, int dx, int dy, int originX, int originY)
+{
+    const double len = std::sqrt(static_cast<double>(dx) * dx + static_cast<double>(dy) * dy);
+    if (len <= 0.0 || controls.empty())
+        return current;
+    if (current >= static_cast<int>(controls.size()))
+        current = -1;
+    double rx = originX;
+    double ry = originY;
+    if (current >= 0) {
+        const ControlRect& from = controls[static_cast<size_t>(current)];
+        rx = from.x + from.width * 0.5;
+        ry = from.y + from.height * 0.5;
+    }
+    const double ux = dx / len;
+    const double uy = dy / len;
+    int best = current;
+    double bestScore = 1e300;
+    for (size_t i = 0; i < controls.size(); ++i) {
+        if (static_cast<int>(i) == current)
+            continue;
+        const ControlRect& c = controls[i];
+        const double ex = c.x + c.width * 0.5 - rx;
+        const double ey = c.y + c.height * 0.5 - ry;
+        const double primary = ex * ux + ey * uy;
+        if (primary <= 0.5)
+            continue;
+        const double perpendicular = std::fabs(ex * uy - ey * ux);
+        const double score = primary + perpendicular * 2.0;
+        if (score < bestScore) {
+            best = static_cast<int>(i);
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
 int SelectTarget(const World& world, int facingDirection, int maxRange, float coneDegrees, int nearRadius)
 {
     if (!world.hasLeader || world.targets.empty())
@@ -355,6 +511,13 @@ void Mapper::Reset()
     std::memset(tapMs_, 0, sizeof(tapMs_));
     movePulseMs_ = 0.0f;
     wheelAccum_ = 0.0f;
+    focusIndex_ = -1;
+    lastMenuId_ = 0;
+    menuWasActive_ = false;
+    focusStickDir_ = 0;
+    focusRepeatMs_ = 0.0f;
+    openWheel_ = Wheel::None;
+    wheelSelection_ = -1;
 }
 
 Mode Mapper::mode() const { return mode_; }
@@ -392,106 +555,237 @@ Output Mapper::Update(const PadState& pad, float dt, const World& world)
     if (padUsed)
         ownsPointer_ = true;
 
-    // Mode and the buttons both modes share.
-    if (Rising(pad.back, prev_.back))
+    // Menu focus navigation runs on a non-world screen with a focus table;
+    // the world screen's pad behaviour is P1's and does not use it.
+    const bool menuNav = !world.worldActive && !world.controls.empty();
+
+    // Mode and the buttons both modes share. On a menu screen Back cancels
+    // instead of switching modes.
+    if (Rising(pad.back, prev_.back) && !menuNav)
         mode_ = mode_ == Mode::Tactical ? Mode::Drive : Mode::Tactical;
     // Drive mode only acts while the world screen is the active engine; on
     // any other screen the pad behaves as in tactical mode.
     const Mode activeMode = mode_ == Mode::Drive && !world.worldActive ? Mode::Tactical : mode_;
     out.mode = activeMode;
-    if (Rising(pad.start, prev_.start))
-        tap(VK_SPACE);
-    if (Rising(pad.x, prev_.x))
-        tap('R');
-    if (Rising(pad.y, prev_.y))
-        tap('I');
-    if (Rising(pad.b, prev_.b))
-        tap(VK_RBUTTON);
-    if (world.partySize > 1 && world.leaderIndex >= 0 && world.leaderIndex < world.partySize) {
-        if (Rising(pad.lb, prev_.lb)) {
-            const int next = (world.leaderIndex + world.partySize - 1) % world.partySize;
-            tap('1' + next);
+
+    // Radial wheels: hold LS (quick actions) or RS (screens); the left stick
+    // picks, releasing confirms. While one is open nothing else acts.
+    if (openWheel_ == Wheel::None) {
+        if (Rising(pad.ls, prev_.ls)) {
+            openWheel_ = Wheel::QuickAction;
+            wheelSelection_ = -1;
+        } else if (Rising(pad.rs, prev_.rs)) {
+            openWheel_ = Wheel::Screen;
+            wheelSelection_ = -1;
         }
-        if (Rising(pad.rb, prev_.rb)) {
-            const int next = (world.leaderIndex + 1) % world.partySize;
-            tap('1' + next);
+    }
+    const bool wheelBusy = openWheel_ != Wheel::None;
+    if (wheelBusy) {
+        const bool held = openWheel_ == Wheel::QuickAction ? pad.ls : pad.rs;
+        const int count = WheelCount(openWheel_);
+        const int picked = SelectWheelItem(count, pad.lx, pad.ly);
+        if (picked >= 0)
+            wheelSelection_ = picked;
+        if (held) {
+            out.radial = openWheel_;
+            out.wheelSelection = wheelSelection_;
+        } else {
+            if (wheelSelection_ >= 0) {
+                const WheelItem item = WheelEntry(openWheel_, wheelSelection_);
+                if (item.vk != 0)
+                    tap(item.vk);
+            }
+            openWheel_ = Wheel::None;
+            wheelSelection_ = -1;
         }
     }
 
-    // LT/RT: zoom through the engine's mouse wheel.
-    const float wheelDir = pad.rt - pad.lt;
-    if (wheelDir != 0.0f) {
-        wheelAccum_ += wheelDir * kWheelRate * dt;
-        while (wheelAccum_ >= 1.0f) {
-            out.wheel++;
-            wheelAccum_ -= 1.0f;
-        }
-        while (wheelAccum_ <= -1.0f) {
-            out.wheel--;
-            wheelAccum_ += 1.0f;
-        }
-    } else {
-        wheelAccum_ = 0.0f;
-    }
+    int panKey = 0;
+    if (!wheelBusy) {
+        // Clean HUD: both shoulders pressed together.
+        const bool shoulders = pad.lb && pad.rb;
+        const bool shouldersBefore = prev_.lb && prev_.rb;
+        if (shoulders && !shouldersBefore)
+            out.toggleCleanHud = true;
 
-    // Camera pan: right stick when deflected, else the d-pad.
-    int panKey = PanKey(pad.rx, pad.ry);
-    if (panKey == 0) {
-        const float dx = (pad.dpadRight ? 1.0f : 0.0f) - (pad.dpadLeft ? 1.0f : 0.0f);
-        const float dy = (pad.dpadDown ? 1.0f : 0.0f) - (pad.dpadUp ? 1.0f : 0.0f);
-        panKey = PanKey(dx, dy);
-    }
-
-    int target = -1;
-    if (activeMode == Mode::Tactical) {
-        cursorX_ += pad.lx * static_cast<float>(world.width) * dt;
-        cursorY_ += pad.ly * static_cast<float>(world.height) * dt;
-        cursorX_ = Clamp(cursorX_, 0.0f, static_cast<float>(std::max(world.width - 1, 0)));
-        cursorY_ = Clamp(cursorY_, 0.0f, static_cast<float>(std::max(world.height - 1, 0)));
-        if (Rising(pad.a, prev_.a))
-            tap(VK_LBUTTON);
-    } else {
-        int facing = world.facing;
-        if (pad.lx != 0.0f || pad.ly != 0.0f)
-            facing = DirectionFromVector(pad.lx, pad.ly);
-        target = SelectTarget(world, facing);
-        out.target = target;
-        bool placed = false;
-        if (Rising(pad.a, prev_.a) && target >= 0) {
-            const Target& t = world.targets[static_cast<size_t>(target)];
-            cursorX_ = static_cast<float>(t.screenX);
-            cursorY_ = static_cast<float>(t.screenY);
-            tap(VK_LBUTTON);
-            placed = true;
+        if (Rising(pad.start, prev_.start))
+            tap(VK_SPACE);
+        if (Rising(pad.x, prev_.x))
+            tap('R');
+        if (Rising(pad.y, prev_.y))
+            tap('I');
+        if (menuNav) {
+            if (Rising(pad.b, prev_.b))
+                tap(VK_ESCAPE);
+            if (Rising(pad.back, prev_.back))
+                tap(VK_ESCAPE);
+        } else if (Rising(pad.b, prev_.b)) {
+            tap(VK_RBUTTON);
         }
-        const float mag = std::sqrt(pad.lx * pad.lx + pad.ly * pad.ly);
-        if (mag > 0.0f && world.hasLeaderScreen && !placed) {
-            float destX = static_cast<float>(world.leaderScreenX) + pad.lx * kMoveStep;
-            float destY = static_cast<float>(world.leaderScreenY) + pad.ly * kMoveStep;
-            destX = Clamp(destX, static_cast<float>(world.view.left), static_cast<float>(std::max(world.view.right - 1, world.view.left)));
-            destY = Clamp(destY, static_cast<float>(world.view.top), static_cast<float>(std::max(world.view.bottom - 1, world.view.top)));
-            if (movePulseMs_ <= 0.0f) {
+        if (!(shoulders || shouldersBefore) && world.partySize > 1 && world.leaderIndex >= 0 && world.leaderIndex < world.partySize) {
+            if (Rising(pad.lb, prev_.lb)) {
+                const int next = (world.leaderIndex + world.partySize - 1) % world.partySize;
+                tap('1' + next);
+            }
+            if (Rising(pad.rb, prev_.rb)) {
+                const int next = (world.leaderIndex + 1) % world.partySize;
+                tap('1' + next);
+            }
+        }
+
+        // LT/RT: zoom through the engine's mouse wheel.
+        const float wheelDir = pad.rt - pad.lt;
+        if (wheelDir != 0.0f) {
+            wheelAccum_ += wheelDir * kWheelRate * dt;
+            while (wheelAccum_ >= 1.0f) {
+                out.wheel++;
+                wheelAccum_ -= 1.0f;
+            }
+            while (wheelAccum_ <= -1.0f) {
+                out.wheel--;
+                wheelAccum_ += 1.0f;
+            }
+        } else {
+            wheelAccum_ = 0.0f;
+        }
+
+        if (menuNav) {
+            if (!menuWasActive_ || world.menuId != lastMenuId_) {
+                focusIndex_ = 0;
+                lastMenuId_ = world.menuId;
+                focusStickDir_ = 0;
+                focusRepeatMs_ = 0.0f;
+            }
+            menuWasActive_ = true;
+            if (focusIndex_ < 0 || focusIndex_ >= static_cast<int>(world.controls.size()))
+                focusIndex_ = 0;
+            int dx = 0;
+            int dy = 0;
+            bool move = false;
+            if (Rising(pad.dpadRight, prev_.dpadRight)) {
+                dx = 1;
+                move = true;
+            } else if (Rising(pad.dpadLeft, prev_.dpadLeft)) {
+                dx = -1;
+                move = true;
+            } else if (Rising(pad.dpadDown, prev_.dpadDown)) {
+                dy = 1;
+                move = true;
+            } else if (Rising(pad.dpadUp, prev_.dpadUp)) {
+                dy = -1;
+                move = true;
+            }
+            if (move) {
+                focusStickDir_ = 0;
+                focusRepeatMs_ = 0.0f;
+            } else {
+                if (pad.lx >= 0.5f || pad.lx <= -0.5f)
+                    dx = pad.lx > 0.0f ? 1 : -1;
+                if (pad.ly >= 0.5f || pad.ly <= -0.5f)
+                    dy = pad.ly > 0.0f ? 1 : -1;
+                if (dx != 0 && dy != 0) {
+                    if (std::fabs(pad.lx) >= std::fabs(pad.ly))
+                        dy = 0;
+                    else
+                        dx = 0;
+                }
+                if (dx != 0 || dy != 0) {
+                    const int code = dx * 4 + dy;
+                    if (code != focusStickDir_) {
+                        focusStickDir_ = code;
+                        focusRepeatMs_ = 350.0f;
+                        move = true;
+                    } else {
+                        focusRepeatMs_ -= dtMs;
+                        if (focusRepeatMs_ <= 0.0f) {
+                            focusRepeatMs_ = 150.0f;
+                            move = true;
+                        }
+                    }
+                } else {
+                    focusStickDir_ = 0;
+                    focusRepeatMs_ = 0.0f;
+                }
+            }
+            if (move && (dx != 0 || dy != 0)) {
+                focusIndex_ = MoveFocus(world.controls, focusIndex_, dx, dy, world.width / 2, world.height / 2);
+                if (focusIndex_ < 0 || focusIndex_ >= static_cast<int>(world.controls.size()))
+                    focusIndex_ = 0;
+            }
+            out.focus = focusIndex_;
+            if (focusIndex_ >= 0 && focusIndex_ < static_cast<int>(world.controls.size())) {
+                const ControlRect& control = world.controls[static_cast<size_t>(focusIndex_)];
+                cursorX_ = control.x + control.width * 0.5f;
+                cursorY_ = control.y + control.height * 0.5f;
+            }
+            if (Rising(pad.a, prev_.a))
                 tap(VK_LBUTTON);
-                movePulseMs_ = kMoveIntervalMs;
+        } else {
+            menuWasActive_ = false;
+            focusIndex_ = -1;
+            focusStickDir_ = 0;
+            focusRepeatMs_ = 0.0f;
+
+            // Camera pan: right stick when deflected, else the d-pad.
+            panKey = PanKey(pad.rx, pad.ry);
+            if (panKey == 0) {
+                const float dx = (pad.dpadRight ? 1.0f : 0.0f) - (pad.dpadLeft ? 1.0f : 0.0f);
+                const float dy = (pad.dpadDown ? 1.0f : 0.0f) - (pad.dpadUp ? 1.0f : 0.0f);
+                panKey = PanKey(dx, dy);
             }
-            cursorX_ = destX;
-            cursorY_ = destY;
-            placed = true;
-        } else if (mag == 0.0f) {
-            movePulseMs_ = 0.0f;
-        }
-        if (!placed) {
-            if (target >= 0) {
-                const Target& t = world.targets[static_cast<size_t>(target)];
-                cursorX_ = static_cast<float>(t.screenX);
-                cursorY_ = static_cast<float>(t.screenY);
-            } else if (world.hasLeaderScreen) {
-                cursorX_ = static_cast<float>(world.leaderScreenX);
-                cursorY_ = static_cast<float>(world.leaderScreenY);
+
+            int target = -1;
+            if (activeMode == Mode::Tactical) {
+                cursorX_ += pad.lx * static_cast<float>(world.width) * dt;
+                cursorY_ += pad.ly * static_cast<float>(world.height) * dt;
+                cursorX_ = Clamp(cursorX_, 0.0f, static_cast<float>(std::max(world.width - 1, 0)));
+                cursorY_ = Clamp(cursorY_, 0.0f, static_cast<float>(std::max(world.height - 1, 0)));
+                if (Rising(pad.a, prev_.a))
+                    tap(VK_LBUTTON);
+            } else {
+                int facing = world.facing;
+                if (pad.lx != 0.0f || pad.ly != 0.0f)
+                    facing = DirectionFromVector(pad.lx, pad.ly);
+                target = SelectTarget(world, facing);
+                out.target = target;
+                bool placed = false;
+                if (Rising(pad.a, prev_.a) && target >= 0) {
+                    const Target& t = world.targets[static_cast<size_t>(target)];
+                    cursorX_ = static_cast<float>(t.screenX);
+                    cursorY_ = static_cast<float>(t.screenY);
+                    tap(VK_LBUTTON);
+                    placed = true;
+                }
+                const float mag = std::sqrt(pad.lx * pad.lx + pad.ly * pad.ly);
+                if (mag > 0.0f && world.hasLeaderScreen && !placed) {
+                    float destX = static_cast<float>(world.leaderScreenX) + pad.lx * kMoveStep;
+                    float destY = static_cast<float>(world.leaderScreenY) + pad.ly * kMoveStep;
+                    destX = Clamp(destX, static_cast<float>(world.view.left), static_cast<float>(std::max(world.view.right - 1, world.view.left)));
+                    destY = Clamp(destY, static_cast<float>(world.view.top), static_cast<float>(std::max(world.view.bottom - 1, world.view.top)));
+                    if (movePulseMs_ <= 0.0f) {
+                        tap(VK_LBUTTON);
+                        movePulseMs_ = kMoveIntervalMs;
+                    }
+                    cursorX_ = destX;
+                    cursorY_ = destY;
+                    placed = true;
+                } else if (mag == 0.0f) {
+                    movePulseMs_ = 0.0f;
+                }
+                if (!placed) {
+                    if (target >= 0) {
+                        const Target& t = world.targets[static_cast<size_t>(target)];
+                        cursorX_ = static_cast<float>(t.screenX);
+                        cursorY_ = static_cast<float>(t.screenY);
+                    } else if (world.hasLeaderScreen) {
+                        cursorX_ = static_cast<float>(world.leaderScreenX);
+                        cursorY_ = static_cast<float>(world.leaderScreenY);
+                    }
+                }
+                if (movePulseMs_ > 0.0f)
+                    movePulseMs_ = std::max(0.0f, movePulseMs_ - dtMs);
             }
         }
-        if (movePulseMs_ > 0.0f)
-            movePulseMs_ = std::max(0.0f, movePulseMs_ - dtMs);
     }
     cursorX_ = Clamp(cursorX_, 0.0f, static_cast<float>(std::max(world.width - 1, 0)));
     cursorY_ = Clamp(cursorY_, 0.0f, static_cast<float>(std::max(world.height - 1, 0)));

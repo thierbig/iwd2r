@@ -12,6 +12,7 @@
 #include "mfc.h"
 
 #include "CBaldurChitin.h"
+#include "CBaldurEngine.h"
 #include "CGameArea.h"
 #include "CGameContainer.h"
 #include "CGameDoor.h"
@@ -21,13 +22,19 @@
 #include "CInfGame.h"
 #include "CInfinity.h"
 #include "CScreenWorld.h"
+#include "CUIControlBase.h"
+#include "CUIControlButton.h"
+#include "CUIManager.h"
+#include "CUIPanel.h"
 #include "platform/gamepad.h"
 #include "render/world_zoom.h"
 
 #include <cmath>
+#include <cstdint>
 
 namespace {
 
+using platform::gamepad::ControlRect;
 using platform::gamepad::Target;
 using platform::gamepad::TargetKind;
 using platform::gamepad::World;
@@ -168,6 +175,90 @@ void CollectTargets(CInfGame* game, CGameArea* area, CInfinity* infinity, const 
     game->EndListManipulation(area);
 }
 
+// The active non-world screen's focusable controls: the active, enabled
+// buttons on its active, enabled panels, in the manager's list order. Their
+// rectangles are in engine screen pixels (panel origin plus control origin),
+// the click path CScreen*::OnLButtonDown uses. Read under the manager's render
+// lock: the AI thread removes controls (map notes) while the frame is drawn.
+// In the replay mode nothing runs here.
+void CollectFocusControls(CBaldurChitin* chitin, World* out)
+{
+    CBaldurEngine* active = chitin->GetActiveEngine();
+    if (!active)
+        return;
+    out->menuId = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(active));
+    CUIManager* manager = active->GetManager();
+    if (!manager || !manager->m_bInitialized || manager->m_bHidden)
+        return;
+    CSingleLock renderLock(&manager->field_36, TRUE);
+    POSITION panelPos = manager->m_lPanels.GetHeadPosition();
+    while (panelPos != NULL) {
+        CUIPanel* panel = manager->m_lPanels.GetNext(panelPos);
+        if (!panel || !panel->m_bActive || !panel->m_bEnabled)
+            continue;
+        POSITION pos = panel->m_lControls.GetHeadPosition();
+        while (pos != NULL) {
+            CUIControlBase* control = panel->m_lControls.GetNext(pos);
+            if (!control || !control->m_bActive)
+                continue;
+            CUIControlButton* button = dynamic_cast<CUIControlButton*>(control);
+            if (!button || !button->m_bEnabled || !button->m_bValid)
+                continue;
+            if (control->m_size.cx <= 0 || control->m_size.cy <= 0)
+                continue;
+            ControlRect rect;
+            rect.x = panel->m_ptOrigin.x + control->m_ptOrigin.x;
+            rect.y = panel->m_ptOrigin.y + control->m_ptOrigin.y;
+            rect.width = control->m_size.cx;
+            rect.height = control->m_size.cy;
+            out->controls.push_back(rect);
+        }
+    }
+}
+
+// The pad's Clean HUD action: CScreenWorld::HideInterface /
+// UnhideInterface, the same calls the H key makes. Only the world screen can
+// hide its interface; the pad remembers that it was the one who hid it so it
+// restores it when the controller is turned off or the pad goes away.
+bool g_hudHiddenByPad = false;
+
+bool SetCleanHudFromPad(bool clean)
+{
+    CBaldurChitin* chitin = g_pBaldurChitin;
+    if (!chitin || !chitin->m_pEngineWorld) {
+        g_hudHiddenByPad = false;
+        return false;
+    }
+    CScreenWorld* world = chitin->m_pEngineWorld;
+    CUIManager* manager = world->GetManager();
+    if (!manager || !manager->m_bInitialized) {
+        g_hudHiddenByPad = false;
+        return false;
+    }
+    if (clean) {
+        if (chitin->GetActiveEngine() != world || g_hudHiddenByPad || manager->m_bHidden)
+            return g_hudHiddenByPad;
+        if (!chitin->field_4A24)
+            return false;
+        CInfGame* game = chitin->GetObjectGame();
+        if (!game || !game->GetVisibleArea())
+            return false;
+        world->HideInterface();
+        if (!manager->m_bHidden)
+            return false;
+        if (chitin->GetObjectCursor() != NULL)
+            manager->ClearTooltip();
+        g_hudHiddenByPad = true;
+        return true;
+    }
+    if (g_hudHiddenByPad) {
+        g_hudHiddenByPad = false;
+        if (manager->m_bHidden)
+            world->UnhideInterface();
+    }
+    return false;
+}
+
 void ReadWorldForGamepad(World* out)
 {
     CBaldurChitin* chitin = g_pBaldurChitin;
@@ -175,6 +266,8 @@ void ReadWorldForGamepad(World* out)
         return;
     // Drive mode only acts while the world screen is the active engine.
     out->worldActive = chitin->m_pEngineWorld != nullptr && chitin->GetActiveEngine() == chitin->m_pEngineWorld;
+    if (!out->worldActive)
+        CollectFocusControls(chitin, out);
     CInfGame* game = chitin->m_pObjectGame;
     if (!game)
         return;
@@ -242,5 +335,6 @@ void ReadWorldForGamepad(World* out)
 }
 
 const bool g_worldReaderRegistered = (platform::gamepad::SetWorldReader(&ReadWorldForGamepad), true);
+const bool g_cleanHudRegistered = (platform::gamepad::SetCleanHudSetter(&SetCleanHudFromPad), true);
 
 }
