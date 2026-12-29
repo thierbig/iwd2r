@@ -399,7 +399,7 @@ BOOLEAN CGameSpy::sub_4D0F40(unsigned long nAddress, unsigned short nPort, const
             delete[] m_pResponse;
             return FALSE;
         }
-        memcpy(pBuffer, sValidate.GetBuffer(), sValidate.GetLength());
+        memcpy(pBuffer, sValidate.GetBuffer(sValidate.GetLength()), sValidate.GetLength());
         memcpy(pBuffer + sValidate.GetLength(), chars, 8);
 
         if (m_pResponse != NULL) {
