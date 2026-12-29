@@ -2,9 +2,15 @@
 
 SetColorEffect(effectType, colorRange, tintColor, periodLength): switch on
 colorRange & 0xF0; case 0x00 asserts m_currentVidCell and branches on
-m_falseColor and effectType==0/nonzero (AddRange/SuppressTint vs
-AddResPaletteAffect/SetTintColor); Monster adds the case 0x10 weapon arm;
-0x20/0x30 no-op; 0x40 default assert.
+m_falseColor (AddRangeAffect, + SuppressTint x6 when effectType != 0, vs
+SetTintColor only when effectType == 0) ; effectType != 0 on the
+non-falseColor arm exits without calling anything.  Docstring correction
+2026-12-29: the earlier "Monster adds the case 0x10 weapon arm" and
+"AddResPaletteAffect" claims were false - raw tables jmptable 0x6b1c04 =
+[0x6b1a59, 0x6b1bfc, 0x6b1be3], indextable 0x6b1c10 bytes at +0x00/+0x10/
++0x20/+0x30 = 00/01/01/01, so 0x10/0x20/0x30 all jump 0x6b1bfc (silent
+no-op) and >0x30 hits the 0x6b1be3 assert; no weapon-cell (+0x956) read
+exists anywhere in 0x6b1a30..0x6b1be3 (both sides: ours also breaks).
 Fixture mirrors c6eda20 (MonsterIcewindNew::ClearColorEffects): the entry and
 default UTIL_ASSERT arms stop both sides at the same noreturn UtilAssert stub
 (masked args); every CVidCell colour method (DeleteRangeAffects, UnsuppressTint,
