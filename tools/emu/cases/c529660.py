@@ -21,7 +21,7 @@ callees):
     empty-string header [0x8C175C] and otherwise calls free() through the
     IAT -- real CRT heap traffic on a fixture block, so it is STUBBED).
 
-ours (src/CProjectile.cpp:3234): `if (sName == NULL || sName[0] == '\\0')
+ours (src/CProjectile.cpp:3298): `if (sName == NULL || sName[0] == '\\0')
 return;` then field_1E2.SetResRef(CResRef(sName), TRUE, TRUE),
 field_1E2.m_bDoubleSize = FALSE, field_29C = 1.  CResHelper<CResBitmap,1>::
 SetResRef is the src/CRes.h:93 header template (inlined into ours too), whose
@@ -60,6 +60,33 @@ Sets: empty name (no writes anywhere, sentinels survive), fresh load
 (success arm), missing resource (pRes/cResRef cleared arm), replace
 (CancelRequest arm then success), same-resref early-out (only the tail
 stores run; the helper body is skipped on both sides).
+
+Second read (listing 0x529660-0x5297A7 against src/CProjectile.cpp:3298
+and src/CRes.h:93): same, store for store, call for call.  What the five
+sets above left open, and the sets that close it:
+  - the CancelRequest guard has three terms (0x5296C1 pRes, 0x5296D7
+    cResRef != "", 0x5296DF bLoading); no set turned the THIRD one alone:
+    s06 / s07 keep a live pRes and a non-empty cResRef with bLoading 0, so
+    0x5296D9 takes `je 0x5296EC` and CancelRequest is never called;
+  - the GetResObject stub recorded only the ADDRESS of the CResRef built
+    from the name (masked), so the name -> resref step (0x78A970, real on
+    both sides: eight bytes, zero filled, lower case folded) was compared
+    only through the final cResRef; the stub now records the eight bytes
+    behind that argument (arg_dwords), so s08 (lower case, 12 chars) and
+    s11 (one char) compare what is ASKED FOR as well as what is kept;
+  - the early-out at 0x5296AA/0x5296B8 is a RAW two-dword compare (not
+    the case-folding op!= used by the guard): s09 asks for the same eight
+    bytes with a longer name (early-out, tail stores only) and s10 keeps
+    a lower-case cResRef (raw compare misses -> the whole body runs:
+    CancelRequest, GetResObject, Request).
+
+NOT TESTED: the arm 0x5296FE-0x529715 (`op== ""` after the non-empty
+pre-check: pRes = 0, cResRef = "", then the tail stores).  It needs a
+CString whose length is not 0 and whose first char is NUL -- the exe's
+operator=(const CString&) 0x78ACC0 copies nDataLength bytes -- which no
+caller can build from a literal; ours takes the char* and returns at
+sName[0], so the fixture cannot give both sides the same input there.
+The sName == NULL guard is ours (the exe would read [eax-8] at 0x529680).
 """
 
 import struct
@@ -116,6 +143,28 @@ SETS = {
     # same-resref early-out: helper body skipped, ONLY the tail stores run
     's05-same': dict(res=b'STTRAVL1', pres_ref=b'STTRAVL1',
                      pres_res='obj2', pres_load=1, obj_ret='obj'),
+    # pRes live and cResRef non-empty but bLoading 0: the guard's third
+    # term (0x5296DF) skips CancelRequest, then the success arm
+    's06-live-noloading': dict(res=b'STTRAVL1', pres_ref=b'OLDRES00',
+                               pres_res='obj2', pres_load=0, obj_ret='obj'),
+    # the same with GetResObject refusing: pRes/cResRef cleared arm
+    's07-live-noloading-missing': dict(res=b'STTRAVL1', pres_ref=b'OLDRES00',
+                                       pres_res='obj2', pres_load=0,
+                                       obj_ret=0),
+    # lower case and past eight chars: the resref ASKED FOR (recorded at
+    # GetResObject) is STTRAVEL: folded and cut, zero filled
+    's08-long-lower': dict(res=b'sttravel123', pres_ref=b'', pres_res=0,
+                           pres_load=0, obj_ret='obj'),
+    # same eight bytes, longer name: the raw compare at 0x5296AA early-outs
+    's09-same-past8': dict(res=b'STTRAVL1X', pres_ref=b'STTRAVL1',
+                           pres_res='obj2', pres_load=1, obj_ret='obj'),
+    # a lower-case cResRef kept: the early-out compares raw (it misses),
+    # so the whole body runs -- CancelRequest, GetResObject, Request
+    's10-case-raw': dict(res=b'STTRAVL1', pres_ref=b'sttravel1',
+                         pres_res='obj2', pres_load=1, obj_ret='obj'),
+    # one char: seven zero bytes behind it
+    's11-short': dict(res=b'a', pres_ref=b'', pres_res=0, pres_load=0,
+                      obj_ret='obj'),
 }
 
 
@@ -174,6 +223,8 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CDimm::GetResObject', 'kind': 'code',
                 'addr': addrs['gro_' + side], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12, 'arg_masks': [0, 0, 0xFF, 0xFF],
+                # the CResRef ASKED FOR: the eight bytes behind &resref
+                'arg_dwords': {1: [0, 4]},
                 'default': {'ret': obj if inp['obj_ret'] == 'obj' else 0}})
     m.add_stub({'name': 'CRes::CancelRequest', 'kind': 'code',
                 'addr': addrs['cancel_' + side], 'conv': 'thiscall',
