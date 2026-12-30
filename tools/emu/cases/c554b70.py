@@ -158,8 +158,14 @@ def build(side, inp, pe, addrs, ctx):
     deny = inp.get('deny')
 
     # -- blobs, identical allocation order both sides -------------------
+    # inp['blobs'] (per-node animation objects) hands every active node
+    # its own CVEFVidCell so per-node flags/done can drive DIFFERENT
+    # loop arms in one pass; without it the single shared blob keeps
+    # the original one-flags-for-all behaviour.
+    blobs_spec = inp.get('blobs')
     animvt = blk_alloc(0x40)
-    animblob = blk_alloc(ANIM_SIZE)
+    animblobs = [blk_alloc(ANIM_SIZE) for _ in (blobs_spec or [inp])]
+    animblob = animblobs[0]
     active_nodes = [blk_alloc(12) for _ in active_ids]
     game = blk_alloc(0x10)
     chitin = blk_alloc(0x2000)
@@ -174,13 +180,15 @@ def build(side, inp, pe, addrs, ctx):
     else:
         ao = {'m_bltFlagsExtra': 0x86, 'm_posZ': 0xE, 'm_done': 0x338}
     m.uc.mem_write(animvt, struct.pack('<I', STUB_PAGE + 0x1A0))
-    m.uc.mem_write(animblob, struct.pack('<I', animvt))
-    m.uc.mem_write(animblob + ao['m_bltFlagsExtra'],
-                   struct.pack('<I', inp.get('animflags', 0)))
-    m.uc.mem_write(animblob + ao['m_posZ'],
-                   struct.pack('<i', inp.get('posz', 0x1357)))
-    m.uc.mem_write(animblob + ao['m_done'],
-                   struct.pack('<I', inp.get('done', 0)))
+    for i, blob in enumerate(animblobs):
+        spec = blobs_spec[i] if blobs_spec else inp
+        m.uc.mem_write(blob, struct.pack('<I', animvt))
+        m.uc.mem_write(blob + ao['m_bltFlagsExtra'],
+                       struct.pack('<I', spec.get('animflags', 0)))
+        m.uc.mem_write(blob + ao['m_posZ'],
+                       struct.pack('<i', spec.get('posz', 0x1357)))
+        m.uc.mem_write(blob + ao['m_done'],
+                       struct.pack('<I', spec.get('done', 0)))
 
     # -- stubs ----------------------------------------------------------
     # Move callee GetDirection (c554f00 verbatim).
@@ -209,6 +217,11 @@ def build(side, inp, pe, addrs, ctx):
           'arg_masks': [None, None, 0xFF, 0, None]}
     if deny == 'miss':
         gd['default'] = {'ret': 2}
+    elif blobs_spec:
+        # Per-node objects: lockstep per-call writes, call i outs blob i
+        # (one call per active node); 'default' still supplies ret=0.
+        gd['default'] = {'ret': 0}
+        gd['rets_writes'] = [[(2, [b])] for b in animblobs]
     else:
         gd['default'] = {'writes': [(2, [pobj])], 'ret': 0}
         if deny == 'retry':
@@ -327,4 +340,15 @@ SETS = {
     # (m_done=0) but the GetNext advance and both ReleaseDeny calls
     # are pinned; ids 7 / 9.
     's08-twonode': {'active': [7, 9], 'flags': 1, 'animflags': 4},
+    # per-node objects (inp['blobs']): healthy X -> delete-marked Y ->
+    # finished Z.  The exe delete-marked arm jmps 0x554C42 -> 0x554CE6,
+    # SKIPPING the current=pos update at 0x554CE2, so `current` stays
+    # the just-freed Y node; the next m_done arm then RemoveAt()s that
+    # stale node a second time (idempotent relinks, count-- again) and
+    # Z stays linked with its object deleted.  Decides whether ours
+    # must reproduce the stale `current` (0x554C02 mov [esp+0x14]).
+    's09-stale-current': {'active': [1, 2, 3], 'flags': 1,
+                          'blobs': [{'animflags': 4},
+                                    {'animflags': 0x20},
+                                    {'animflags': 4, 'done': 1}]},
 }
