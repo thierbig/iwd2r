@@ -1534,6 +1534,10 @@ class World:
             if self.side == 'orig' and f'{name}:{j}' in (self.case.get('deref') or ()):    # by reference there, by value in ours
                 vals = [self.lib.u32(vals[0])]
             rec.append(self.show(other or p, vals))
+            dw = (self.case.get('dwords') or {}).get(name, {}).get(j)
+            if dw and vals and vals[0]:      # the pointed-to struct's fields are the claim
+                rec[-1] += '->' + ','.join('%08x' % struct.unpack(   # (machine.py's arg_dwords)
+                    '<I', self.m.uc.mem_read(vals[0] + off, 4))[0] for off in dw)
             base = re.sub(r'\bconst\b', '', p).strip()
             if f'{name}:{j}' in (self.case.get('pointed') or ()) and vals[0] > 0x10000:   # what it points to is compared too
                 rec[-1] += self.pointed(base, vals[0])

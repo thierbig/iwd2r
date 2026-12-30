@@ -29,6 +29,22 @@ NULL-rect path SetRects (0,0,dwHeight,dwWidth) -- transposed -- at
 it, running past the surface end whenever width > height.  Ours locks the
 whole surface and fills the true w x h; no set exercises the NULL path
 (the call shape differs too: GetSurfaceDesc + SetRect vs Lock(NULL)).
+(Ours passed &rDest with a zeroed rect rather than NULL until the
+Lock(lpDestRect ? &rDest : NULL) fix -- an empty rect is not whole-surface
+Lock semantics; no set can pin it down either way, the call shape differs.)
+
+Further findings from the re-read:
+  G1  Fill colour width: exe reads the WORD at DDBLTFX+0x50 (0x7b71ae
+      mov cx,WORD PTR [edx+0x50]); every base set plants 0x7BEF, so a
+      dword read in ours would pass.  fillcolor-highword plants
+      0x12347BEF.
+  G2  Row stride: exe advances rows by 2*(lPitch>>1) (0x7b718b
+      sar eax,1, 0x7b7197 lea edx,[eax+eax*1]) -- an odd lPitch loses its
+      low bit; ours advanced the raw lPitch (odd-pitch, 0x81; pitch-42 is
+      the even control).
+  G3  Even width: the dword/word split (0x7b71cd shr ecx,1, 0x7b71d3
+      and edx,1) is only half-exercised by the odd-width base sets;
+      even-width (rect_w 6) proves the tail is skipped both sides.
 
 The exe-only USER32!CopyRect goes through IAT slot 0x8474d8 (kind 'iat',
 copy_n 16, inline_ok -- ours inlines `rDest = *lpDestRect`); the stub
@@ -127,13 +143,21 @@ def build(side, inp, pe, addrs, ctx):
     # store (this+0xe2, exe 0x7b7185) and the Unlock argument are observed
     # without modelling the stub's writes.
     m.uc.mem_write(this + 0x06 + 0x24, struct.pack('<I', fill))
-    m.uc.mem_write(this + 0x06 + 0x10, struct.pack('<i', 0x80))
     m.uc.mem_write(this + 0x06, struct.pack('<I', 0x6c))
-    # rect (0,0,5,3): width 5 (odd -> word tail), height 3; three rows of
-    # 10 bytes at fill+0 / +0x80 / +0x100.
-    m.uc.mem_write(d_rect, struct.pack('<4i', 0, 0, 5, 3))
     m.uc.mem_write(fx, struct.pack('<I', 0x64))
-    m.uc.mem_write(fx + off_fill, struct.pack('<H', 0x7BEF))
+    # Deciding-set overrides; defaults keep the documented 5x3 / lPitch
+    # 0x80 / 0x7BEF shape.  fillhi plants the upper half of DDBLTFX's
+    # dwFillColor dword, which the exe's WORD read (0x7b71ae) must ignore.
+    rect_w = inp.get('rect_w', 5)
+    rect_h = inp.get('rect_h', 3)
+    pitch = inp.get('pitch', 0x80)
+    fillcol = inp.get('fillcol', 0x7BEF)
+    fillhi = inp.get('fillhi', 0)
+    m.uc.mem_write(this + 0x06 + 0x10, struct.pack('<i', pitch))
+    # rect (0,0,rect_w,rect_h): rows of rect_w pixels at fill+0 / +pitch /
+    # +2*pitch.
+    m.uc.mem_write(d_rect, struct.pack('<4i', 0, 0, rect_w, rect_h))
+    m.uc.mem_write(fx + off_fill, struct.pack('<I', fillcol | (fillhi << 16)))
 
     lock = {'kind': 'code', 'conv': 'stdcall' if side == 'orig' else 'thiscall',
             'nargs': 5 if side == 'orig' else 4,
@@ -189,4 +213,15 @@ SETS = {
     'unlock-w2':        dict(lock=[0], unlock=[W2]),
     'unlock-21c':       dict(lock=[0], unlock=[E21C]),
     'unlock-unknown':   dict(lock=[0], unlock=[UNK]),
+    # G1 fill colour width: exe reads the WORD at +0x50 (0x7b71ae), so the
+    # 0x1234 upper half of the planted dwFillColor must not reach the fill.
+    'fillcolor-highword': dict(lock=[0], unlock=[0], fillhi=0x1234),
+    # G2 row stride: exe advances 2*(lPitch>>1) (0x7b718b sar eax,1,
+    # 0x7b7197 lea edx,[eax+eax*1]) -- odd lPitch loses its low bit; ours
+    # advanced the raw lPitch.  odd-pitch plants 0x81 so row 1 lands at
+    # fill+0x80 (exe) vs fill+0x81 (ours); pitch-42 is the even control.
+    'odd-pitch':          dict(lock=[0], unlock=[0], pitch=0x81),
+    'pitch-42-control':   dict(lock=[0], unlock=[0], pitch=0x42),
+    # G3 even width: no word tail, dword stores only.
+    'even-width':         dict(lock=[0], unlock=[0], rect_w=6),
 }

@@ -10,16 +10,15 @@ loop tail; otherwise the member ~CAIResponse is INLINED -- inner walk
 skips its teardown) with five CString_Destruct 0x7fcc1a calls at
 action +2/+0x3e/+0x7a/+0xc2/+0xc6 then operator delete 0x7fc984
 (1-arg cdecl), then RemoveAll 0x7fb278 + list dtor 0x7fb298 on the
-response's inner list (resp+8), then `delete response` 0x7fc984.  After
-the loop the final RemoveAll/0x7fb298 pair runs with ecx = esi, where
-esi = [esp+0x18] -- the spilled (now deleted) response -- i.e. the
-compiler's shape re-tears-down the last response's list, a no-op after
-the first pass (RemoveAll zeroed head/tail/count, 0x7fb298 zeroed
-blocks), while the outer list's own cleanup rides on the same pair.
-ours (src/CAIResponse.cpp:144) is the plain walk + `delete response`
-(ours' out-of-line ??1CAIResponse, same body as 0x40DAE0) +
-m_responseList.RemoveAll(); whether the final list zeroing lands on
-this+0 or on the deleted response is what the comparison decides.
+response's inner list (resp+8), then `delete response` 0x7fc984, and
+esi = this is reloaded (`mov esi,[esp+0x18]`, a POST-PUSH raw offset:
+the `push ebp` at 0x40e585 has esp one dword below the spill site, so
+[esp+0x18] there is E-0x18 = this saved at 0x40e4cb, not the response
+spilled at E-0x14).  After the loop the final RemoveAll/0x7fb298 pair
+therefore runs on this+0 -- the outer list's own cleanup -- not on the
+last response.  ours (src/CAIResponse.cpp:152) is the plain walk +
+`delete response` (ours' out-of-line ??1CAIResponse, same body as
+0x40DAE0) + m_responseList.RemoveAll(), the same this+0 landing.
 
 Fixture (c40dae0 recipe one level up): every CString pchData slot in
 every action points at one shared LOCKED buffer (CStringData nRefs = -1
@@ -35,8 +34,8 @@ no-op pass over the last response is observable rather than faulting.
 Sets: empty set (head NULL -> final pair with esi = this), one response
 with one action, NULL response entry, response with empty inner list,
 three actions with a NULL middle, and two torn-down responses with a
-NULL entry between (last response deleted -> the esi question decided
-by the final-state writes).
+NULL entry between (final pair lands on this+0 every time; the set
+proves the walk survives the NULL middle).
 """
 
 import struct

@@ -9113,6 +9113,11 @@ BOOL CGameEffectAnimationChange::ApplyEffect(CGameSprite* pSprite)
 
     if (m_durationType == 1) {
         pSprite->m_baseStats.m_animationType = static_cast<SHORT>(m_effectAmount);
+        // NOTE: The exe stores the animation DWORD-wide (0x4b31fd), clearing
+        // the WORD after the ID too; a real animation id is below 0x10000,
+        // so what survives there is zero either way.
+        pSprite->m_baseStats.field_22 =
+            static_cast<SHORT>(static_cast<DWORD>(m_effectAmount) >> 16);
         m_done = TRUE;
     } else {
         m_done = FALSE;
@@ -16598,7 +16603,10 @@ BOOL CGameEffectSetLocalVariable::ApplyEffect(CGameSprite* pSprite)
     var.m_dwValue = static_cast<DWORD>(m_dwFlags);
     var.m_intValue = static_cast<LONG>(m_effectAmount);
     var.m_resRefType = static_cast<WORD>(m_effectAmount2);
-    var.m_floatValue = static_cast<float>(m_effectAmount3);
+    // 0x4BEDF0: fild DWORD [esi+0x60] / fstp QWORD [var+0x2C] -- the exe
+    // widens the LONG straight to the double field; a float hop would lose
+    // the bits past 2^24 (0x20000001 arrived as 536870912, not ...913).
+    var.m_floatValue = static_cast<double>(m_effectAmount3);
     work = strRes1 + strRes2 + strRes3;
     strncpy(var.m_stringValue, work, SCRIPTNAME_SIZE);
     pSprite->GetLocalVariables()->AddKey(var);
@@ -18626,6 +18634,11 @@ BOOL CGameEffectDisguise::ApplyEffect(CGameSprite* pSprite)
 
     if (m_durationType == 1) {
         pSprite->m_baseStats.m_animationType = nAnimationID;
+        // NOTE: The exe stores the animation DWORD-wide (0x4c3789), clearing
+        // the WORD after the ID too; a zero amount latches an id below
+        // 0x10000, so what survives there is zero either way.
+        pSprite->m_baseStats.field_22 =
+            static_cast<SHORT>(static_cast<DWORD>(m_effectAmount) >> 16);
         m_done = TRUE;
     } else {
         m_done = FALSE;
