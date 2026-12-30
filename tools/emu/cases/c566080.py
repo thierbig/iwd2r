@@ -9,7 +9,7 @@ operator-new failure arms — the allocator stub never returns NULL.
 """
 import world
 
-CASE = world.case(0x566080, 864, 'IcewindCGameEffectTurnUndead', 'IcewindCGameEffectTurnUndead::ApplyEffect', real=('CalculateTurnUndeadFinalSourceRoll',), clean=True)
+CASE = world.case(0x566080, 864, 'IcewindCGameEffectTurnUndead', 'IcewindCGameEffectTurnUndead::ApplyEffect', real=('CalculateTurnUndeadFinalSourceRoll', 'CGameObject::GetObjectType'), clean=True)
 
 SETS = {
     'draw-0': {'seed': 24},
@@ -32,6 +32,12 @@ SETS = {
                                             'GetLevel#0.ret': -1000,
                                             'IsEvil#0.ret': 0}},
 }
+
+# The turner is a creature. Ours asks its type and turns to the effect's source
+# when it is not (a DEVIATION; Undead Ward leaves 0 in m_numDice), the
+# original never looks.
+for inp in SETS.values():
+    inp.setdefault('set', {})['GetShare#0.out2.m_objectType'] = 49
 
 
 def build(side, inp, pe, addrs, ctx):

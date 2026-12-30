@@ -2364,6 +2364,55 @@ TEST_CASE("Cleave (0x4B9AA0) turns on the next enemy in reach", "[effects][check
     ClearMessages();
 }
 
+// Turn undead (opcode 280, 0x566080) as the spell Undead Ward (SPPR516)
+// brings it: flags 4, and 0 where the turn undead ability writes the turner,
+// which is the number of the game's own script object. The caster turns.
+TEST_CASE("Turn undead (0x566080) from Undead Ward is turned by its caster", "[effects][checksave][data]")
+{
+    PROBE_OR_SKIP(pProbe);
+    CGameArea* pArea = pProbe->GetArea();
+    REQUIRE(pArea != NULL);
+    CGameSprite* pGoblin = MakeGoblin();
+    pGoblin->AddToArea(pArea, CPoint(pProbe->GetPos().x + 30, pProbe->GetPos().y + 10), 0, CGameObject::LIST_FRONT);
+    pArea->SortLists();
+    pGoblin->GetDerivedStats()->m_nLevel = 1;
+
+    CGameObject* pFirst;
+    REQUIRE(g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(0, CGameObjectArray::THREAD_ASYNCH, &pFirst, INFINITE) == CGameObjectArray::SUCCESS);
+    REQUIRE(pFirst->GetObjectType() != CGameObject::TYPE_SPRITE);
+
+    const BYTE nOldAlignment = pProbe->m_typeAI.m_nAlignment;
+    pProbe->m_derivedStats.SetClassLevel(CAIOBJECTTYPE_C_CLERIC, 20);
+    for (int evil = 0; evil < 2; evil++) {
+        INFO((evil ? "evil " : "good ") << "caster");
+        pProbe->m_typeAI.m_nAlignment = evil ? CAIObjectType::CHAOTIC_EVIL : CAIObjectType::NEUTRAL_GOOD;
+        ClearMessages();
+
+        std::unique_ptr<CGameEffect> pWard = Decode(ICEWIND_CGAMEEFFECT_TURNUNDEAD, 4, 0, pProbe->GetId());
+        pWard->m_numDice = 0;
+        pWard->m_casterLevel = 20;
+        pWard->m_secondaryType = 1;
+        CHECK(pWard->ApplyEffect(pGoblin) == TRUE);
+        // Commanded by an evil caster, destroyed by a good one.
+        CHECK(pWard->m_dwFlags == (evil ? 0 : 2));
+        std::vector<LONG> sources;
+        for (CMessage* pMessage : Messages()) {
+            CMessageAddEffect* pAdd = dynamic_cast<CMessageAddEffect*>(pMessage);
+            if (pAdd != nullptr) {
+                sources.push_back(pAdd->m_effect->m_sourceID);
+            }
+        }
+        CHECK(sources == std::vector<LONG>(1, pProbe->GetId()));
+    }
+    pProbe->m_typeAI.m_nAlignment = nOldAlignment;
+
+    // A caster who is gone turns nobody.
+    std::unique_ptr<CGameEffect> pWard = Decode(ICEWIND_CGAMEEFFECT_TURNUNDEAD, 4, 0, CGameObjectArray::INVALID_INDEX);
+    pWard->m_numDice = 0;
+    CHECK(pWard->ApplyEffect(pGoblin) == FALSE);
+    ClearMessages();
+}
+
 // Animation change (opcode 53, 0x4B31D0) to an animation the game does not
 // have (IWD2EE's "Limha's Mink Drain" asks for 0x7F20): the effect is over,
 // the look and the creature's own animation stay.

@@ -2582,6 +2582,33 @@ BOOL IcewindCGameEffectTurnUndead::ApplyEffect(CGameSprite* pSprite)
         return FALSE;
     }
 
+    // DEVIATION: only the turn undead ability itself (0x576DC0) writes the
+    // turner into m_numDice. The spell Undead Ward (SPPR516) brings the effect
+    // from its file with 0 there, which is the number of the game's own script
+    // object. The original takes it for a creature and reads charisma, luck
+    // and level far behind its end. The spell's text says "as if turned by the
+    // caster", so the caster is asked.
+    if (pTurner->GetObjectType() != CGameObject::TYPE_SPRITE) {
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nTurnerId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+
+        nTurnerId = m_sourceID;
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(nTurnerId,
+            CGameObjectArray::THREAD_ASYNCH,
+            reinterpret_cast<CGameObject**>(&pTurner),
+            INFINITE);
+        if (rc != CGameObjectArray::SUCCESS) {
+            return FALSE;
+        }
+        if (pTurner->GetObjectType() != CGameObject::TYPE_SPRITE) {
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nTurnerId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+            return FALSE;
+        }
+    }
+
     if (m_dwFlags == 4) {
         LONG nLevel = pSprite->GetLevel();
         if (nLevel > CalculateTurnUndeadFinalSourceRoll(pTurner)) {
