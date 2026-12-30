@@ -4,8 +4,23 @@ Fog-of-war dither blitter (static cdecl): 4 quadrant passes at offsets
 (0,0),(32,0),(0,32),(32,32); per quadrant the TILE_CODE byte splits into
 high nibble h (dither arm selector) and low nibble l (the tile's own
 code); a blit happens iff h has a switch arm (jump table 0x551FB0 on
-h-3, arms 3/6/7/9/B/C/E/F -- exe indexes the table without a bounds
-clamp, so h<3 is exe UB: fixture h stays in [3,0xF]) AND l != h.
+h-3, arms 3/6/7/9/B/C/E/F) AND l != h.  The exe DOES bounds-check the
+index (0x551B32 add eax,-3; 0x551B35 cmp eax,0xC; 0x551B38 ja default):
+h<3 and h>0xF fall to the no-blit default, and the table entries for
+h=4/5/8/A route there too (4/8 pinned by 'none', 5/A by 'noarm-h5A').
+
+Arm map ticked from dis 0x551B45-0x551F83 (id = byte at 0x85DE46+id-3,
+ascending ids 3..7) vs src/CVisibility.cpp:255 (our UNEXPLORED_* enum
+values 3/6/7/9/B/C/D/E/F reproduce it exactly):
+  F=BltFast(3, pSurfaces[6])   9=BltFast(4, [7])   D=BltFast(7, [7])
+  3=BltFast(5, [7])  B=BltFast(6, [7])
+  C=Blt(5, fx, [7])  E=Blt(6, fx, [7])  6=Blt(4, fx, [7])  7=Blt(7, fx, [7])
+All BltFast flags 0x11 (SRCCOLORKEY|WAIT); all Blt flags 0x1008800
+(WAIT|KEYSRC|DDFX) with fx.dwDDFX=6 (MIRRORLEFTRIGHT|MIRRORUPDOWN) and
+rDest = (x, y, x+32, y+32) -- the stores at 0x551CB5-0x551CDC look
+scrambled only until the arg pushes are counted; &rDest is 0x551CE9's
+lea with esp 16 below frame top.  Only arm h=F reads pSurfaces[6]
+([surfarr+0x18]); every other arm reads [surfarr+0x1C].
 
 exe 0x551A90 reach chain (all planted, identical values both sides):
   mov eax,ds:0x8CF6DC; mov eax,[eax+0x3C4]   g_pChitin -> pActiveEngine
@@ -38,6 +53,8 @@ Sets drive the 4 TILE_CODE bytes (NW,NE,SW,SE):
 - bltfast 35 94 B7 FD: all four quadrants take BltFast arms (3/9/B/F).
 - blt     61 72 C3 E5: all four take Blt arms (6/7/C/E).
 - mixflip F0 32 6A BC: BltFast/BltFast/Blt/BltFast, each looped twice.
+- noarm-h5A 50 AF 04 02: table entries h=5/h=A and ja-default h<3 (h=0)
+          all take the no-blit default: zero calls of anything.
 
 Fake surface handles are opaque (stubs never deref); the planted chitin
 graph exists only so the exe's own prologue loads resolve.
@@ -113,15 +130,16 @@ def build(side, inp, pe, addrs, ctx):
                 'cdecl', 0, 0,
                 [('surface', sblk, 4, 'val'), ('tile', tblk, 4, 'ref')])
 
-    # --- planted graph (identical values both sides) ---
-    surf6 = 0x710001C0
-    surf7 = 0x71000180
+    # --- planted graph (identical values both sides); slot +0x18 is array
+    # index 6 (arm h=F), +0x1C is index 7 (every other arm) ---
+    s_idx6 = 0x71000180
+    s_idx7 = 0x710001C0
     m.uc.mem_write(a('gchitin'), struct.pack('<I', chitin))
     m.uc.mem_write(chitin + 0x3C4, struct.pack('<I', warp))
     m.uc.mem_write(warp + 4, struct.pack('<I', vidinf))
     m.uc.mem_write(vidinf + 0xA0, struct.pack('<I', surfarr))
-    m.uc.mem_write(surfarr + 0x18, struct.pack('<I', surf7))
-    m.uc.mem_write(surfarr + 0x1C, struct.pack('<I', surf6))
+    m.uc.mem_write(surfarr + 0x18, struct.pack('<I', s_idx6))
+    m.uc.mem_write(surfarr + 0x1C, struct.pack('<I', s_idx7))
     m.uc.mem_write(sblk, struct.pack('<I', 0x71000200))
     m.uc.mem_write(tblk, bytes(inp['codes']))
 
@@ -160,4 +178,5 @@ SETS = {
     'bltfast': {'codes': (0x35, 0x94, 0xB7, 0xFD)},
     'blt': {'codes': (0x61, 0x72, 0xC3, 0xE5)},
     'mixflip': {'codes': (0xF0, 0x32, 0x6A, 0xBC), 'rets': [0, 1] * 8},
+    'noarm-h5A': {'codes': (0x50, 0xAF, 0x04, 0x02)},
 }

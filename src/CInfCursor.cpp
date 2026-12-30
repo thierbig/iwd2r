@@ -760,9 +760,10 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
         if (nLines > 0) {
             CUtil::TrimRight(lines[nLines - 1]);
             for (nLine = 0; nLine < nLines; nLine++) {
-                LONG nLineWidth = m_font.GetStringLength(lines[nLine], TRUE);
+                SHORT nLineWidth = static_cast<SHORT>(
+                    m_font.GetStringLength(lines[nLine], TRUE));
                 if (nLineWidth > field_5E6) {
-                    field_5E6 = static_cast<SHORT>(nLineWidth);
+                    field_5E6 = nLineWidth;
                 }
             }
         }
@@ -784,9 +785,10 @@ void CInfToolTip::SetTextRef(const STRREF& textRef, const CString& sExtra)
             if (nLines > 0) {
                 CUtil::TrimRight(lines[nLines - 1]);
                 for (nLine = 0; nLine < nLines; nLine++) {
-                    LONG nLineWidth = m_font.GetStringLength(lines[nLine], TRUE);
+                    SHORT nLineWidth = static_cast<SHORT>(
+                        m_font.GetStringLength(lines[nLine], TRUE));
                     if (nLineWidth > field_5E6) {
-                        field_5E6 = static_cast<SHORT>(nLineWidth);
+                        field_5E6 = nLineWidth;
                     }
                 }
             }
