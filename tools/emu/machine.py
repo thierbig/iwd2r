@@ -1482,8 +1482,15 @@ def _cstring(m, ptr):
     return None
 
 
-def _read_tstring(m, off):
-    """(chars, backing-block range | None) of the TString whose m_pData is at this+off."""
+def _read_tstring(m, off, keep_refcount=False):
+    """(chars, backing-block range | None) of the TString whose m_pData is at this+off.
+
+    keep_refcount (CASE['strings'] entry key, add-only 2026-12-30): the block
+    range starts AT the chars, so the refcount byte ahead of them (m_pData[-1])
+    stays in the compared write lists and the final heap state.  Default False
+    keeps the canonical reach: the byte leaves the lists with the chars, which
+    hid every TString::Tidy(TRUE) release that only decrements it (0x56F1F0).
+    """
     ptr, res = _u32(m, m.this_addr + off), _u32(m, m.this_addr + off + 8)
     if not ptr and not res:
         return b'', None          # zeroed object: nothing was ever assigned into it
@@ -1493,7 +1500,8 @@ def _read_tstring(m, off):
     block = None
     if HEAP_LO <= ptr < HEAP_LO + HEAP_SZ:
         cap = res if res < HEAP_SZ else len(text)       # capacity clamps the block
-        block = (ptr - TSTRING_HDR - HEAP_LO, ptr + cap + 1 - HEAP_LO)   # heap offsets
+        lo = ptr if keep_refcount else ptr - TSTRING_HDR
+        block = (lo - HEAP_LO, ptr + cap + 1 - HEAP_LO)   # heap offsets
     return text, block
 
 
@@ -1586,15 +1594,18 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
             and all(isinstance(x, int) for x in s.get(k))
             for k in ('orig_span', 'ours_span') if k in keys)
         if (not isinstance(s, dict)
-                or not keys <= {'orig', 'ours', 'orig_span', 'ours_span', 'ours_shape'}
+                or not keys <= {'orig', 'ours', 'orig_span', 'ours_span', 'ours_shape',
+                                'keep_refcount'}
                 or not {'orig', 'ours'} <= keys
                 or not all(isinstance(s[k], int) for k in ('orig', 'ours'))
                 or not shape_ok
-                or not spans_ok):
+                or not spans_ok
+                or not isinstance(s.get('keep_refcount', False), bool)):
             raise ValueError("run_case: strings entries must be {'orig': int, 'ours': int} "
                              'optionally with (lo, hi) this-offset spans '
                              "(this-offsets of the TString m_pData pointer and of the "
-                             f"std::string) and ours_shape='tstring', got {s!r}")
+                             "std::string), ours_shape='tstring' and keep_refcount=bool, "
+                             f'got {s!r}')
     print(f'--- {name} ---')
     mo, mu = build('orig', inp, pe_o), build('ours', inp, pe_u)
     mo.start()
@@ -1663,9 +1674,10 @@ def run_case(name, build, inp, pe_o, pe_u, strict=False, verbose=False, field_ma
         return r if len(r) <= 60 else r[:57] + '...'
     str_all, str_bad, str_lanes = [], [], {'orig': ([], []), 'ours': ([], [])}
     for s in strings or ():
-        co_s, bo = _read_tstring(mo, s['orig'])
+        krc = bool(s.get('keep_refcount'))
+        co_s, bo = _read_tstring(mo, s['orig'], krc)
         u_ts = s.get('ours_shape') == 'tstring'
-        cu_s, bu = (_read_tstring(mu, s['ours']) if u_ts
+        cu_s, bu = (_read_tstring(mu, s['ours'], krc) if u_ts
                     else _read_std_string(mu, s['ours']))
         line = (f"string {s['orig']:#x}/{s['ours']:#x}: orig={brief(co_s)} "
                 f"ours={brief(cu_s)}")
