@@ -56,11 +56,15 @@ Fixtures -- stubs (both sides unless noted):
   into the ppOb slot).  deny variants: absent = SUCCESS every call;
   'retry' = SHARED 4,4 then SUCCESS; 'miss' = 2 always (node
   retained, no ReleaseDeny).
-- operator delete / CList::FreeNode release helpers exactly as in
-  c5549d0 (orig opdel 0x7FC984 + FreeNode 0x7FBE35, ours sized ??3;
-  action 'free' AND inline_ok -- the established MFC
-  recycle-vs-immediate-opdel divergence, c4c0830/c51e8b0); real
-  RemoveAt stays real on the exe, COMDAT-inlined on ours.
+- operator delete / CList::FreeNode release helpers as in c5549d0
+  (orig opdel 0x7FC984 + FreeNode 0x7FBE35, ours sized ??3;
+  inline_ok -- the established MFC recycle-vs-immediate-opdel
+  divergence, c4c0830/c51e8b0); real RemoveAt stays real on the exe,
+  COMDAT-inlined on ours.  FreeNode is action 'free_node', not
+  'free': RemoveAt 0x7FB3E3 is unlink-only and the m_nCount-- lives
+  in FreeNode 0x7FBE3E, so the stub must record that one store
+  through ECX or the exe machine can never move the count lane ours
+  moves inline (the park writes stay unrecorded rep-divergence).
 - CVEFVidCell::~CVEFVidCell at STUB_PAGE+0x1A0 (both sides): the
   NULL-guarded deleting-dtor virtual lands there via the seeded
   animvt slot 0.
@@ -232,12 +236,21 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 3, 'pop': 12, 'default': {'ret': 0},
                 'arg_masks': [None, None, 0xFF, None]})
 
-    # Node/data releases (c5549d0 rationale verbatim): the exe hands
-    # each removed node to MFC CList::FreeNode -- which parks it in the
-    # free list -- where ours opdel's it immediately; established
-    # project scope (c4c0830, c51e8b0), so the release calls drop from
-    # calls_eq on both sides and freed-node identity stays pinned by
-    # the real RemoveAt unlink/count writes around them.
+    # Node/data releases (c5549d0 rationale): the exe hands each removed
+    # node to MFC CList::FreeNode -- which parks it in the free list --
+    # where ours opdel's it immediately; established project scope
+    # (c4c0830, c51e8b0), so the release calls drop from calls_eq on both
+    # sides.  FreeNode is NOT a pure free, though: MFC's RemoveAt 0x7FB3E3
+    # is unlink-only and the m_nCount-- lives in FreeNode 0x7FBE3E
+    # (`dec DWORD PTR [ecx+0xc]`, ECX = the list from RemoveAt's thiscall
+    # ECX, untouched 0x7fb3d0..0x7fb411) while ours' inlined RemoveAt
+    # decrements inline -- so the FreeNode stub carries action 'free_node'
+    # (machine.py) to record exactly that count store; only the park
+    # writes (node pNext = old m_pNodeFree 0x7FBE3C, m_pNodeFree = node
+    # 0x7FBE41) stay unrecorded per the established rep-divergence scope.
+    # A plain 'free' here left the exe machine unable to move the count
+    # lane ours moves for real (s09 list 3->2->1 read as a phantom 0x23A
+    # state diff).
     if side == 'orig':
         m.add_stub({'name': 'operator delete', 'kind': 'code',
                     'addr': 0x7FC984, 'conv': 'cdecl',
@@ -245,7 +258,7 @@ def build(side, inp, pe, addrs, ctx):
                     'inline_ok': True})
         m.add_stub({'name': 'CList::FreeNode', 'kind': 'code',
                     'addr': 0x7FBE35, 'conv': 'cdecl',
-                    'nargs': 1, 'pop': 4, 'action': 'free',
+                    'nargs': 1, 'pop': 4, 'action': 'free_node',
                     'inline_ok': True})
     else:
         m.add_stub({'name': 'operator delete', 'kind': 'code',
