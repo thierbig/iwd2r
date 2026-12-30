@@ -11,11 +11,12 @@ pTarget->GetPos() (discarded); if GetObjectType() == TYPE_SPRITE ->
 IcewindMisc::IsDead(pTarget) (0x5851D0) true -> return (no release); if
 TYPE_SPRITE -> pTarget->m_posOld = pTarget->GetPos(); then
 CProjectile::DecodeProjectile(m_nSecondaryType+1, 0, 0) (0x51EAF0,
-cdecl 3 args); newproc->m_sourceRes = m_sourceRes (0x78AC30 sret op=);
-newproc->m_nSpellLevel = m_nSpellLevel; newproc->m_fireSoundRef =
-CResRef(""); walk m_effectList head (+0x82): per effect pEffect->Copy()
-vtable slot+4 -> newproc->AddEffect(copy) (0x51EA90); newproc->Fire(
-vtable slot 0x6C) (m_pArea, m_id, nTargetId, pTarget->GetPos(), 50, 0);
+cdecl 3 args, WORD member + 1 = inc ax); newproc->m_sourceRes =
+m_sourceRes (0x78AC30 sret op=); newproc->m_nSpellLevel =
+m_nSpellLevel; newproc->m_fireSoundRef = CResRef(""); walk
+m_effectList head (+0x82): per effect pEffect->Copy() vtable slot+4 ->
+newproc->AddEffect(copy) (0x51EA90); newproc->Fire(vtable slot 0x6C)
+(m_pArea, m_id, nTargetId, pTarget->GetPos(), 50, 0);
 ReleaseShare(m_callBackProjectile, THREAD, -1) (0x599E70) then
 ReleaseShare(nTargetId, ...).
 
@@ -26,13 +27,21 @@ m_fireSoundRef/m_id. Fixture: pTarget at STACK_LO+0x40000 (m_posOld
 writes +0x5362/+0x4A00 classify stack and drop), fake pTarget vtable
 (GetObjectType/GetPos), fake newproc at STACK_LO+0x2000 with fake Fire
 slot 0x6C, fake effect vtable Copy; empty set sentinels at each side's
-own m_excludedTargets tree (VC6 _Myhead +4 / global NIL 0x8E28C8; MSVC
-sentinel self-linked with isnil byte +0xD) so find takes the not-found
-arm; G2 seam with exe inline chain and ours GetObjectGame/GetObjectArray
-inline_ok. Stubs compare GetShare (writes pTarget), ReleaseShare,
-GetObjectType, GetPos, IsDead, DecodeProjectile, Copy, AddEffect, Fire;
-CResRef ctor/op= run real (writes into the stack newproc fixture).
-returns 'void'.
+own m_excludedTargets tree (VC6 _Myhead +4 / global NIL 0x8E28C8; ours
+ExeBoxed {m_p, m_size} = {_Myhead, _Mysize} overlay, m_p points AT the
+self-linked isnil header, +0xD) so find takes the not-found arm; G2 seam
+with exe inline chain and ours GetObjectGame/GetObjectArray inline_ok.
+Stubs compare GetShare (writes pTarget), ReleaseShare, GetObjectType,
+GetPos, IsDead, DecodeProjectile, Copy, AddEffect, Fire; CResRef
+ctor/op= run real (writes into the stack newproc fixture).
+returns 'void'. Sets A-J plant empty set sentinels at each side's own
+m_excludedTargets (VC6 _Myhead +4 / NIL global 0x8D48B4; ours m_p =
+header node, _Mysize 0) so find takes the not-found arm; set K (excl=1)
+plants one node holding the target id so find hits (exe 0x570620
+lower_bound: root=[header+4], key@node+0xC signed, NIL ptr-compare;
+ours inlined at 0x7151c4: root=[m_p+4], key@node+0x10, isnil@node+0xD)
+and both sides must return at 0x57024a/:388 with no release and zero
+GetObjectType/GetPos/DecodeProjectile/Fire/ReleaseShare calls.
 """
 
 import struct
@@ -125,18 +134,47 @@ def build(side, inp, pe, addrs, ctx):
         nxt = effnodes[i + 1] if i + 1 < neff else 0
         m.uc.mem_write(effnodes[i], p('<III', nxt, 0, effblks[i]))
 
-    # empty set sentinels
-    if side == 'orig':
+    # set sentinels: empty by default; excl=1 plants one node holding the
+    # target's id (key 0x2222) so find 0x570620 takes the hit arm and both
+    # sides must return at 0x57024a/:388 with NO release and no type checks
+    if inp.get('excl'):
+        key = inp.get('tid2', 0x2222)
+        setoff = O('m_excludedTargets')
+        if side == 'orig':
+            # VC6 _Tree: _Myhead +4, _Multi +8, _Size +0xC; header
+            # {leftmost, root, rightmost}; node {left, right, key@0xC,
+            # root byte@0x10}; NIL via global 0x8D48B4 (find 0x570620 only
+            # ptr-compares it, root=[header+4], signed jge/jl)
+            niln = blk_alloc(0x20)
+            head = blk_alloc(0x20)
+            node = blk_alloc(0x20)
+            m.uc.mem_write(node, p('<IIIII', niln, head, niln, key, 1))
+            m.uc.mem_write(head, p('<IIIII', node, node, node, 0, 0))
+            m.uc.mem_write(this + setoff + 4, p('<III', head, 0, 1))
+            m.uc.mem_write(0x8D48B4, p('<I', niln))
+        else:
+            # ExeBoxed {m_p +0, m_size +4} overlays MSVC's {_Myhead, _Mysize}
+            # exactly: m_p points AT the header node (ours objdump 0x7151c4:
+            # root=[m_p+4]=header->_Parent, isnil byte node+0xD, key
+            # node+0x10; node {left, parent, right, _Color@0xC, _IsNil@0xD,
+            # value@0x10}, header _IsNil=1)
+            h = blk_alloc(0x20)
+            n = blk_alloc(0x20)
+            m.uc.mem_write(h, p('<III', n, n, n) + p('<BB', 1, 1))
+            m.uc.mem_write(n, p('<III', h, h, h) + p('<BBHI', 0, 0, 0, key))
+            m.uc.mem_write(this + setoff, p('<II', h, 1))
+    elif side == 'orig':
         node = blk_alloc(0x20)
         m.uc.mem_write(node, p('<III', node, node, node))
         setoff = O('m_excludedTargets')
         m.uc.mem_write(this + setoff + 4, p('<I', node))
         m.uc.mem_write(0x8D48B4, p('<I', node))
     else:
+        # empty ExeBoxed: m_p = self-linked header (_IsNil@0xD=1), m_size 0
+        setoff = O('m_excludedTargets')
         node = blk_alloc(0x20)
         m.uc.mem_write(node, p('<III', node, node, node))
         m.uc.mem_write(node + 0xC, p('<H', 0x0101))
-        setoff = O('m_excludedTargets')
         m.uc.mem_write(this + setoff, p('<II', node, 0))
 
     if side == 'orig':
@@ -218,4 +256,5 @@ SETS = {
     'H-two-effects': _s(typ=0x31, neff=2),
     'I-callback': _s(typ=0x31, callback=0x9999),
     'J-secondary-zero': _s(typ=0x31, secondary=0),
+    'K-excluded-hit': _s(excl=1),
 }
