@@ -168,7 +168,10 @@ BOOL IcewindCGameEffectBeltynsBurningBlood::ApplyEffect(CGameSprite* pSprite)
 
     pEffect = IcewindMisc::CreateEffectBerserk(pSource, 7, static_cast<BYTE>(m_spellLevel), 4);
     pEffect->m_flags |= 0x2;
-    pEffect->m_durationType = 1;
+    // exe 0x55E01C: mov dword [ebp+0x1C],1 -- the berserk effect's
+    // m_dwFlags = 1, not its m_durationType (+0x20; CreateEffectBerserk
+    // leaves durationType 0). Layout per 0x48C310.
+    pEffect->m_dwFlags = 1;
     pEffect->m_sourceRes = m_sourceRes;
     pEffect->m_casterLevel = m_casterLevel;
     pSprite->AddEffect(pEffect, CGameAIBase::EFFECT_LIST_TIMED, FALSE, TRUE);
