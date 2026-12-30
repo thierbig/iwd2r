@@ -19,7 +19,11 @@ Two ways were possible: **A**, run the engine's own world drawing again with the
 
 ## What it costs
 
-Measured on Windows at 2560x1440 with the HD pack, the classic presenter and a scaled view: an extra frame took 7.9 ms in the middle and 11.6 ms for one in twenty, of a tick's 33. At 60 pictures a second one fits in every tick; at 144 as many as fit.
+Not measured yet: an extra frame at 2560x1440 with a real graphics card. What was measured, with the HD pack and `World Scale` 2:
+
+- In a real 2560x1440 window with a software renderer: drawing the world 3 to 4 ms, putting the picture together 7 to 9 ms, handing it over 69 to 77 ms. The last is the graphics card's work, so with one an extra frame should take about 10 to 13 ms and its handing over. One in a tick (60 pictures a second) should fit in the tick's 33 ms, two hardly.
+- The same, as the test of a machine that is too slow: no extra frame was drawn, and a script took as long as without the option (45.6, 40.7 and 43.6 s; without it 48.6, 40.8 and 43.8).
+- On Windows in a 1024x768 window (all a hidden game gets there): 7 to 8 ms, one in twenty over 10 to 12 ms. One extra frame a tick at 60 pictures a second, two on average at 144.
 
 ## What does not glide
 
