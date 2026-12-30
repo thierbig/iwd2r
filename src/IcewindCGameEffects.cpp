@@ -2614,13 +2614,13 @@ BOOL IcewindCGameEffectTurnUndead::ApplyEffect(CGameSprite* pSprite)
         if (nLevel > CalculateTurnUndeadFinalSourceRoll(pTurner)) {
             FeedBackImmuneToResource(pSprite, m_sourceRes);
             m_done = TRUE;
-            // NOTE: The original returns here without releasing its share on
-            // the turner (original bug, kept). GetDeny only waits on other
-            // threads' shares, so this cannot stall a message; the hazards
-            // are the turner's share count staying above 0, which asserts in
-            // CGameObjectArray::Delete (CGameObjectArray.cpp:533-537) when the
-            // turner is deleted, and GetShare asserting once 255 shares pile
-            // up.
+            // DEVIATION: the original returns here (0x566123) without giving
+            // its share on the turner back. The count then never falls to 0,
+            // so CGameObjectArray::Delete asserts when the turner goes, and
+            // GetShare asserts once 255 shares have piled up.
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nTurnerId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
             return TRUE;
         }
 

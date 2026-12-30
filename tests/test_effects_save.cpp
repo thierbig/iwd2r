@@ -2406,6 +2406,19 @@ TEST_CASE("Turn undead (0x566080) from Undead Ward is turned by its caster", "[e
     }
     pProbe->m_typeAI.m_nAlignment = nOldAlignment;
 
+    // One too strong is immune, and the caster can be asked any number of
+    // times: a share kept each time asserts at 255.
+    pGoblin->GetDerivedStats()->m_nLevel = 100;
+    for (int cnt = 0; cnt < 300; cnt++) {
+        std::unique_ptr<CGameEffect> pTry = Decode(ICEWIND_CGAMEEFFECT_TURNUNDEAD, 4, 0, pProbe->GetId());
+        pTry->m_numDice = 0;
+        REQUIRE(pTry->ApplyEffect(pGoblin) == TRUE);
+        REQUIRE(pTry->m_done == TRUE);
+        REQUIRE(pTry->m_dwFlags == 4);
+        ClearMessages();
+    }
+    pGoblin->GetDerivedStats()->m_nLevel = 1;
+
     // A caster who is gone turns nobody.
     std::unique_ptr<CGameEffect> pWard = Decode(ICEWIND_CGAMEEFFECT_TURNUNDEAD, 4, 0, CGameObjectArray::INVALID_INDEX);
     pWard->m_numDice = 0;
