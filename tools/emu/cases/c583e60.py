@@ -137,6 +137,16 @@ SETS = {
     'set5-enablecheatkeys': dict(word=b'ENABLECHEATKEYS', expect=0x18),
     'set6-setchapter': dict(word=b'SETCHAPTER', expect=0x25),
     'set7-jeffkdefends': dict(word=b'JEFFKDEFENDS', expect=0x27),
+    # the eight arms no earlier set reached (literals read back from the exe
+    # image at 0x8AF658/68/74/A0/AC/B8/C8/E0 and unscrambled ch=b//2-8)
+    'set10-midas': dict(word=b'MIDAS', expect=0xE),
+    'set11-addspell': dict(word=b'ADDSPELL', expect=0x11),
+    'set12-checkvar': dict(word=b'CHECKVAR', expect=0x12),
+    'set13-explorearea': dict(word=b'EXPLOREAREA', expect=0x19),
+    'set14-movetoarea': dict(word=b'MOVETOAREA', expect=0x1A),
+    'set15-setcurrentxp': dict(word=b'SETCURRENTXP', expect=0x1C),
+    'set16-setglobal': dict(word=b'SETGLOBAL', expect=0x1D),
+    'set17-jeffkattacks': dict(word=b'JEFFKATTACKS', expect=0x26),
     # unknown word: full chain walk, field_0 = -1 + CommandNotFound
     'set8-unknown': dict(word=b'NOPE', expect=-1),
     # empty word: zero-length scrambler pass, still a miss
