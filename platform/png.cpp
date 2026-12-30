@@ -77,7 +77,7 @@ std::vector<unsigned char> EncodePng(const uint32_t* xrgb, int width, int height
                     const int byUp = std::abs(left - corner);
                     const int byCorner = std::abs(left + up - 2 * corner);
                     guess = byLeft <= byUp && byLeft <= byCorner ? left : byUp <= byCorner ? up
-                                                                                            : corner;
+                                                                                           : corner;
                 }
                 const unsigned char rest = static_cast<unsigned char>(plain[i] - guess);
                 filtered[i + 1] = rest;
