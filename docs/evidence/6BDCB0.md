@@ -252,3 +252,25 @@ LAB_006be145:
 
 Case module: tools/emu/cases/c6bdcb0.py
 
+Clean-room fixture through tools/emu/equip_fixture.py: synthetic vtable slot
+0x94 (virtual ClearColorEffects 21/20/16), the weapon-search loop over
+m_weaponResRef[0..1] (strcmp/CStringCompare), the match arm (g1/g2 weapon
+cells, m_nMeleeWeaponReady, m_weaponLeftHand, palette SetRange x7,
+SequenceSet/FrameSet), the no-match/empty arms (CancelRequest over the four
+g1/g2 weapon cells), and the two assert arms (pAttackProb NULL,
+colorRangeValues NULL on a match).  MIRROR_BAM and direction vs
+m_extendDirectionTest sweep both cell/sequence formulas.
+
+nomatch-cancel-mirror (mirror=1, cancel_live=1) is the gate-proof set: exe
+0x6be119 cmp ds:0x8F8E14,ebp / 0x6be11f jne 0x6be145 (and empty-arm twins
+0x6bdd50/0x6bdd56) skip m_currentVidCellWeaponExtend=NULL + the g1/g2
+extend CancelRequests under MIRROR_BAM.  It ran DIFF until ffc584322 gated
+ours' teardown on !MIRROR_BAM -- but only after the arming bug below was
+fixed; with cancel_obj bound to 0 the guards never let a CancelRequest
+fire on either side and the gate was invisible (calls 3/3, the 0x4E2E20
+lesson).  The resref concat difference (exe resRef[0] via 0x7fa83c char
+overload at 0x6bde42/0x6bdeea/0x6bdfa2/0x6be04e vs ours' whole-CString
+concat, fixed in 5ec86bf86) stays emu-invisible: both sides' CString
+helpers are inline_ok stubs and SetRes is ret-1 faked, so no compared lane
+sees the built CResRef. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
