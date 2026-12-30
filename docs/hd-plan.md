@@ -203,8 +203,8 @@ Small, independent options, each its own switch, each verified by parity when of
 uncapped frame rate with the simulation still ticking at the original rate (IWD2EE's
 UncapFPS idea), viewport-relative sound (its Sound patch), supersampled fonts for the 1×
 text renderer, marker and selection-circle styles, faster load times by caching decoded
-resources. None of these changes the simulation. A worked design for the frame rate is in
-[research/sado-notes.md](research/sado-notes.md).
+resources. None of these changes the simulation. The frame rate is done: `Smooth Motion=on`,
+[research/smooth-motion.md](research/smooth-motion.md).
 
 ### The project's own HD pack
 

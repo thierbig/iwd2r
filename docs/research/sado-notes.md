@@ -23,7 +23,7 @@ We take ideas and facts from here and write our own code; nothing is copied.
 - sad0's proof: the logged positions of a party walk were the same with it on and off.
 - Things counted per drawn frame must not speed up: scroll inertia, countdowns, the area flash.
 
-To find out for iwd2r: BG2EE does logic and drawing in one loop, while ours has an AI thread, so the positions have to be read under the locks the drawing already takes.
+BG2EE does logic and drawing in one loop, while ours has an AI thread; how iwd2r does it is in [smooth-motion.md](smooth-motion.md).
 
 ## HD creatures
 
