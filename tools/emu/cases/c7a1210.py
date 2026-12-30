@@ -6,11 +6,16 @@ text as textured GL quads through the font atlas.  Exe body
 - CSingleLock ctor 0x7e6cbb (&REGISTRY_CRITICAL_SECTION 0x8fb9a0,
   bInitialFlag=0 -> skips Lock); Is3dAccelerated INLINED as
   [[g_pChitin]+0x91c] test (early-out: Unlock wrapper 0x7a1291 + ret
-  FALSE); Lock wrapper 0x7e6ce2 (push -1) -- ret 0 would hit the cold
-  UtilAssert 0x780c00 (line 861, never fires: Lock rets 1);
-- m_posRegistryList [this+0x4f4] == 0 -> bTemporary=1 (CONTINUES;
-  planted non-NULL in every set, so the [pos+8] node read is safe and
-  the bTemporary tail store [this+0x4f4]=0 @0x7a15c5 never fires);
+  FALSE); Lock wrapper 0x7e6ce2 (push -1) -- ret 0 hits the cold
+  UtilAssert 0x780c00 (line 861) and stops there (s15: Lock rets 0,
+  both sides terminate at the assert; every other set Lock rets 1);
+- m_posRegistryList [this+0x4f4] == 0 -> bTemporary=1 (CONTINUES);
+  CheckIfLoaded runs in between and the caller reads the member AGAIN
+  after it (0x7a12dd) -- the node comes from the position the callee
+  left.  s8: a temporary font (NULL on entry) gets the position the
+  callee planted and the tail store [this+0x4f4]=0 @0x7a15c5 clears
+  it again; s9: entry position 'a', the callee plants 'b',
+  RenderCharacters is given b's node;
 - fork: m_bDoubleSize [this+0xd6] or CheckIfLoaded(bDemanded) != 3 ->
   TextOutEx3d 0x7a1bb0 (same 6 args), explicit Unlock 0x7a1628 +
   dtor-skip Unlock 0x7a1639, ret its eax;
@@ -31,7 +36,10 @@ text as textured GL quads through the font atlas.  Exe body
   y, node, rClip), glDisable(GL_BLEND) -> CR; two Unlock wrappers
   0x7a15d3/0x7a15e4 (dtor skips), eax=1, ret 0x18.
 - Every [g_pChitin]->+0x3c4 consumer has a xor-NULL arm (CR/ABC
-  receivers 0 when unplanted) -> row-5 receiver seam verbatim.
+  receivers 0 when unplanted) -> row-5 receiver seam verbatim (every
+  set but s10); s10 plants engine -> video mode and ours'
+  GetCurrentVideoMode runs NATIVE (the exe inlines it): the
+  CheckResults3d / ApplyBrightnessContrast receivers are real pointers.
 
 FINDING fixed against the exe before this case (fix commit cites the
 addresses): ours discarded ApplyBrightnessContrast's return
@@ -62,8 +70,31 @@ Fixture mechanics (c7c64f0 GL lane + c405e00 CSingleLock pattern):
   cVideo.m_bIs3dAccelerated nested offset, asserted == 0x91c).
 - Callees compared: CheckIfLoaded, TextOutEx3d (fork sets), void
   RenderCharacters, GetTintColor, ApplyBrightnessContrast,
-  CheckResults3d (per-set ret flip in s4).  ours-only inline_ok:
-  GetCurrentVideoMode (exe inlines it) + __security_check_cookie.
+  CheckResults3d (per-set ret flip in s4).  TextOutEx3d's six arguments
+  and RenderCharacters' sText / rClip references are compared unmasked
+  (both sides build their argument blocks at the same addresses).
+  ours-only inline_ok: GetCurrentVideoMode (exe inlines it) +
+  __security_check_cookie.
+- this_init is taken again after the members are seeded (a store of 0
+  over a seeded member would else read as EQUAL(state)); the position
+  CheckIfLoaded plants is logged with _rec_write_bytes, as the CPU
+  store of a real callee would be.
+
+Sets: s1 neither / s2 palette / s3 tint / s4 both, s5 m_bDoubleSize
+fork, s6 CheckIfLoaded != 3 fork, s7 not 3d, s8 temporary font (tail
+store), s9 position moved by the callee, s10 video mode planted,
+s11/s12 dwFlags bit 0x20000 against noise (0x82005 / 0x10000), s13/s14
+fork with every argument distinct (negative x/y, bDemanded through
+CheckIfLoaded), s15 Lock rets 0, s16 m_bPaletteChanged odd value and
+a full foreground colour.
+
+One-sided changes of ours, scratch runs (not part of the case): tail
+store removed -> s8 DIFF; tail store always -> 9 GL sets DIFF; the
+TextOutEx3d tail's dwFlags slot <- bDemanded, or x <- sText -> the 4
+fork sets DIFF; RenderCharacters sText <- x -> 10 DIFF; the callee
+plants nothing -> s8 ERROR (NULL node) + s9 DIFF; CheckIfLoaded rets
+2 -> 9 DIFF; another video mode -> s10 DIFF; Lock rets 1 in s15 ->
+DIFF.
 """
 import struct
 from pathlib import Path
@@ -93,6 +124,8 @@ CASE = {
                     '?RenderCharacters@CVidFont@@QAEXABVCString@@HHPAVCVidFontRegistryEntry@@ABVCRect@@@Z'),
         'gtint_ours': ('map', '?GetTintColor@CVidImage@@QAEIXZ'),
         'abc_ours': ('map', '?ApplyBrightnessContrast@CVidMode@@QAEII@Z'),
+        'assert_orig': 0x780C00,
+        'assert_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z'),
     },
 }
 
@@ -142,6 +175,8 @@ CASE['extra'].update(
 
 # exe pins (disasm 0x7A1210-0x7A1650)
 EXE_IS3D = 0x91C        # mov ecx,[eax+0x91c]      inline Is3dAccelerated
+EXE_VM = 0x3C4          # [chitin+0x3c4] -> engine, [engine+4] = video mode
+                        # (inline GetCurrentVideoMode)
 EXE_CRITSEC = 0x8FB9A0  # CSingleLock ctor arg     REGISTRY critsec object
 EXE_GIL = 0x7A0770      # call 0x7a0770            CheckIfLoaded
 EXE_TOEX = 0x7A1BB0     # call 0x7a1bb0   @0x7A161D TextOutEx3d
@@ -171,6 +206,10 @@ def build(side, inp, pe, addrs, ctx):
     bb = blk_alloc(4)
     posb = blk_alloc(0x10)      # registry POSITION {0, 0, node}
     node = blk_alloc(0x54)      # CVidFontRegistryEntry (stub-fed only)
+    posb2 = blk_alloc(0x10)     # a second POSITION CheckIfLoaded may plant
+    node2 = blk_alloc(0x54)
+    eng = blk_alloc(8)          # pActiveEngine {?, pVidMode}
+    vmode = blk_alloc(0x40)     # CVidMode (stub-fed only)
     size = max(CASE['this_size'], ctx.get('our_end') or 0)
     this = blk_alloc(size)
     critvt = blk_alloc(0x20)    # fake CCriticalSection vtable
@@ -207,20 +246,31 @@ def build(side, inp, pe, addrs, ctx):
         for k in EXE_OFF:
             assert off[k] == EXE_OFF[k], (k, hex(off[k]))
 
-    m.set_this(off['pos'], p('<I', posb))
+    # pos0 = 0: m_posRegistryList NULL on entry (a temporary font).
+    m.set_this(off['pos'], p('<I', posb if inp.get('pos0', 1) else 0))
     m.set_this(off['dbl'], p('<I', inp['dbl']))
     m.set_this(off['pal'], p('<I', inp['pal']))
     m.set_this(off['fg'], p('<I', inp['fgcol']))
+    # seeded after Machine() took its snapshot: take it again, so the
+    # compared final state starts from the members the function saw
+    # (without it a store of 0 over a member reads as EQUAL(state))
+    m.this_init = bytes(m.uc.mem_read(this, size))
     m.uc.mem_write(sblk, p('<I', strb))
     m.uc.mem_write(strb, b'Ab\x00\x00\x00\x00\x00\x00')
     m.uc.mem_write(rblk, p('<iiii', inp['x'], inp['y'],
                            inp['x'] + 64, inp['y'] + 64))
     m.uc.mem_write(posb, p('<III', 0, 0, node))
+    m.uc.mem_write(posb2, p('<III', 0, 0, node2))
     # g_pChitin -> chitin block; chitin+0x91c = Is3dAccelerated.
-    # chitin+0x3c4 stays 0: every exe consumer xor-arms to receiver 0
-    # and ours' stubbed getter rets 0 (row-5 seam).
+    # chitin+0x3c4 stays 0 unless vm=1: every exe consumer xor-arms to
+    # receiver 0 and ours' stubbed getter rets 0 (row-5 seam).  vm=1
+    # plants engine -> video mode and leaves ours' GetCurrentVideoMode
+    # NATIVE (the exe inlines it), so the receivers are real pointers.
     m.uc.mem_write(addrs['gchitin_' + side], p('<I', chitin))
     m.uc.mem_write(chitin + EXE_IS3D, p('<I', inp['is3d']))
+    if inp.get('vm'):
+        m.uc.mem_write(chitin + EXE_VM, p('<I', eng))
+        m.uc.mem_write(eng + 4, p('<I', vmode))
 
     # CSingleLock: fake vtable in each side's critsec object; Lock/
     # Unlock slots point at shared vstubs (exe MFC +0x0c/+0x14, ours
@@ -234,7 +284,7 @@ def build(side, inp, pe, addrs, ctx):
                    p('<I', UNLOCKV))
     m.add_stub({'name': 'CSingleLock::Lock', 'kind': 'code',
                 'addr': LOCKV, 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
-                'arg_masks': [0, None], 'default': {'ret': 1}})
+                'arg_masks': [0, None], 'default': {'ret': inp.get('lock_ret', 1)}})
     m.add_stub({'name': 'CSingleLock::Unlock', 'addr': UNLOCKV,
                 'kind': 'code', 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                 'arg_masks': [0], 'default': {'ret': 1}})
@@ -260,7 +310,12 @@ def build(side, inp, pe, addrs, ctx):
         gl_slot(name)
 
     # Compared callees at their real addresses (exe) / map bodies (ours).
-    m.add_stub({
+    # TextOutEx3d gets all six arguments of TextOut3d again and
+    # RenderCharacters the sText / rClip REFERENCES: both sides build their
+    # argument blocks at the same addresses, so every argument is compared
+    # unmasked -- dwFlags handed to TextOutEx3d (not bDemanded), the
+    # references passed on untouched (not a copy).
+    gil = {
         'name': 'CVidFont::CheckIfLoaded',
         'kind': 'code',
         'addr': EXE_GIL if side == 'orig' else addrs['gil_ours'],
@@ -269,7 +324,24 @@ def build(side, inp, pe, addrs, ctx):
         'pop': 4,
         'arg_masks': [None, None],
         'default': {'ret': inp['cild']},
-    })
+    }
+    # A loaded font's CheckIfLoaded leaves a registry POSITION in
+    # m_posRegistryList and the caller re-reads the member AFTER the call
+    # (0x7a12dd).  cild_pos names the position block the stub plants there,
+    # as the real callee would: 'a' = the entry position (the temporary-font
+    # set starts with NULL), 'b' = a second one (the node must follow).
+    # The store is logged like the CPU store a real callee would make
+    # (_rec_write_bytes), so the member's value behind the call is part of
+    # the compared stream and the tail store clears something.
+    plant = {'a': posb, 'b': posb2}.get(inp.get('cild_pos'))
+    if plant is not None:
+        def cild(machine, raw, _plant=plant):
+            data = p('<I', _plant)
+            machine.uc.mem_write(raw[0] + off['pos'], data)
+            machine._rec_write_bytes(raw[0] + off['pos'], data)
+            return inp['cild'] & 0xFFFFFFFF, [machine._norm(a) for a in raw]
+        gil['action'] = cild
+    m.add_stub(gil)
     m.add_stub({
         'name': 'CVidFont::TextOutEx3d',
         'kind': 'code',
@@ -277,7 +349,7 @@ def build(side, inp, pe, addrs, ctx):
         'conv': 'thiscall',
         'nargs': 6,
         'pop': 0x18,
-        'arg_masks': [None, 0, None, None, 0, None, None],
+        'arg_masks': [None] * 7,
         'default': {'ret': inp['toex_ret']},
     })
     m.add_stub({
@@ -287,7 +359,7 @@ def build(side, inp, pe, addrs, ctx):
         'conv': 'thiscall',
         'nargs': 5,
         'pop': 0x14,
-        'arg_masks': [None, 0, None, None, None, 0],
+        'arg_masks': [None] * 6,
         'default': {'ret': 0},
     })
     m.add_stub({
@@ -311,7 +383,8 @@ def build(side, inp, pe, addrs, ctx):
         'default': {'ret': inp['abc_ret']},
     })
     # CVidMode::CheckResults3d -- __thiscall(int), callee pops 4.
-    # Receiver 0 both sides (unplanted +0x3c4 xor arm / stubbed getter).
+    # Receiver 0 both sides (unplanted +0x3c4 xor arm / stubbed getter);
+    # the planted video mode with vm=1.
     m.add_stub({
         'name': 'CVidMode::CheckResults3d',
         'kind': 'code',
@@ -322,12 +395,20 @@ def build(side, inp, pe, addrs, ctx):
         'arg_masks': [None] * 2,
         'default': {'ret': inp['check_ret']},
     })
-    # ours-only: CChitin::GetCurrentVideoMode (exe inlines it) and /GS
+    # Lock answering 0 runs into the inline assert (line 861), a noreturn
+    # callee on both sides.
+    m.add_stub({'name': 'CUtil::UtilAssert', 'kind': 'code',
+                'addr': addrs['assert_' + side], 'conv': 'cdecl',
+                'nargs': 4, 'pop': 0, 'noreturn': True,
+                'arg_masks': [0, 0, 0, 0]})   # line/file/expr RVAs drift
+    # ours-only: CChitin::GetCurrentVideoMode (exe inlines it) and /GS.
+    # With vm=1 the getter runs native: no stub.
     if side == 'ours':
-        m.add_stub({'name': 'CChitin::GetCurrentVideoMode', 'kind': 'code',
-                    'addr': addrs['gcv_ours'], 'conv': 'thiscall',
-                    'nargs': 0, 'pop': 0, 'arg_masks': [None],
-                    'default': {'ret': 0}, 'inline_ok': True})
+        if not inp.get('vm'):
+            m.add_stub({'name': 'CChitin::GetCurrentVideoMode', 'kind': 'code',
+                        'addr': addrs['gcv_ours'], 'conv': 'thiscall',
+                        'nargs': 0, 'pop': 0, 'arg_masks': [None],
+                        'default': {'ret': 0}, 'inline_ok': True})
         m.add_stub({'name': '__security_check_cookie', 'kind': 'code',
                     'addr': addrs['scc_ours'], 'conv': 'cdecl',
                     'nargs': 0, 'pop': 0, 'arg_masks': [None],
@@ -352,4 +433,26 @@ SETS = {
     's5-dblsize-fork': _s(x=500, y=600, dbl=1, toex_ret=1),
     's6-notloaded-fork': _s(x=8, y=9, cild=2, toex_ret=0),
     's7-not3d-out': _s(x=77, y=88, is3d=0),
+    # m_posRegistryList NULL on entry (a temporary font): CheckIfLoaded
+    # plants the position, the GL lane runs, the member is cleared again
+    # (0x7a15c5) -- the one store into the font this function makes.
+    's8-temp-font': _s(pos0=0, cild_pos='a'),
+    # CheckIfLoaded moves m_posRegistryList to another entry: the node
+    # handed to RenderCharacters is read AFTER the call (node b, not a)
+    's9-cild-moves-pos': _s(cild_pos='b', pal=1, flags=0x20000),
+    # video mode planted: ours' GetCurrentVideoMode runs native, the
+    # CheckResults3d / ApplyBrightnessContrast receivers are real pointers
+    's10-vm-planted': _s(vm=1, pal=1, flags=0x20000),
+    # the tint bit tested, not compared: other bits around it, bit below
+    's11-flags-noise': _s(flags=0x82005),
+    's12-flags-lowbit': _s(flags=0x10000),
+    # the fork with every argument distinct (dwFlags now compared)
+    's13-fork-dbl-args': _s(x=-5, y=-7, dbl=1, flags=0x13579BDF,
+                            dem=0x7FFFFFFF, toex_ret=0xDEADBEEF),
+    's14-fork-cild-args': _s(x=0x7FFFFFBF, y=-0x80000000, cild=0x7FFFFFFF,
+                             flags=0xFFFFFFFF, dem=0x80000000, toex_ret=0),
+    # Lock answers 0: the inline assert (line 861) ends both sides
+    's15-lock-fail-assert': _s(lock_ret=0),
+    # m_bPaletteChanged tested, not compared with 1
+    's16-pal-odd': _s(pal=0x80000000, fgcol=0x00FF00FF, abc_ret=0xFFFFFFFF),
 }
