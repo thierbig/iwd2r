@@ -170,6 +170,38 @@ TEST_CASE("glow: mirrored drawings, from the pack and without it, end where the 
     }
 }
 
+// The pack's upscale_effects.py keeps a glow as two of its palette's colours,
+// mixed, and as black over them: what the coverage leaves out.
+TEST_CASE("glow: a mixed picture from the pack fades to black by its coverage", "[glow]")
+{
+    pack::Cell c = Drawing(4, 1, { 200, 200, 200, 200 }, pack::Blend::Glow);
+    c.frame.width = 8;
+    c.frame.height = 2;
+    c.scale = 2;
+    c.mixed = true;
+    c.image = 78;
+    std::vector<uint8_t> planes;
+    planes.insert(planes.end(), 16, 200);
+    planes.insert(planes.end(), 16, 80);
+    // Mix and coverage: all of the first, the second, a third of it, and less and less of the first.
+    for (int row = 0; row < 2; row++)
+        planes.insert(planes.end(), { 0xF0, 0xFF, 0xF5, 0xC0, 0x90, 0x60, 0x10, 0x00 });
+    c.pixels = std::make_shared<const std::vector<uint8_t>>(planes);
+    const glow::View view = { 0, 0, 6, 3, false, false };
+    const std::vector<glow::Picture> pictures = glow::Pictures({ c }, view, 2);
+    REQUIRE(pictures.size() == 1);
+    REQUIRE(pictures[0].pixels->size() == 16);
+    const int want[8] = { 200, 80, 160, 160, 120, 80, 13, 0 };
+    const uint32_t ground = 0x00101010;
+    for (int x = 0; x < 8; x++) {
+        const uint32_t pixel = (*pictures[0].pixels)[static_cast<size_t>(x)];
+        CHECK(Red(pixel) == want[x]);
+        // The engine leaves the ground alone under a dark one.
+        if (3 * want[x] <= 0x81)
+            CHECK(pictures[0].Over(ground, pixel) == ground);
+    }
+}
+
 TEST_CASE("glow: what a drawing without cells changed is spread softly", "[glow]")
 {
     const int w = 5;
