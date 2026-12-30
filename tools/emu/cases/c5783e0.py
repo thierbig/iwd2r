@@ -29,8 +29,14 @@ std::string base drift), and the base dtor unmasked (single
 inheritance: base subobject at +0 both sides).
 
 vptr_norm (the exe stores 0x850CAC, ours our own vtable -- symmetric
-zapped vptr writes).  Two sets: both cell pointers null (delete arms
-skipped) and both pointing at live blocks (dtor + free of each).
+zapped vptr writes).  Four sets: both cell pointers null (delete arms
+skipped), both pointing at live blocks (dtor + free of each), and each
+one alone (the two NULL guards 0x57840A / 0x57842C are independent).
+Second read (2026-12-30), listing 0x5783E0-0x57847F against
+src/CProjectileSingleTarget.cpp:115: same, store for store, call for
+call (vtable, m_animation +0x192, m_shadow +0x196, CVidBitmap +0x1E2,
+CVidPalette +0x19A, base 0x51E9B0).  Not tested: the bodies of the five
+callees (stubs).
 Complete dtor: no flags arg, returns 'void'.
 """
 
@@ -77,11 +83,14 @@ def build(side, inp, pe, addrs, ctx):
         st = layout.our_offsets(Path(pe.path).with_suffix('.pdb'),
                                 CASE['this_class'])
         anim_off, shadow_off = st['m_animation'][0], st['m_shadow'][0]
-    if inp['live']:
-        anim = blk_alloc(0x100)                # one live CVidCell
-        shadow = blk_alloc(0x100)              # the second
-        m.set_this(anim_off, struct.pack('<I', anim))
-        m.set_this(shadow_off, struct.pack('<I', shadow))
+    which = inp['live']                       # False, True, 'anim', 'shadow'
+    if which:
+        anim = blk_alloc(0x100) if which in (True, 'anim') else 0
+        shadow = blk_alloc(0x100) if which in (True, 'shadow') else 0
+        if anim:
+            m.set_this(anim_off, struct.pack('<I', anim))
+        if shadow:
+            m.set_this(shadow_off, struct.pack('<I', shadow))
     m.add_stub({'name': 'CVidCell::~CVidCell', 'kind': 'code',
                 'addr': addrs['vidcell_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0})
@@ -103,4 +112,8 @@ def build(side, inp, pe, addrs, ctx):
 SETS = {
     'set1-null-cells': dict(live=False),
     'set2-live-cells': dict(live=True),
+    # second read (2026-12-30): each guard on its own -- 0x578404 reads
+    # +0x192 and 0x578426 reads +0x196, one delete per pointer
+    'set3-animation-only': dict(live='anim'),
+    'set4-shadow-only': dict(live='shadow'),
 }
