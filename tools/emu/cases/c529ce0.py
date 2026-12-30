@@ -84,6 +84,23 @@ interleaves the member constructions, the exe carries the thunk's
 extra transient 0x84EA40 vtable stamp at +0x7E, and ours has extra
 zero/granularity stores (compat CString pool init, movq vs two dword
 CResRef stores).
+
+Second read (listing 0x529CE0-0x529E23 against src/CProjectile.cpp:3329
+and the base ctor, :42-69): the same instruction stream as 0x530790
+(c530790), store for store, call for call (CGameObject 0x529D02, the
+list thunk 0x529D14, CSound 0x529D2A, three CResRef ctors, two ""
+assigns 0x529DDC / 0x529DF3), only the SEH scope number and the last
+vtable constant (0x84DAD4, 0x529E0E) differ; ours' ctor is the real
+base ctor, the restated stores and the vtable store. No branch.
+What the zero-filled object hid, as in 0x530790: the verdict is by
+state, a store of 0 one side makes alone changed nothing. set2-filled
+starts the object as 0xA5, m_targetPos at (0,0) on both sides (the
+original never stores it, ours' CPoint default ctor zeroes it, the
+NOTE at src/CProjectile.cpp:60, kept): EQUAL(state,layout) -- every
+store of either side has its counterpart. Started as 0xA5 without
+that, one run differs, +0xC8-+0xCF.
+Not tested here: the stubbed CGameObject ctor, the vtable contents
+(normalised).
 """
 
 CASE = {
@@ -129,9 +146,19 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CGameObject::CGameObject', 'kind': 'code',
                 'addr': addrs['base_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'ret': 'ecx'})
+    # a set with 'fill' starts the object as that byte instead of zeros
+    # (c530790, the same body): a store of 0 then changes what it touches
+    if 'fill' in inp:
+        m.uc.mem_write(this, bytes([inp['fill'] & 0xFF]) * CASE['this_size'])
+        # m_targetPos: the original leaves it as the allocator gave it, ours'
+        # CPoint default ctor zeroes it (the NOTE in CProjectile::CProjectile,
+        # src/CProjectile.cpp:60) -- both start at (0,0) in this set
+        m.uc.mem_write(this + ctx['off'][side]['m_targetPos'], b'\0' * 8)
+        m.this_init = bytes(m.uc.mem_read(this, CASE['this_size']))
     return m
 
 
 SETS = {
     'set1-ctor': dict(),
+    'set2-filled': {'fill': 0xA5},
 }
