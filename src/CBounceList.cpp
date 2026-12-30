@@ -41,9 +41,14 @@ void CBounceList::Process(CGameSprite* pSprite)
             }
 
             if (!node->m_decrementOnly) {
+                // 0x43FF12-0x43FF20: the message's projectileTarget is
+                // pTarget's position -- the exe reloads pTarget from the
+                // GetShare out-slot ([esp+0x3C]) and calls the virtual GetPos
+                // ([eax+0x1C]); 0x43FF74/0x43FF77 deref the same point again
+                // for the Fire call below, so both take the target's pos.
                 CMessage* message = new CMessageFireProjectile(node->m_pProjectile->m_projectileType,
                     pTarget->GetId(),
-                    pSprite->GetPos(),
+                    pTarget->GetPos(),
                     node->m_pProjectile->DetermineHeight(pSprite),
                     pSprite->GetId(),
                     pSprite->GetId(),

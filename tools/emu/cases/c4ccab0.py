@@ -516,6 +516,17 @@ SETS = {
     'add-reuse': dict(W, delHead=2),                         # pop deleted entry[2]
     'add-grow': dict(W, maxIdx=300),                         # maxIdx==arrSize -> grow
     'dedup': dict(W, pts=[(0, 0), (10, 0), (20, 0)]),        # collinear -> drop middle
+    # 2026-12-29 reread: single-drop 'dedup' leaves the whole post-drop
+    # regime untested -- a wrong main-write index (cnt instead of
+    # cnt-adjust) compares EQUAL there because adjust is still 0 when the
+    # write happens and the copy uses cnt-adjust-1.  This set drops twice:
+    # all-y-equal arm (0x4CCDB5, the x-arm 'dedup' never reaches), then a
+    # second round whose main write runs with adjust=1 (0x4CCD50 dest
+    # index) and slope-arm drop (0x4CCDCF) on shifted guard slots.
+    # pts: cnt=2 y-arm drop -> b[(0,0),(25,0)] adj=1; cnt=3 b[2]=(30,45)
+    # no drop; cnt=4 b[3]=(26,9), slope 1000*(45-9)/(30-26) ==
+    # 1000*(0-45)/(25-30) == 9000 -> drop; m_nPolygon 5-2=3.
+    'dedup2': dict(W, pts=[(0, 0), (10, 0), (25, 0), (30, 45), (26, 9)]),
     'cursor-magic': dict(W, cursor=30),                      # 30 -> 42
     'back-list': dict(W, triggerType=1),                     # listType = [0x84C50D]
     'back-list-2': dict(W, triggerType=1, twx=5, twy=9),     # walk-to arm
