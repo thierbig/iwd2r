@@ -8644,9 +8644,10 @@ void CUIControlButtonStoreCloseBag::OnLButtonClick(CPoint pt)
 CUIControlButtonStoreOpenBag::CUIControlButtonStoreOpenBag(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    STR_RES strRes;
-    g_pBaldurChitin->GetTlkTable().Fetch(24891, strRes); // "Open Container"
-    SetText(strRes.szText);
+    // 0x6852e0: call 0x427b60 (CBaldurEngine::FetchString) — its !Fetch fallback
+    // sets "", ours' former raw GetTlkTable().Fetch call passed uninitialized
+    // szText on Fetch's two "strRes is not reset" FALSE paths (src/CTlkTable.cpp).
+    SetText(CBaldurEngine::FetchString(24891)); // "Open Container"
 }
 
 // 0x685340
