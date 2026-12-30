@@ -2087,7 +2087,7 @@ TEST_CASE("map screen: the area cannot go while only the party is drawn", "[maps
     REQUIRE(pMap->field_71E);
 
     const LONG id = world.pCharacter->m_id;
-    const BOOL bActive = pMap->m_bActive;
+    const BOOLEAN bActive = pMap->m_bActive;
     pMap->m_bActive = TRUE;
     pMap->field_7BC = FALSE;
     pMap->m_charPositions[0].id = id;
