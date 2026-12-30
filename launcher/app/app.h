@@ -55,6 +55,8 @@ public:
     bool Hidden() const { return m_page == Page::Running; }
     // Something moves on the page, so it needs new frames without input.
     bool Moving() const { return m_worker.Running() || m_packer.Running(); }
+    // Something moves on the page itself.
+    bool Showing() const { return m_page == Page::Copying; }
 
     // What is known about newer versions.
     enum class Updates { None, // there is no release yet
@@ -144,7 +146,10 @@ private:
     void DrawHdHome();
     void DrawChanging();
     void DrawCredit(bool sizes);
+    void DrawShow();
     void DrawCopying();
+    void CallPlayer();
+    void ShowInTaskbar();
     void DrawPaused();
     void DrawHome();
     void DrawSettings();
@@ -204,6 +209,8 @@ private:
     SDL_Window* m_window = nullptr;
     Worker m_worker;
     bool m_quit = false;
+    int m_taskbar = -1; // percent shown there, or -1
+    double m_showSince = -1; // when the pictures of the installation began
     bool m_quitAfter = false; // when the game or the copy has ended
     Page m_shown = Page::Closed; // in the last frame
     bool m_newPage = false;

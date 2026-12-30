@@ -39,11 +39,12 @@ void Job::Add(uint64_t bytes)
     Tell();
 }
 
-void Job::Reach(uint64_t done)
+void Job::Reach(uint64_t done, double left)
 {
     {
         const std::lock_guard<std::mutex> guard(m_mutex);
         m_progress.done = done;
+        m_progress.left = left;
     }
     Tell();
 }

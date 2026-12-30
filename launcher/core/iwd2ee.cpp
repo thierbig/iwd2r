@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <map>
 #include <set>
@@ -174,11 +175,11 @@ namespace {
     // Follows WeiDU's output while it is written.
     class WeiduLog {
     public:
-        WeiduLog(stdfs::path path, size_t parts, Job& job)
+        WeiduLog(stdfs::path path, const std::vector<int>& parts, Job& job)
             : m_path(std::move(path))
-            , m_parts(parts)
+            , m_parts(parts.size())
             , m_job(job)
-            , m_start(std::chrono::steady_clock::now())
+            , m_clock(parts)
         {
         }
 
@@ -193,20 +194,24 @@ namespace {
             }
             for (size_t end = 0; (end = m_rest.find('\n')) != std::string::npos; m_rest.erase(0, end + 1))
                 Line(Trim(m_rest.substr(0, end)));
-            const auto minutes = std::chrono::duration_cast<std::chrono::minutes>(std::chrono::steady_clock::now() - m_start).count();
-            m_job.At(m_name.empty() ? std::string() : "Part " + std::to_string(m_begun) + " of " + std::to_string(m_parts) + ": " + m_name + (minutes > 0 ? " (" + std::to_string(minutes) + " min)" : std::string()));
+            m_job.At(m_name.empty() ? std::string() : "Part " + std::to_string(m_begun) + " of " + std::to_string(m_parts) + ": " + m_name);
+            if (m_begun > 0)
+                m_job.Reach(static_cast<uint64_t>(m_clock.Done(Now()) * kWhole), m_clock.Left(Now()));
         }
 
         const std::vector<std::string>& Failed() const { return m_failed; }
 
+        static constexpr uint64_t kWhole = 10000; // the job's total
+
     private:
+        static double Now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
         void Line(const std::string& line)
         {
             if (StartsWithNoCase(line, "Installing [")) {
                 m_name = line.substr(12, line.rfind(']') == std::string::npos ? std::string::npos : line.rfind(']') - 12);
-                // The bar shows finished parts.
-                m_job.Reach(m_begun);
-                m_begun = std::min(m_begun + 1, m_parts);
+                if (m_begun < m_parts)
+                    m_clock.Begin(m_begun++, Now());
             }
             for (const char* sign : { "NOT INSTALLED DUE TO ERRORS", "SKIPPING:", "FATAL ERROR", "Stopping installation because of error" }) {
                 if (line.find(sign) != std::string::npos && m_failed.size() < 20)
@@ -217,7 +222,7 @@ namespace {
         stdfs::path m_path;
         size_t m_parts;
         Job& m_job;
-        std::chrono::steady_clock::time_point m_start;
+        PartClock m_clock;
         long m_read = 0;
         std::string m_rest;
         std::string m_name;
@@ -368,6 +373,97 @@ bool HasIwd2ee(const stdfs::path& game)
     return folder && FindChild(*folder, "M__IEex.lua");
 }
 
+PartClock::PartClock(const std::vector<int>& parts)
+{
+    // Measured on Windows, 30 December 2026: 268 seconds for the recommended
+    // parts. Those not in here took less than a second.
+    static const std::map<int, double> kSeconds {
+        { 1000, 46 },
+        { 0, 18 },
+        { 2, 43 },
+        { 3, 2 },
+        { 4, 24 },
+        { 5, 62 },
+        { 6, 2 },
+        { 7, 2 },
+        { 8, 3 },
+        { 94, 1 },
+        { 27, 1 },
+        { 17, 1 },
+        { 18, 3 },
+        { 20, 3 },
+        { 51, 1 },
+        { 21, 1 },
+        { 23, 3 },
+        { 93, 1 },
+        { 36, 12 },
+        { 80, 1 },
+        { 38, 8 },
+        { 39, 1 },
+        { 41, 2 },
+        { 42, 1 },
+        { 43, 1 },
+        { 46, 9 },
+        { 97, 9 },
+        { 47, 9 },
+        { 98, 9 },
+        { 64, 1 },
+        { 66, 1 },
+        { 70, 1 },
+        { 89, 1 },
+        { 90, 1 },
+        { 95, 1 },
+        { 91, 9 },
+    };
+    for (const int part : parts) {
+        const auto it = kSeconds.find(part);
+        m_seconds.push_back(it == kSeconds.end() ? 0.3 : it->second);
+        m_whole += m_seconds.back();
+    }
+}
+
+void PartClock::Begin(size_t part, double now)
+{
+    if (part >= m_seconds.size())
+        return;
+    if (m_since >= 0)
+        m_took += now - m_since;
+    for (; m_part < part; ++m_part)
+        m_before += m_seconds[m_part];
+    m_since = now;
+}
+
+double PartClock::Pace(double now) const
+{
+    // Half a minute at the known speed, so that the first parts don't decide.
+    constexpr double kKnown = 30;
+    const double pace = (m_took + kKnown) / (m_before + kKnown);
+    const double here = m_since < 0 ? 0 : now - m_since;
+    // The running part takes longer than it should: so will the others.
+    return m_since >= 0 && here > m_seconds[m_part] * pace ? (m_took + here + kKnown) / (m_before + m_seconds[m_part] + kKnown) : pace;
+}
+
+double PartClock::Share(double now) const
+{
+    if (m_since < 0)
+        return 0;
+    const double at = (now - m_since) / (m_seconds[m_part] * Pace(now));
+    // It slows down near the end instead of standing there.
+    return at < 0.8 ? std::max(0.0, at) : std::min(0.99, 1 - 0.2 * std::exp(-(at - 0.8) / 0.2));
+}
+
+double PartClock::Done(double now)
+{
+    if (m_since >= 0)
+        m_high = std::max(m_high, (m_before + m_seconds[m_part] * Share(now)) / m_whole);
+    return m_high;
+}
+
+double PartClock::Left(double now) const
+{
+    return m_since < 0 ? m_whole : (m_whole - m_before - m_seconds[m_part] * Share(now)) * Pace(now);
+}
+
 Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
 {
     std::error_code ec;
@@ -405,8 +501,8 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
     request.log = install.log;
     request.lock = install.lock;
     request.job = &job;
-    job.Begin("Installing the Enhanced Edition. This takes a while", install.parts.size(), false);
-    WeiduLog progress(install.log, install.parts.size(), job);
+    job.Begin("Installing the Enhanced Edition", WeiduLog::kWhole, false);
+    WeiduLog progress(install.log, install.parts, job);
     request.watch = [&progress] { progress.Look(); };
     const ProcessEnd end = RunProcess(request);
     if (end.stopped)

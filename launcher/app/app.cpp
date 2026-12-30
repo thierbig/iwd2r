@@ -452,6 +452,7 @@ void App::Install()
     m_message.clear();
     m_notice.clear();
     m_page = Page::Copying;
+    m_showSince = -1;
     m_worker.Start(
         [this, request, games, again = m_again](Job& job) mutable {
             for (const Game game : games) {
@@ -468,6 +469,7 @@ void App::Install()
         },
         [this](const Result& result) {
             NoteState();
+            CallPlayer();
             if (!result.Good()) {
                 m_message = result.message;
                 m_page = Page::Paused;
@@ -621,8 +623,33 @@ void App::ChangeRoot(const std::string& folder)
     OpenRoot(root);
 }
 
+// The taskbar says so when the window lies behind others.
+void App::CallPlayer()
+{
+    if (m_window != nullptr && (SDL_GetWindowFlags(m_window) & SDL_WINDOW_INPUT_FOCUS) == 0)
+        SDL_FlashWindow(m_window, SDL_FLASH_UNTIL_FOCUSED);
+}
+
+void App::ShowInTaskbar()
+{
+    if (m_window == nullptr)
+        return;
+    int percent = -1;
+    if (m_page == Page::Copying && m_worker.Running()) {
+        const Progress now = m_worker.Now();
+        percent = now.total == 0 ? 0 : static_cast<int>(std::min<uint64_t>(100, now.done * 100 / now.total));
+    }
+    if (percent == m_taskbar)
+        return;
+    m_taskbar = percent;
+    SDL_SetWindowProgressState(m_window, percent < 0 ? SDL_PROGRESS_STATE_NONE : SDL_PROGRESS_STATE_NORMAL);
+    if (percent >= 0)
+        SDL_SetWindowProgressValue(m_window, static_cast<float>(percent) / 100);
+}
+
 void App::Poll()
 {
+    ShowInTaskbar();
     m_worker.Poll();
     m_looker.Poll();
     m_packLooker.Poll();
@@ -1196,38 +1223,72 @@ void App::DrawPack()
     ImGui::EndDisabled();
 }
 
+// Something to look at while it works: the same places before and after.
+void App::DrawShow()
+{
+    struct Slide {
+        const char* place;
+        int part; // of the Enhanced Edition, that has to be chosen; or -1
+        const char* text;
+    };
+    static constexpr Slide kSlides[] = {
+        { "dragon", -1, "The HD pack has the maps, creatures, portraits and films in high resolution." },
+        { "camp", -1, "The mouse wheel zooms: step back to plan a fight, or move in to watch it." },
+        { "kuldahar", -1, "The space bar stops the game. Give your orders in peace, then let it go on." },
+        { "jungle", -1, "Something wrong in the game? Ctrl+Shift+B puts a bug report in one file." },
+        { "dragon", 36, "In the Enhanced Edition, companions can join your party." },
+        { "camp", 88, "In the Enhanced Edition, everyone can make attacks of opportunity." },
+        { "kuldahar", 81, "The Enhanced Edition raises the highest level from 30 to 40." },
+    };
+    std::vector<const Slide*> slides;
+    for (const Slide& slide : kSlides) {
+        if (slide.part < 0 || (m_want[1] && std::find(m_parts.begin(), m_parts.end(), slide.part) != m_parts.end()))
+            slides.push_back(&slide);
+    }
+    constexpr double kEach = 9; // seconds
+    if (m_showSince < 0)
+        m_showSince = ImGui::GetTime();
+    const double time = m_pictures ? 3 : ImGui::GetTime() - m_showSince;
+    const Slide& slide = *slides[static_cast<size_t>(time / kEach) % slides.size()];
+    const double here = std::fmod(time, kEach);
+    // The line goes once to the right and back; the ends fade.
+    const float line = 0.5f - 0.36f * static_cast<float>(std::cos(here / kEach * 6.2832));
+    const float strength = static_cast<float>(std::clamp(std::min(here, kEach - here) / 0.5, 0.0, 1.0));
+    const std::string place = slide.place;
+    BeforeAfter((place + "-old").c_str(), (place + "-hd").c_str(), "Original", "HD pack", line, strength, U(210));
+    Small(slide.text, kText);
+}
+
 void App::DrawCopying()
 {
     BeginPage("Installing", nullptr, U(kFooter));
     const Progress now = NowDoing();
-    Gap(40);
     Say(now.doing + "...");
     Bar(now.total == 0 || (!now.bytes && now.done == 0) ? -1.0f : static_cast<float>(static_cast<double>(now.done) / static_cast<double>(now.total)), U(26));
+    std::string line = " ";
     if (now.total > 0)
-        Small(!now.bytes ? now.file : SizeText(now.done) + " of " + SizeText(now.total) + (now.file.empty() ? std::string() : "      " + now.file));
-    else
-        Small(" ");
-    Gap(20);
+        line = !now.bytes ? now.file : SizeText(now.done) + " of " + SizeText(now.total) + (now.file.empty() ? std::string() : "      " + now.file);
+    if (now.left >= 0) {
+        const std::string left = TimeText(now.left) + " left";
+        line = static_cast<char>(std::toupper(static_cast<unsigned char>(left[0]))) + left.substr(1) + (line.empty() ? std::string() : ".   " + line);
+    }
+    Small(line);
+    Gap(8);
+    DrawShow();
+    Gap(8);
     const bool mod = now.doing.find("Enhanced Edition") != std::string::npos || now.doing.find("WeiDU") != std::string::npos;
     if (mod) {
         DrawCredit(false);
-        Gap(6);
-        Small(now.bytes ? "Only the exact release this launcher knows is used." : "The Enhanced Edition's installer works on a copy of the game, part by part. Some parts take minutes. Stopped now, it starts again from a clean copy, without a new download.");
     } else {
         const std::string from = m_chosen >= 0 ? m_games[static_cast<size_t>(m_chosen)].folder : m_pictures ? ""
                                                                                                             : m_launcher->Source(m_want[0] ? Game::Vanilla : Game::Iwd2ee);
         BeginPanel("paths");
-        if (!from.empty()) {
-            Small("From your game, which is only read:");
-            Say(from);
-            Gap(4);
-        }
-        Small("To iwd2r's folder:");
-        Say(m_root);
+        if (!from.empty())
+            Small("From your game, which is only read: " + from);
+        Small("To iwd2r's folder: " + m_root);
         EndPanel();
-        Gap(6);
-        Small("Each file is checked after it is copied. You can stop at any time: it goes on later where it was.");
     }
+    Small("You can do something else meanwhile. The taskbar shows how far it is, and blinks at the end.");
     StartFooter(U(170));
     ImGui::BeginDisabled(m_worker.Stopping());
     FocusIfNew();

@@ -119,8 +119,9 @@ int RunWindow(const std::string& folder)
             // Without work and events nothing is drawn; the wait ends now and
             // then to look at the system's folder dialog.
             SDL_Event event;
-            bool got = SDL_WaitEventTimeout(&event, frames > 0 ? 1 : app.Moving() ? 40
-                                                                                  : 200);
+            bool got = SDL_WaitEventTimeout(&event, frames > 0 ? 1 : app.Showing() ? 25
+                    : app.Moving()                                                 ? 40
+                                                                                   : 200);
             while (got) {
                 ImGui_ImplSDL3_ProcessEvent(&event);
                 frames = 3;
@@ -310,7 +311,7 @@ int DrawPictures(const std::string& where, float scale)
              app.m_progress = { "Copying the game", "CD2/Data/AR3001.bif", 612000000, 1390000000 };
          } },
         { "5-fetching", [](App& app) { app.m_page = App::Page::Copying; app.m_progress = { "Downloading the Enhanced Edition from github.com/RedChimera/IWD2EE", "", 41000000, 102845293 }; } },
-        { "5-installing", [](App& app) { app.m_page = App::Page::Copying; app.m_progress = { "Installing the Enhanced Edition. This takes a while", "Part 9 of 43: Item Revisions (4 min)", 8, 43, false }; } },
+        { "5-installing", [](App& app) { app.m_page = App::Page::Copying; app.m_progress = { "Installing the Enhanced Edition", "Part 7 of 43: Item Revisions", 4310, 10000, false, 152 }; } },
         { "6-stopped", [](App& app) { app.m_page = App::Page::Paused; app.m_message = "The disk is full. Make some room and start again: the copy goes on where it stopped."; } },
         { "7-home", [](App& app) { app.m_page = App::Page::Home; } },
         { "7-home-both", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; } },

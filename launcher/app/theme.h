@@ -63,6 +63,9 @@ void Banner(const char* art, float height);
 // The same, dark at the left where buttons stand on it. What follows is drawn
 // from the picture's left upper corner, which is returned.
 ImVec2 Stage(const char* art, float height);
+// Two pictures of the same place over each other, the first one left of the
+// line at "line" (0 to 1), each with its name. strength fades the whole.
+void BeforeAfter(const char* before, const char* after, const char* nameBefore, const char* nameAfter, float line, float strength, float height);
 
 void Title(const char* text);
 void Heading(const char* text);

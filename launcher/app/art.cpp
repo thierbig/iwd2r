@@ -15,7 +15,7 @@ namespace {
         SDL_Texture* texture;
         Picture picture;
     };
-    Loaded g_loaded[8] = {};
+    Loaded g_loaded[16] = {};
     int g_count = 0;
 
 }

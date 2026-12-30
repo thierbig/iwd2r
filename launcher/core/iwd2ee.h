@@ -60,6 +60,30 @@ Result ModContent(const stdfs::path& archive, Job& job, std::string& hash);
 // Fetches IWD2EE and WeiDU into downloads, unless they are there.
 Result FetchIwd2ee(const Iwd2eeSources& sources, const stdfs::path& downloads, System& system, Job& job);
 
+// How far the installer is. Its parts take from nothing to a minute, so the
+// parts alone say little: this knows how long each one took on a PC of 2024
+// and learns from the finished ones how fast this one is. now is any clock's,
+// in seconds.
+class PartClock {
+public:
+    explicit PartClock(const std::vector<int>& parts);
+    void Begin(size_t part, double now); // the part's place in the list
+    double Done(double now); // 0 to 1, never back
+    double Left(double now) const; // seconds
+
+private:
+    double Pace(double now) const;
+    double Share(double now) const; // of the running part, below 1
+
+    std::vector<double> m_seconds;
+    double m_whole = 0;
+    size_t m_part = 0;
+    double m_before = 0; // what the finished parts should have taken
+    double m_took = 0; // and what they took
+    double m_since = -1; // when the running one began
+    double m_high = 0;
+};
+
 struct Iwd2eeInstall {
     Iwd2eeSources sources;
     stdfs::path downloads;

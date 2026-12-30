@@ -16,6 +16,7 @@ struct Progress {
     uint64_t done = 0;
     uint64_t total = 0; // 0 while it is not known
     bool bytes = true; // done and total count something else when false
+    double left = -1; // seconds it still takes, where that is known; or below 0
 };
 
 class Job {
@@ -26,7 +27,7 @@ public:
     void Begin(const std::string& doing, uint64_t total, bool bytes = true);
     void At(const std::string& file);
     void Add(uint64_t bytes);
-    void Reach(uint64_t done); // sets it, also back
+    void Reach(uint64_t done, double left = -1); // sets it, also back
     Progress Now() const;
     // Sleeps, but not past a stop.
     void Wait(int milliseconds) const;

@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -328,6 +329,51 @@ TEST_CASE("a stop ends WeiDU and what it started")
 #endif
 }
 
+TEST_CASE("the installer's bar goes evenly and knows the time")
+{
+    const std::vector<int> parts = RecommendedParts();
+    const auto at = [&](int part) { return static_cast<size_t>(std::find(parts.begin(), parts.end(), part) - parts.begin()); };
+    PartClock clock(parts);
+    CHECK(clock.Done(0) == 0);
+    CHECK(clock.Left(0) > 240);
+
+    // As fast as the PC it was measured on: the core takes 46 seconds.
+    clock.Begin(0, 100);
+    CHECK(clock.Done(123) > 0.07);
+    CHECK(clock.Done(123) < 0.10);
+    const double left = clock.Left(123);
+    CHECK(left > 230);
+    CHECK(left < 280);
+
+    // A part that takes far too long: on it goes, never back and never done.
+    double before = 0;
+    for (int second = 123; second < 1100; ++second) {
+        const double now = clock.Done(second);
+        CHECK(now >= before);
+        before = now;
+    }
+    CHECK(before < 0.19);
+    CHECK(clock.Left(1100) > 1000);
+
+    // A PC half as fast says so after a few parts.
+    PartClock slow(parts);
+    slow.Begin(0, 0);
+    slow.Begin(1, 92);
+    slow.Begin(at(2), 128);
+    slow.Begin(at(4), 218);
+    CHECK(slow.Left(218) > 240);
+    slow.Begin(parts.size() - 1, 536);
+    CHECK(slow.Done(536) > 0.99);
+    CHECK(slow.Left(536) < 2);
+    slow.Begin(parts.size(), 540); // one too many is nothing
+    CHECK(slow.Done(541) <= 1);
+
+    // An unknown part counts too.
+    PartClock odd({ 1000, 12345 });
+    odd.Begin(1, 5);
+    CHECK(odd.Done(6) < 1);
+}
+
 TEST_CASE("the player sees what the installer does")
 {
     World world;
@@ -338,7 +384,7 @@ TEST_CASE("the player sees what the installer does")
     std::thread watcher([&] {
         while (!ended) {
             const Progress now = job.Now();
-            if (now.doing.find("Installing the Enhanced Edition") != std::string::npos && now.done == 2)
+            if (now.doing == "Installing the Enhanced Edition" && now.file.rfind("Part 3 ", 0) == 0 && now.left > 0)
                 seen = now.file;
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }

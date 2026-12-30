@@ -486,6 +486,35 @@ ImVec2 Stage(const char* name, float height)
     return a;
 }
 
+void BeforeAfter(const char* before, const char* after, const char* nameBefore, const char* nameAfter, float line, float strength, float height)
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + ImGui::GetContentRegionAvail().x, a.y + height);
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    const auto faded = [&](int red, int green, int blue, int alpha) { return IM_COL32(red, green, blue, static_cast<int>(static_cast<float>(alpha) * strength)); };
+    const float x = std::floor(a.x + (b.x - a.x) * line);
+    draw->AddRectFilled(a, b, IM_COL32(8, 9, 7, 255));
+    draw->PushClipRect(a, ImVec2(x, b.y), true);
+    Fill(draw, art::Get(before), a, b, faded(255, 255, 255, 255));
+    draw->PopClipRect();
+    draw->PushClipRect(ImVec2(x, a.y), b, true);
+    Fill(draw, art::Get(after), a, b, faded(255, 255, 255, 255));
+    draw->PopClipRect();
+    const float thick = std::max(1.0f, std::floor(U(2)));
+    draw->AddRectFilled(ImVec2(x - thick / 2, a.y), ImVec2(x + thick / 2, b.y), faded(224, 188, 104, 255));
+    ImGui::PushFont(nullptr, kSmallSize);
+    for (const bool left : { true, false }) {
+        const char* const name = left ? nameBefore : nameAfter;
+        const ImVec2 size = ImGui::CalcTextSize(name);
+        const ImVec2 from(left ? a.x + U(10) : b.x - U(26) - size.x, b.y - U(18) - size.y);
+        draw->AddRectFilled(from, ImVec2(from.x + size.x + U(16), from.y + size.y + U(8)), faded(14, 14, 11, 205));
+        draw->AddText(ImVec2(from.x + U(8), from.y + U(4)), faded(236, 228, 206, 255), name);
+    }
+    ImGui::PopFont();
+    draw->AddRect(a, b, kLineLight, 0, std::max(1.0f, std::floor(U(1))));
+    ImGui::Dummy(ImVec2(b.x - a.x, height));
+}
+
 void Title(const char* text)
 {
     ImGui::PushFont(g_carved, 36.0f);
