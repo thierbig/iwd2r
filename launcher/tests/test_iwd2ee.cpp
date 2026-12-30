@@ -237,7 +237,11 @@ TEST_CASE("both games, with the same settings")
     CHECK(Ini(world.Copy(), "Program Options", "Volume Music") == "44");
     CHECK(Ini(launcher->GameFolder(), "Alias", "HD0:") == "..\\vanilla\\");
     CHECK(Ini(world.Copy(), "Alias", "HD0:") == "..\\iwd2ee\\");
+    // IWD2EE first, until the player has played.
+    CHECK(launcher->Played() == Game::Iwd2ee);
     Job job;
+    REQUIRE(launcher->Play(job, Game::Vanilla).Good());
+    CHECK(launcher->Played() == Game::Vanilla);
     REQUIRE(launcher->Play(job, Game::Iwd2ee).Good());
     CHECK(launcher->Played() == Game::Iwd2ee);
 }

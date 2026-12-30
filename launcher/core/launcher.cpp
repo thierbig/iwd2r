@@ -166,9 +166,9 @@ const std::vector<int>& Launcher::Parts() const
 
 Game Launcher::Played() const
 {
-    if (Ready(m_last.game))
+    if (!m_last.started.empty() && Ready(m_last.game))
         return m_last.game;
-    return !Ready(Game::Vanilla) && Ready(Game::Iwd2ee) ? Game::Iwd2ee : Game::Vanilla;
+    return Ready(Game::Iwd2ee) && (CanPlayIwd2ee() || !Ready(Game::Vanilla)) ? Game::Iwd2ee : Game::Vanilla;
 }
 
 Json Launcher::CopyToJson(const Copy& copy)

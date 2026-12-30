@@ -1308,7 +1308,10 @@ void App::DrawPaused()
 
 void App::DrawHome()
 {
-    BeginPage(m_ready[1] && !m_ready[0] ? "Icewind Dale II: Enhanced Edition" : "Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
+    // What the player switched to, or the game played last.
+    const Game usual = m_pictures ? (m_ready[1] ? Game::Iwd2ee : Game::Vanilla) : m_launcher->Played();
+    const Game playing = m_playing && m_ready[At(*m_playing)] ? *m_playing : usual;
+    BeginPage(playing == Game::Iwd2ee ? "Icewind Dale II: Enhanced Edition" : "Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
     if (m_crashed) {
         BeginPanel("crash");
         Say("The game stopped with an error.", kBad);
@@ -1344,26 +1347,28 @@ void App::DrawHome()
         Say(m_notice, kGood);
 
     const bool crowded = m_crashed || !m_report.empty() || !m_message.empty();
-    Gap(crowded ? 10.0f : 56.0f);
+    Gap(6);
     const bool both = m_ready[0] && m_ready[1];
-    const ImVec2 play(U(both ? 330.0f : 360.0f), U(92));
-    const ImVec2 enhanced(U(590), U(92)); // its name is longer
-    const float space = U(24);
-    ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - (both ? play.x + space + enhanced.x : play.x)) / 2);
-    const Game last = m_pictures ? Game::Vanilla : m_launcher->Played();
-    for (const Game game : kGames) {
-        if (!m_ready[At(game)])
-            continue;
-        if (both && game == Game::Iwd2ee)
-            ImGui::SameLine(0, space);
-        if (!both || game == last)
-            FocusIfNew();
-        if (Button(!both ? "Play" : game == Game::Vanilla ? "Icewind Dale II"
-                                                          : "Icewind Dale II: Enhanced Edition",
-                both && game == Game::Iwd2ee ? enhanced : play, Kind::Green, both ? 34.0f : 44.0f))
-            PlayGame(game);
+    const float tall = U(crowded ? 132.0f : m_updates == Updates::Ready ? 188.0f
+                                                                        : 214.0f);
+    const ImVec2 stage = Stage(playing == Game::Iwd2ee ? "home-enhanced" : "home-original", tall);
+    const float left = stage.x + U(26);
+    const float high = U(crowded ? 64.0f : 84.0f);
+    const float whole = high + (both ? U(34) : 0);
+    float y = stage.y + (tall - whole) / 2;
+    ImGui::SetCursorScreenPos(ImVec2(left, y));
+    FocusIfNew();
+    if (Button("Play", ImVec2(U(280), high), Kind::Green, 42.0f))
+        PlayGame(playing);
+    if (both) {
+        y += high + U(12);
+        ImGui::SetCursorScreenPos(ImVec2(left, y));
+        if (Link(playing == Game::Iwd2ee ? "Switch to the original game" : "Switch to the Enhanced Edition"))
+            m_playing = playing == Game::Iwd2ee ? Game::Vanilla : Game::Iwd2ee;
     }
-    Gap(crowded ? 8.0f : 40.0f);
+    ImGui::SetCursorScreenPos(ImVec2(stage.x, stage.y + tall));
+    ImGui::Dummy(ImVec2(0, 0));
+    Gap(4);
 
     BeginPanel("iwd2ee");
     const auto words = [](const char* text) {
@@ -1548,7 +1553,18 @@ void App::DrawHdHome()
         if (line("Maps, creatures and more in high resolution:", "Get the HD pack"))
             OpenHd(false);
     } else if (m_packs == Packs::Known) {
-        ImGui::TextUnformatted("The HD pack is up to date.");
+        // Which parts: a pack without its maps looks like none.
+        std::string names;
+        size_t count = 0;
+        for (const PackRow& row : m_packRows) {
+            if (row.here) {
+                names += (names.empty() ? "" : ", ") + row.part.name;
+                ++count;
+            }
+        }
+        if (count == m_packRows.size() || names.size() > 60)
+            names = std::to_string(count) + " of " + std::to_string(m_packRows.size()) + " parts";
+        ImGui::TextUnformatted(("The HD pack is up to date (" + names + ").").c_str());
     } else if (m_packs == Packs::Trouble) {
         Small(m_packWords);
     }

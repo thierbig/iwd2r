@@ -322,6 +322,7 @@ int DrawPictures(const std::string& where, float scale)
         { "6-stopped", [](App& app) { app.m_page = App::Page::Paused; app.m_message = "The disk is full. Make some room and start again: the copy goes on where it stopped."; } },
         { "7-home", [](App& app) { app.m_page = App::Page::Home; } },
         { "7-home-both", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; } },
+        { "7-home-switched", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; app.m_playing = launcher::Game::Vanilla; app.m_updates = App::Updates::Current; app.m_notice = "Everything is in place. Have fun."; } },
         { "7-home-iwd2ee", [](App& app) { app.m_page = App::Page::Home; app.m_ready[0] = false; app.m_ready[1] = true; } },
         { "7-home-crash", [](App& app) { app.m_page = App::Page::Home; app.m_crashed = true; } },
         { "7-home-report", [](App& app) { app.m_page = App::Page::Home; app.m_report = "C:\\Users\\Player\\AppData\\Local\\iwd2r\\reports\\iwd2r-report-20261226-153000.txt"; } },

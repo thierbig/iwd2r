@@ -60,6 +60,9 @@ float CardHeight(const Card& card, float width);
 bool DrawCard(const Card& card, const ImVec2& size);
 // A picture over the whole width; shown to height, cut at top and bottom.
 void Banner(const char* art, float height);
+// The same, dark at the left where buttons stand on it. What follows is drawn
+// from the picture's left upper corner, which is returned.
+ImVec2 Stage(const char* art, float height);
 
 void Title(const char* text);
 void Heading(const char* text);

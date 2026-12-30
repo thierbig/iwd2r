@@ -136,6 +136,9 @@ Result Launcher::LookForUpdate(Job& job, Release& release) const
     const Result result = FetchRelease(m_releases, m_system, job, release);
     if (!result.Good() && result.code != Code::OldLauncher)
         return result;
+    // Before the first installation, which brings this launcher's own version.
+    if (State(Game::Vanilla) == CopyState::None && State(Game::Iwd2ee) == CopyState::None && !(OwnVersion() < release.version))
+        return { Code::NoUpdate, "Up to date." };
     for (const InstalledVersion& installed : ListVersions(m_root / "versions")) {
         // An older one is never offered, not even a signed one. The same one
         // is when the installed one is damaged.

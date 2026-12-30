@@ -99,7 +99,7 @@ public:
     const std::vector<int>& Parts() const;
     // IWD2EE's new copy was begun and isn't in its place yet.
     bool Unfinished() const { return m_stage != Stage::None; }
-    // The game played last, if it is ready; else one that is.
+    // The game played last, if it is ready; else IWD2EE before the original.
     Game Played() const;
     const LastRun& Last() const { return m_last; }
 

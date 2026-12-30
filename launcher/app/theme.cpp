@@ -365,7 +365,14 @@ namespace {
         const float scale = std::max(w / picture.width, h / picture.height);
         const float u = w / scale / picture.width / 2;
         const float v = h / scale / picture.height / 2;
-        draw->AddImage(picture.texture, a, b, ImVec2(0.5f - u, 0.5f - v), ImVec2(0.5f + u, 0.5f + v), tint);
+        // In strips: SDL's software renderer, the one without a graphics card,
+        // leaves out triangles as large as a whole wide picture.
+        constexpr int kStrips = 6;
+        for (int i = 0; i < kStrips; ++i) {
+            const float from = static_cast<float>(i) / kStrips;
+            const float to = static_cast<float>(i + 1) / kStrips;
+            draw->AddImage(picture.texture, ImVec2(a.x + w * from, a.y), ImVec2(a.x + w * to, b.y), ImVec2(0.5f - u + 2 * u * from, 0.5f - v), ImVec2(0.5f - u + 2 * u * to, 0.5f + v), tint);
+        }
     }
 
     void Diamond(ImDrawList* draw, const ImVec2& center, float r, ImU32 color)
@@ -461,6 +468,22 @@ void Banner(const char* name, float height)
     Fill(ImGui::GetWindowDrawList(), art::Get(name), a, b, IM_COL32_WHITE);
     ImGui::GetWindowDrawList()->AddRect(a, b, kLine, 0, std::max(1.0f, std::floor(U(1))));
     ImGui::Dummy(ImVec2(b.x - a.x, height));
+}
+
+ImVec2 Stage(const char* name, float height)
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + ImGui::GetContentRegionAvail().x, a.y + height);
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    Fill(draw, art::Get(name), a, b, IM_COL32_WHITE);
+    const float solid = std::floor(a.x + (b.x - a.x) * 0.26f); // whole, or a seam shows
+    const float middle = std::floor(a.x + (b.x - a.x) * 0.58f);
+    const ImU32 dark = IM_COL32(14, 14, 11, 235);
+    const ImU32 none = IM_COL32(14, 14, 11, 0);
+    draw->AddRectFilled(a, ImVec2(solid, b.y), dark);
+    draw->AddRectFilledMultiColor(ImVec2(solid, a.y), ImVec2(middle, b.y), dark, none, none, dark);
+    draw->AddRect(a, b, kLineLight, 0, std::max(1.0f, std::floor(U(1))));
+    return a;
 }
 
 void Title(const char* text)

@@ -86,6 +86,7 @@ public:
     bool m_ready[2] = { false, false }; // by Game: installed
     bool m_unfinished = false; // IWD2EE's copy
     bool m_canIwd2ee = false; // this iwd2r plays IWD2EE
+    std::optional<Game> m_playing; // what Home's Play button starts, when the player switched
     bool m_want[2] = { true, true }; // by Game: to install; the original always, unless the install has IWD2EE
     bool m_adding = false; // from Home: only what is wanted, no other question
     bool m_again = false; // IWD2EE anew, over a finished one

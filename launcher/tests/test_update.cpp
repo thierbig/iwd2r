@@ -210,6 +210,23 @@ TEST_CASE("an update is offered, installed beside the old version and played")
     CHECK(world.Played() == "1.0.0");
 }
 
+TEST_CASE("before the first installation only a version newer than the launcher is offered")
+{
+    World world;
+    Launcher fresh(world.temp.Path() / "nothing yet", world.system);
+    REQUIRE(fresh.Open().Good());
+    fresh.SetReleases(world.source);
+    Job job;
+    Release release;
+    for (const char* version : { "0.0.9", "0.1.0" }) {
+        INFO(version);
+        world.Publish(FakeRelease(version));
+        CHECK(fresh.LookForUpdate(job, release).code == Code::NoUpdate);
+    }
+    world.Publish(FakeRelease("1.0.0"));
+    CHECK(fresh.LookForUpdate(job, release).Good());
+}
+
 TEST_CASE("looking for an update says nothing about the player")
 {
     World world;
