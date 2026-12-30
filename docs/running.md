@@ -89,10 +89,10 @@ In the zip:
 
 - `report.txt`: the text, the version and commit, the edition, the packs, the screen, area and game time, the system, the graphics card and presenter, the window and scales, which save it holds, and what the game printed (its start and its last 60,000 characters).
 - `picture.png`: the game as it was when the key was pressed, without the panel; half the size when it would be too large for GitHub.
-- `mpsave/<name>/`: a save. Unzip it into a game's folder to load it. It is a new one (`000000099-Bug-Report`) when the game can be saved: a game is running, the world or the options are on the screen, and the game's own rules allow it (no dialogue, no fight nearby). It is made in `reports/new-save`, never in `mpsave`, and removed again. Otherwise it is the newest save there is, and the report says why. The zip is first written with the newest save and then again with the new one, so there is a report even if saving stops the game.
+- `mpsave/<name>/`: a save. Unzip it into a game's folder to load it. It is a new one (`000000099-Bug-Report`) when the game can be saved: a game is running, the world or the options are on the screen, and the game's own rules allow it (not in a dialogue, a rest, a film or combat, for example). It is made in `reports/new-save`, never in `mpsave`, and removed again. Otherwise it is the newest save there is, and the report says why. The zip is first written with the newest save and then again with the new one, so there is a report even if saving stops the game.
 - `settings.ini`: `[Program Options]` and `[Game Options]` of `icewind2.ini`. The other sections hold multiplayer names and typed cheats and stay out.
 
-The home folder and the account's name are taken out of the texts (`~` and `<name>`). The save and the names of its characters are in the file as they are; the panel says so. What the game printed is kept from the start on Linux and macOS and read back from the file on Windows when the launcher started the game; in a Windows console it shares with a shell there is none.
+The home folder and the account's name are taken out of the texts (`~` and `<name>`). The save and the names of its characters are in the file as they are; the panel says so. When the launcher started the game, what the game printed is read back from its log. Started from a terminal, only the error output is there on Linux and macOS, and nothing on Windows.
 
 ### Headless smoke run
 
