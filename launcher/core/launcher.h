@@ -78,6 +78,11 @@ struct PackOffer {
     std::map<std::string, uint64_t> bytes; // by part; 0 for one that is as it should be
 };
 
+struct UninstallReport {
+    stdfs::path saves; // where the player's saves are now; empty for none
+    stdfs::path left; // what this running program can't remove; empty for none
+};
+
 class Launcher {
 public:
     Launcher(stdfs::path root, System& system);
@@ -171,6 +176,9 @@ public:
     // checked in a folder of its own first.
     Result Install(const InstallRequest& request, Job& job);
     Result Repair(Job& job, RepairReport& report, Game game = Game::Vanilla);
+    // Removes everything the launcher put into its folder, and nothing else.
+    // Never while a game runs. When it worked, this object is of no more use.
+    Result Uninstall(bool keepSaves, Job& job, UninstallReport& report);
     // Starts the game and waits until it has ended.
     Result Play(Job& job, Game game = Game::Vanilla);
 
@@ -225,6 +233,7 @@ private:
     Result InstallIwd2ee(const GameReport& report, const InstallRequest& request, Job& job);
     Result FillStaging(const InstallRequest& request, const FileLock& lock, Job& job);
     Result KeepPlayersFiles();
+    Result KeepSaves(stdfs::path& kept) const;
     // Gives iwd2ee.new its name; also after an interruption in the middle.
     Result PutInPlace();
     static Json CopyToJson(const Copy& copy);

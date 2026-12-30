@@ -766,6 +766,12 @@ void App::Draw(float width, float height)
     case Page::Switching:
         DrawSwitching();
         break;
+    case Page::Uninstall:
+        DrawUninstall();
+        break;
+    case Page::Uninstalled:
+        DrawUninstalled();
+        break;
     case Page::Running:
         DrawRunning();
         break;
@@ -1499,6 +1505,81 @@ void App::DrawSwitching()
     ImGui::EndDisabled();
 }
 
+void App::DrawUninstall()
+{
+    BeginPage("Uninstall", nullptr, U(kFooter));
+    Gap(20);
+    if (m_worker.Running()) {
+        Say("Removing iwd2r...");
+        Bar(-1.0f, U(26));
+        Small(NowDoing().file.empty() ? " " : NowDoing().file);
+        return;
+    }
+    if (!m_message.empty()) {
+        BeginPanel("trouble");
+        Say(m_message, kBad);
+        EndPanel();
+        Gap(6);
+    }
+    Say("This removes iwd2r's copies of the game, the Enhanced Edition, the downloaded HD pack and all settings:");
+    Small(m_root, kText);
+    Gap(4);
+    Small("The game you installed yourself stays as it is.");
+    Gap(14);
+    ImGui::Checkbox("Keep my saved games and characters", &m_keepSaves);
+    if (m_keepSaves)
+        Small("They are put into the folder \"Saved games\" there.");
+    else
+        Say("They will be gone for good.", kBad);
+    StartFooter(U(350));
+    FocusIfNew();
+    if (Button("Cancel", WideButton())) {
+        m_message.clear();
+        GoHome();
+    }
+    ImGui::SameLine();
+    if (Button("Uninstall", WideButton())) {
+        m_message.clear();
+        m_looker.Finish();
+        m_packLooker.Finish();
+        m_packer.Finish();
+        m_worker.Start([this](Job& job) { return m_launcher->Uninstall(m_keepSaves, job, m_uninstalled); },
+            [this](const Result& result) {
+                m_message = result.message;
+                if (result.Good())
+                    m_page = Page::Uninstalled;
+            });
+    }
+}
+
+void App::DrawUninstalled()
+{
+    BeginPage("Uninstall", nullptr, U(kFooter));
+    Gap(20);
+    Say("iwd2r is uninstalled.", kGood);
+    const auto place = [](const char* words, const std::string& folder) {
+        Gap(8);
+        ImGui::PushID(words);
+        BeginPanel("place");
+        Say(words);
+        Small(folder, kText);
+        if (Link("Open this folder"))
+            OpenFolder(folder);
+        EndPanel();
+        ImGui::PopID();
+    };
+    if (!m_uninstalled.saves.empty())
+        place("Your saved games and characters are here:", ToUtf8(m_uninstalled.saves));
+    if (!m_uninstalled.left.empty())
+        place("This launcher runs from here. Delete the folder once this window is closed:", ToUtf8(m_uninstalled.left));
+    Gap(8);
+    Small("Also delete the folder you unpacked iwd2r into, once this window is closed.", kText);
+    StartFooter(U(170));
+    FocusIfNew();
+    if (Button("Quit", WideButton(), Kind::Green))
+        m_quit = true;
+}
+
 // "1.2 GB of 4.6 GB, 12 MB a second, about 5 minutes left"
 std::string App::PackPace() const
 {
@@ -1819,6 +1900,12 @@ void App::DrawSettings()
         ImGui::TextColored(kBad, "%s", m_message.c_str());
         ImGui::PopFont();
         ImGui::PopTextWrapPos();
+        ImGui::SetCursorPos(back);
+    } else {
+        const ImVec2 back = ImGui::GetCursorPos();
+        ImGui::SetCursorPos(ImVec2(0, back.y + (U(44) - ImGui::GetTextLineHeight()) / 2));
+        if (Link("Uninstall iwd2r"))
+            m_page = Page::Uninstall;
         ImGui::SetCursorPos(back);
     }
     if (Button("Cancel", WideButton())) {

@@ -37,6 +37,8 @@ public:
         Repaired,
         Updating,
         Switching, // to the other version: asks first
+        Uninstall, // asks first
+        Uninstalled,
         Running, // the game
         Closed }; // nothing works, only Quit
 
@@ -86,6 +88,8 @@ public:
     bool m_ready[2] = { false, false }; // by Game: installed
     bool m_unfinished = false; // IWD2EE's copy
     bool m_canIwd2ee = false; // this iwd2r plays IWD2EE
+    bool m_keepSaves = true;
+    UninstallReport m_uninstalled;
     std::optional<Game> m_playing; // what Home's Play button starts, when the player switched
     bool m_want[2] = { true, true }; // by Game: to install; the original always, unless the install has IWD2EE
     bool m_adding = false; // from Home: only what is wanted, no other question
@@ -151,6 +155,8 @@ private:
     void DrawUpdates();
     void DrawUpdating();
     void DrawSwitching();
+    void DrawUninstall();
+    void DrawUninstalled();
     void DrawRunning();
     void DrawClosed();
 

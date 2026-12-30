@@ -29,7 +29,7 @@ target_include_directories(iwd2r_monocypher SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}
 
 add_library(iwd2r_launcher_core STATIC
     core/copy.cpp core/download.cpp core/files.cpp core/game_check.cpp core/handover.cpp core/http.cpp core/ini.cpp core/iwd2ee.cpp core/job.cpp core/json.cpp core/launcher.cpp core/lock.cpp core/pack.cpp core/process.cpp core/release.cpp
-    core/result.cpp core/settings.cpp core/sha256.cpp core/signed.cpp core/system.cpp core/unattended.cpp core/unzip.cpp core/update.cpp core/version.cpp)
+    core/result.cpp core/settings.cpp core/sha256.cpp core/signed.cpp core/system.cpp core/unattended.cpp core/uninstall.cpp core/unzip.cpp core/update.cpp core/version.cpp)
 target_include_directories(iwd2r_launcher_core PUBLIC "${PROJECT_SOURCE_DIR}")
 find_package(Threads REQUIRED)
 target_link_libraries(iwd2r_launcher_core PUBLIC Threads::Threads PRIVATE iwd2r_monocypher ${ZLIB_LIBRARIES} ${CMAKE_DL_LIBS})

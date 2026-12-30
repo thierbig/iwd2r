@@ -1,4 +1,4 @@
-add_executable(iwd2r_launcher_tests fake_game.cpp fake_server.cpp fake_zip.cpp test_files.cpp test_check.cpp test_find.cpp test_settings.cpp test_install.cpp test_play.cpp test_download.cpp test_unzip.cpp test_iwd2ee.cpp test_update.cpp test_pack.cpp)
+add_executable(iwd2r_launcher_tests fake_game.cpp fake_server.cpp fake_zip.cpp test_files.cpp test_check.cpp test_find.cpp test_settings.cpp test_install.cpp test_play.cpp test_download.cpp test_unzip.cpp test_iwd2ee.cpp test_uninstall.cpp test_update.cpp test_pack.cpp)
 target_include_directories(iwd2r_launcher_tests PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(iwd2r_launcher_tests PRIVATE iwd2r_launcher_core iwd2r_monocypher Catch2::Catch2WithMain)
 iwd2r_strict_warnings(iwd2r_launcher_tests)
