@@ -28,20 +28,52 @@ Comparison surface: all ten callees are 'code' stubs at each side's real
 address, so the lane compares call ORDER and every by-value argument per
 segment -- the mirror flags in dwFlags, nSurface, the walked point
 coordinates (FXRender nRefPointX/Y, FXRenderClippingPolys nPosX/Y,
-FXBltFrom x/y/nRefPointX/Y) and GetHeightOffset's listType -- while rect /
-point REFERENCES collapse to the 'STACK*' token (frame layouts differ by
-design; their contents reach the lane only through the CVidCell getters'
-planted writes and the by-value copies the exe makes of them).  IsTileVisible
-and FXLock rets are control-flow-driving and ARE flipped by S5 / S6.
-returns 'void'.
+FXBltFrom x/y/nRefPointX/Y) and GetHeightOffset's listType and m_pos.  The
+rect / point REFERENCES themselves are 'STACK*' tokens (frame layouts
+differ by design); since task 259 the stubs also record their CONTENT on
+both sides (arg_dwords), see below.  IsTileVisible and FXLock rets are
+control-flow-driving and ARE flipped by S5 / S6; IsRectEmpty's answer is
+now flipped by the geometry (S10-S13 empty against S1 / S14).
 
-USER32 (added for the sets of c581520.py, which drive the twin 0x581520 with
-this fixture): the exe calls SetRect / IntersectRect / IsRectEmpty through
-IAT slots 0x8474CC/D0/C0, ours expands them inline, so they are single-side
-inline_ok stubs on the exe only.  A set feeds IsRectEmpty the answer its
-geometry gives: 'ire' for every call (default 0 = not empty) or 'ire_seq',
-one 0/1 per call; IntersectRect answers the opposite.  Nothing compares
-ours' inline rect code against USER32 itself.
+USER32: the exe calls SetRect / IntersectRect / IsRectEmpty through IAT
+slots 0x8474CC/D0/C0, ours expands them inline, so they are single-side
+inline_ok stubs on the exe only.  Since task 259 the three are MODELLED over
+the emulated rects with USER32's semantics -- SetRect stores its four
+edges, IntersectRect stores the intersection (all zeros when there is none)
+and returns 0 for an empty one (empty = left >= right or top >= bottom, so
+two rects that only touch do not intersect), IsRectEmpty answers from the
+rect it is handed -- so the exe's loop takes the "outside the viewport"
+arm from its own geometry, exactly like ours' inline code; before, SetRect
+stored nothing (the exe's bounds stayed 0,0,0,0 while ours' were 0,0,cx,cy)
+and IsRectEmpty answered whatever the set fed it, which for the eight old
+sets was always "not empty" -- that arm 0x57B9CD was never taken.  The
+fixture of c581520.py (the twin) still FEEDS the answer with 'ire' /
+'ire_seq' (one 0/1 per IsRectEmpty call in call order, IntersectRect the
+opposite); a fed answer wins over the model.
+
+Second read (task 259), listing 0x57B780-0x57BB46 against
+src/CProjectile.cpp:5290-5358: same, store for store, call for call.  The
+two `continue`s jump to 0x57BB20, PAST the walk (0x57BA87-0x57BB1E): an
+invisible tile or an empty intersection leaves the point where it was,
+as ours; a failed FXLock falls into the walk.  Constants read from the
+image all match ours: SQUARE_SIZEX / SQUARE_SIZEY 32 / 32 (0x84EDD6 / D7),
+EXACT_SCALE 10 (0x85EB66), DIR_W / DIR_N / DIR_E 4 / 8 / 12 (0x85BB3A /
+3C / 3E), FXPREP_COPYFROMBACK 0x80, MIRROR_FX 0x10, MIRROR_FX_UPDOWN 0x20
+(0x851934 / 3C / 40).  The rect / point arguments of the FX chain are now
+recorded by CONTENT on both sides (arg_dwords behind the reference):
+bounds, point, reference and gcBounds as four / two signed dwords.
+Sets added: S9 dz 1 (the other clamp arm, step >= m_deltaZ > 0 at
+0x57BB06); S10-S13 the empty intersection from four sides -- right of the
+viewport, head drawn and the rest outside (the viewport starts at
+nCurrentX 50), head below the bottom edge, gcBounds.left == viewport.right
+(touching = empty, S13) against one pixel wider (S14); S15 a drawn head at
+negative coordinates (signed tile math, negative RECTs); S16 m_nWidth 3120,
+where the 16-bit tile index wraps (21 * 3120 + 18 -> 2).  Blocks of the
+original reached: 43 of 45.
+NOT TESTED: the assert (pVidMode NULL, 0x57B791 / 0x57B7A7), the bodies of
+the ten callees, m_animation (a blob, only its address is compared), a
+GetHeightOffset answer that changes between the calls.
+returns 'void'.
 """
 
 import struct
@@ -98,6 +130,41 @@ EXE_VISIBILITY = 0x860    # lea 0x860(%edi)      CGameArea::m_visibility
 EXE_NWIDTH = 0x866        # imul 0x866(%edi),%bp m_visibility.m_nWidth
 
 AREA_SZ = 0x1000
+
+
+def _set_rect(m, raw):
+    # USER32::SetRect(lprc, left, top, right, bottom)
+    lprc, left, top, right, bottom = raw
+    data = struct.pack('<iiii', left, top, right, bottom)
+    m.uc.mem_write(lprc, data)
+    m._rec_write_bytes(lprc, data)
+    # rec None: the call is recorded from the arguments and flagged inline
+    # (one-sided: ours has no call to line up with), so it is not compared
+    return 1, None
+
+
+def _rect(m, r):
+    return struct.unpack('<iiii', m.uc.mem_read(r, 16))
+
+
+def _intersect_rect(m, raw):
+    # USER32::IntersectRect(dst, a, b): stores the intersection, or all
+    # zeros when there is none; returns 0 exactly when there is none.
+    dst, pa, pb = raw
+    a, b = _rect(m, pa), _rect(m, pb)
+    l, t = max(a[0], b[0]), max(a[1], b[1])
+    r, bo = min(a[2], b[2]), min(a[3], b[3])
+    hit = l < r and t < bo
+    data = struct.pack('<iiii', *((l, t, r, bo) if hit else (0, 0, 0, 0)))
+    m.uc.mem_write(dst, data)
+    m._rec_write_bytes(dst, data)
+    return int(hit), None
+
+
+def _is_rect_empty(m, raw):
+    # USER32::IsRectEmpty(lprc): TRUE when left >= right or top >= bottom.
+    r = _rect(m, raw[0])
+    return int(r[0] >= r[2] or r[1] >= r[3]), None
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -164,34 +231,40 @@ def build(side, inp, pe, addrs, ctx):
             spec['default'] = {'ret': 0}
         m.add_stub(spec)
 
+    # rect / point references are recorded by content (arg_dwords behind
+    # the pointer, signed dwords): bounds (4), point (2), reference (2),
+    # gcBounds (4), and m_pos behind GetHeightOffset's CPoint&.
     stub('CGameArea::GetHeightOffset', addrs['gho_' + side], 2, 8,
-         default={'ret': inp['gho']})
+         default={'ret': inp['gho']}, arg_dwords={1: [0, 4]})
     stub('CVidCell::GetCurrentCenterPoint', addrs['gcc_' + side], 2, 8,
          default={'writes': [(0, [inp['rx'], inp['ry']])], 'ret': 1})
     stub('CVidCell::GetCurrentFrameSize', addrs['gfs_' + side], 2, 8,
          default={'writes': [(0, [inp['fw'], inp['fh']])], 'ret': 1})
     stub('CVisibilityMap::IsTileVisible', addrs['itv_' + side], 1, 4,
          default={'ret': inp['itv']})
-    stub('CInfinity::FXPrep', addrs['fxp_' + side], 5, 20)
+    stub('CInfinity::FXPrep', addrs['fxp_' + side], 5, 20,
+         arg_dwords={1: [0, 4, 8, 12], 4: [0, 4], 5: [0, 4]})
     stub('CInfinity::FXLock', addrs['fxl_' + side], 2, 8,
-         default={'ret': inp['fxl']})
+         default={'ret': inp['fxl']}, arg_dwords={1: [0, 4, 8, 12]})
     stub('CInfinity::FXRender', addrs['fxr_' + side], 5, 20)
-    stub('CInfinity::FXRenderClippingPolys', addrs['fxc_' + side], 7, 28)
-    stub('CInfinity::FXUnlock', addrs['fxu_' + side], 3, 12)
-    stub('CInfinity::FXBltFrom', addrs['fxb_' + side], 7, 28)
+    stub('CInfinity::FXRenderClippingPolys', addrs['fxc_' + side], 7, 28,
+         arg_dwords={4: [0, 4], 5: [0, 4, 8, 12]})
+    stub('CInfinity::FXUnlock', addrs['fxu_' + side], 3, 12,
+         arg_dwords={3: [0, 4]})
+    stub('CInfinity::FXBltFrom', addrs['fxb_' + side], 7, 28,
+         arg_dwords={2: [0, 4, 8, 12]})
     if side == 'orig':
         # The exe routes three RECT helpers through USER32 IAT slots
         # 0x8474CC/C0/D0 (call *0x8474cc SetRect at 0x57B897, *0x8474d0
         # IntersectRect at 0x57B994, *0x8474c0 IsRectEmpty at 0x57B9C5);
         # ours expands them inline (compat MFC shims), so these are
-        # single-side iat stubs marked inline_ok.  The stubs cannot read the
-        # RECT, so a set tells them the answer USER32::IsRectEmpty gives for
-        # its geometry -- 'ire' for every call (0 = non-empty, the default:
-        # the base viewport is sized so every walked point intersects it), or
-        # 'ire_seq', one 0/1 per call in call order (a trail that leaves the
-        # viewport midway); IntersectRect answers the opposite.  Ours' inline
-        # check must arrive at the same answer from the rects alone.
+        # single-side iat stubs marked inline_ok.  Default: the two that
+        # decide are modelled over the emulated rects (module docstring).
+        # A set of the twin (c581520.py) may still FEED the answer instead:
+        # 'ire' for every IsRectEmpty call, or 'ire_seq', one 0/1 per call
+        # in call order; IntersectRect answers the opposite.
         seq = inp.get('ire_seq')
+        fed = seq is not None or 'ire' in inp
         empty = {'default': {'ret': inp.get('ire', 0)}}
         cross = {'default': {'ret': 0 if inp.get('ire') else 1}}
         if seq is not None:
@@ -199,13 +272,19 @@ def build(side, inp, pe, addrs, ctx):
             cross = {'rets': [0 if v else 1 for v in seq]}
         m.add_stub({'name': 'USER32::SetRect', 'kind': 'iat',
                     'addr': 0x8474CC, 'conv': 'stdcall', 'nargs': 5,
-                    'pop': 20, 'inline_ok': True, 'default': {'ret': 1}})
+                    'pop': 20, 'inline_ok': True, 'action': _set_rect,
+                    'arg_masks': [0, 0, 0, 0, 0]})
         m.add_stub(dict({'name': 'USER32::IntersectRect', 'kind': 'iat',
                          'addr': 0x8474D0, 'conv': 'stdcall', 'nargs': 3,
-                         'pop': 12, 'inline_ok': True}, **cross))
+                         'pop': 12, 'inline_ok': True,
+                         'arg_dwords': {0: [0, 4, 8, 12], 1: [0, 4, 8, 12],
+                                        2: [0, 4, 8, 12]}},
+                        **(cross if fed else {'action': _intersect_rect})))
         m.add_stub(dict({'name': 'USER32::IsRectEmpty', 'kind': 'iat',
                          'addr': 0x8474C0, 'conv': 'stdcall', 'nargs': 1,
-                         'pop': 4, 'inline_ok': True}, **empty))
+                         'pop': 4, 'inline_ok': True,
+                         'arg_dwords': {0: [0, 4, 8, 12]}},
+                        **(empty if fed else {'action': _is_rect_empty})))
     return m
 
 
@@ -227,4 +306,23 @@ SETS = {
     'S6-fxlock-fails': _s(fxl=0, seg=2),
     'S7-zero-segments': _s(seg=0),
     'S8-dir-w-edge': _s(dir=4, seg=2, dz=-1, nw=17),
+    # task 259: the other clamp arm (step >= m_deltaZ > 0: 0x57BB06), and
+    # the "outside the viewport" arm 0x57B9CD, which the real IsRectEmpty
+    # model now takes from the geometry
+    'S9-dz-step-clamp': _s(dz=1, seg=2),
+    # The walk is PAST both `continue`s: a segment outside the viewport
+    # leaves the point where it was, so every later segment is tested at
+    # the same place (a head outside means no trail at all, even where the
+    # segments behind it would be inside).
+    'S10-offscreen': _s(vr=100, vb=100),          # right of the viewport
+    'S11-trail-leaves-viewport': _s(ncx=50, ncy=50),  # head drawn, rest not
+    'S12-head-below-edge': _s(vb=100),            # the rest would fit
+    # edges exactly touching (gcBounds.left 570 == viewport.right): USER32
+    # says empty -> no FX call; one pixel wider -> the call happens
+    'S13-touching-empty': _s(dir=3, vr=570),
+    'S14-touching-onepx': _s(dir=3, vr=571),
+    'S15-negative-point': _s(px=-600, py=-700, ncx=-2000, ncy=-2000,
+                             vl=-2000, vt=-2000),
+    # the tile index is cut to 16 bits: 21 * 3120 + 18 = 0x10002 -> 2
+    'S16-width-trunc': _s(nw=3120),
 }
