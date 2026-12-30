@@ -1156,12 +1156,7 @@ void CGameAnimationTypeCharacterOld::EquipWeapon(const CString& resRef, BYTE* co
     // __LINE__: 22118
     UTIL_ASSERT(pAttackProb != NULL);
 
-    // 0x6D87C2 mov BYTE PTR [esi+0x34b0],0x0: the exe clears m_weaponCode on
-    // every equip before the pAttackProb dispatch, so stale bits from a
-    // previous weapon type (one-handed 0x4 next to a new two-handed 0x20, a
-    // preset bow bit, ...) cannot survive a re-equip. Ours only |= the new
-    // type's bit, leaving old bits set and corrupting the animation-type
-    // reads at lines 812-868.
+    // 0x6D87C2: the last weapon's bits go first.
     m_weaponCode = 0;
 
     bAttackProb[0] = FALSE;
