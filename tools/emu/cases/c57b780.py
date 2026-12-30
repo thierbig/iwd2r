@@ -34,6 +34,14 @@ design; their contents reach the lane only through the CVidCell getters'
 planted writes and the by-value copies the exe makes of them).  IsTileVisible
 and FXLock rets are control-flow-driving and ARE flipped by S5 / S6.
 returns 'void'.
+
+USER32 (added for the sets of c581520.py, which drive the twin 0x581520 with
+this fixture): the exe calls SetRect / IntersectRect / IsRectEmpty through
+IAT slots 0x8474CC/D0/C0, ours expands them inline, so they are single-side
+inline_ok stubs on the exe only.  A set feeds IsRectEmpty the answer its
+geometry gives: 'ire' for every call (default 0 = not empty) or 'ire_seq',
+one 0/1 per call; IntersectRect answers the opposite.  Nothing compares
+ours' inline rect code against USER32 itself.
 """
 
 import struct
@@ -176,19 +184,28 @@ def build(side, inp, pe, addrs, ctx):
         # 0x8474CC/C0/D0 (call *0x8474cc SetRect at 0x57B897, *0x8474d0
         # IntersectRect at 0x57B994, *0x8474c0 IsRectEmpty at 0x57B9C5);
         # ours expands them inline (compat MFC shims), so these are
-        # single-side iat stubs marked inline_ok.  IsRectEmpty must ret 0
-        # (non-empty) so the exe falls through into the FX chain exactly
-        # like ours' inline check does for these sets -- the viewport below
-        # is sized so every walked point intersects it.
+        # single-side iat stubs marked inline_ok.  The stubs cannot read the
+        # RECT, so a set tells them the answer USER32::IsRectEmpty gives for
+        # its geometry -- 'ire' for every call (0 = non-empty, the default:
+        # the base viewport is sized so every walked point intersects it), or
+        # 'ire_seq', one 0/1 per call in call order (a trail that leaves the
+        # viewport midway); IntersectRect answers the opposite.  Ours' inline
+        # check must arrive at the same answer from the rects alone.
+        seq = inp.get('ire_seq')
+        empty = {'default': {'ret': inp.get('ire', 0)}}
+        cross = {'default': {'ret': 0 if inp.get('ire') else 1}}
+        if seq is not None:
+            empty = {'rets': list(seq)}
+            cross = {'rets': [0 if v else 1 for v in seq]}
         m.add_stub({'name': 'USER32::SetRect', 'kind': 'iat',
                     'addr': 0x8474CC, 'conv': 'stdcall', 'nargs': 5,
                     'pop': 20, 'inline_ok': True, 'default': {'ret': 1}})
-        m.add_stub({'name': 'USER32::IntersectRect', 'kind': 'iat',
-                    'addr': 0x8474D0, 'conv': 'stdcall', 'nargs': 3,
-                    'pop': 12, 'inline_ok': True, 'default': {'ret': 1}})
-        m.add_stub({'name': 'USER32::IsRectEmpty', 'kind': 'iat',
-                    'addr': 0x8474C0, 'conv': 'stdcall', 'nargs': 1,
-                    'pop': 4, 'inline_ok': True, 'default': {'ret': 0}})
+        m.add_stub(dict({'name': 'USER32::IntersectRect', 'kind': 'iat',
+                         'addr': 0x8474D0, 'conv': 'stdcall', 'nargs': 3,
+                         'pop': 12, 'inline_ok': True}, **cross))
+        m.add_stub(dict({'name': 'USER32::IsRectEmpty', 'kind': 'iat',
+                         'addr': 0x8474C0, 'conv': 'stdcall', 'nargs': 1,
+                         'pop': 4, 'inline_ok': True}, **empty))
     return m
 
 
