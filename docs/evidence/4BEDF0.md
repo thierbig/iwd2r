@@ -2,7 +2,7 @@
 address: 0x4BEDF0
 name: CGameEffectSetLocalVariable::ApplyEffect
 kind: trace
-trace_source: emu c4bedf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:e61dea94796f sets=3 equal=3
+trace_source: emu c4bedf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:1564053d448e3af4deea36f4dea424b456093a3efa1d65300b60d7756ec335c3 at:6bae7203b0ec sets=4 equal=4
 ghidra_version: 12.1.4
 ---
 
@@ -104,15 +104,7 @@ undefined4 CGameEffectSetLocalVariable::ApplyEffect(int param_1)
 - `draw-0`: EQUAL
 - `draw-1`: EQUAL
 - `draw-2`: EQUAL
+- `float-hi`: EQUAL
 
 Case module: tools/emu/cases/c4bedf0.py
 
-3 seed sets from the search cover the straight-line body (the var is a stack
-temp, invisible to final_state -- which replays this/arg/heap only).  The
-AddKey record carries the pointed-to CVariable's float dwords via CASE
-dwords={'CVariableHash->AddKey': {0: [0x2C, 0x30]}} (param 0 = the CVariable&;
-this is separate in answer(), unlike machine.py's arg_dwords where idx0=this).  'float-hi' pins m_effectAmount3=0x20000001
-(> 2**24) so the float round trip in ours (static_cast<float>, CVTDQ2PS)
-diverges from the exe's direct FILD int->double at 0x4beea8/0x4beeb6:
-exe stack->00800000,41c00000 vs ours 00000000,41c00000. The callees are stand-ins that record their
-receiver and arguments; what the function writes is compared byte by byte.
