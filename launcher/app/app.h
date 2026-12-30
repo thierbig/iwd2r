@@ -22,7 +22,8 @@ public:
     {
     }
 
-    enum class Page { Looking, // for the player's game
+    enum class Page { Welcome, // the very first page
+        Looking, // for the player's game
         Game, // question 1
         Play, // question 2
         Parts, // of IWD2EE, from question 2
@@ -136,6 +137,7 @@ public:
     bool m_brokenPack = false; // a download can
 
 private:
+    void DrawWelcome();
     void DrawLooking();
     void DrawGame();
     void DrawPlay();

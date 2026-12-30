@@ -87,7 +87,7 @@ int RunWindow(const std::string& folder)
         width = std::min(width, room.w * 19 / 20);
         height = std::min(height, room.h * 9 / 10);
     }
-    SDL_Window* window = SDL_CreateWindow("iwd2r - Icewind Dale II", width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    SDL_Window* window = SDL_CreateWindow("Icewind Dale II Resurrected", width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (window == nullptr)
         return Fail("No window can be opened");
     SDL_SetWindowMinimumSize(window, 640, 420);
@@ -268,6 +268,7 @@ void UseConsole()
 int DrawPictures(const std::string& where, float scale)
 {
     const Picture pictures[] = {
+        { "0-welcome", [](App& app) { app.m_page = App::Page::Welcome; } },
         { "1-looking", [](App& app) { app.m_page = App::Page::Looking; app.m_progress.doing = "Looking for Icewind Dale II"; } },
         { "2-game", [](App& app) { app.m_page = App::Page::Game; SomeGames(app); } },
         { "2-game-none", [](App& app) { app.m_page = App::Page::Game; } },

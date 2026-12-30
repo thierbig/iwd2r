@@ -365,13 +365,19 @@ namespace {
         const float scale = std::max(w / picture.width, h / picture.height);
         const float u = w / scale / picture.width / 2;
         const float v = h / scale / picture.height / 2;
-        // In strips: SDL's software renderer, the one without a graphics card,
+        // In tiles: SDL's software renderer, the one without a graphics card,
         // leaves out triangles as large as a whole wide picture.
-        constexpr int kStrips = 6;
-        for (int i = 0; i < kStrips; ++i) {
-            const float from = static_cast<float>(i) / kStrips;
-            const float to = static_cast<float>(i + 1) / kStrips;
-            draw->AddImage(picture.texture, ImVec2(a.x + w * from, a.y), ImVec2(a.x + w * to, b.y), ImVec2(0.5f - u + 2 * u * from, 0.5f - v), ImVec2(0.5f - u + 2 * u * to, 0.5f + v), tint);
+        constexpr float kTile = 200;
+        const int columns = std::max(1, static_cast<int>(std::ceil(w / kTile)));
+        const int rows = std::max(1, static_cast<int>(std::ceil(h / kTile)));
+        for (int y = 0; y < rows; ++y) {
+            for (int x = 0; x < columns; ++x) {
+                // On whole pixels, or a seam shows.
+                const ImVec2 from(x == 0 ? a.x : std::floor(a.x + w * static_cast<float>(x) / static_cast<float>(columns)), y == 0 ? a.y : std::floor(a.y + h * static_cast<float>(y) / static_cast<float>(rows)));
+                const ImVec2 to(x + 1 == columns ? b.x : std::floor(a.x + w * static_cast<float>(x + 1) / static_cast<float>(columns)), y + 1 == rows ? b.y : std::floor(a.y + h * static_cast<float>(y + 1) / static_cast<float>(rows)));
+                const auto place = [&](const ImVec2& at) { return ImVec2(0.5f - u + 2 * u * (at.x - a.x) / w, 0.5f - v + 2 * v * (at.y - a.y) / h); };
+                draw->AddImage(picture.texture, from, to, place(from), place(to), tint);
+            }
         }
     }
 
@@ -457,6 +463,49 @@ bool DrawCard(const Card& card, const ImVec2& size)
         draw->AddRect(a, b, ImGui::GetColorU32(kGold), 0, U(1.5f));
     Focus(draw, a, b);
     return pressed && card.enabled;
+}
+
+void Painting(const char* name)
+{
+    ImDrawList* const draw = ImGui::GetBackgroundDrawList();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    const float edge = U(23); // where the frame's inner line is
+    const ImVec2 a(edge, edge);
+    const ImVec2 b(size.x - edge, size.y - edge);
+    Fill(draw, art::Get(name), a, b, IM_COL32_WHITE);
+    const float middle = std::floor(a.y + (b.y - a.y) * 0.42f);
+    const ImU32 none = IM_COL32(12, 9, 12, 0);
+    const ImU32 dark = IM_COL32(12, 9, 12, 190);
+    draw->AddRectFilledMultiColor(ImVec2(a.x, middle), b, none, none, dark, dark);
+    draw->AddRect(a, b, kLine, 0, std::max(1.0f, std::floor(U(1))));
+}
+
+namespace {
+
+    void InTheMiddle(const char* text, const ImVec4& color, float shadow)
+    {
+        const ImVec2 size = ImGui::CalcTextSize(text);
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const ImVec2 from(std::floor(at.x + (ImGui::GetContentRegionAvail().x - size.x) / 2), at.y);
+        ImDrawList* const draw = ImGui::GetWindowDrawList();
+        for (const float far : { 2.0f, 1.0f })
+            draw->AddText(ImVec2(from.x + far * shadow, from.y + far * shadow), IM_COL32(0, 0, 0, 150), text);
+        draw->AddText(from, ImGui::GetColorU32(color), text);
+        ImGui::Dummy(size);
+    }
+
+}
+
+void Carved(const char* text, float size, const ImVec4& color)
+{
+    ImGui::PushFont(g_carved, size);
+    InTheMiddle(text, color, std::max(1.0f, U(size / 32)));
+    ImGui::PopFont();
+}
+
+void Middle(const char* text, const ImVec4& color)
+{
+    InTheMiddle(text, color, std::max(1.0f, U(1)));
 }
 
 void Banner(const char* name, float height)

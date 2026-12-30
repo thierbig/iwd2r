@@ -156,7 +156,7 @@ void App::AfterOpen()
         m_message = m_want[0] ? "The copy of your game isn't finished yet." : "The Enhanced Edition isn't installed yet: it was stopped halfway.";
         m_page = Page::Paused;
     } else {
-        Look();
+        m_page = Page::Welcome;
     }
     LookForUpdate();
     LookForPack();
@@ -755,6 +755,9 @@ void App::Draw(float width, float height)
     m_shown = page;
     ImGui::PushID(static_cast<int>(page));
     switch (page) {
+    case Page::Welcome:
+        DrawWelcome();
+        break;
     case Page::Looking:
         DrawLooking();
         break;
@@ -866,12 +869,42 @@ namespace {
 
 }
 
+namespace {
+
+    // The name on the painting; what follows stands below it.
+    void DrawName()
+    {
+        Painting("welcome");
+        ImGui::SetCursorPosY(std::floor(ImGui::GetWindowHeight() * 0.50f));
+        Carved("Icewind Dale II", 68.0f, kText);
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() - U(10));
+        Carved("Resurrected", 40.0f, kGold);
+        Gap(4);
+    }
+
+}
+
+void App::DrawWelcome()
+{
+    DrawName();
+    Middle("The classic in high resolution, on today's computers, with the fan-made Enhanced Edition.", kText);
+    Gap(12);
+    const float width = U(260);
+    ImGui::SetCursorPosX(std::floor((ImGui::GetWindowWidth() - width) / 2));
+    FocusIfNew();
+    if (Button("Begin", ImVec2(width, U(66)), Kind::Green, 34.0f))
+        Look();
+}
+
 void App::DrawLooking()
 {
-    BeginPage("Icewind Dale II", nullptr, 0);
-    Gap(120);
+    DrawName();
     const std::string doing = NowDoing().doing;
-    Say(doing.empty() ? "One moment..." : doing + "...");
+    Middle((doing.empty() ? "One moment..." : doing + "...").c_str(), kText);
+    Gap(12);
+    const float width = U(420);
+    ImGui::SetCursorPosX(std::floor((ImGui::GetWindowWidth() - width) / 2));
+    ImGui::BeginChild("bar", ImVec2(width, U(24)));
     Bar(-1, U(22));
     ImGui::EndChild();
 }

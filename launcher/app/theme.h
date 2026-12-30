@@ -60,6 +60,13 @@ float CardHeight(const Card& card, float width);
 bool DrawCard(const Card& card, const ImVec2& size);
 // A picture over the whole width; shown to height, cut at top and bottom.
 void Banner(const char* art, float height);
+// A picture that fills the whole window inside the carved frame, darker
+// towards the bottom, where the words are.
+void Painting(const char* art);
+// Carved letters in the middle of the line, with a shadow.
+void Carved(const char* text, float size, const ImVec4& color);
+// The same with the letters of the text.
+void Middle(const char* text, const ImVec4& color);
 // The same, dark at the left where buttons stand on it. What follows is drawn
 // from the picture's left upper corner, which is returned.
 ImVec2 Stage(const char* art, float height);
