@@ -111,7 +111,8 @@ undefined1 CVidCell::GetSequenceLength(ushort param_1,char param_2)
 ## Notes
 ## Notes
 
-Confirmed by differential emu (tools/emu/cases/c7adae0.py, 8/8 EQUAL).
+Confirmed by differential emu (tools/emu/cases/c7adae0.py, 21/21 EQUAL:
+the first eight before the second read, thirteen 'real' sets after it).
 Ours (src/CVidCell.cpp:339-360, ours body 0x820430-0x820493) is already
 exact: Demand gate, unsigned WORD-vs-count-byte compare, stride-4
 sequence-table byte read, gated release arm, BYTE return.
@@ -164,14 +165,45 @@ Fixture: this_size 0x120, pRes +0xA8 / pcur +0xB8 / resref +0xBC
 to one hdr/seqs pair so the exe's three pick arms and ours' two
 stubs land identically; hdr+0xA = 3 sequences; stride-4 entries with
 nFrames bytes 4/2/6.  Demand is the one PAIRED compared stub
-(nargs 1 pop 4, ret inp['demand']); everything else inline_ok
-single-side.  Kept writes 0/0 in all sets (pure read function).
+(nargs 1 pop 4, ret inp['demand']); in the first eight sets everything
+else is inline_ok single-side.  Kept writes 0/0 in all sets (pure read function).
 
-Sets (8): A-same-undoubled (resdiff=0 dbl=0 dem=0 -> release via
+Sets, the first eight (all EQUAL): A-same-undoubled (resdiff=0 dbl=0 dem=0 -> release via
 pRes, nFrames 2); B-differ-resref (pcur blocks); C-same-doubled
 (dbl=1 -> hdr=[pRes+0x58]); D-oob-at-count (nseq=3 == count -> 0);
 E-oob-ffff (unsigned width -> 0); F-demanded (dem=1 -> no release);
 G-demand-false (ret 0, calls 1/1); H-seq0 (first entry, nFrames 4).
+
+Second read (listing 0x7ADAE0-0x7ADBC0 against the source and our
+0x85F000, the build at commit 735e086cf): same.  The limits stated above
+were lifted.  Every case stubbed ours' GetResBamHeader, GetResSequences
+and CVidCell::Release inline_ok, so on our side neither the three-way
+header pick, nor the sequences pick, nor the choice between the header
+cell's and the resource cell's Release ever ran, and the leaf Release
+calls were inline_ok on both sides (dropped from the call lane, the
+receiver never compared).  The thirteen 'real' sets (`R1`-`R13`, all
+EQUAL) run ours' GetResBamHeader (0x85EF10), GetResSequences (0x85EFC0)
+and CVidCell::Release (0x85F240) un-stubbed against the exe's inline
+picks and its real CResRef::operator!= 0x78AB40 (ours 0x72D5A0; it
+reads the empty string at 0x8C5CF8), give each pick slot its own header
+cell (nSequences 0x11 at pRes+0x54, 0x22 at pRes+0x58, 0x33 at pcur+0x58)
+and its own sequence table (pRes+0x60, pcur+0x60; stride 4, entry k
+nFrames 0x0100+k resp. 0x8240+k, so the returned byte names the table
+and the count gate names the cell), and stub only the leaves
+(CResCellHeader::Release exe 0x77FE40 / ours 0x72A6E0, CResCell::Release
+exe 0x77F820 / ours 0x729E10), inline_ok OFF and the receiver unmasked:
+R1 -> 1, Release(pRes); R2 / R3 (m_bCacheHeader 1 and 0x100, a dword
+test) -> 1; R4 -> 0x41, Release(pcur); R5, R6 demanded -> the byte, no
+Release; R7 Demand FALSE -> 0; R8 nSequence 0x11 -> 0 (undoubled cell)
+but R9 -> 0x11 (doubled cell); R10 nSequence 0x33 -> 0 (== the pcur
+cell's count); R11 -> 0x43 (pcur entry 3); R12 -> 2 (pRes entry 2
+nFrames 0xFF02: a byte, not the word); R13 nSequence 0xFFFF -> 0.
+Controls, each on our side only: nSequences 0x34 in the pcur cell
+makes R10 DIFF (0x73 vs 0); pcur+0x60 pointed at the pRes table makes
+R4, R5, R11 DIFF (0x01 / 0x03 vs 0x41 / 0x43); the first eight sets
+stay EQUAL in both.  Still not tested: the leaf Release bodies,
+Demand's body, and our NULL guard on the header cell (`test ecx,ecx`
+0x85F268; the exe would read [NULL+0x58]).
 
 Callers: CGameAnimationType*::SetSequence family, CGameSprite::
 StartSpriteEffect (Bart's lane, read-only callers), CInfToolTip::
