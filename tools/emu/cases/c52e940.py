@@ -19,29 +19,42 @@ nSpeed = *(BYTE*)(this+0x0070) >> 1, BYTE nWallMode = *0x85BD6D = 1,
 WORD nDuration = 0).  No writes to `this`.
 
 Callees stubbed on both sides: operator new (exe 0x7FC95B, ours
-??2@YAPAXI@Z) stubbed PLAIN returning a fixed m._bump(0x210) block,
-inline_ok, per the c5295d0 idiom -- the sizes genuinely drift (the
-exe object is 0x210, pushed at 0x52e965; ours measures 0x21C:
-class-layout codegen drift, not this row's behaviour) and the fixed
-bump keeps the constructor's ECX at an identical heap offset on both
-sides; and the CGameObject85BFE8 constructor (exe 0x7105B0, ours the
-ported CGameObject85BFE8::CGameObject85BFE8 -- too heavy to run:
-master bitmap, CVidCell, sounds) recorded only, all 8 stack arguments
-width-masked (arg_masks aligns to [ECX] + stack args: entry 0 is the
-this pointer, left full-width).  Same observability boundary as
-c52f1c0: the fill bytes behind the colorRangeValues pointer are
-outside the recorded tuple, so the m_explodeColorRange read itself is
-covered only by seeding it per set (the read feeds nothing the stub
-contract can see); and the m_pos& argument is compared at block-base
-width (mask 0xFFFF0000) because our m_pos sits at this+0x8 vs the
-exe's this+0x6 -- packing divergence that field_map reconciles for
-this-region writes but not for call arguments.  What the case
-measures is the allocation, the null-check branch, and the
-constructor argument tuple at their true widths.
+??2@YAPAXI@Z) stubbed PLAIN returning a fixed m._bump(0x210) block
+(both sides ask for 0x210: 0x52E965, ours 0x707D38); and the
+CGameObject85BFE8 constructor (exe 0x7105B0, ours the ported
+CGameObject85BFE8::CGameObject85BFE8 -- too heavy to run: master
+bitmap, CVidCell, sounds) recorded only, all 8 stack arguments at
+their declared widths (arg_masks aligns to [ECX] + stack args: entry 0
+is the this pointer).  What the case measures is the allocation, the
+null-check branch, the constructor argument tuple and the seven bytes
+the constructor reads through its second argument.
+
+Second read (2026-12-29; listing 0x52E940-0x52E9E3 against
+src/CProjectile.cpp:3472 and our build 0x707D00-0x707DA4): same, store
+for store. Two notes of the first pass were stale: our build now asks
+operator new for 0x210 (it measured 0x21C) and passes &m_pos = this+6
+(0x707D76; it sat at this+8), so the inline_ok on operator new and the
+block-base mask on &m_pos are gone: both are compared in full. The
+constructor stub is a Python action that also records the seven bytes
+behind colorRangeValues (argument 2), so the fill is compared: the byte
+at this+0x4BA (0x52E95B) is replicated as (al << 16) | al | al << 24
+into the dword 0x52E972, the word 0x52E976 and the byte 0x52E97B
+(ours: imul 0x01010101 at 0x707D32, dword 0x707D3D, word 0x707D40,
+byte 0x707D44) = c c c c c c c on every set (0x00, 0x43 and 0xFF).
+Arguments, last pushed first: nDuration 0 (0x52E99F), nWallMode = byte
+[0x85BD6D] = 1, nSpeed = byte this+0x70 >> 1 (0x52E9A3), nStrikeRange
+= the zero-extended word this+0x2A0, &m_pos = this+6 (0x52E9B3),
+m_pArea = this+0xEA, colorRangeValues, nType = byte [0x85BD70] = 0;
+the callee cleans 32 bytes. The SEH state store `mov [esp+0x18], 0`
+(0x52E98D) runs after the allocation and before the null test on both
+sides (ours `mov [ebp-4], 0` at 0x707D54); it is a stack slot outside
+the compared state. The eighth byte behind the pointer (byte 11 of the
+original's 12-byte local, never written) is not compared.
 
 Sets mirror c52f1c0's speed/radius/area edges plus three
 m_explodeColorRange values (0x00, 0x43, 0xFF -- the read's full byte
-domain), and the operator-new-returns-NULL arm.
+domain), and the operator-new-returns-NULL arm; set11 adds colour 0x80
+with a NULL area and the radius 0x8000.
 """
 
 import struct
@@ -83,24 +96,27 @@ def build(side, inp, pe, addrs, ctx):
                struct.pack('<B', inp['colorrange']))
     if inp['newnull']:
         # the VC6/MSVC null-test arm: operator new returning NULL skips
-        # the constructor on both sides (exe je 0x52e9d4); inline_ok for
-        # the drifted size argument (0x210 vs 0x21C), the branch itself
-        # stays observable via the absent constructor call and the ret
+        # the constructor on both sides (exe je 0x52e9d4, ours 0x707D5D);
+        # the branch is observable via the absent constructor call
         m.add_stub({'name': 'operator new', 'kind': 'code',
                     'addr': addrs['new_' + side], 'conv': 'cdecl',
-                    'nargs': 1, 'pop': 0, 'inline_ok': True,
-                    'default': {'ret': 0}})
+                    'nargs': 1, 'pop': 0, 'default': {'ret': 0}})
     else:
         m.add_stub({'name': 'operator new', 'kind': 'code',
                     'addr': addrs['new_' + side], 'conv': 'cdecl',
-                    'nargs': 1, 'pop': 0, 'inline_ok': True,
-                    'default': {'ret': m._bump(0x210)}})
+                    'nargs': 1, 'pop': 0, 'default': {'ret': m._bump(0x210)}})
+    masks = [None, 0xFF, None, None, None, 0xFFFF, 0xFF, 0xFF, 0xFFFF]
+
+    def ctor(mac, raw):
+        # the constructor reads the seven colour range bytes behind its
+        # second argument: they are recorded behind the pointer token
+        rec = mac._rec_args({'arg_masks': masks}, raw)
+        rec[2] += '->' + bytes(mac.uc.mem_read(raw[2], 7)).hex()
+        return raw[0], rec
     m.add_stub({'name': 'CGameObject85BFE8::CGameObject85BFE8',
                 'kind': 'code', 'addr': addrs['ctor_' + side],
                 'conv': 'thiscall', 'nargs': 8, 'pop': 32,
-                'ret': 'ecx',
-                'arg_masks': [None, 0xFF, None, None, 0xFFFF0000,
-                              0xFFFF, 0xFF, 0xFF, 0xFFFF]})
+                'action': ctor, 'arg_masks': masks})
     return m
 
 
@@ -135,4 +151,7 @@ SETS = {
     'set10-newnull':           dict(speed=0x0046, radius=0x1234,
                                     area=0x10000, posx=11, posy=22,
                                     colorrange=0x43, newnull=True),
+    'set11-colour80-areazero': dict(speed=0xFF80, radius=0x8000,
+                                    area=0, posx=-1, posy=-2,
+                                    colorrange=0x80, newnull=False),
 }
