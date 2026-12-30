@@ -79,6 +79,21 @@ At 800x600, 1024x768, 1600x1200 and 2048x1536 the layout is the original's (1600
 
 The game window is the engine's screen times `World Scale` (`Scale` unless set); with `Full Screen=1`, or when that is as wide as the desktop (the original's rule), it is letterboxed onto the desktop. Like the original, iwd2r pins itself to one CPU core at start-up, so expect one busy core.
 
+### Reporting a bug
+
+Ctrl+Shift+B opens the bug report on any screen, in a text field and during a film. The game holds still behind it and goes on where it was when the panel closes. Write what happened, press Enter (or `Save report`), and one zip is made: `reports/iwd2r-report-<date>-<time>.zip` in the game's folder. The panel then opens that folder or the page for a new issue on GitHub. Nothing is sent by the game. Tab moves between the text and the buttons, Shift+Enter starts a new line, Esc closes; the text is kept for the next time when nothing was saved.
+
+`Bug Report Key` in `icewind2.ini`'s `[Program Options]` is another key (`Ctrl+Alt+F9`, `F10`), or `off`. A key that types needs Ctrl or Alt.
+
+In the zip:
+
+- `report.txt`: the text, the version and commit, the edition, the packs, the screen, area and game time, the system, the graphics card and presenter, the window and scales, which save it holds, and what the game printed (its start and its last 60,000 characters).
+- `picture.png`: the game as it was when the key was pressed, without the panel; half the size when it would be too large for GitHub.
+- `mpsave/<name>/`: a save. Unzip it into a game's folder to load it. It is a new one (`000000099-Bug-Report`) when the game can be saved: a game is running, the world or the options are on the screen, and the game's own rules allow it (not in a dialogue, a rest, a film or combat, for example). It is made in `reports/new-save`, never in `mpsave`, and removed again. Otherwise it is the newest save there is, and the report says why. The zip is first written with the newest save and then again with the new one, so there is a report even if saving stops the game.
+- `settings.ini`: `[Program Options]` and `[Game Options]` of `icewind2.ini`. The other sections hold multiplayer names and typed cheats and stay out.
+
+The home folder and the account's name are taken out of the texts (`~` and `<name>`). The save and the names of its characters are in the file as they are; the panel says so. When the launcher started the game, what the game printed is read back from its log. Started from a terminal, only the error output is there on Linux and macOS, and nothing on Windows.
+
 ### Headless smoke run
 
 It prints a framebuffer hash. The engine writes into the folder it reads (cache, saves, INI), so point it at a copy you can spare rather than the one the tests use; `tools/play.py --linux --headless` below does that for you with a private view of the data.

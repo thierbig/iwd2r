@@ -480,6 +480,7 @@ set(IWD2R_ENGINE_SOURCES
     "src/StateDumpSources.cpp"
     "src/ControllerSources.cpp"
     "src/HangReport.cpp"
+    "src/BugReportSource.cpp"
     "src/TString.cpp"
     "src/TString.h"
     "src/resource.h"

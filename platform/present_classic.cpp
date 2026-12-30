@@ -186,6 +186,19 @@ namespace {
             return driver == "direct3d" || driver == "software" ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART;
         }
 
+        std::string DeviceName() const override
+        {
+            const char* const name = renderer_ ? SDL_GetRendererName(renderer_) : nullptr;
+            std::string text = name ? name : "no renderer";
+            // OpenGL names the card behind it.
+            using GetString = const unsigned char* (*)(unsigned);
+            const GetString get = text.compare(0, 6, "opengl") == 0 && SDL_GL_GetCurrentContext() ? reinterpret_cast<GetString>(SDL_GL_GetProcAddress("glGetString")) : nullptr;
+            const unsigned char* const card = get ? get(0x1F01) : nullptr; // GL_RENDERER
+            if (card)
+                text += std::string(" ") + reinterpret_cast<const char*>(card);
+            return text;
+        }
+
         bool OutputSize(int* w, int* h) override
         {
             return frameReady_ && renderer_ && SDL_GetRenderOutputSize(renderer_, w, h) && *w > 0 && *h > 0;

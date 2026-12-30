@@ -4,6 +4,7 @@
 // window procedure.
 #define NOMINMAX
 #include "platform/window.h"
+#include "platform/bug_report.h"
 #include "platform/crash.h"
 
 #include "platform/creature_pack.h"
@@ -286,6 +287,9 @@ void Translate(const SDL_Event& e, bool& displayChanged)
     using platform::window::EnqueueMessage;
     if (platform::replay::Active() && ReplayDrops(e))
         return;
+    // The bug report's key, and everything while its panel is open.
+    if (platform::bug_report::HandleEvent(e, S().current ? S().current->window : nullptr))
+        return;
     // The last device that moved owns the pointer: the real mouse takes it
     // back from the optional pad (platform/gamepad.h).
     if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_WHEEL)
@@ -446,6 +450,7 @@ void PumpEvents()
     // The engine switches screens (world, full UI) and the world screen its
     // view size between pumps; the regions follow before the next present.
     RefreshRegions();
+    platform::bug_report::Pump(S().current ? S().current->window : nullptr);
     if (platform::movie::TakeDue())
         platform::present::MarkPrimaryDirty();
     platform::present::PresentIfDirty();
@@ -467,8 +472,10 @@ void PumpEvents()
         platform::script::Advance();
     }
     // The optional gamepad (platform/gamepad.h): its virtual cursor and
-    // synthetic keys are published for the engine's input thread.
-    platform::gamepad::Pump();
+    // synthetic keys are published for the engine's input thread. Not while the
+    // bug report's panel is open: the game would find its keys pressed.
+    if (!platform::bug_report::IsOpen())
+        platform::gamepad::Pump();
 }
 
 void EnqueueMessage(UINT message, WPARAM wParam, LPARAM lParam)
@@ -906,6 +913,9 @@ LRESULT DispatchMessageA(const MSG* msg)
 
 BOOL PostMessageA(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
+    // A failed save asks to end the game; the bug report's own does not.
+    if (message == WM_CLOSE && platform::bug_report::Saving())
+        return TRUE;
     return Enqueue(hWnd, message, wParam, lParam) ? TRUE : FALSE;
 }
 
