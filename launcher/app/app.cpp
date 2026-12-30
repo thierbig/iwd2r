@@ -19,6 +19,8 @@ namespace {
     // What a copy takes, for the page that says where it goes.
     constexpr uint64_t kVanillaSize = 1400000000;
     constexpr uint64_t kIwd2eeSize = 2100000000;
+    // Where the game is sold, in the version iwd2r needs.
+    constexpr const char* kShop = "https://www.gog.com/en/game/icewind_dale_2";
 
     void OpenLink(const std::string& address)
     {
@@ -878,9 +880,10 @@ void App::DrawGame()
 {
     BeginPage("Your game", m_adding ? nullptr : "Question 1 of 3", U(kFooter));
     Say(m_games.empty() ? "No Icewind Dale II was found on this computer. Where is it?" : "Which Icewind Dale II should be used?");
-    Small("iwd2r needs the game you own, version 2.01 (GOG sells it). It is only read: you play on a copy of it, and your install stays as it is.");
+    Small("iwd2r needs the game you own, version 2.01. It is only read: you play on a copy of it, and your install stays as it is.");
     Gap(4);
     const bool busy = m_worker.Running();
+    bool again = false;
     ImGui::BeginDisabled(busy);
     for (int i = 0; i < static_cast<int>(m_games.size()); ++i) {
         const Found& game = m_games[static_cast<size_t>(i)];
@@ -901,6 +904,19 @@ void App::DrawGame()
             m_allowMods = false;
         }
         ImGui::PopID();
+    }
+    const bool any = std::any_of(m_games.begin(), m_games.end(), [&](const Found& game) { return Usable(game.report, m_canIwd2ee); });
+    if (!any) {
+        BeginPanel("shop");
+        Say("You don't have it yet?");
+        Small("GOG sells Icewind Dale II Complete, the version iwd2r needs. Install it, come back here and look again.");
+        Gap(4);
+        if (Button("Get it on GOG", ImVec2(U(200), 0), Kind::Green))
+            OpenLink(kShop);
+        ImGui::SameLine();
+        if (Button("Look again", ImVec2(U(170), 0)))
+            again = true;
+        EndPanel();
     }
     Gap(2);
     Small(m_games.empty() ? "The game's folder:" : "Another folder:");
@@ -926,6 +942,14 @@ void App::DrawGame()
         if (NeedsYes(*report))
             ImGui::Checkbox("Use it with its mods. iwd2r can't promise that they all work.", &m_allowMods);
         ImGui::Checkbox("Bring my saved games along", &m_withSaves);
+    }
+    if (any) {
+        Gap(6);
+        if (Link("Get Icewind Dale II on GOG"))
+            OpenLink(kShop);
+        ImGui::SameLine(0, U(24));
+        if (Link("Look again"))
+            again = true;
     }
     if (!m_message.empty())
         Say(m_message, kBad);
@@ -957,6 +981,11 @@ void App::DrawGame()
             m_page = Page::Play;
     }
     ImGui::EndDisabled();
+    // Last, because it empties the list that is drawn above.
+    if (again) {
+        m_message.clear();
+        Look();
+    }
 }
 
 // Where IWD2EE comes from and who made it: wherever it is offered or fetched.
