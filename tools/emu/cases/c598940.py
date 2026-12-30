@@ -3,7 +3,10 @@
 Evidence docs/evidence/598940.md (built here); survey task-224 row 6.
 Exe body 0x598940..0x598d1f (this=esi, SEH frame, ret 8): prologue
 constructs a vestigial CSound local (CSound::CSound 0x7a8bb0 @0x598977)
-and inits strRes = "" (CString::operator=(LPCTSTR) 0x7fcd57 @0x5989a2),
+and empty-inits the split output field_5EC[0..1] = "" (operator=(LPCTSTR)
+0x7fcd57 loop 0x59899b-0x5989ab, 2 iterations from this+0x5EC);
+strRes is default-constructed by an inlined copy of the shared
+empty-string m_pchData ([0x8c1758] -> [esp+0x2c] @0x598966),
 then GetFrameSize 0x7add80 twice ((1, [esi+0x5DA], &size1, 0) @0x5989c2
 and (2, [esi+0x5DC], &size2, 0) @0x5989dc -- both trailing BYTE flags
 pushed 0), nMaxWidth = (WORD)([esi+0x5E4] - size2.cx - size1.cx)
@@ -101,13 +104,17 @@ addresses (strRes, CSize locals, ours' lines[]) get 'STACK*' tokens,
 and the split OUT pointer (exe field_5EC elem vs ours &lines[k]) gets
 the constant 'SPLIT_OUT' token.
 
-Sets (7): s01 fetch-ok (split max=1 width=0x17A witness, trim x2, gsr
+Sets (9): s01 fetch-ok (split max=1 width=0x17A witness, trim x2, gsr
 x2); s02 fetch fail -> Find pos!=1 Left/Mid lane (+1, gsr x3); s03
 nID == -1 -> Find pos == -1 lane (max=2, no +1); s04 empty sExtra +
 fetch ok (strRes lane, max=2, width-8); s05 empty + nID == -1
 (Release-only early exit: no split/trim/gsr/clamp, field_5E6 stays 0);
 s06 empty + fetch fail (same early exit); s07 strRes lane with split
-ret 0 (zero-split: no trim/gsr, final clamp = min(0+8, 0x17A) = 8).
+ret 0 (zero-split: no trim/gsr, final clamp = min(0+8, 0x17A) = 8);
+s08/s09 plant gsr ret 0x18000 (low WORD negative): the exe reads only
+AX signed (cmp ax 0x598b00 / 0x598ca3) so field_5E6 stays 0, ours read
+the full LONG and stored (SHORT)0x8000 -> clamp went negative (s08
+strRes-lane loop 0x598af6, s09 shared tail loop 0x598c99).
 """
 import struct
 
@@ -285,8 +292,8 @@ def build(side, inp, pe, addrs, ctx):
     code('CUtil::TrimRight', 'trim', 'cdecl', 1, 0,
          action=lambda mm, raw: (0, ['TRIM']), inline_ok=False)
     code('CVidFont::GetStringLength', 'gsr', 'thiscall', 2, 8,
-         action=lambda mm, raw: (0x2A, _srec([raw[0], 'GSRTXT',
-                                              raw[2] & 0xFF])),
+         action=lambda mm, raw: (inp.get('gsr', 0x2A) & 0xFFFFFFFF,
+                                 _srec([raw[0], 'GSRTXT', raw[2] & 0xFF])),
          inline_ok=False)
     # --- absorbed asymmetries (inline_ok True via the code() default) ---
     code('CString::operator=(const CString&)', 'cs_asg', 'thiscall', 1, 4)
@@ -329,4 +336,15 @@ SETS = {
     # strRes lane with split ret 0: no trim/gsr; final clamp =
     # min(0+8, 0x17A) = 8.
     's07-zerosplit': dict(blob=b'', nid=100, fetch=1, split=0),
+    # gsr ret >= 0x10000, low WORD negative: the exe call site reads only
+    # AX and compares SIGNED against field_5E6 (cmp ax 0x598af6-loop
+    # 598b00 / tail loop 598ca3), so no store; ours compared the full
+    # LONG and stored (SHORT)0x8000 -> clamp went negative. Diff set for
+    # the SHORT-reading fix in both measure loops.
+    's08-gsrwide-strres': dict(blob=b'', nid=100, fetch=1, split=2,
+                               gsr=0x18000),
+    # same witness through the nonempty fetch-ok lane (shared tail loop
+    # at 0x598c99): split ret 1 -> +1 -> gsr x2 at 0x18000.
+    's09-gsrwide-tail': dict(blob=b'Hello world', nid=100, fetch=1,
+                             find=0, split=1, gsr=0x18000),
 }
