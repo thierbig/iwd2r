@@ -37,6 +37,13 @@ SETS = {
     'draw-14': {'seed': 2, 'set': {'arg1': b'EFFM1:2', 'arg2': 21, 'arg3': 0, 'this.field_753A': 0}},
     'draw-15': {'seed': 15, 'set': {'arg1': b'EFFM1:2', 'arg2': 12, 'arg3': 16, 'this.field_753A': 0}},
     'draw-16': {'seed': 10, 'set': {'arg1': b'EFFM1:2', 'arg2': 33, 'arg3': 0, 'this.field_753A': 0}},
+    # out-of-range nID1 -> the default arm 0x7621eb (neither set-driven nor
+    # pinned by the jump-table decode): ClearItemEffect + duration 0 + 4.
+    'draw-17': {'seed': 4, 'set': {'arg1': b'EFFM1:2', 'arg2': 8, 'arg3': 0, 'this.field_753A': 0}},
+    # glow arms the committed sets never drove (jump-table-pinned, now live):
+    'draw-18': {'seed': 1, 'set': {'arg1': b'EFFM1:2', 'arg2': 9, 'arg3': 0, 'this.field_753A': 0}},
+    'draw-19': {'seed': 8, 'set': {'arg1': b'EFFM1:2', 'arg2': 10, 'arg3': 16, 'this.field_753A': 0}},
+    'draw-20': {'seed': 15, 'set': {'arg1': b'EFFM1:2', 'arg2': 16, 'arg3': 0, 'this.field_753A': 0}},
 }
 
 
