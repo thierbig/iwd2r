@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace launcher {
@@ -910,8 +911,9 @@ void App::DrawGame()
             // It has IWD2EE already: that is what it can be used for.
             m_want[0] = false;
             m_want[1] = true;
-        } else if (!m_adding && !m_want[0] && !m_want[1]) {
+        } else if (!m_adding) {
             m_want[0] = true;
+            m_want[1] = m_want[1] && m_canIwd2ee;
         }
         if (!wrong)
             m_page = Page::Play;
@@ -946,25 +948,54 @@ void App::DrawPlay()
                                                                 : "What to play",
         m_adding ? nullptr : "Question 2 of 3", U(kFooter));
     Gap(4);
-    if (!m_adding)
-        Small("One of them or both. Each gets a copy of the game and saves of its own.");
+    Card original;
+    original.id = "vanilla";
+    original.art = "original";
+    original.badge = has ? "Not from this install" : m_adding ? "" : "Always included";
+    original.title = "Icewind Dale II";
+    original.line = has ? "Your install has the Enhanced Edition in it, so the original game can't come from there." : "The game from 2002, with its own rules.";
+    original.points = { "Sharp text on any screen size", "A camera that zooms in and out" };
+    original.chosen = m_want[0] && !has;
+    original.enabled = false;
+    original.there = !has;
+    Card enhanced;
+    enhanced.id = "iwd2ee";
+    enhanced.art = "enhanced";
+    enhanced.badge = !m_canIwd2ee ? "Not in this build" : has ? "In your install" : m_again ? "" : "Recommended";
+    enhanced.title = "Icewind Dale II: Enhanced Edition";
+    enhanced.line = !m_canIwd2ee ? "The big overhaul by fans. This iwd2r was built without it."
+        : has                    ? "The big overhaul by fans. It is copied from your install as it is; nothing is downloaded."
+        : m_again                ? "It is made anew from your game, which takes 5 to 20 minutes. Your saves, characters and settings stay. A game you began with other parts may miss things."
+                                 : "The big overhaul by fans, with a lot more to play with.";
+    enhanced.points = { "Ten companions, from a cleric to a troll and a fiend", "Over 90 new spells, over 30 feats and almost 200 items", "More interesting classes and fights, less backtracking" };
+    if (!has && !m_again)
+        enhanced.points.push_back("Adds 5 to 20 minutes to the installation");
+    enhanced.chosen = m_want[1] && m_canIwd2ee;
+    enhanced.enabled = m_canIwd2ee && !has && !m_adding;
+    enhanced.there = m_canIwd2ee;
+    const float gap = U(14);
+    const float whole = ImGui::GetContentRegionAvail().x;
+    const bool both = !m_adding && whole >= U(560);
+    const float width = both ? std::floor((whole - gap) / 2) : std::min(whole, U(470));
+    const float height = both ? std::max(CardHeight(original, width), CardHeight(enhanced, width)) : 0;
     if (!m_adding || m_want[0]) {
-        if (Choice("vanilla", "Icewind Dale II", has ? "Your install has the Enhanced Edition in it, so the original game can't come from there." : "The game as it was made, on iwd2r's new engine: any screen size, sharp text, the original's rules.", "", kGood, m_want[0], !has) && !m_adding)
-            m_want[0] = !m_want[0];
+        DrawCard(original, ImVec2(width, both ? height : CardHeight(original, width)));
+        if (both)
+            ImGui::SameLine(0, gap);
     }
     if (!m_adding || m_want[1]) {
-        const char* const line = !m_canIwd2ee ? "The large overhaul of the game: new spells, feats, items and rules. This iwd2r was built without it."
-            : has                             ? "It is in your install already, and is copied as it is. Nothing is downloaded."
-            : m_again                         ? "It is made anew from your game, which takes 5 to 20 minutes. Your saves, characters and settings stay. A game you began with other parts may miss things."
-                                              : "The large overhaul of the game: new spells, feats, items and rules. Its installer takes 5 to 20 minutes.";
-        if (Choice("iwd2ee", "Icewind Dale II: Enhanced Edition", line, m_canIwd2ee ? "" : "Not in this build", kGold, m_want[1] && m_canIwd2ee, m_canIwd2ee) && !m_adding)
+        if (DrawCard(enhanced, ImVec2(width, both ? height : CardHeight(enhanced, width))))
             m_want[1] = !m_want[1];
     }
+    if (!m_adding && !m_want[1] && m_canIwd2ee)
+        Small("You can add the Enhanced Edition later.");
     if (m_want[1] && m_canIwd2ee && !has) {
         Gap(2);
         ImGui::AlignTextToFramePadding();
         const bool usual = m_parts == RecommendedParts();
-        ImGui::TextUnformatted(usual ? ("The recommended " + std::to_string(m_parts.size()) + " parts of it.").c_str() : ("Your own choice of " + std::to_string(m_parts.size()) + " parts.").c_str());
+        const std::string many = std::to_string(m_parts.size());
+        const std::string what = m_adding ? "" : "You get both, each with its own saves. ";
+        ImGui::TextUnformatted((what + (m_adding ? "Its " : "The Enhanced Edition has its ") + (usual ? many + " recommended parts." : many + " parts you chose.")).c_str());
         ImGui::SameLine();
         if (Button("Choose the parts"))
             ChooseParts();
@@ -1119,15 +1150,11 @@ void App::DrawParts()
 void App::DrawPack()
 {
     BeginPage("HD pack", "Question 3 of 3", U(kFooter));
-    Say("New pictures for the old game: creatures, maps, portraits and movies in high resolution, made by fans.");
+    Gap(2);
+    Banner("hd", U(120));
+    Small("Every map, creature, portrait and film in high resolution, made by fans: the original's art on the left, the pack's on the right.");
     Gap(4);
     const bool known = m_packs == Packs::Known;
-    if (Choice("without", "Play without it", known ? "You can add it at any time." : m_packs == Packs::None ? "The download is coming. You can add the pack later."
-                                                                                                            : "Its page doesn't answer right now. You can add the pack later.",
-            "", kGood, !m_havePack && !m_getPack, true)) {
-        m_havePack = false;
-        m_getPack = false;
-    }
     if (known) {
         uint64_t all = 0;
         uint64_t chosen = 0;
@@ -1135,7 +1162,10 @@ void App::DrawPack()
             all += row.part.download;
             chosen += row.want ? row.part.download : 0;
         }
-        if (Choice("get", "Download it", "It comes while you play the game already, and goes in when you quit.", SizeText(m_getPack ? chosen : all), kGold, m_getPack, true)) {
+        // The pack belongs to the game unless the player says otherwise.
+        const bool first = !m_packAnswered && !m_havePack;
+        m_packAnswered = true;
+        if (Choice("get", "Download it", "It comes while you play the game already, and goes in when you quit.", "Recommended, " + SizeText(m_getPack && chosen != 0 ? chosen : all), kGold, m_getPack || first, true) || first) {
             m_getPack = true;
             m_havePack = false;
             if (chosen == 0) {
@@ -1145,10 +1175,17 @@ void App::DrawPack()
         }
         if (m_getPack) {
             ImGui::Indent(U(50));
-            if (Button("Choose the parts"))
+            if (Link("Choose the parts"))
                 OpenHd(true);
             ImGui::Unindent(U(50));
         }
+    }
+    if (Choice("without", "Play without it", known ? "You can add it at any time." : m_packs == Packs::None ? "The download is coming. You can add the pack later."
+                                                                                                            : "Its page doesn't answer right now. You can add the pack later.",
+            "", kGood, !m_havePack && !m_getPack, true)) {
+        m_havePack = false;
+        m_getPack = false;
+        m_packAnswered = true;
     }
     if (Choice("have", "I have the pack already", "Pick its folder, the one with areas, movies, chapters and portraits in it.", "", kGood, m_havePack, true)) {
         m_havePack = true;
@@ -1165,7 +1202,7 @@ void App::DrawPack()
         if (!m_packTrouble.empty())
             Small(m_packTrouble, kBad);
     }
-    Gap(14);
+    Gap(4);
     BeginPanel("where");
     const bool two = m_want[0] && m_want[1];
     Small((two ? "The copies of your game go here. They take about " : "The copy of your game goes here. It takes about ") + SizeText((m_want[0] ? kVanillaSize : 0) + (m_want[1] ? kIwd2eeSize : 0)) + ".");

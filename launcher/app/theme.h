@@ -1,11 +1,14 @@
 // The launcher's look: carved dark stone, bronze lines, parchment-coloured
-// text, drawn from rectangles and gradients. No picture of the game is in it.
+// text, drawn from rectangles and gradients.
 // All sizes are given for a screen at 100% and multiplied by Unit().
 #pragma once
+
+#include "launcher/app/art.h"
 
 #include "imgui.h"
 
 #include <string>
+#include <vector>
 
 namespace launcher::theme {
 
@@ -39,6 +42,24 @@ void EndPanel();
 // A row that can be picked: a title, a line below it and a word at the right.
 // Width 0 takes all there is.
 bool Choice(const char* id, const std::string& title, const std::string& line, const std::string& word, const ImVec4& wordColor, bool chosen, bool enabled, float width = 0);
+
+// A choice with a picture on top, a badge on the picture and points below.
+struct Card {
+    const char* id = "";
+    const char* art = "";
+    std::string badge;
+    std::string title;
+    std::string line;
+    std::vector<std::string> points;
+    bool chosen = false;
+    bool enabled = true; // false: it stays as it is
+    bool there = true; // false: it can't be had, and is drawn dark
+};
+float CardHeight(const Card& card, float width);
+// Whether it was picked or put away.
+bool DrawCard(const Card& card, const ImVec2& size);
+// A picture over the whole width; shown to height, cut at top and bottom.
+void Banner(const char* art, float height);
 
 void Title(const char* text);
 void Heading(const char* text);

@@ -11,7 +11,7 @@ A player who owns Icewind Dale II downloads one file, answers three questions an
 **The first time**, three questions:
 
 1. **Your game.** The launcher finds the install itself (GOG's registry entry, the usual folders, or the folder the player picks) and says what it found: clean, or already modded.
-2. **What to play.** Vanilla, IWD2EE, or both side by side. IWD2EE says who made it and links to [its own page](https://github.com/RedChimera/IWD2EE).
+2. **What to play.** Two cards with a picture each. Vanilla always comes along; IWD2EE is chosen at first and can be put away. (An install that has IWD2EE in it gives IWD2EE alone.) IWD2EE says who made it and links to [its own page](https://github.com/RedChimera/IWD2EE).
 3. **HD pack.** On or off, with the download size.
 
 Then progress, with what is being downloaded and from where. It can be stopped and picked up again.

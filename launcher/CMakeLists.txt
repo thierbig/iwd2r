@@ -59,7 +59,26 @@ target_link_libraries(iwd2r_imgui PUBLIC SDL3::SDL3-static)
 # text_faces.cpp: the game's own TrueType faces, made by platform/CMakeLists.txt.
 set(faces "${PROJECT_BINARY_DIR}/platform/text_faces.cpp")
 set_source_files_properties("${faces}" PROPERTIES GENERATED TRUE)
-add_executable(iwd2r-launcher WIN32 app/app.cpp app/main.cpp app/theme.cpp "${faces}")
+# app/art/*.png as byte arrays (app/art.h).
+set(art_arrays "")
+set(art_table "")
+set(art_count 0)
+foreach (name IN ITEMS enhanced hd original)
+    set(png "${CMAKE_CURRENT_SOURCE_DIR}/app/art/${name}.png")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${png}")
+    file(READ "${png}" hex HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])" "\\1\n" hex "${hex}")
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," bytes "${hex}")
+    string(APPEND art_arrays "const unsigned char k_${name}[] = {\n${bytes}};\n")
+    string(APPEND art_table "    { \"${name}\", k_${name}, sizeof(k_${name}) },\n")
+    math(EXPR art_count "${art_count} + 1")
+endforeach()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp.in"
+    "// Generated from launcher/app/art by launcher/CMakeLists.txt.\n#include \"launcher/app/art.h\"\n\n"
+    "namespace launcher::art {\n\nnamespace {\n\n${art_arrays}\nconst File kFiles[] = {\n${art_table}};\n\n}\n\n"
+    "const File* Files(int* count)\n{\n    *count = ${art_count};\n    return kFiles;\n}\n\n}\n")
+configure_file("${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp.in" "${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp" COPYONLY)
+add_executable(iwd2r-launcher WIN32 app/app.cpp app/art.cpp app/main.cpp app/theme.cpp "${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp" "${faces}")
 target_link_libraries(iwd2r-launcher PRIVATE iwd2r_launcher_core iwd2r_imgui)
 # Beside iwd2r, where the launcher looks for the game program.
 set_target_properties(iwd2r-launcher PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")

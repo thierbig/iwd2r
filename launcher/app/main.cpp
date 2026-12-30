@@ -104,6 +104,7 @@ int RunWindow(const std::string& folder)
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
     launcher::theme::Load();
+    launcher::art::Load(renderer);
 
     const std::unique_ptr<launcher::System> system = launcher::RealSystem();
     {
@@ -172,6 +173,7 @@ int RunWindow(const std::string& folder)
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
+    launcher::art::Free();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
@@ -277,8 +279,9 @@ int DrawPictures(const std::string& where, float scale)
              app.m_games[0].report.mods = { "WeiDU installed TWEAKS (2 parts)." };
          } },
         { "3-play", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); } },
-        { "3-play-both", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); app.m_want[1] = true; } },
         { "3-play-has", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); app.m_chosen = 1; app.m_want[0] = false; app.m_want[1] = true; } },
+        { "3-play-one", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); app.m_want[1] = false; } },
+        { "3-play-add", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); app.m_adding = true; app.m_want[0] = false; } },
         { "3-play-not", [](App& app) { app.m_page = App::Page::Play; app.m_canIwd2ee = false; } },
         { "3-parts-fetching", [](App& app) { app.m_page = App::Page::Parts; app.m_progress = { "Downloading the Enhanced Edition from github.com/RedChimera/IWD2EE", "", 41000000, 102845293 }; } },
         { "3-parts", [](App& app) {
@@ -347,7 +350,7 @@ int DrawPictures(const std::string& where, float scale)
         { "10-running", [](App& app) { app.m_page = App::Page::Running; } },
         { "11-closed", [](App& app) { app.m_page = App::Page::Closed; app.m_message = "The launcher is already open."; } },
     };
-    const int width = static_cast<int>(1280 * scale);
+    const int width = static_cast<int>(1040 * scale);
     const int height = static_cast<int>(720 * scale);
     // A relative folder counts from the folder this program was started in,
     // which on Windows is often not the one the caller has in mind. So the
@@ -363,6 +366,7 @@ int DrawPictures(const std::string& where, float scale)
     if (renderer == nullptr)
         return FailQuietly(std::string("Nothing can be drawn: ") + SDL_GetError());
     const std::unique_ptr<launcher::System> system = launcher::RealSystem();
+    launcher::art::Load(renderer);
     int result = 0;
     for (const Picture& picture : pictures) {
         ImGui::CreateContext();
@@ -397,6 +401,7 @@ int DrawPictures(const std::string& where, float scale)
         ImGui_ImplSDLRenderer3_Shutdown();
         ImGui::DestroyContext();
     }
+    launcher::art::Free();
     SDL_DestroyRenderer(renderer);
     SDL_DestroySurface(surface);
     return result;

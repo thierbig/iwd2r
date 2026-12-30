@@ -351,6 +351,118 @@ bool Choice(const char* id, const std::string& title, const std::string& line, c
     return pressed && enabled;
 }
 
+namespace {
+
+    // The part of a picture that fills w x h.
+    void Fill(ImDrawList* draw, const art::Picture& picture, const ImVec2& a, const ImVec2& b, ImU32 tint)
+    {
+        if (picture.texture == ImTextureID_Invalid) {
+            draw->AddRectFilled(a, b, IM_COL32(24, 24, 20, 255));
+            return;
+        }
+        const float w = b.x - a.x;
+        const float h = b.y - a.y;
+        const float scale = std::max(w / picture.width, h / picture.height);
+        const float u = w / scale / picture.width / 2;
+        const float v = h / scale / picture.height / 2;
+        draw->AddImage(picture.texture, a, b, ImVec2(0.5f - u, 0.5f - v), ImVec2(0.5f + u, 0.5f + v), tint);
+    }
+
+    void Diamond(ImDrawList* draw, const ImVec2& center, float r, ImU32 color)
+    {
+        draw->AddQuadFilled(ImVec2(center.x, center.y - r), ImVec2(center.x + r, center.y), ImVec2(center.x, center.y + r), ImVec2(center.x - r, center.y), color);
+    }
+
+    const float kCardPad = 14;
+    const float kCardMark = 30; // the mark's column beside the title
+    const float kCardPoint = 18; // and the points' own
+
+    float CardArt(float width) { return std::floor(width * 0.37f); }
+
+    float TextHeight(const std::string& text, float size, float room)
+    {
+        return ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, room, text.c_str()).y;
+    }
+
+}
+
+float CardHeight(const Card& card, float width)
+{
+    const float room = width - U(kCardPad) * 2;
+    float height = CardArt(width) + U(12) + TextHeight(card.title, ImGui::GetFontSize(), room - U(kCardMark)) + U(3) + TextHeight(card.line, U(kSmallSize), room) + U(12);
+    for (const std::string& point : card.points)
+        height += TextHeight(point, U(kSmallSize), room - U(kCardPoint)) + U(3);
+    return std::ceil(height);
+}
+
+bool DrawCard(const Card& card, const ImVec2& size)
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + size.x, a.y + size.y);
+    ImGui::BeginDisabled(!card.enabled);
+    const bool pressed = ImGui::InvisibleButton(card.id, size, ImGuiButtonFlags_EnableNav);
+    const bool hot = card.enabled && ImGui::IsItemHovered();
+    ImGui::EndDisabled();
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    ImFont* const font = ImGui::GetFont();
+    if (card.chosen)
+        Slab(draw, a, b, IM_COL32(40, 66, 56, 255), IM_COL32(28, 46, 39, 255), false);
+    else
+        Slab(draw, a, b, hot ? IM_COL32(60, 58, 47, 255) : IM_COL32(46, 45, 38, 255), hot ? IM_COL32(48, 47, 38, 255) : IM_COL32(36, 35, 30, 255), false);
+    // The picture, darker while the card isn't chosen.
+    const float one = std::max(1.0f, std::floor(U(1)));
+    const ImVec2 pa(a.x + 2 * one, a.y + 2 * one);
+    const ImVec2 pb(b.x - 2 * one, a.y + CardArt(size.x));
+    const int light = !card.there ? 70 : card.chosen ? 255
+        : hot                                        ? 190
+                                                     : 135;
+    Fill(draw, art::Get(card.art), pa, pb, IM_COL32(light, light, light, 255));
+    draw->AddLine(ImVec2(pa.x, pb.y), pb, card.chosen ? ImGui::GetColorU32(kGold) : static_cast<ImU32>(kLine), one);
+    if (!card.badge.empty()) {
+        const ImVec2 word = font->CalcTextSizeA(U(kSmallSize), FLT_MAX, 0, card.badge.c_str());
+        const ImVec2 to(pb.x - U(10), pa.y + U(10) + word.y + U(8));
+        const ImVec2 from(to.x - word.x - U(20), pa.y + U(10));
+        draw->AddRectFilled(from, to, IM_COL32(22, 22, 18, 225));
+        draw->AddRect(from, to, card.there ? ImGui::GetColorU32(kGold) : static_cast<ImU32>(kLine), 0, one);
+        draw->AddText(font, U(kSmallSize), ImVec2(from.x + U(10), from.y + U(4)), ImGui::GetColorU32(card.there ? kGold : kDim), card.badge.c_str());
+    }
+    const float left = a.x + U(kCardPad);
+    const float room = size.x - U(kCardPad) * 2;
+    float y = pb.y + U(12);
+    // The mark, as a row's.
+    const ImVec2 center(left + U(9), y + ImGui::GetFontSize() / 2);
+    const float r = U(9);
+    const ImU32 mark = card.chosen ? ImGui::GetColorU32(kGold) : card.there ? static_cast<ImU32>(kLineLight)
+                                                                            : IM_COL32(84, 80, 66, 255);
+    draw->AddQuad(ImVec2(center.x, center.y - r), ImVec2(center.x + r, center.y), ImVec2(center.x, center.y + r), ImVec2(center.x - r, center.y), mark, U(1.6f));
+    if (card.chosen)
+        Diamond(draw, center, U(4.5f), mark);
+    draw->AddText(font, ImGui::GetFontSize(), ImVec2(left + U(kCardMark), y), ImGui::GetColorU32(card.there ? kText : kDim), card.title.c_str(), nullptr, room - U(kCardMark));
+    y += TextHeight(card.title, ImGui::GetFontSize(), room - U(kCardMark)) + U(3);
+    draw->AddText(font, U(kSmallSize), ImVec2(left, y), ImGui::GetColorU32(kDim), card.line.c_str(), nullptr, room);
+    y += TextHeight(card.line, U(kSmallSize), room) + U(6);
+    for (const std::string& point : card.points) {
+        Diamond(draw, ImVec2(left + U(5), y + U(kSmallSize) / 2 + U(1)), U(3.5f), ImGui::GetColorU32(card.there ? kGold : kDim));
+        draw->AddText(font, U(kSmallSize), ImVec2(left + U(kCardPoint), y), ImGui::GetColorU32(card.there ? kText : kDim), point.c_str(), nullptr, room - U(kCardPoint));
+        y += TextHeight(point, U(kSmallSize), room - U(kCardPoint)) + U(3);
+    }
+    if (card.chosen)
+        draw->AddRect(a, b, ImGui::GetColorU32(kGold), 0, U(1.5f));
+    Focus(draw, a, b);
+    return pressed && card.enabled;
+}
+
+void Banner(const char* name, float height)
+{
+    if (art::Get(name).texture == ImTextureID_Invalid)
+        return;
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + ImGui::GetContentRegionAvail().x, a.y + height);
+    Fill(ImGui::GetWindowDrawList(), art::Get(name), a, b, IM_COL32_WHITE);
+    ImGui::GetWindowDrawList()->AddRect(a, b, kLine, 0, std::max(1.0f, std::floor(U(1))));
+    ImGui::Dummy(ImVec2(b.x - a.x, height));
+}
+
 void Title(const char* text)
 {
     ImGui::PushFont(g_carved, 36.0f);

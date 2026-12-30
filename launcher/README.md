@@ -17,7 +17,7 @@ On Windows: `cmake --preset windows-msvc-x64 -DIWD2R_LAUNCHER=ON`, then the same
 | `iwd2r-launcher` | opens the window |
 | `--folder DIR` | uses DIR as iwd2r's folder this time |
 | `--unattended FILE` | does the same work without a window, see below |
-| `--pictures DIR [SCALE]` | draws every page with made-up content to DIR as PNG files, without a window |
+| `--pictures DIR [SCALE]` | draws every page with made-up content to DIR as PNG files, without a window. The pictures on the pages are screenshots of iwd2r in `app/art`, built into the program |
 
 ## Where things are
 

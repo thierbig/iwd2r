@@ -86,7 +86,7 @@ public:
     bool m_ready[2] = { false, false }; // by Game: installed
     bool m_unfinished = false; // IWD2EE's copy
     bool m_canIwd2ee = false; // this iwd2r plays IWD2EE
-    bool m_want[2] = { true, false }; // by Game: to install
+    bool m_want[2] = { true, true }; // by Game: to install; the original always, unless the install has IWD2EE
     bool m_adding = false; // from Home: only what is wanted, no other question
     bool m_again = false; // IWD2EE anew, over a finished one
     std::vector<int> m_parts = RecommendedParts();
@@ -98,6 +98,7 @@ public:
     Settings m_settings;
     bool m_havePack = false;
     bool m_getPack = false; // question 3: download it
+    bool m_packAnswered = false; // the usual answer is given, or the player's
     Packs m_packs = Packs::None;
     std::string m_packWords; // the trouble with it
     std::vector<std::string> m_packNotes; // what changed
