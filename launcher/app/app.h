@@ -95,7 +95,6 @@ public:
     bool m_adding = false; // from Home: only what is wanted, no other question
     bool m_again = false; // IWD2EE anew, over a finished one
     std::vector<int> m_parts = RecommendedParts();
-    std::vector<PartName> m_names; // of the parts, once they are fetched
     std::vector<Found> m_games;
     int m_chosen = -1;
     bool m_withSaves = false;
@@ -165,7 +164,6 @@ private:
     void Install();
     void PlayGame(Game game);
     void AddGameCopy(Game game, bool again);
-    void ChooseParts();
     void NoteState();
     void Repair();
     void LookForUpdate();
@@ -214,7 +212,6 @@ private:
     std::string m_packTrouble;
     std::string m_newRoot;
     bool m_changingRoot = false;
-    std::string m_partsTrouble;
     Game m_running = Game::Vanilla;
 
     // Folders picked in the system's dialog, which may answer from another

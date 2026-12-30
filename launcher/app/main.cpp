@@ -283,13 +283,7 @@ int DrawPictures(const std::string& where, float scale)
         { "3-play-one", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); app.m_want[1] = false; } },
         { "3-play-add", [](App& app) { app.m_page = App::Page::Play; SomeGames(app); app.m_adding = true; app.m_want[0] = false; } },
         { "3-play-not", [](App& app) { app.m_page = App::Page::Play; app.m_canIwd2ee = false; } },
-        { "3-parts-fetching", [](App& app) { app.m_page = App::Page::Parts; app.m_progress = { "Downloading the Enhanced Edition from github.com/RedChimera/IWD2EE", "", 41000000, 102845293 }; } },
-        { "3-parts", [](App& app) {
-             app.m_page = App::Page::Parts;
-             // The real names come with the download.
-             for (const launcher::Iwd2eePart& part : launcher::kIwd2eeParts)
-                 app.m_names.push_back({ part.number, "What part " + std::to_string(part.number) + " is called", part.group == 0 ? "" : "A question with several answers" });
-         } },
+        { "3-parts", [](App& app) { app.m_page = App::Page::Parts; } },
         { "4-pack", [](App& app) { app.m_page = App::Page::Pack; } },
         { "4-pack-have", [](App& app) { app.m_page = App::Page::Pack; app.m_havePack = true; app.m_settings.hdPack = "D:\\Downloads\\HD pack"; } },
         { "4-pack-get", [](App& app) { app.m_page = App::Page::Pack; SomeParts(app, false); app.m_getPack = true; for (App::PackRow& row : app.m_packRows) row.want = true; } },

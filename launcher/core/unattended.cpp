@@ -192,11 +192,9 @@ namespace {
                 return step == "repair" ? m_launcher.CheckProgram(m_job) : Result();
             }
             if (step == "parts") {
-                std::vector<PartName> names;
-                const Result result = m_launcher.PartNames(m_job, names);
-                for (const PartName& part : names)
-                    Say("part: " + std::to_string(part.number) + " " + part.name + (part.group.empty() ? std::string() : " (" + part.group + ")"));
-                return result;
+                for (const Iwd2eePart& part : kIwd2eeParts)
+                    Say("part: " + std::to_string(part.number) + " " + part.name + (part.group == 0 ? std::string() : std::string(" (") + part.question + ")"));
+                return {};
             }
             if (step == "settings") {
                 Settings settings = m_launcher.CurrentSettings();

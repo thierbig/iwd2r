@@ -485,22 +485,6 @@ void App::AddGameCopy(Game game, bool again)
         Look();
 }
 
-void App::ChooseParts()
-{
-    m_partsTrouble.clear();
-    m_page = Page::Parts;
-    if (!m_names.empty() || m_worker.Running())
-        return;
-    auto names = std::make_shared<std::vector<PartName>>();
-    m_worker.Start([this, names](Job& job) { return m_launcher->PartNames(job, *names); },
-        [this, names](const Result& result) {
-            m_names = *names;
-            m_partsTrouble = result.message;
-            if (result.code == Code::Stopped)
-                m_page = Page::Play;
-        });
-}
-
 void App::GoHome()
 {
     NoteState();
@@ -1007,7 +991,7 @@ void App::DrawPlay()
         ImGui::TextUnformatted((what + (m_adding ? "Its " : "The Enhanced Edition has its ") + (usual ? many + " recommended parts." : many + " parts you chose.")).c_str());
         ImGui::SameLine();
         if (Button("Choose the parts"))
-            ChooseParts();
+            m_page = Page::Parts;
         if (m_withSaves && !m_adding)
             Small("Your saved games go with the original game: they were made without the Enhanced Edition.");
         Gap(2);
@@ -1035,41 +1019,9 @@ void App::DrawPlay()
 void App::DrawParts()
 {
     BeginPage("The Enhanced Edition's parts", nullptr, U(kFooter));
-    const bool busy = m_worker.Running() || (m_pictures && m_names.empty());
-    if (busy || m_names.empty()) {
-        Gap(40);
-        if (busy) {
-            const Progress now = NowDoing();
-            Say(now.doing.empty() ? "One moment..." : now.doing + "...");
-            Bar(now.total == 0 ? -1.0f : static_cast<float>(static_cast<double>(now.done) / static_cast<double>(now.total)), U(26));
-            Small(now.total == 0 ? " " : SizeText(now.done) + " of " + SizeText(now.total));
-        } else {
-            Say(m_partsTrouble, kBad);
-        }
-        Gap(20);
-        DrawCredit(true);
-        StartFooter(U(350));
-        if (Button("Back", WideButton())) {
-            if (busy)
-                m_worker.Stop();
-            else
-                m_page = Page::Play;
-        }
-        ImGui::SameLine();
-        ImGui::BeginDisabled(busy);
-        FocusIfNew();
-        if (Button("Try again", WideButton()))
-            ChooseParts();
-        ImGui::EndDisabled();
-        return;
-    }
-    Small("The recommended set is marked; change what you like. The core is always there.");
+    Small("The recommended set is marked; change what you like. Nothing is downloaded before you press Install.");
     Gap(2);
     const auto has = [this](int number) { return std::find(m_parts.begin(), m_parts.end(), number) != m_parts.end(); };
-    const auto name = [this](int number) {
-        const auto it = std::find_if(m_names.begin(), m_names.end(), [&](const PartName& part) { return part.number == number; });
-        return it == m_names.end() ? PartName { number, std::to_string(number), {} } : *it;
-    };
     // PutInOrder sorts them; what a change makes impossible goes first.
     const auto set = [&](int number, bool on) {
         if (on)
@@ -1091,7 +1043,7 @@ void App::DrawParts()
             }
             ImGui::EndDisabled();
             ImGui::SameLine();
-            Small(name(part.number).name, kText);
+            Small(part.name, kText);
             if (ImGui::IsItemClicked() && part.number != kIwd2eeCore && (part.needs == 0 || has(part.needs))) {
                 changed = part.number;
                 to = !on;
@@ -1100,8 +1052,7 @@ void App::DrawParts()
             // The first of a group draws all of it: one of them, or none.
             group = part.group;
             Gap(2);
-            const std::string heading = name(part.number).group;
-            Small(heading.empty() ? "One of these:" : heading + ":", kGold);
+            Small(std::string(part.question) + ":", kGold);
             bool none = true;
             for (const Iwd2eePart& one : kIwd2eeParts) {
                 if (one.group != group)
@@ -1116,7 +1067,7 @@ void App::DrawParts()
                 }
                 ImGui::EndDisabled();
                 ImGui::SameLine();
-                Small(name(one.number).name, kText);
+                Small(one.name, kText);
                 if (ImGui::IsItemClicked() && (one.needs == 0 || has(one.needs))) {
                     changed = one.number;
                     to = true;

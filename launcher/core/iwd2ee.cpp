@@ -15,63 +15,63 @@
 namespace launcher {
 
 const std::vector<Iwd2eePart> kIwd2eeParts {
-    { 1000, 0, 0, true },
-    { 0, 0, 0, true },
-    { 1, 0, 0, true },
-    { 2, 0, 0, true },
-    { 3, 0, 0, true },
-    { 96, 0, 0, true },
-    { 4, 0, 0, true },
-    { 5, 0, 0, true },
-    { 6, 1, 0, false },
-    { 7, 1, 0, true },
-    { 8, 0, 0, true },
-    { 94, 0, 0, true },
-    { 11, 0, 0, true },
-    { 14, 0, 0, true },
-    { 27, 0, 0, true },
-    { 17, 0, 0, true },
-    { 18, 0, 0, true },
-    { 20, 0, 0, true },
-    { 51, 2, 0, false },
-    { 21, 2, 0, true },
-    { 23, 0, 0, true },
-    { 24, 0, 0, true },
-    { 93, 0, 0, true },
-    { 36, 0, 0, true },
-    { 52, 3, 36, true },
-    { 53, 3, 36, false },
-    { 37, 0, 0, true },
-    { 80, 0, 0, true },
-    { 38, 0, 0, true },
-    { 39, 0, 0, true },
-    { 41, 0, 0, true },
-    { 84, 0, 41, true },
-    { 42, 4, 0, false },
-    { 43, 4, 0, true },
-    { 44, 5, 0, true },
-    { 45, 5, 0, false },
-    { 46, 6, 0, true },
-    { 97, 6, 0, false },
-    { 47, 7, 0, true },
-    { 98, 7, 0, false },
-    { 48, 8, 0, true },
-    { 49, 8, 0, false },
-    { 50, 0, 0, true },
-    { 64, 9, 0, true },
-    { 66, 9, 0, false },
-    { 70, 9, 0, false },
-    { 75, 10, 0, true },
-    { 76, 10, 0, false },
-    { 81, 11, 0, true },
-    { 82, 11, 0, false },
-    { 85, 0, 0, true },
-    { 88, 0, 0, true },
-    { 89, 12, 0, true },
-    { 90, 12, 0, false },
-    { 95, 12, 0, false },
-    { 91, 0, 0, true },
-    { 92, 0, 0, true },
+    { 1000, 0, 0, true, "IWD2EE Core", "" },
+    { 0, 0, 0, true, "Class Revisions", "" },
+    { 1, 0, 0, true, "Looser Alignment Restrictions", "" },
+    { 2, 0, 0, true, "Spell Revisions", "" },
+    { 3, 0, 0, true, "Spell Focus Feats for All Schools", "" },
+    { 96, 0, 0, true, "Add PnP Wizard Spell Learning and Bard/Sorcerer Spell Replacement systems", "" },
+    { 4, 0, 0, true, "Item Revisions", "" },
+    { 5, 0, 0, true, "Creature Revisions", "" },
+    { 6, 1, 0, false, "Completely unnerfed challenge ratings: enemy CR is always equal to their level", "Better XP Progression" },
+    { 7, 1, 0, true, "Partially unnerfed challenge ratings: enemy CR is equal to or slightly less than their level (recommended)", "Better XP Progression" },
+    { 8, 0, 0, true, "More Interesting Alternative to the Palisade Quests", "" },
+    { 94, 0, 0, true, "Add Additional Ways to Progress Through Certain Areas", "" },
+    { 11, 0, 0, true, "Faster Wandering Village", "" },
+    { 14, 0, 0, true, "Faster Dragon's Eye", "" },
+    { 27, 0, 0, true, "Shorten the Dragon's Eye time loop questline to a single battle", "" },
+    { 17, 0, 0, true, "Add more scrolls to the game", "" },
+    { 18, 0, 0, true, "Revised Creature Resistances and Immunities", "" },
+    { 20, 0, 0, true, "More Accurate Saving Throws for Enemies", "" },
+    { 51, 2, 0, false, "Undead, constructs, objects, elementals and oozes become immune to critical hits; all other creatures become vulnerable to critical hits", "Revise Critical Hit Immunity" },
+    { 21, 2, 0, true, "All creatures become vulnerable to critical hits", "Revise Critical Hit Immunity" },
+    { 23, 0, 0, true, "Better Racial Enemies for Rangers", "" },
+    { 24, 0, 0, true, "Cosmetic Tweaks", "" },
+    { 93, 0, 0, true, "More Persuasion Options", "" },
+    { 36, 0, 0, true, "NPC Core", "" },
+    { 52, 3, 36, true, "NPCs start with the average experience of the rest of the party", "NPCs gain experience upon joining to match the party's experience" },
+    { 53, 3, 36, false, "NPCs start with one fifth the total experience of the rest of the party (so NPC starting XP won't depend on party size)", "NPCs gain experience upon joining to match the party's experience" },
+    { 37, 0, 0, true, "Cosmetic improvements to the GUI and new loading screens", "" },
+    { 80, 0, 0, true, "Looping main theme", "" },
+    { 38, 0, 0, true, "Revised Battle Square", "" },
+    { 39, 0, 0, true, "Minor Damage Resistance for Armor and Shields", "" },
+    { 41, 0, 0, true, "Race Revisions", "" },
+    { 84, 0, 41, true, "Revise racial level adjustment/ECL", "" },
+    { 42, 4, 0, false, "Enemies give 25 * CR experience, enough for a six-character party to reach level 15-16 by the end of the game", "Enemies give the same amount of experience regardless of the party's level" },
+    { 43, 4, 0, true, "Enemies give 35 * CR experience, enough for a six-character party to reach level 18-19 by the end of the game", "Enemies give the same amount of experience regardless of the party's level" },
+    { 44, 5, 0, true, "Always fight at least the medium-level version of an encounter", "Adjust encounter level-scaling" },
+    { 45, 5, 0, false, "Always fight the high-level version of an encounter", "Adjust encounter level-scaling" },
+    { 46, 6, 0, true, "Low and medium-level enemies have decreased HP, extremely high-level enemies have increased HP (recommended if you plan on starting HoF with a fresh party)", "Adjust the HP bonuses of creatures in Heart of Fury Mode" },
+    { 97, 6, 0, false, "Extremely high-level enemies have increased HP", "Adjust the HP bonuses of creatures in Heart of Fury Mode" },
+    { 47, 7, 0, true, "Low-level enemies have decreased attack, high-level enemies have increased attack (recommended if you plan on starting HoF with a fresh party)", "Adjust the attack bonuses of creatures in Heart of Fury Mode" },
+    { 98, 7, 0, false, "High-level enemies have increased attack", "Adjust the attack bonuses of creatures in Heart of Fury Mode" },
+    { 48, 8, 0, true, "Low-level enemies have decreased saves, high-level enemies have increased saves (recommended if you plan on starting HoF with a fresh party)", "Adjust the Saving Throw bonuses of creatures in Heart of Fury Mode" },
+    { 49, 8, 0, false, "High-level enemies have increased saves", "Adjust the Saving Throw bonuses of creatures in Heart of Fury Mode" },
+    { 50, 0, 0, true, "Remove ability score bonuses of allied summoned creatures in Heart of Fury Mode", "" },
+    { 64, 9, 0, true, "Each party member starts HoF with 28000 experience, enough to reach level 8 (recommended)", "Have the party start the game with extra experience in Heart of Fury Mode" },
+    { 66, 9, 0, false, "Each party member starts HoF with 45000 experience, enough to reach level 10", "Have the party start the game with extra experience in Heart of Fury Mode" },
+    { 70, 9, 0, false, "Each party member starts HoF with 78000 experience, enough to reach level 13", "Have the party start the game with extra experience in Heart of Fury Mode" },
+    { 75, 10, 0, true, "Remove it", "Reduce the delay after a sneak attack before the creature can be sneak attacked again" },
+    { 76, 10, 0, false, "Lower it to 1 round", "Reduce the delay after a sneak attack before the creature can be sneak attacked again" },
+    { 81, 11, 0, true, "Increase it to 40", "Increase the level cap" },
+    { 82, 11, 0, false, "Increase it to 50", "Increase the level cap" },
+    { 85, 0, 0, true, "Always learn spells from scrolls successfully", "" },
+    { 88, 0, 0, true, "Everyone can perform attacks of opportunity", "" },
+    { 89, 12, 0, true, "Roll for stats - Plus/minus buttons disabled, but you can choose which ability score each number rolled goes to (like in The Temple of Elemental Evil)", "Change the way ability scores are assigned at character creation" },
+    { 90, 12, 0, false, "Roll for stats - Plus/minus buttons enabled (like in Baldur's Gate)", "Change the way ability scores are assigned at character creation" },
+    { 95, 12, 0, false, "Point buy - Increasing an ability score above a certain value requires extra points, and they cannot be decreased below 8 (like in Neverwinter Nights)", "Change the way ability scores are assigned at character creation" },
+    { 91, 0, 0, true, "Add more traps", "" },
+    { 92, 0, 0, true, "Add key bindings for automating buffing (see the readme for more information)", "" },
 };
 
 namespace {
@@ -157,15 +157,12 @@ namespace {
         return name.compare(0, 7, "iwd2ee/") == 0 ? name : std::string();
     }
 
-    Result UnpackMod(const Iwd2eeSources& sources, const stdfs::path& downloads, const stdfs::path& folder, bool textsOnly, Job& job)
+    Result UnpackMod(const Iwd2eeSources& sources, const stdfs::path& downloads, const stdfs::path& folder, Job& job)
     {
         UnpackRequest unpack;
         unpack.archive = downloads / FromUtf8(sources.mod.file);
         unpack.folder = folder;
-        unpack.choose = [&](const std::string& entry) {
-            const std::string name = ModFile(entry);
-            return !textsOnly || name == kInstaller || (StartsWithNoCase(name, "iwd2ee/tra/") && EndsWithNoCase(name, ".tra")) ? name : std::string();
-        };
+        unpack.choose = ModFile;
         unpack.change = PlainLines;
         if (const Result result = Unpack(unpack, "Unpacking the Enhanced Edition", job); !result.Good())
             return result;
@@ -346,46 +343,6 @@ Result ModContent(const stdfs::path& archive, Job& job, std::string& hash)
     return {};
 }
 
-Result ReadPartNames(const Iwd2eeSources& sources, const stdfs::path& downloads, Job& job, std::vector<PartName>& names)
-{
-    names.clear();
-    const stdfs::path folder = downloads / "parts";
-    if (const Result result = UnpackMod(sources, downloads, folder, true, job); !result.Good())
-        return result;
-    ProcessRequest request;
-    if (const Result result = UnpackWeidu(sources, downloads, job, request.program); !result.Good())
-        return result;
-    job.Begin("Reading the Enhanced Edition's parts", 0);
-    request.arguments = { "--nogame", "--no-exit-pause", "--noautoupdate", "--list-components-json", kInstaller, "0" };
-    request.folder = folder;
-    request.log = folder / "parts.txt";
-    request.job = &job;
-    const ProcessEnd end = RunProcess(request);
-    if (end.stopped)
-        return { Code::Stopped, "Stopped." };
-    if (!end.started)
-        return { Code::InstallFailed, "WeiDU didn't start: " + end.error };
-    // The list is one line of JSON among other output.
-    std::string text;
-    ReadWholeFile(request.log, text);
-    const size_t start = text.find("[{\"");
-    const size_t stop = start == std::string::npos ? start : text.find('\n', start);
-    const std::optional<Json> list = start == std::string::npos ? std::nullopt : Json::Parse(Trim(text.substr(start, stop - start)));
-    if (end.exitCode != 0 || !list)
-        return { Code::InstallFailed, "WeiDU couldn't read the Enhanced Edition's parts. What it said is in " + ToUtf8(request.log) + "." };
-    for (const Json& item : list->Items()) {
-        PartName part;
-        part.number = static_cast<int>(item["number"].AsInt(-1));
-        part.name = item["name"].AsText();
-        part.group = item["subgroup"].AsText();
-        if (FindPart(part.number) != nullptr)
-            names.push_back(std::move(part));
-    }
-    if (names.size() != kIwd2eeParts.size())
-        return { Code::InstallFailed, "The list of the Enhanced Edition's parts isn't the expected one." };
-    return {};
-}
-
 std::vector<int> PartsInWeiduLog(const std::string& log)
 {
     std::vector<int> parts;
@@ -425,7 +382,7 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
             return { Code::WriteFailed, "Can't rename " + ToUtf8(*folder) + " (" + ec.message() + ")." };
     }
     stdfs::create_directories(install.game / "override", ec);
-    if (const Result result = UnpackMod(install.sources, install.downloads, install.game, false, job); !result.Good())
+    if (const Result result = UnpackMod(install.sources, install.downloads, install.game, job); !result.Good())
         return result;
     ProcessRequest request;
     if (const Result result = UnpackWeidu(install.sources, install.downloads, job, request.program); !result.Good())

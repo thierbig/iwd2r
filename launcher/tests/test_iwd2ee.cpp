@@ -34,18 +34,8 @@ void SetVariable(const char* name, const char* value)
 #endif
 }
 
-// The mod's list of parts as the stand-in for WeiDU prints it.
-std::string PartList()
-{
-    std::string list = "[";
-    for (const Iwd2eePart& part : kIwd2eeParts) {
-        list += std::string(list.size() > 1 ? "," : "") + "{\"index\":0,\"number\":" + std::to_string(part.number) + ",\"forced\":false,\"name\":\"Part " + std::to_string(part.number) + "\"";
-        if (part.group != 0)
-            list += ",\"subgroup\":\"Group " + std::to_string(part.group) + "\"";
-        list += ",\"group\":[]}";
-    }
-    return list + "]\r\n";
-}
+// The stand-in for WeiDU only wants to see one.
+const char kPartList[] = "the parts\r\n";
 
 struct World {
     TempFolder temp;
@@ -70,7 +60,7 @@ struct World {
         Write(program.parent_path() / "iwd2ee" / "iwd2r" / "iwd2r_Boot.lua", "boot");
         Write(program.parent_path() / "iwd2ee" / "ieex_override" / "IEex.lua", "lua");
 
-        mod = MakeZip({ { "IWD2EE-1/", "" }, { "IWD2EE-1/Setup-iwd2ee.exe", "never needed" }, { "IWD2EE-1/iwd2ee/iwd2ee.tp2", PartList() }, { "IWD2EE-1/iwd2ee/tra/English/a.tra", "@1 = ~x~\r\n" },
+        mod = MakeZip({ { "IWD2EE-1/", "" }, { "IWD2EE-1/Setup-iwd2ee.exe", "never needed" }, { "IWD2EE-1/iwd2ee/iwd2ee.tp2", kPartList }, { "IWD2EE-1/iwd2ee/tra/English/a.tra", "@1 = ~x~\r\n" },
             { "IWD2EE-1/iwd2ee/ddrawfix/Shaders/one.glsl", "shader\r\n" } });
         weidu = MakeZip({ { "WeiDU/weidu", Read(FromUtf8(FAKE_WEIDU)), true, 0100755 }, { "WeiDU/README", "text" } });
         sources.mod.url = server.Url("/mod.zip");
@@ -406,7 +396,7 @@ std::string ContentOf(const std::string& zip)
 // packed, under another top folder.
 std::vector<ZipFile> OtherPacking()
 {
-    return { { "Other/iwd2ee/ddrawfix/Shaders/one.glsl", "shader\r\n", false }, { "Other/iwd2ee/tra/English/a.tra", "@1 = ~x~\r\n", false }, { "Other/iwd2ee/iwd2ee.tp2", PartList(), false } };
+    return { { "Other/iwd2ee/ddrawfix/Shaders/one.glsl", "shader\r\n", false }, { "Other/iwd2ee/tra/English/a.tra", "@1 = ~x~\r\n", false }, { "Other/iwd2ee/iwd2ee.tp2", kPartList, false } };
 }
 
 }
@@ -430,9 +420,8 @@ TEST_CASE("the mod's files packed in another way are accepted")
     CHECK(Read(world.root / "downloads" / FromUtf8(world.sources.mod.file)) == other);
     // It serves again without the network.
     world.server.Serve("/mod.zip", { "", 404 });
-    std::vector<PartName> names;
     Job job;
-    CHECK(world.Open()->PartNames(job, names).Good());
+    CHECK(FetchIwd2ee(world.sources, world.root / "downloads", world.system, job).Good());
 }
 
 TEST_CASE("a repacked archive with any other file is refused before anything is run")
@@ -462,7 +451,7 @@ TEST_CASE("a repacked archive with any other file is refused before anything is 
     }
     SECTION("one twice")
     {
-        files.push_back({ "Second/iwd2ee/iwd2ee.tp2", PartList() });
+        files.push_back({ "Second/iwd2ee/iwd2ee.tp2", kPartList });
     }
     world.server.Serve("/mod.zip", { MakeZip(files) });
     CHECK(world.Install(world.Request()).code == Code::Refused);
@@ -470,14 +459,13 @@ TEST_CASE("a repacked archive with any other file is refused before anything is 
     CHECK_FALSE(stdfs::exists(world.root / "downloads" / "weidu"));
     CHECK_FALSE(stdfs::exists(world.Staging()));
     Job job;
-    std::vector<PartName> names;
-    CHECK(world.Open()->PartNames(job, names).code == Code::Refused);
+    CHECK(FetchIwd2ee(world.sources, world.root / "downloads", world.system, job).code == Code::Refused);
 }
 
 TEST_CASE("a mod archive that leads outside is refused")
 {
     World world;
-    world.mod = MakeZip({ { "IWD2EE-1/iwd2ee/iwd2ee.tp2", PartList() }, { "IWD2EE-1/iwd2ee/../../../evil", "x" } });
+    world.mod = MakeZip({ { "IWD2EE-1/iwd2ee/iwd2ee.tp2", kPartList }, { "IWD2EE-1/iwd2ee/../../../evil", "x" } });
     world.sources.mod.size = world.mod.size();
     world.sources.mod.sha256 = Sha256Of(world.mod);
     world.server.Serve("/mod.zip", { world.mod });
@@ -638,18 +626,15 @@ TEST_CASE("an install that has IWD2EE is copied as it is")
     CHECK(report.repaired.size() == 1);
 }
 
-TEST_CASE("the names of the parts come from the download")
+TEST_CASE("every part has a name, and every group its question, before anything is downloaded")
 {
-    World world;
-    const std::unique_ptr<Launcher> launcher = world.Open();
-    Job job;
-    std::vector<PartName> names;
-    REQUIRE(launcher->PartNames(job, names).Good());
-    REQUIRE(names.size() == kIwd2eeParts.size());
-    CHECK(names[0].name == "Part 1000");
-    CHECK(names[8].group == "Group 1");
-    SetVariable("FAKE_WEIDU", "nolist");
-    CHECK(launcher->PartNames(job, names).code == Code::InstallFailed);
+    std::map<int, std::string> questions;
+    for (const Iwd2eePart& part : kIwd2eeParts) {
+        INFO(part.number);
+        CHECK_FALSE(std::string(part.name).empty());
+        CHECK(std::string(part.question).empty() == (part.group == 0));
+        CHECK(questions.emplace(part.group, part.question).first->second == part.question);
+    }
 }
 
 TEST_CASE("a program's arguments arrive as they were given")
@@ -659,7 +644,7 @@ TEST_CASE("a program's arguments arrive as they were given")
     request.program = FromUtf8(FAKE_WEIDU);
     request.folder = world.temp.Path();
     request.log = world.temp.Path() / "log.txt";
-    request.arguments = { "--list-components-json", "a b", "say \"hi\"", "back\\", "with space\\", "" };
+    request.arguments = { "a b", "say \"hi\"", "back\\", "with space\\", "" };
     SetVariable("FAKE_WEIDU", "arguments");
     CHECK(RunProcess(request).exitCode == 0);
     CHECK(Read(request.log).find("<a b><say \"hi\"><back\\><with space\\><>") != std::string::npos);
@@ -688,7 +673,7 @@ TEST_CASE("the unattended run of both games")
     CHECK(PartsInWeiduLog(Read(world.Copy() / "WeiDU.log")) == std::vector<int> { 1000, 0, 36, 52 });
     CHECK(stdfs::exists(world.root / "games" / "vanilla" / "CHITIN.KEY"));
     result = run("\"do\": [\"parts\"]");
-    CHECK(result.second.find("part: 6 Part 6 (Group 1)") != std::string::npos);
+    CHECK(result.second.find("part: 81 Increase it to 40 (Increase the level cap)") != std::string::npos);
     result = run("\"do\": [\"install\"], \"play\": \"bg2\"");
     CHECK(result.second.find("result: bad-answers") != std::string::npos);
     result = run("\"do\": [\"install\"], \"play\": \"iwd2ee\", \"again\": true, \"parts\": [6, 7]");

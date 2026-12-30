@@ -163,8 +163,6 @@ public:
     // Where IWD2EE and WeiDU come from; the tests have their own.
     void SetSources(const Iwd2eeSources& sources) { m_sources = sources; }
     const Iwd2eeSources& Sources() const { return m_sources; }
-    // Fetches both and reads what IWD2EE's parts are called.
-    Result PartNames(Job& job, std::vector<PartName>& names);
 
     // The saved choices, with what the INI of the game played last says now
     // on top. Saving them writes them to every game.

@@ -641,13 +641,6 @@ Result Launcher::PutInPlace()
     return {};
 }
 
-Result Launcher::PartNames(Job& job, std::vector<PartName>& names)
-{
-    if (const Result result = FetchIwd2ee(m_sources, m_root / "downloads", m_system, job); !result.Good())
-        return result;
-    return ReadPartNames(m_sources, m_root / "downloads", job, names);
-}
-
 Result Launcher::Repair(Job& job, RepairReport& report, Game game)
 {
     report = RepairReport();

@@ -1,6 +1,6 @@
 // Installs IWD2EE, by the IWD2EE team, on a clean copy of the game: the mod
 // from its own page, WeiDU (its installer program) from WeiDU's, both of a
-// known size and hash. Nothing of either comes with iwd2r.
+// known size and hash. Of both, only the names of the parts come with iwd2r.
 #pragma once
 
 #include "launcher/core/download.h"
@@ -34,6 +34,10 @@ struct Iwd2eePart {
     int group = 0; // only one part of a group can be installed; 0 for none
     int needs = 0; // another part's number, or 0
     bool recommended = false;
+    // In the mod's own words. The release is pinned, so they are known before
+    // anything is downloaded.
+    const char* name = "";
+    const char* question = ""; // what the parts of a group answer
 };
 
 // All of them, in the order they are installed. The core comes first, and
@@ -48,13 +52,6 @@ std::vector<int> RecommendedParts();
 // one it needs. Empty when all is well.
 std::string PutInOrder(std::vector<int>& parts);
 
-// What a part is called, read from the download.
-struct PartName {
-    int number = 0;
-    std::string name;
-    std::string group; // the question a group answers
-};
-
 // The hash of the mod's files in an archive: SHA-256 over one line per file,
 // "name size sha256\n", sorted by name; the names without the archive's own
 // top folder. Packing doesn't change it. Only reads.
@@ -62,8 +59,6 @@ Result ModContent(const stdfs::path& archive, Job& job, std::string& hash);
 
 // Fetches IWD2EE and WeiDU into downloads, unless they are there.
 Result FetchIwd2ee(const Iwd2eeSources& sources, const stdfs::path& downloads, System& system, Job& job);
-// Needs both downloads. Work goes into the folder parts below downloads.
-Result ReadPartNames(const Iwd2eeSources& sources, const stdfs::path& downloads, Job& job, std::vector<PartName>& names);
 
 struct Iwd2eeInstall {
     Iwd2eeSources sources;

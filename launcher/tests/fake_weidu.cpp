@@ -64,12 +64,6 @@ int main(int argc, char** argv)
         }
         return false;
     };
-    if (has("--list-components-json")) {
-        if (!has("--nogame"))
-            return Wrong("not a game");
-        std::printf("some words first\n%s\n", installer.c_str());
-        return how == "nolist" ? 1 : 0;
-    }
     if (words.empty() || words[0] != "--force-install-list" || has("--yes") || !has("--no-exit-pause") || !has("--skip-at-view") || !has("--noautoupdate") || words.back() != "iwd2ee/iwd2ee.tp2")
         return Wrong("other arguments than expected");
     bool lower = false;
