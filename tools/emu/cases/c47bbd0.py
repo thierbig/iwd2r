@@ -64,6 +64,21 @@ Waivers:
    (c47b330 waiver 5).
 7. ours' /GS epilogue __security_check_cookie left UNSTUBBED
    (c47b150 waiver 8); exe function carries no cookie.
+
+Reread 0x47BBD0-0x47BE71 instruction by instruction against ours
+(src/CGameAreaNotes.cpp:542): matches arm for arm.  The doc's
+argless vtable call at [m_pEngineMap vtbl+0xCC] is GetManager()
+-- the exe pushes the CHAIN's args up front (push 2/push 2 =
+GetPanel(2) then GetControl(2); push ebx/push 2 = GetPanel(2)
+then RemoveControl(id)), each callee popping only its own
+(listing 0x47bccd-0x47bce0, 0x47bd22-0x47bd39), so ours'
+GetManager()->GetPanel(2)->GetControl/RemoveControl spelling is
+the same chain.  The exe's pre-advanced walk cursor (edi =
+found->next at 0x47bc39, found node recovered as [edi+4] prev
+back-link or the [ebp+0x28] tail at 0x47bd86 for the delete +
+RemoveAt POSITION) resolves to exactly ours' posNote.  Not
+drivable without waiver 1: every matched-note path except the
+client ann=0 early TRUE ends in the excluded removal region.
 """
 
 import struct

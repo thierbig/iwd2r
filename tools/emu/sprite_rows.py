@@ -652,8 +652,14 @@ ROWS.update({
     0x751CD0: dict(
         name='LeaveParty', sym='QAEFXZ', ret='u16', world=True, objects={'area': 'CGameArea', 'screen': None}, fresh=True,
         note='A member leaves: he no longer clears the fog of war (CMessageVisibilityMapMove, vtable 0x84C3C4, at '
-             '0x751FBC), becomes neutral, his place goes back to the host. Not run: the member who died on his feet '
-             '(0x751D45-0x751F3E), those who wait in the overflow, and items to hand back.',
+             '0x751FBC), becomes neutral, his place goes back to the host. The SelectCharacter/SelectToolbar tail '
+             '(0x752610) runs in stranger: an area with 0 characters returns to the protagonist. Read-verified '
+             'without a set: the GetDeny loop constants (exe 0x851870=SHARED/0x851871=DENIED/0x85186C=SUCCESS/'
+             '0x851878=INVALID_INDEX, byte-read from the exe = our CGameObjectArray enum) and the active-engine '
+             'inner arm 0x752661-0x7526A9 (GetSelectedCharacter vs GetCharacterPortraitNum(m_id), OnPortraitLClick '
+             'after) - driving it needs a real CBaldurEngine-class object and the fixture id=9==member0 tie would '
+             'fire the real OnPortraitLClick UI. Not run: the member who died on his feet (0x751D45-0x751F3E, all '
+             'sets hp=5>0), those who wait in the overflow, and items to hand back.',
         messages=['CMessageVisibilityMapMove', 'CMessageChangeDirection', 'CMessageSetTrigger'],
         fields={**PARTY_FIELDS, 'hp': (0x5C0, 'm_baseStats.m_hitPoints', 2), 'flags': (0x5AC, 'm_baseStats.m_flags', 4),
                 'state': (0x920, 'm_derivedStats.m_generalState', 4), 'expires': (0x3E74, 'm_expirationTime', 4),
