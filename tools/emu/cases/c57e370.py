@@ -13,7 +13,7 @@ m_fireSoundRef = "" (dead), m_callBackProjectile = -1, m_sVisualEffect = "",
 field_182 = -1, m_bHasHeight = 1, m_fireSoundRef = "TRA_02",
 m_arrivalSoundRef = "".
 
-Ours (src/CProjectile.cpp:5085): the same chain with the ++C temp in
+Ours (src/CProjectile.cpp:5944): the same chain with the ++C temp in
 compat CString; the exe CString_Construct and ours
 ??0CString@@QAE@PBD@Z are both stubbed to the single representation-
 neutral store (temp.m_pchData = the seeded data pointer whose CStringData
@@ -29,6 +29,18 @@ own empty singleton, so the string lane names its narrow span -- at the
 same offset on both sides post-task-107 (0x17E, ours_span narrowed the
 same way; guarded live against the build PDB in build()).
 field_mapped through CProjectileSingleTarget/CProjectile.
+
+Second read (listing 0x57E370-0x57E484 against src/CProjectile.cpp:5944):
+same.  The CString temp, the CResRef made from it and passed to the base by
+value, the temp destroyed, the vptr 0x8511AC, sub_586A90(TRUE),
+SequenceSet(0), the three zeroed members, the speed doubled as a WORD, the
+"" into m_fireSoundRef, INVALID_INDEX read twice from 0x851878 into
+m_callBackProjectile and field_182, "" into m_sVisualEffect, the byte 1,
+"TRA_02", "" into m_arrivalSoundRef.  New sets: an empty name, one of 2, 6
+and 7 letters, speeds 0x8001, 0xFFFF, 0x4000 and 1.  7 sets EQUAL, 11 of 11
+blocks.  Not tested: the bodies of the base ctor, 0x586A90, SequenceSet and
+the CString ones (the name length is the fixture's, the ctor that counts it
+is a stub).
 """
 
 import struct
@@ -136,4 +148,9 @@ SETS = {
     'set1-abjurt': dict(s=b'AbjurT', speed=0x2A),
     'set2-trapt': dict(s=b'TrapT', speed=0x7FFF),
     'set3-long': dict(s=b'abcdefghijkl', speed=0),
+    # second read: the ends of the name and of the speed
+    'set4-empty': dict(s=b'', speed=0x8001),
+    'set5-short': dict(s=b'Ab', speed=0xFFFF),
+    'set6-six': dict(s=b'ABCDEF', speed=0x4000),
+    'set7-seven': dict(s=b'ABCDEFG', speed=1),
 }
