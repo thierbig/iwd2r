@@ -69,6 +69,30 @@ Fixture notes:
   (WSO-import IcewindCProjectileTargetMap internal layout divergence,
   absorbed by the byte map); ours' member offsets sit +0xa..+0x22 from
   the exe's (non-constant by region) -- bridged by field_map.
+
+Second read (2026-12-29): listing 0x57F640-0x57F757 against
+src/CProjectile.cpp:6075 and our compiled ctor: same, store for store
+(lifetime and leg budget 1000 at 0x57F68B/0x57F691, field_2B6 0, the
+tracker owner/8/70/33/3/skip-source stores 0x57F6D3-0x57F70E,
+m_bFinishing and m_wanderSeed 0 at 0x57F6B2/0x57F6B8, field_1D8 1,
+speed 5, sub_586A90(TRUE) -> byte +1 = 1 and flags |= 0x200, both height
+gates 0 at 0x57F72A/0x57F730, "EFF_P105" through 0x78AD40,
+m_loopFireSound 1 at 0x57F73F).  No conditional jump; the three stores
+at [esp+0x20]/[esp+0x24] (0x57F687/0x57F6A8/0x57F709) land on the SEH
+scope record just below the return address: the try level, i.e. unwind
+bookkeeping.  The exe stores m_nRange as the DWORD 0x46 at tracker+0x32
+(the range word plus two pad bytes); GatherTargets 0x55AD90 reads a WORD
+at +0x32 (0x55ADD0/0x55AE18), so ours' WORD m_nRange is the same value.
+New set ctor-filled: the object is filled with a position-dependent
+pattern before the ctor runs (what operator new hands out), so every
+zero/FALSE store and the OR into the visual effect flags count.
+EQUAL(state,layout), the same write/call/instruction counts as the
+zeroed set.  Control: with the pattern on our side only the set reads
+DIFF, final-state bytes all over the object; the only bytes outside the
+byte map are +0x2AB..+0x2AD (the top three bytes of the visual effect
+flags dword).  NOT TESTED: the base ctor 0x578110 and the tracker ctor
+0x55ACC0 (stubbed; own cases c578110.py / c55acc0.py), and the real
+callees only through the stores they make into this object.
 """
 
 import struct
@@ -116,6 +140,10 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(size)
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'],
                 [])
+    if inp.get('fill'):
+        # operator new hands out raw memory: a position-dependent pattern
+        # makes every store (and every MISSING zero/FALSE store) visible
+        m.set_this(0, bytes((i * 7 + 0x5A) & 0xFF for i in range(size)))
 
     def stub(name, addr, conv, nargs, pop, masks=None, **kw):
         d = {'name': name, 'kind': 'code', 'addr': addr, 'conv': conv,
@@ -169,4 +197,7 @@ SETS = {
     # input-driven arms to drive (see docstring).  One set pins the full
     # store sequence end to end.
     'ctor': dict(),
+    # second read 2026-12-29: the same over a pattern-filled object (new
+    # memory), so the zero/FALSE stores and the store widths count
+    'ctor-filled': dict(fill=True),
 }
