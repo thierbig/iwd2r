@@ -2,7 +2,7 @@
 address: 0x4CCAB0
 name: CGameTrigger::CGameTrigger
 kind: trace
-trace_source: emu c4ccab0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:98636f875dabdf7c9d9bccd0f656399e5c57e81c31efa284c8fcbb468457b169 at:2b76229d9b79 sets=8 equal=8
+trace_source: emu c4ccab0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:14ffda47cd75e05b7f02fe41172ad873a7b52643cc5882483f2e075f146d8e55 at:49db6fe47661 sets=9 equal=9
 ghidra_version: 12.1.4
 ---
 
@@ -300,9 +300,85 @@ character-for-character equal, and both match the decompile. ours stands.
 - `add-reuse`: EQUAL(state)
 - `add-grow`: EQUAL(state)
 - `dedup`: EQUAL(state)
+- `dedup2`: EQUAL(state)
 - `cursor-magic`: EQUAL(state)
 - `back-list`: EQUAL(state)
 - `back-list-2`: EQUAL(state)
 - `flags-200`: EQUAL(state)
 
 Case module: tools/emu/cases/c4ccab0.py
+
+G3-AREA row: the trigger ctor field-copies CAreaFileTriggerObject, dedups
+the pick polygon (slope-compare, drops collinear middle points), computes
+the bounding center/range, news a CAIScript + SetScript, calls AddToArea,
+adds itself through CGameObjectArray::Add (NATIVE both sides -- id
+assignment, deleted-slot reuse, array grow, the post-add id walk) and
+tails into the named-creature hash AddKey.
+
+Stub policy:
+  * CGameAIBase base ctor stubbed SYMMETRIC (externalized in both images;
+    skipping its body on both sides leaves the compared write stream to
+    the trigger ctor's own field copies and tails).  Consequence: the
+    CGameObject::m_typeAI CAIObjectType (this+0x20) stays unconstructed on
+    both sides, and CGameObjectArray::Add's tail copies it (GetAIType ->
+    copy -> SetAIType).  Its name string member (exe field0, ours
+    TString::m_pData) therefore reads NULL on both sides; the exe's Set
+    would deref the empty-string global [0x8C1758] (zeroed in the sandbox)
+    for the refcount.  Plant a shared empty-string buffer P and point
+    BOTH the trigger's m_typeAI.m_sName and -- exe only -- the
+    [0x8C1758] global at it: the string assigns then short-circuit on
+    pointer equality exactly as they do for two constructed-empty
+    strings.  P carries both string-model headers: exe VC6 nRefs dword
+    at P-0xC and ours TString refcount byte at P-1 (release arms in the
+    no-memory set's delete-this teardown).  Add's tail MP gate reads the
+    session-open flag off g_pChitin (exe byte at +0x1032, listing
+    0x59A33B; ours cNetwork at CChitin+0x952) -- plant both g_pChitin
+    globals at the g2 chitin block: zeroed, so the gate stays closed on
+    both sides.
+  * CAIScript ctor + SetScript stubbed SYMMETRIC (a stubbed ctor leaves
+    the CAIScript blob zero; the real SetScript would vcall into a
+    vft-less object).  The script name reaches the ctor as the raw
+    CResRef stack bytes -- compared (None masks).
+  * AddToArea stubbed symmetric (cross-image list insert; 0x4C7BE0's own
+    row covers it), masks copied from the c578ab0 shape.
+  * Named-creature tail: AddKey stubbed symmetric; the stack CVariable
+    and its ctor run REAL (m_intValue = m_id is a compared stack lane),
+    CVariable::SetName stubbed so the name stays zero-filled on both.
+    Exe dispatches AddKey through a fake vft page; ours patches the real
+    CNamedCreatureVariableHash vft slot 0 at build time (untracked).
+  * CSingleLock (array lock): exe calls ctor/Lock/Unlock out of line
+    (0x7E6CBB/CE2/CF7, stubbed LockC/LockL/LockU); ours build INLINES
+    ctor+Lock into Add, so ours stubs patch the out-of-line map copies
+    that never run (inline_ok -- inline_ok hits are excluded from the
+    compared call stream, so the ctor asymmetry is legal).  The ours
+    inlined Lock vcalls CSyncObject slot 1 through the m_cs vft at
+    array offset 0: the case plants a fake CSyncObject vft page
+    ours-side (CSYNC_PAGE at arrobj+0) whose slots point at the
+    patched CSingleLock::Lock/Unlock entries (0x498050/0x4981e0) and
+    dtor slot 0 at ours' CSingleLock dtor.  The stubs return 1, the
+    inlined Lock stores m_bLocked = 1, and the inlined dtor then
+    vcalls slot 2 (Unlock) -- matching exe's real Unlock call.
+  * Allocators share the M(i) rets script so allocations land at the
+    same addresses in the same order: exe opnew 0x7FC95B / malloc
+    0x7E9772 / opdel 0x7FC984 / free 0x7E9689 (static CRT, inline_ok),
+    ours malloc/free imports, plus memcpy/strncpy/memset imports the
+    grow/copy arms need (inline_ok, action copy/fill).  Two-pool
+    modeling: the exe VC6 CString serves its temporaries + m_sScript
+    from the seeded MFC fixed-size pools and never touches opnew;
+    ours' compat CString temps divert to side pages M(21..23) so the
+    ctor's CArray buffers land page-for-page with the exe (per-set
+    rets: the grow set allocates its big buffer before the temps).
+  * InterlockedIncrement/Decrement (CString temp refcounts): exe IAT
+    literals, inline_ok rets [1].
+  * Add's post-add walk vcalls slots 4/0x54 of the planted entry objects:
+    oidg/oids stubs on a fake vft page, compared both sides.
+  * GetNamedCreatures: exe inlines [area+0xADA], ours calls out of line
+    -- ours-only inline_ok stub returning the per-side hash pointer.
+  * WORD [0x8485D2] (SetScript level) planted 0 on the exe side (ours
+    reads its own zeroed static).
+
+Undrivable here: the assert-fatal arms (0x780C00, lines 110/149 -- no
+fault injection lane), the NULL-from-new arm, and the NO_MEMORY
+delete-this arm (nextId=0x7FFF -- the exe's native pool free path
+crashes against the stubbed allocator; see the SETS note). The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
