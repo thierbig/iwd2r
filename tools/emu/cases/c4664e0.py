@@ -70,10 +70,21 @@ Conventions (inherited from c466220, the OpenDoor twin):
     ACTION_DONE/ACTION_ERROR words are read for real on both sides and
     compared through the u16 return.
 
-Undriven: the remote-owner arm (ADR-0002, see above); operator new
-returning 0 (exe posts a NULL message via AddMessage -- ours crashes);
+Undriven: the remote-owner arm (ADR-0002, see above: 0x466557 compares
+the door's remotePlayerID with chitin+0x104C and falls INTO the arm when
+they differ, SP non-NULL); operator new returning 0 (exe posts a NULL
+message via AddMessage at 0x46666E and still toggles -- ours throws);
 GetCloserDestPt/ToggleDoor/CAITrigger internals (stubbed matched
 no-ops; the ref args are compared by address).
+
+Task 260 re-read (0x4664E0-0x46674A vs src/CGameAIBase.cpp:7103-7150):
+no code difference.  Every set had ids below 0x10000 and door flags 0 or
+1, so the LONG width of the ids (GetDeny/ReleaseDeny argument, message
++4/+8 dword stores 0x4665BD/0x466578) and the single-bit flag test
+(0x466514 test BYTE [edi+0x5c4],1) were never decided: 'wide-ids' (ids
+0x12345678 / 0x87654321 whole on both sides), 'flags-0x81' (closes) and
+'flags-0xfe' (already closed) now do.  Ours truncating an id: 1 DIFF;
+ours swapping the ids: 6 DIFF.
 """
 
 import struct
@@ -347,4 +358,18 @@ SETS = {
     'sp-equal-id': dict(door=True, did=0x5678, rpid=0x2222, flags=1, ot=49,
                         sp=1, idlp=0x2222, deny='ok', newseq='full',
                         sid=0x1234),
+    # task 260: ids above 0xFFFF -- both ids are LONG end to end (exe
+    # dword stores 0x466578/0x4665BD, ours' ctor takes int/int), so no
+    # high word may be lost in the message or in GetDeny/ReleaseDeny.
+    'wide-ids': dict(door=True, did=0x12345678, rpid=0x9ABCDEF0, flags=1,
+                     ot=49, sp=0, idlp=0, deny='retry', newseq='full',
+                     sid=0x87654321),
+    # the flag test is bit 0 of the low byte (0x466514 test BYTE,1): other
+    # bits neither open nor close the door
+    'flags-0x81': dict(door=True, did=0x5678, rpid=0x2222, flags=0x81,
+                       ot=49, sp=0, idlp=0, deny='ok', newseq='full',
+                       sid=0x1234),
+    'flags-0xfe': dict(door=True, did=0x5678, rpid=0x2222, flags=0xFE,
+                       ot=49, sp=0, idlp=0, deny='none', newseq='none',
+                       sid=0x1234),
 }
