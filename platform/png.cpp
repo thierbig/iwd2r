@@ -35,17 +35,22 @@ void PutChunk(std::vector<unsigned char>& out, const char* type, const unsigned 
 
 namespace platform {
 
-bool WritePng(const char* path, const uint32_t* xrgb, int width, int height, int pitchBytes)
+std::vector<unsigned char> EncodePng(const uint32_t* xrgb, int width, int height, int pitchBytes, bool small)
 {
-    if (!path || !xrgb || width <= 0 || height <= 0 || pitchBytes < width * 4)
-        return false;
+    if (!xrgb || width <= 0 || height <= 0 || pitchBytes < width * 4)
+        return {};
 
-    // Filter type 0 (None) before each row of R, G, B bytes.
+    // Each row of R, G, B bytes behind its filter type: 0 (None), or for a
+    // small file whichever of Sub, Up and Paeth leaves the least.
     const size_t rowBytes = static_cast<size_t>(width) * 3 + 1;
     std::vector<unsigned char> raw(rowBytes * static_cast<size_t>(height));
+    std::vector<unsigned char> above(small ? rowBytes - 1 : 0);
+    std::vector<unsigned char> plain(small ? rowBytes - 1 : 0);
+    std::vector<unsigned char> filtered(small ? rowBytes : 0);
     for (int y = 0; y < height; y++) {
         const uint32_t* row = reinterpret_cast<const uint32_t*>(reinterpret_cast<const unsigned char*>(xrgb) + static_cast<size_t>(y) * static_cast<size_t>(pitchBytes));
-        unsigned char* dst = raw.data() + static_cast<size_t>(y) * rowBytes;
+        unsigned char* const out = raw.data() + static_cast<size_t>(y) * rowBytes;
+        unsigned char* dst = out;
         *dst++ = 0;
         for (int x = 0; x < width; x++) {
             const uint32_t p = row[x];
@@ -53,12 +58,43 @@ bool WritePng(const char* path, const uint32_t* xrgb, int width, int height, int
             *dst++ = static_cast<unsigned char>(p >> 8);
             *dst++ = static_cast<unsigned char>(p);
         }
+        if (!small)
+            continue;
+        std::copy(out + 1, out + rowBytes, plain.begin());
+        long best = -1;
+        for (const int type : { 1, 2, 4 }) {
+            long sum = 0;
+            filtered[0] = static_cast<unsigned char>(type);
+            for (size_t i = 0; i + 1 < rowBytes; i++) {
+                const int left = i >= 3 ? plain[i - 3] : 0;
+                const int up = above[i];
+                const int corner = i >= 3 ? above[i - 3] : 0;
+                int guess = left;
+                if (type == 2) {
+                    guess = up;
+                } else if (type == 4) {
+                    const int byLeft = std::abs(up - corner);
+                    const int byUp = std::abs(left - corner);
+                    const int byCorner = std::abs(left + up - 2 * corner);
+                    guess = byLeft <= byUp && byLeft <= byCorner ? left : byUp <= byCorner ? up
+                                                                                            : corner;
+                }
+                const unsigned char rest = static_cast<unsigned char>(plain[i] - guess);
+                filtered[i + 1] = rest;
+                sum += std::abs(static_cast<int>(static_cast<signed char>(rest)));
+            }
+            if (best < 0 || sum < best) {
+                best = sum;
+                std::copy(filtered.begin(), filtered.end(), out);
+            }
+        }
+        above.swap(plain);
     }
 
     uLongf compressedSize = compressBound(static_cast<uLong>(raw.size()));
     std::vector<unsigned char> compressed(compressedSize);
-    if (compress2(compressed.data(), &compressedSize, raw.data(), static_cast<uLong>(raw.size()), Z_BEST_SPEED) != Z_OK)
-        return false;
+    if (compress2(compressed.data(), &compressedSize, raw.data(), static_cast<uLong>(raw.size()), small ? 6 : Z_BEST_SPEED) != Z_OK)
+        return {};
 
     std::vector<unsigned char> png = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n' };
     std::vector<unsigned char> ihdr;
@@ -72,8 +108,13 @@ bool WritePng(const char* path, const uint32_t* xrgb, int width, int height, int
     PutChunk(png, "IHDR", ihdr.data(), ihdr.size());
     PutChunk(png, "IDAT", compressed.data(), compressedSize);
     PutChunk(png, "IEND", nullptr, 0);
+    return png;
+}
 
-    std::FILE* f = std::fopen(path, "wb");
+bool WritePng(const char* path, const uint32_t* xrgb, int width, int height, int pitchBytes)
+{
+    const std::vector<unsigned char> png = path ? EncodePng(xrgb, width, height, pitchBytes) : std::vector<unsigned char>();
+    std::FILE* f = png.empty() ? nullptr : std::fopen(path, "wb");
     if (!f)
         return false;
     const bool written = std::fwrite(png.data(), 1, png.size(), f) == png.size();
