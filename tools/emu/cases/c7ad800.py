@@ -22,6 +22,14 @@ symmetric compared callee; fixture aliases both resref arms to one
 header/sequences block (resdiff/dbl drive the exe arm consistently).
 No asserts in this body (unlike GetFrameCenterPoint). No field map: CVidCell
 offsets are identical on both sides.
+
+Second read (2026-12-29): whole listing against the source and our compiled
+function = same, branch for branch (sequence pick unsigned jb/jae, frame pick
+signed, idiv remainder, the nFrame == nFrames reset, zero-extended vs movsx
+stores, release gated on bDemanded == 0).  Sets O-Y are new.  NOT TESTED: the
+bodies of ours' four helpers (stubbed here, read by eye against the exe's
+inline code) and the two resref arms against DIFFERENT header/sequences
+blocks (the fixture aliases them).
 """
 
 import struct
@@ -155,4 +163,23 @@ SETS = {
     'L-double-size': _s(dbl=1, dem=1),
     'M-extremes': _s(vx=-32768, vy=32767),
     'N-neg-seq': _s(curseq=-1),
+    # second read 2026-12-29: K flipped the resref arm for the sequence
+    # selection only -- these flip it inside the frame selection too
+    'O-resdiff-frame-mod': _s(resdiff=1, curframe=9, c8=1),
+    'P-resdiff-frame-last': _s(resdiff=1, curframe=9, c8=0),
+    'Q-resdiff-neg-wrap': _s(resdiff=1, curframe=-5, c8=1),
+    'R-resdiff-release': _s(resdiff=1, dem=0),
+    # negative multiple of nFrames: nFrames + nFrame % nFrames == nFrames,
+    # so the frame goes back to 0
+    'S-neg-multiple': _s(curframe=-4, c8=1),
+    'T-neg-multiple-resdiff': _s(resdiff=1, curframe=-4, c8=1),
+    # sequence 2 has nFrames 0: c8 set -> frame 0 (also for a negative
+    # current frame); c8 clear -> nFrames-1 == -1 -> 0
+    'U-zero-len-seq': _s(curseq=2, curframe=-5, c8=1),
+    'V-zero-len-seq-c8-0': _s(curseq=2, c8=0),
+    # sequence == nSequences: unsigned, so out -> sequence 0, last frame
+    'W-seq-eq-count': _s(curseq=3, curframe=3),
+    'X-seq-high-word': _s(curseq=0x8000, curframe=2),
+    # -32768 % 4 == 0: the most negative frame is not negative any more
+    'Y-extreme-mod': _s(curframe=-32768, c8=1),
 }

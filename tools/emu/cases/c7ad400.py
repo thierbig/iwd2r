@@ -42,7 +42,12 @@ the null slot stays null); the out-of-range assert with nRangeId == 7
 (UtilAssert fires on BOTH sides and the run ends at the call --
 noreturn termination compared equal); and the 16-bit truncation set
 nRangeId == 0x10003 (si == 3 passes the assert compare on both sides,
-the walk uses 3 -- neither side asserts).
+the walk uses 3 -- neither side asserts); the last range 6.
+Second read (2026-12-29): listing 0x7AD400-0x7AD483 against the source
+start to end: same. The assert's four arguments were all masked; the
+expression text ("nRangeId < CVidPalette::NUM_RANGES") and the last 0
+are compared now. NOT TESTED: the line number (exe 635, ours' own
+__LINE__) and the file path (build paths differ), both masked by design.
 """
 import struct
 from pathlib import Path
@@ -117,7 +122,11 @@ def build(side, inp, pe, addrs, ctx):
                 # line literal / string blob addresses differ per image;
                 # exe returns in reality, ours is noreturn (int3 padding
                 # 0x81F2AA) -- end both sides at the call (fix 3)
-                'arg_masks': [0, 0, 0, 0],
+                # second read: the expression text and the last 0 are the
+                # same claim on both sides; only the line number (635 there,
+                # ours' own __LINE__) and the file path differ by design
+                'arg_masks': [0, 0, None, None],
+                'arg_cstr': [False, False, True, False],
                 'noreturn': True})
     return m
 
@@ -133,4 +142,6 @@ SETS = {
     'del_mixed': _s(5, 5, adds=False),
     'assert_rid7': _s(7, 7),
     'mask_high': _s(0x10003, 3),
+    # second read: the last range before the assert bound (cmp si, 7)
+    'del_r6': _s(6, 6),
 }
