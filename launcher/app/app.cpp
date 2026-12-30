@@ -951,7 +951,8 @@ void App::DrawPlay()
     Card original;
     original.id = "vanilla";
     original.art = "original";
-    original.badge = has ? "Not from this install" : m_adding ? "" : "Always included";
+    original.badge = has ? "Not from this install" : m_adding ? ""
+                                                              : "Always included";
     original.title = "Icewind Dale II";
     original.line = has ? "Your install has the Enhanced Edition in it, so the original game can't come from there." : "The game from 2002, with its own rules.";
     original.points = { "Sharp text on any screen size", "A camera that zooms in and out" };
@@ -961,7 +962,9 @@ void App::DrawPlay()
     Card enhanced;
     enhanced.id = "iwd2ee";
     enhanced.art = "enhanced";
-    enhanced.badge = !m_canIwd2ee ? "Not in this build" : has ? "In your install" : m_again ? "" : "Recommended";
+    enhanced.badge = !m_canIwd2ee ? "Not in this build" : has ? "In your install"
+        : m_again                                             ? ""
+                                                              : "Recommended";
     enhanced.title = "Icewind Dale II: Enhanced Edition";
     enhanced.line = !m_canIwd2ee ? "The big overhaul by fans. This iwd2r was built without it."
         : has                    ? "The big overhaul by fans. It is copied from your install as it is; nothing is downloaded."
