@@ -2,7 +2,7 @@
 address: 0x5CEDE0
 name: CInfinity::PostRender
 kind: trace
-trace_source: emu c5cede0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:347ea3bf661e224e64390dff1416ca55d2b1c54252d08eae513b45e5b36d09d0 at:475900b2b3d0 sets=10 equal=10
+trace_source: emu c5cede0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:2b96a6b12976eddcad4c44a7f93eaa0559ee18d21345d089cabae41e14e33827 at:506fdf0adcea sets=10 equal=10
 ghidra_version: 12.1.4
 parity_waiver: "asm 2026-12-26 claude: CVidMode_RenderBlackFade3d (0x7BD9D0) is CVidMode::RenderBlackFade3d, called by that name at the end; the two storms' Render calls are in a loop over the camera zoom's WeatherViews, which gives the one original clip without a zoom."
 ---
