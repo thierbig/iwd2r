@@ -17,22 +17,26 @@ mirrors a 16bpp row word-for-word, compiled as a halfswapped dword loop
     ours has the assert-free per-pixel port, see evidence parity_waiver)
   nBytes<4 (any alignment): 0x7b6d1d/0x7b6cdf jb -> 0x7b6d30 -> shared
     small path 0x7b6d33 (esi-=2, edi-=4) with the same tails.
-The tail single-steps one byte: for an odd trailing word only its LOW
-byte is written (high byte keeps its prior content), and WHICH word that
-is depends on the destination's alignment: aligned fires the tail iff
-nBytes&3==2 (word count odd), the dest&3==2 arm fires it iff
-(nBytes-2)&3==2 (word count even).
+The tails are cumulative fallthroughs, not exclusive cases (re-read
+2026-12-29, correcting this docstring's earlier "stale-high-byte quirk"
+story): 0x7b6d79 ([esi+1] -> [edi+6]) falls into 0x7b6d7f ([esi+2] ->
+[edi+4]) which falls into 0x7b6d85 ([esi+3] -> [edi+5]).  So a tail
+completes the FULL trailing word for every even-nBytes shape: aligned
+fires when nBytes&3==2 (word count odd), the dest&3==2 arm when
+(nBytes-2)&3==2 (word count even).  Only odd nBytes (never driven: row
+byte counts are 2*width) leaves a half-written word, and those tails
+also read outside the row (src[-1] @0x7b6d79 for nBytes==3) -- waived.
 
 Ours src/CVidBlitter.cpp SoftMirrorRow is the per-word mirror (no split,
-no assert) -- same bytes for every fully-written row.  This case pins
-the byte-exact behavior including the stale-high-byte quirk (fixed in
-ours: the loop leaves the quirk byte unwritten instead of writing the
-full word).  Sets cover the dword body, every reachable tail shape
-(nBytes&3==2 small/mid/large, both misaligned arms, both word-count
-parities at dest&3==2) and the empty row.  nBytes odd is never driven:
-row byte counts are 2*width, always even, and the exe tails there read
-outside the row (src[-1] @0x7b6d79 for nBytes==3) -- waived.  The
-assert arm is waived (exe writes nothing, ours writes the mirror).
+no assert) -- byte-identical to the exe for every fully-written row;
+no src change was ever needed (the committed docstring's "fixed in
+ours" claim was fiction).  The write GRANULARITY differs (exe dword +
+two single bytes vs ours per-word; n6 verbose: orig 4+1+1, ours 2+2+2,
+kept 3/3) but the final bytes are equal.  Sets cover the dword body,
+every reachable tail shape (nBytes&3==2 small/mid/large, both
+misaligned arms, both word-count parities at dest&3==2) and the empty
+row.  The assert arm is waived (exe writes nothing, ours writes the
+mirror).
 
 No stub drives control flow; the driven diversity is nBytes/alignment
 itself (visible as different write sets per set with --verbose).  A
