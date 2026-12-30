@@ -33,8 +33,21 @@ table index written through its out-pointer).
 
 Sets drive every arm listed above.
 
+Second read (2026-12-30), listing 0x57D9F0-0x57E021 against
+src/CProjectile.cpp:5726: same, store for store, call for call.  The CPoint
+handed to GetLOSCost is a stack temp, so the calls compared only 'STACK*':
+the probed cell was not compared at all.  arg_dwords now records its x and
+y (and the m_pos given to AddToArea).  2 sets with negative steps were
+added: the X-major probe lies ahead of the bolt (new cell 5/6, probe 7/6)
+and the Y-major one too (probe 6/7, re-probe 6/5).
+Not tested: the bodies of RemoveFromArea, GetLOSCost, GetDirection, the
+sparkle's constructor and AddToArea, Service and SetCoordinates (stubs);
+a failed new (0x57DF6E reads through NULL; ours throws).
+
 MEASURED (oracle emu, 2026-12-17): 26/26 EQUAL (bounce sets EQUAL(state):
-the write order differs, the final state is identical).
+the write order differs -- after GetDirection ours stores m_nDirection
+(+0x1DC) before m_targetPos.x (+0xC8), the exe after -- the final state is
+identical).  2026-12-30: 28/28 EQUAL, 14 of 14 blocks.
 """
 
 import struct
@@ -175,6 +188,7 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': STUB_PAGE + 0x680, 'conv': 'thiscall',
                 'nargs': 4, 'pop': 16,
                 'arg_masks': [None, None, 0, None, 0xFF],
+                'arg_dwords': {2: [0, 4]},
                 'default': {'ret': 1}})
     m.add_stub({'name': 'CProjectile::GetDirection', 'kind': 'code',
                 'addr': addrs['dir_' + side], 'conv': 'thiscall',
@@ -200,6 +214,9 @@ def build(side, inp, pe, addrs, ctx):
                 # the terrain table pointer drifts with the layout: compare
                 # the planted table CONTENT instead (m_terrainTable)
                 'arg_cstr': [False, False, True, False, False],
+                # the probed cell matters: record the CPoint's x and y
+                # (a stack temp's address is only 'STACK*' otherwise)
+                'arg_dwords': {1: [0, 4]},
                 'rets': [c for c, _ in inp.get('los', [])],
                 'rets_writes': [[(2, [(ix, 2)])] for _, ix in inp.get('los', [])]})
     m.add_stub({'name': 'CSound::SetCoordinates', 'kind': 'code',
@@ -261,4 +278,9 @@ SETS = {
     'neg-deltas-y-major': _s(los=[(FF, 0), (OK, 0)], dx=-(2 << 10),
                              dy=-(20 << 10)),
     'zero-bounces-unbounded': _s(los=[(FF, 0), (OK, 0)], bounces=0, **XN),
+    # negative steps: the probe lies ahead of the bolt, not behind
+    'x-probe-clear-negative': _s(los=[(FF, 0), (OK, 0)], dx=-(20 << 10),
+                                 dy=-(3 << 10)),
+    'y-probe-blocked-reprobe-negative': _s(los=[(FF, 0), (FF, 0), (FF, 0)],
+                                           dx=-(3 << 10), dy=-(20 << 10)),
 }
