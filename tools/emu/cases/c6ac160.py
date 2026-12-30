@@ -145,7 +145,11 @@ def build(side, inp, pe, addrs, ctx):
              arg_masks=[None, 0xFFFF, None, 0xFF], default={'ret': 0}),
         dict(name='CVidPalette::SetRange', kind='code',
              addr=addrs['palrange_' + side], conv='thiscall', nargs=3, pop=12,
-             arg_masks=[0, 0xFFFF, 0xFFFF, None], default={'ret': 0}),
+             # receiver unmasked: the -2 this-shift makes m_charPalette (exe
+             # 0x5be / ours 0x5c0) and m_weaponPalette (0x79e / 0x7a0) land at
+             # the same absolute address on both sides, so comparing it pins
+             # WHICH palette each set's SetRange call went to (sweep 0x6ac160).
+             arg_masks=[None, 0xFFFF, 0xFFFF, None], default={'ret': 0}),
         dict(name='CUtil::UtilAssert', kind='code',
              addr=addrs['assert_' + side], conv='cdecl', nargs=4, pop=0,
              noreturn=True, arg_masks=[0, 0, 0, 0], default={'ret': 0}),
