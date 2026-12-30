@@ -306,12 +306,22 @@ void CGameAnimationTypeMonsterLayered::EquipWeapon(const CString& resRef, BYTE* 
                     m_weaponLeftHand = TRUE;
                 }
 
-                m_g1VidCellWeaponBase.SetResRef(CResRef(m_resRef + resRef + "G1"), FALSE, TRUE, TRUE);
-                m_g2VidCellWeaponBase.SetResRef(CResRef(m_resRef + resRef + "G2"), FALSE, TRUE, TRUE);
+                // 0x6BE250: the exe concats resRef's FIRST CHARACTER, not
+                // the whole CString -- 0x6bde29 mov eax,[ebx] (resRef data)
+                // / 0x6bde2b mov cl,[eax] / push / 0x6bde42 call 0x7fa83c
+                // operator+(const CString&, char), then "G1" (0x8b62e0) via
+                // 0x7fce63 operator+(const CString&, char const*); same
+                // idiom at 0x6bded7/0x6bdeea ("G2"), 0x6bdf8f/0x6bdfa2
+                // ("G1E"), 0x6be03b/0x6be04e ("G2E").  Concatting the whole
+                // resRef made a >8-char CResRef that truncated to a wrong
+                // BAM name (e.g. MGENWPN0 vs exe MGENWG1).  Emu-invisible
+                // (CString helpers are inline_ok stubs), found side by side.
+                m_g1VidCellWeaponBase.SetResRef(CResRef(m_resRef + resRef[0] + "G1"), FALSE, TRUE, TRUE);
+                m_g2VidCellWeaponBase.SetResRef(CResRef(m_resRef + resRef[0] + "G2"), FALSE, TRUE, TRUE);
 
                 if (!MIRROR_BAM) {
-                    m_g1VidCellWeaponExtend.SetResRef(CResRef(m_resRef + resRef + "G1E"), FALSE, TRUE, TRUE);
-                    m_g2VidCellWeaponExtend.SetResRef(CResRef(m_resRef + resRef + "G2E"), FALSE, TRUE, TRUE);
+                    m_g1VidCellWeaponExtend.SetResRef(CResRef(m_resRef + resRef[0] + "G1E"), FALSE, TRUE, TRUE);
+                    m_g2VidCellWeaponExtend.SetResRef(CResRef(m_resRef + resRef[0] + "G2E"), FALSE, TRUE, TRUE);
                 }
 
                 break;
@@ -348,9 +358,15 @@ void CGameAnimationTypeMonsterLayered::EquipWeapon(const CString& resRef, BYTE* 
             m_g1VidCellWeaponBase.CancelRequest();
             m_g2VidCellWeaponBase.CancelRequest();
 
-            m_currentVidCellWeaponExtend = NULL;
-            m_g1VidCellWeaponExtend.CancelRequest();
-            m_g2VidCellWeaponExtend.CancelRequest();
+            // 0x6BE250: the exe gates the extend teardown on !MIRROR_BAM --
+            // no-match arm 0x6be119 cmp ds:0x8F8E14 (MIRROR_BAM),ebp /
+            // 0x6be11f jne 0x6be145 skips the 0x6be121 weaponExtend=NULL
+            // store and the 0x6be127/0x6be136 g1/g2 extend CancelRequests.
+            if (!MIRROR_BAM) {
+                m_currentVidCellWeaponExtend = NULL;
+                m_g1VidCellWeaponExtend.CancelRequest();
+                m_g2VidCellWeaponExtend.CancelRequest();
+            }
 
             m_currentVidCellWeapon = NULL;
         }
@@ -361,9 +377,15 @@ void CGameAnimationTypeMonsterLayered::EquipWeapon(const CString& resRef, BYTE* 
         m_g1VidCellWeaponBase.CancelRequest();
         m_g2VidCellWeaponBase.CancelRequest();
 
-        m_currentVidCellWeaponExtend = NULL;
-        m_g1VidCellWeaponExtend.CancelRequest();
-        m_g2VidCellWeaponExtend.CancelRequest();
+        // 0x6BE250: same gate in the no-resref arm -- 0x6bdd50 cmp
+        // ds:0x8F8E14,ebp / 0x6bdd56 jne 0x6be145 skips 0x6bdd5c
+        // weaponExtend=NULL and the extend CancelRequests; both arms join
+        // at 0x6be145 (m_currentVidCellWeapon = NULL, still unconditional).
+        if (!MIRROR_BAM) {
+            m_currentVidCellWeaponExtend = NULL;
+            m_g1VidCellWeaponExtend.CancelRequest();
+            m_g2VidCellWeaponExtend.CancelRequest();
+        }
 
         m_currentVidCellWeapon = NULL;
     }
