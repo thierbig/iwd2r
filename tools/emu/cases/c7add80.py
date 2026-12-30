@@ -6,7 +6,8 @@ Exe 0x7ADD80 (this = CVidCell, ret 0x10): explicit nSequence/nFrame args
 reloaded from [this+0xC6] (0x7ADDA9/B0 -- the explicit nSequence arg is
 discarded on this arm). pRes (this+0xA8) NULL hits the UTIL_ASSERT call
 (0x7ADDC1, line 1258): set L (second read 2026-12-29, whole listing
-against the source = same; sets L-P are new).
+against the source = same; sets L-P are new, 16 sets A-P in all -- the
+commit title before this one wrongly said 11).
 NOT TESTED: the helper bodies of ours (GetResBamHeader/GetResSequences/
 GetResFrame/Release are stubbed here; read by eye against the exe's
 inline code: same offsets, ours' Release keeps its NULL guard).
