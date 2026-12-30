@@ -12,6 +12,14 @@ SequenceSet/FrameSet, and the empty-resRef cancel arm.  Sets sweep every
 probability/flag/mirror/direction arm and drive both the normal
 (cancel pRes zero) and cancel-live (pRes planted on all 34 cells) paths,
 plus the assert terminations.
+
+The exe zeroes m_weaponCode on entry (0x6d87c2 mov BYTE PTR
+[esi+0x34b0],0x0) before the pAttackProb dispatch; ours used to only |=
+the new type's bit, so stale bits from a previous equip survived.  Set
+p0-wc-preset plants wc=0xff and decides it (was a DIFF, now EQUAL after
+the src fix).  NOT tested here: the m_weaponCode consumers (animation-type
+reads in other functions), and the SetResRef/CancelRequest/0x786df0
+request-manager and CVidPalette::SetRange internals (stubbed; own cases).
 """
 
 import struct
@@ -141,6 +149,7 @@ _W = dict(resref=b'SW01', attacks=_P0, itemFlags=0, wc=0, base='g1',
           mirror=0, cancel_live=0)
 SETS = {
     'p0-onehand': dict(_W),
+    'p0-wc-preset': dict(_W, wc=0xff),
     'p0-onehand-cancel': dict(_W, cancel_live=1),
     'p0-onehand-mirror': dict(_W, mirror=1),
     'p0-onehand-shield-helmet': dict(_W, shield_base=1, helmet=1),
