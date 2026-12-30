@@ -51,21 +51,34 @@ NSDMI zero-init of m_posNext/m_posCurrent/m_newEffect/m_retry where
 the exe leaves them uninitialized -- all zeros in the emu either way,
 a documented divergence.
 
-The string lane {'orig': 0x17E, 'ours': 0x1A0} absorbs the
-representation-divergent CString/neighbor region on both sides (exe
-nil pool + [0x851878] at +0x182, ours compat CString at +0x1A0 with
-its own -1 pool store at +0x1A4; was +0x194/+0x198 pre-MFC), exactly
-as 0x529490.
+The string lane (CASE['strings'], 0x17E/0x17E with the span 0x17E-0x181
+since the task-107 relayout; ours 0x1A0 with its own -1 pool store at
++0x1A4 before it) absorbs the representation-divergent CString region
+on both sides (exe nil pool + [0x851878] at +0x182), exactly as 0x529490.
 
-MEASURED (oracle emu, 2026-12-05, post-MFC-CList): EQUAL(state,layout)
--- `writes orig=126 ours=144 (kept 66/62) calls 1/1 icount 229/304`,
-ret both = this (0x12000000 masked display).  State value-equal on
-every compared cell including blockSize 10 at list+0x18 on both sides
-(the pre-relayout one-byte m_nBlockSize divergence is gone) and the
-kept string-lane bytes; the write-seq delta is the same codegen-shape
-story as 0x529490 (ours runs a REAL CGameEffectList ctor with NSDMI
-zeros while the exe inlines CPtrList_Construct and stamps the vtable
-after; ours' 18 extra zero/granularity stores).
+RE-READ 2026-12-30 (task 259): listing 0x57F210-0x57F353 against ours
+(0x6F0C50, src/CProjectile.cpp:5964) and the source: the same member
+constructors in the same order, then the same stores at the same offsets
+and widths (twenty scalar, two CResRef assigns of ""), the base vtable
+stamp before them and the derived stamp last, eax = this.  Ours reaches
+the stores through its real base constructor (thunk 0x4224F3) and then
+states them again in the derived body.
+
+set1-ctor starts from a zero block, which cannot tell a store of zero
+from a missing store.  The set 'garbage' starts from a byte pattern over
+the whole object (re-snapshotted, so the final state compares it), zero
+only at +0xC8..+0xCF: there the original leaves m_targetPos alone and
+ours' CPoint default constructor zeroes it, a NOTE'd divergence
+(CProjectile.cpp:60) and the only one the patterned block shows -- with
+the pattern there too the set DIFFs on exactly those eight bytes.  Every
+other byte is stored by both sides or by neither.  Not tested: the body
+of the CGameObject base constructor (stubbed on both sides).
+
+MEASURED (oracle emu, 2026-12-30): both sets EQUAL(state,layout) --
+`writes orig=126 ours=183 (kept 69/81) calls 1/1 icount 229/394`, ret
+both = this.  State value-equal on every compared cell including
+blockSize 10 at +0x96 (list+0x18) on both sides; the write-seq delta is
+the store order and ours' second statement of the scalar stores.
 """
 
 CASE = {
@@ -108,9 +121,19 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CGameObject::CGameObject', 'kind': 'code',
                 'addr': addrs['base_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'ret': 'ecx'})
+    if inp.get('fill') is not None:
+        # A byte pattern under every byte a store could skip, re-snapshotted
+        # so that the final state starts from it.  +0xC8 (m_targetPos) stays
+        # zero: the original leaves it alone, ours' CPoint default
+        # constructor zeroes it (NOTE'd in ours' base constructor).
+        pat = bytearray((i * 7 + inp['fill']) & 0xFF for i in range(CASE['this_size']))
+        pat[0xC8:0xD0] = b'\0' * 8
+        m.uc.mem_write(this, bytes(pat))
+        m.this_init = bytes(m.uc.mem_read(this, CASE['this_size']))
     return m
 
 
 SETS = {
     'set1-ctor': dict(),
+    'garbage': dict(fill=0x11),
 }

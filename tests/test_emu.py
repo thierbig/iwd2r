@@ -503,11 +503,16 @@ class CaseContractTests(unittest.TestCase):
             # The runner's contract (machine.py run_case validation):
             # {'orig', 'ours'} required, optional (lo, hi)
             # 'orig_span'/'ours_span' this-offset spans, and the
-            # per-entry 'ours_shape' option (machine.py TSTRING_HDR).
+            # per-entry 'ours_shape' option (machine.py TSTRING_HDR) and the
+            # per-entry bool 'keep_refcount' (the refcount byte ahead of the
+            # chars stays in the compared write lists).
             self.assertTrue({'orig', 'ours'} <= set(s)
                             and set(s) <= {'orig', 'ours', 'orig_span',
-                                           'ours_span', 'ours_shape'},
+                                           'ours_span', 'ours_shape',
+                                           'keep_refcount'},
                             f'{where}: keys')
+            self.assertIsInstance(s.get('keep_refcount', False), bool,
+                                  f'{where}[keep_refcount]: bool')
             for k in ('orig', 'ours'):
                 self.assertIsInstance(s[k], int, f'{where}[{k!r}]: this-offset')
                 self.assertGreaterEqual(s[k], 4 if k == 'orig' else 0,
