@@ -63,7 +63,8 @@ public:
     // Not drawn for longer than this many ticks: absent.
     static constexpr int64_t kAbsent = 8;
     // A longer way in one step is a leap, in world pixels.
-    static constexpr double kLeap = 96;
+    static constexpr double kCreatureLeap = 48;
+    static constexpr double kLeap = 128;
     static constexpr double kViewLeap = 200;
 
 private:

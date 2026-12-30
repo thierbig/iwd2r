@@ -2538,9 +2538,9 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
         IWD2EE_SEAM(0x5CF098, "IEex_UncapFPS.lua:26", iwd2ee::ScrollsByKeys(*this));
     }
 #endif
-    // DEVIATION: Smooth Motion, an extra frame scrolls and shakes nothing.
     const bool bExtra = render::smooth_motion::Extra();
     if (bExtra) {
+        // DEVIATION: Smooth Motion, an extra frame scrolls and shakes nothing.
     } else if (nScrollState != 0
         || (m_ptScrollDest.x == -1 && m_ptScrollDest.y == -1)) {
         AdjustViewPosition(nScrollState);

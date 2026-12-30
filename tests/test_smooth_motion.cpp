@@ -73,7 +73,7 @@ TEST_CASE("smooth motion: no way leads to a first sight, another area, a leap or
     }
     SECTION("a leap")
     {
-        CHECK(tracks.At(1, &kArea, Kind::Creature, 6, 6.5, { 100 + Tracks::kLeap + 1, 100, 0 }).x == 100 + Tracks::kLeap + 1);
+        CHECK(tracks.At(1, &kArea, Kind::Creature, 6, 6.5, { 100 + Tracks::kCreatureLeap + 1, 100, 0 }).x == 100 + Tracks::kCreatureLeap + 1);
         CHECK(tracks.End(1) == 0);
     }
     SECTION("not drawn for long")
