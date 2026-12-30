@@ -2426,6 +2426,68 @@ TEST_CASE("Turn undead (0x566080) from Undead Ward is turned by its caster", "[e
     ClearMessages();
 }
 
+// StartCutScene (0x462F90): a scene whose end hangs on someone who is gone, or
+// on the words of someone dead, gives the player the control back. In
+// 62cSaabG Saablic Tan speaks to the party and the dialog ends the scene; in
+// 62cHlyW1 Mdarfein ends it with EndCutSceneMode.
+TEST_CASE("A cut scene that nobody is left to end does not hold the player", "[cutscene][checksave][data]")
+{
+    PROBE_OR_SKIP(pProbe);
+    CGameArea* pArea = pProbe->GetArea();
+    REQUIRE(pArea != NULL);
+
+    // How often a scene switches the cut scene mode off as it starts.
+    auto ended = [pProbe](const char* scene) {
+        ClearMessages();
+        pProbe->m_curAction.m_actionID = 120;
+        pProbe->m_curAction.m_string1 = scene;
+        CHECK(pProbe->StartCutScene() == CGameAIBase::ACTION_DONE);
+        int count = 0;
+        for (CMessage* pMessage : Messages()) {
+            CMessageCutSceneModeStatus* pStatus = dynamic_cast<CMessageCutSceneModeStatus*>(pMessage);
+            if (pStatus != nullptr) {
+                CHECK(pStatus->m_cutSceneMode == FALSE);
+                count++;
+            }
+        }
+        ClearMessages();
+        return count;
+    };
+    while (!pProbe->m_queuedActions.IsEmpty()) {
+        delete pProbe->m_queuedActions.RemoveHead();
+    }
+
+    // Nobody of that name.
+    CHECK(ended("62cSaabG") == 1);
+    CHECK(ended("62cHlyW1") == 1);
+
+    // Unless the caller goes on to end it.
+    pProbe->m_queuedActions.AddTail(new CAIAction(122, CPoint(-1, -1), 0, -1));
+    CHECK(ended("62cSaabG") == 0);
+    delete pProbe->m_queuedActions.RemoveHead();
+
+    // No part of this scene ends it: others do.
+    CHECK(ended("50cTwin3") == 0);
+
+    for (const char* scene : { "62cSaabG", "62cHlyW1" }) {
+        INFO(scene);
+        const bool bTalks = strcmp(scene, "62cSaabG") == 0;
+        CGameSprite* pGoblin = MakeGoblin();
+        // Actors are found by the area's list of names.
+        CVariable name;
+        name.SetName(CString(bTalks ? "SAABLIC_TAN" : "MDARFEIN"));
+        name.m_intValue = pGoblin->GetId();
+        pArea->GetNamedCreatures()->AddKey(name);
+        pGoblin->AddToArea(pArea, CPoint(pProbe->GetPos().x + 30, pProbe->GetPos().y + 10), 0, CGameObject::LIST_FRONT);
+        pArea->SortLists();
+
+        CHECK(ended(scene) == 0);
+        // The dead still act, but do not talk.
+        pGoblin->m_baseStats.m_generalState |= STATE_DEAD;
+        CHECK(ended(scene) == (bTalks ? 1 : 0));
+    }
+}
+
 // Animation change (opcode 53, 0x4B31D0) to an animation the game does not
 // have (IWD2EE's "Limha's Mink Drain" asks for 0x7F20): the effect is over,
 // the look and the creature's own animation stay.
