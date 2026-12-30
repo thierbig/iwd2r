@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 namespace platform::frame_gate {
 
 // Keeps the save's picture and the frame apart. CChitin::WinMain brackets
@@ -12,6 +14,10 @@ namespace platform::frame_gate {
 bool Begin();
 // Main thread: the frame Begin allowed is over.
 void End();
+
+// Tests only: run once on this thread after a hold blocks new frames,
+// outside the gate mutex. An empty callback cancels a pending probe.
+void OnNextHoldForTesting(std::function<void()> probe);
 
 // Holds new frames back while it lives. On the thread that is drawing the
 // frame it does nothing, and WaitForFrame returns true at once.
