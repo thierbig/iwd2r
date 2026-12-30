@@ -13,39 +13,57 @@ CObList_Destruct 0x7fb298 on this+0x7e (0x53576f); stamp [this]=0x8486b0
 CString_Destruct on this+0x20 (0x535794, the inlined ~CAIObjectType
 tail); plain ret (0x5357a9).
 
-Ours (iwd2r.map): ??1CProjectile84E940@@UAE@XZ 0x6d2090 -> stamp
-0xc630a0, ??1CString (ILT 0x420581) on m_sAnimation at this+0x344,
-??1CVidBitmap 0x816f70 on m_palette at this+0x284 (ILT 0x41d863),
-??1CVidCell 0x81b810 on m_animation at this+0x1a8 (ILT 0x40360c), jmp
-0x41cbc0 -> ??1CProjectile@@UAE@XZ 0x6bd3e0 (same chain as c52b030.py:
-effect walk from this+0x8c, ??1CString on this+0x194, ??1CSound 0x7d3220
-on this+0x100, ??1CGameEffectList 0x594730 on this+0x88, ??1CGameObject
-0x597e00 -> RemoveFromArea 0x598810 + ??1CAIObjectType 0x4730c0 -> jmp
-??1CString).
+Ours (iwd2r.map, build of 2026-12-29): ??1CProjectile84E940@@UAE@XZ
+0x70dfd0 -> stamp 0xd33e28, ??1CString (ILT 0x4258f1) on m_sAnimation at
+this+0x330, ??1CVidBitmap (ILT 0x422377) on m_palette at this+0x26c,
+??1CVidCell (ILT 0x403c5b) on m_animation at this+0x192, jmp 0x4214ae ->
+??1CProjectile@@UAE@XZ 0x6f5ae0 (effect walk from [this+0x82], the same
+12-byte nodes {next, prev, data} and the same `push 1; call [eax]`; then
+every node freed inline by operator delete (ILT 0x405588, 12 bytes) and
+head/tail/count zeroed; ??1CString on this+0x17e; ??1CSound 0x4101ae on
+this+0xee; stamp 0xd15fe8 on the list object; a second, empty free loop;
+stamp 0xd15fd4; jmp 0x407cb1 -> ??1CGameObject, which ends in
+RemoveFromArea and the inlined ~CAIObjectType tail).  Every member offset
+and the call order are the exe's.
 
 Stub plan: CString dtor compared with arg_masks [0] (covers the exe's
 THREE sites - m_sAnimation 0x32c, m_sVisualEffect 0x17e and the inlined
-~CAIObjectType tail 0x20 - via one hook, matching ours site-for-site via
-0x420581 from each caller); CVidBitmap/CVidCell/CSound/CObList dtors
-compared with arg_masks [0]; RemoveFromArea compared unmasked (ecx =
-this); exe-only CObList::RemoveAll inline_ok.  No operator delete.  The
-exe stamps one fewer vtable than ours (no derived-class stamp; ours
-stamps 0xc630a0 first) - all stamps zap under vptr_norm, leaving ours'
-extra write-seq entry, so the expected verdict is EQUAL(state).
+~CAIObjectType tail 0x20 - via one hook, matching ours site-for-site);
+CVidBitmap/CVidCell/CSound/CObList dtors compared with arg_masks [0];
+RemoveFromArea compared unmasked (ecx = this); exe-only
+CObList::RemoveAll inline_ok with an action that does its five zero
+stores; ours-only operator delete(ptr, 12) inline_ok; the walk's vcall
+goes to a shared vstub (thiscall, the callee pops the flag), receiver
+compared, so the record shows which object each round deleted.  All
+vtable stamps zap under vptr_norm; ours stamps the list object twice
+(0xd15fe8/0xd15fd4, the inlined CObList dtor) and walks/frees once more
+over the empty list, so the write-seq lane differs and the expected
+verdict is EQUAL(state).
 
-The effect-list WALK arm is not exercised (compat-CList lane as
-c52b030.py: MFC CObList RemoveAll pools freed nodes, ours frees 12-byte
-nodes inline - row-3 ruling a9991322f, compat/mfc_list.h).  All arms of
-this dtor are otherwise unconditional; set2 fills the embedded members
-with 0xAA to show nothing downstream reads their contents, with
-identical bytes on both sides.
+Second read (2026-12-29): whole listing against src/CProjectile84E940.cpp
+(empty body), src/CProjectile.cpp ~CProjectile (the walk + RemoveAll) and
+our compiled chain - same, store for store, call for call.  The effect
+list has the exe's layout again (the old compat-CList lane with the list
+at this+0x8c is gone), so the WALK is exercised now: set3 one node,
+set4 three with a NULL payload in the middle, set5 five (a payload
+deleted twice, a trailing NULL), set6 the same as set4 over filled
+members.  set2 fills the embedded members with 0xAA to show nothing
+downstream reads their contents.  NOT TESTED: the bodies behind the
+stubs (the five member destructors, RemoveFromArea, the effect's scalar
+deleting destructor, CObList::RemoveAll's block free 0x7fb7c8, ours'
+operator delete) and the SEH unwind path; a NULL payload is the only
+branch inside the walk.
 
-MEASURED: python3 tools/oracle.py emu 0x5356C0 --build -> 2/2 sets
-EQUAL(state).  set1 verbose: calls 8 ours vs 9 exe (CString x3, CVidBitmap,
-CVidCell, CSound, CObList, RemoveFromArea; the exe's RemoveAll is
-inline-ok), writes 29/26, the extra three ours stores being the compat
-effects-list field nulls at this+0x8c/0x90/0x94.
+MEASURED: python3 tools/oracle.py emu 0x5356C0 --build -> 6/6 sets
+EQUAL(state), 14/14 blocks (11/14 before set3-6; the walk's three
+leaders 0x535729/0x535734/0x53573a were never reached).  set5 verbose:
+calls 11/11 (CString x3, CVidBitmap, CVidCell, four scalar deleting
+dtor calls A B A C with flag 1, RemoveAll inline-ok, CSound, CObList
+inline-ok, RemoveFromArea), ours adds five inline-ok operator delete
+calls of 12 bytes; writes 42/52.
 """
+import struct
+
 CASE = {
     'name': 'CProjectile84E940::~CProjectile84E940',
     'short': 'CProjectile84E940::dtor',
@@ -65,18 +83,56 @@ CASE = {
         'dtor_lst_orig': 0x7FB298, 'dtor_lst_ours': ('map', '??1CGameEffectList@@UAE@XZ'),
         'rmv_orig': 0x4C7F60, 'rmv_ours': ('map', '?RemoveFromArea@CGameObject@@UAEXXZ'),
         'rmall_orig': 0x7FB278,
+        'opdel_ours': ('map', '??3@YAXPAXI@Z'),
     },
     'returns': 'void',
 }
 
 
 def build(side, inp, pe, addrs, ctx):
-    from machine import BLK_LO, BLK_PTR, Machine, blk_alloc
+    from machine import BLK_LO, BLK_PTR, STUB_PAGE, Machine, blk_alloc
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(CASE['this_size'])
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'], [])
     if inp['fill']:
         m.set_this(0x100, b'\xaa' * (CASE['this_size'] - 0x100))
+
+    # The effect list at this+0x7E (CPtrList: vptr +0, head +4, tail +8,
+    # count +0xC; MFC nodes {next, prev, data}, 12 bytes).  Same offsets and
+    # node layout on both sides (second read 2026-12-29: the old compat
+    # CList lane is gone, ours walks [this+0x82] exactly like the exe).
+    # Every listed object carries one fake vtable whose slot 0 is the
+    # shared scalar-deleting-destructor vstub, so each round of the walk
+    # records WHICH object it deleted.
+    p = struct.pack
+    vdtor = STUB_PAGE + 0x100
+    vt = blk_alloc(4)
+    m.uc.mem_write(vt, p('<I', vdtor))
+    objs = {k: blk_alloc(8) for k in 'ABC'}
+    for o in objs.values():
+        m.uc.mem_write(o, p('<I', vt))
+    nodes = []
+    for name in inp['list']:
+        node = blk_alloc(12)
+        m.uc.mem_write(node, p('<III', 0, 0, objs[name] if name else 0))
+        nodes.append(node)
+    for i, node in enumerate(nodes):
+        m.uc.mem_write(node, p('<II', nodes[i + 1] if i + 1 < len(nodes) else 0,
+                               nodes[i - 1] if i else 0))
+    if nodes:
+        m.set_this(0x82, p('<III', nodes[0], nodes[-1], len(nodes)))
+
+    if nodes:
+        m.add_stub({'name': 'CGameEffect scalar deleting destructor',
+                    'kind': 'code', 'addr': vdtor, 'conv': 'thiscall',
+                    'nargs': 1, 'pop': 4, 'arg_masks': [None],
+                    'default': {'ret': 0}})
+        if side == 'ours':
+            # ours frees every node inline where the exe calls RemoveAll
+            m.add_stub({'name': 'operator delete', 'kind': 'code',
+                        'addr': addrs['opdel_ours'], 'conv': 'cdecl',
+                        'nargs': 2, 'pop': 0, 'arg_masks': [None, 0xFF],
+                        'inline_ok': True, 'action': 'free'})
 
     m.add_stub({'name': 'CVidBitmap::~CVidBitmap', 'kind': 'code',
                 'addr': addrs['dtor_bmp_' + side], 'conv': 'thiscall',
@@ -101,13 +157,27 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['rmv_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0})
     if side == 'orig':
+        # the real RemoveAll (0x7fb278) zeroes count, m_pNodeFree, tail,
+        # head, frees the node blocks and zeroes m_pBlocks (list object
+        # offsets 0xC/0x10/8/4/0x14); ours does the head/tail/count stores
+        # inline and has no pool
+        def rmall(mm, raw):
+            for off in (4, 8, 0xC, 0x10, 0x14):
+                mm.uc.mem_write(raw[0] + off, b'\0' * 4)
+                mm._rec_write_bytes(raw[0] + off, b'\0' * 4)
+            return 0, None
         m.add_stub({'name': 'CObList::RemoveAll', 'kind': 'code',
                     'addr': addrs['rmall_orig'], 'conv': 'thiscall',
-                    'nargs': 0, 'pop': 0, 'inline_ok': True})
+                    'nargs': 0, 'pop': 0, 'inline_ok': True, 'action': rmall})
     return m
 
 
 SETS = {
-    'set1-zeroed': dict(fill=False),
-    'set2-filled': dict(fill=True),
+    'set1-zeroed': dict(fill=False, list=[]),
+    'set2-filled': dict(fill=True, list=[]),
+    # second read 2026-12-29: the effect-list walk, list of node payloads
+    'set3-one-effect': dict(fill=False, list=['A']),
+    'set4-walk-three': dict(fill=False, list=['A', None, 'B']),
+    'set5-walk-five': dict(fill=False, list=['A', 'B', 'A', None, 'C']),
+    'set6-walk-filled': dict(fill=True, list=['A', None, 'B']),
 }
