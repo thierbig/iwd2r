@@ -8336,9 +8336,10 @@ void CUIControlButtonStorePopupDone::OnLButtonClick(CPoint pt)
 CUIControlButtonStoreError::CUIControlButtonStoreError(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    STR_RES strRes;
-    g_pBaldurChitin->GetTlkTable().Fetch(11973, strRes); // "Done"
-    SetText(strRes.szText);
+    // 0x683c80: call 0x427b60 (CBaldurEngine::FetchString) — its !Fetch fallback
+    // sets "", ours' former raw GetTlkTable().Fetch call passed uninitialized
+    // szText on Fetch's two "strRes is not reset" FALSE paths (src/CTlkTable.cpp).
+    SetText(CBaldurEngine::FetchString(11973)); // "Done"
 }
 
 // 0x683CE0
