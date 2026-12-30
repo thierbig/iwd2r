@@ -18623,6 +18623,11 @@ BOOL CGameEffectDisguise::ApplyEffect(CGameSprite* pSprite)
 
     if (m_durationType == 1) {
         pSprite->m_baseStats.m_animationType = nAnimationID;
+        // NOTE: The exe stores the animation DWORD-wide (0x4c3789), clearing
+        // the WORD after the ID too; a zero amount latches an id below
+        // 0x10000, so what survives there is zero either way.
+        pSprite->m_baseStats.field_22 =
+            static_cast<SHORT>(static_cast<DWORD>(m_effectAmount) >> 16);
         m_done = TRUE;
     } else {
         m_done = FALSE;
