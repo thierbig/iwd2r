@@ -39,6 +39,10 @@ To find out for iwd2r: BG2EE does logic and drawing in one loop, while ours has 
 
 MapSmithEE renders with an orthographic camera and gives 38 degrees above the ground as the angle of BG's own areas.
 
+## Comfort features
+
+From the Sado Engine's announcement, as ideas for after the first release; none is planned here yet: a key that packs log, picture and save into one bug report file; a spell's area shown on the ground before casting; one stash for the party with search and sorting; an interface whose parts can be moved and resized; mods switched on and off per save.
+
 ## Engine bugs
 
 `IEX/docs/ENGINE_FIXES.md` lists 18 bugs of BG2EE. Looked up in our source so far:
