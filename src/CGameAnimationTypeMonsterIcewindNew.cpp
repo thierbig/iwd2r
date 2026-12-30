@@ -234,7 +234,7 @@ CGameAnimationTypeMonsterIcewindNew::CGameAnimationTypeMonsterIcewindNew(USHORT 
     m_a3VidCellBase.SetResRef(CResRef(m_resRef + "A3"), FALSE, TRUE, TRUE);
     m_a4VidCellBase.SetResRef(CResRef(m_resRef + "A4"), FALSE, TRUE, TRUE);
     m_deVidCellBase.SetResRef(CResRef(m_resRef + "De"), FALSE, TRUE, TRUE);
-    m_ghVidCellBase.SetResRef(CResRef(m_resRef + "Gh"), FALSE, TRUE, TRUE);
+    m_ghVidCellBase.SetResRef(CResRef(m_resRef + "GH"), FALSE, TRUE, TRUE);
     m_slVidCellBase.SetResRef(CResRef(m_resRef + "Sl"), FALSE, TRUE, TRUE);
     m_guVidCellBase.SetResRef(CResRef(m_resRef + "Gu"), FALSE, TRUE, TRUE);
     m_spVidCellBase.SetResRef(CResRef(m_resRef + "Sp"), FALSE, TRUE, TRUE);
@@ -252,7 +252,7 @@ CGameAnimationTypeMonsterIcewindNew::CGameAnimationTypeMonsterIcewindNew(USHORT 
         m_a3VidCellExtend.SetResRef(CResRef(m_resRef + "A3E"), FALSE, TRUE, TRUE);
         m_a4VidCellExtend.SetResRef(CResRef(m_resRef + "A4E"), FALSE, TRUE, TRUE);
         m_deVidCellExtend.SetResRef(CResRef(m_resRef + "DeE"), FALSE, TRUE, TRUE);
-        m_ghVidCellExtend.SetResRef(CResRef(m_resRef + "GhE"), FALSE, TRUE, TRUE);
+        m_ghVidCellExtend.SetResRef(CResRef(m_resRef + "GHE"), FALSE, TRUE, TRUE);
         m_slVidCellExtend.SetResRef(CResRef(m_resRef + "SlE"), FALSE, TRUE, TRUE);
         m_guVidCellExtend.SetResRef(CResRef(m_resRef + "GuE"), FALSE, TRUE, TRUE);
         m_spVidCellExtend.SetResRef(CResRef(m_resRef + "SpE"), FALSE, TRUE, TRUE);

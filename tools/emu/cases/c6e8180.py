@@ -16,6 +16,7 @@ CASE = anim_ctor.prepare({
              'CGameAnimationTypeMonsterIcewindNew'),
     'short': 'MonsterIcewindNew::ctor',
     'exe': 0x6E8180,
+    'size': 12512,
     'ours': ('CGameAnimationTypeMonsterIcewindNew::'
              'CGameAnimationTypeMonsterIcewindNew'),
     'convention': 'thiscall',
