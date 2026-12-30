@@ -1,57 +1,79 @@
 """0x529950 CProjectile84D8B8::Fire (type-1 projectile: deliver-on-fire).
 
-Shape (exe 0x529950-0x529986, /tmp/task97-nsb10c/a99.txt; ours 0x6ce9b0,
-objdump):
+Shape (exe 0x529950-0x529986; ours ?Fire@CProjectile84D8B8@@...,
+src/CProjectile.cpp:3315-3327):
 
-    this->m_pArea              = pArea   (arg0)  exe +0xEA / ours +0x108
-    this->m_sourceId           = source  (arg1)  exe +0x72 / ours +0x7C
-    this->m_targetId           = target  (arg2)  exe +0x76 / ours +0x80
-    this->m_callBackProjectile = -1              exe immediate
-        (0x52996f mov dword [esi+0x7a],-1) / ours loads its real static
-        [0xC56844] (0x6ce9ce) -- pefile-verified FFFFFFFF, byte-equal
-        value: the STORED dwords compare, only the load path differs
-        (c509b80 typecheck-static rule; reads are never compared).
-    this->OnArrival()          -- fake vtable slot +0x70, NO stack args.
-        BOTH sides dispatch to the BASE CProjectile::OnArrival: the
-        exe's class vtable 0x84D8B8 slot +0x70 = 0x529FB0 = base vtable
-        0x84D7B8 slot +0x70 (no override); ours' vtable 0xc61bf0 slot
-        +0x70 -> ILT 0x41d9c1 -> ?OnArrival@CProjectile@@UAEXXZ (no
-        override either).  84D8B8 is the deliver-on-fire projectile --
-        OnArrival IS the delivery, so the stub records it and returns.
+    this->m_targetId           = target  (arg2)  exe 0x52995f, +0x76
+    this->m_sourceId           = source  (arg1)  exe 0x529964, +0x72
+    this->m_pArea              = pArea   (arg0)  exe 0x529969, +0xEA
+    this->m_callBackProjectile = -1              exe 0x52996f mov dword
+        [esi+0x7a],-1 / ours loads its real static (CGameObjectArray::
+        INVALID_INDEX) -- the STORED dwords compare, only the load path
+        differs (reads are never compared).
+    this->OnArrival()          -- virtual, fake vtable slot +0x70, NO
+        stack args, exe 0x529976 call [eax+0x70].  BOTH sides dispatch
+        to the BASE CProjectile::OnArrival: the exe's class vtable
+        0x84D8B8 slot +0x70 = 0x529FB0 (no override); ours' real vtable
+        ??_7CProjectile84D8B8@@6B@ slot +0x70 = ?OnArrival@CProjectile@
+        @UAEXXZ (no override either).  84D8B8 is the deliver-on-fire
+        projectile -- OnArrival IS the delivery, so the stub records it
+        and returns.
     this->~CProjectile84D8B8(1) -- fake vtable slot 0, the per-class
         SCALAR DELETING dtor with delete-flag 1 (exe push 1 at
-        0x52997a, ours push $1 -- clean both sides).  Self-deleting
-        Fire: the anchor is 84D8B8's own deleting dtor (exe 0x5308E0 /
-        ours ??_ECProjectile84D8B8@@UAEPAXI@Z via ILT 0x41981c), NOT
-        the base's.  The exe guards it with `test esi,esi / je`
-        (0x529979) -- dead, esi = this was already dereferenced for the
-        OnArrival call; ours has no guard.  Same calls either way.
+        0x52997a).  Self-deleting Fire: the anchor is 84D8B8's own
+        deleting dtor (exe 0x5308E0 / ours
+        ??_ECProjectile84D8B8@@UAEPAXI@Z), NOT the base's.  The exe
+        guards it with `test esi,esi / je` (0x529979) -- dead: esi =
+        this was already stored through at 0x52995f; ours has no guard.
+        Same calls either way.
     ret 0x1C -- six C++ args (CGameArea*, LONG, LONG, CPoint by value,
         LONG, SHORT) = 7 stack slots.  Args 3-6 (targetPos.x/.y,
         nHeight, nType) are never read by either side: 'edges' fills
         every slot with extremes + pad garbage (nType slot 0xABCD8000)
         to pin that neither side lets an unread slot leak into a store.
 
-LAYOUT DRIFT (real finding, reconciled by field_map -- NOT waived):
-m_sourceId 0x72 -> 0x7C, m_targetId 0x76 -> 0x80, m_callBackProjectile
-0x7A -> 0x84 (the same +0x0A CGameObject-base drift family as
-c5749a0/c574aa0), m_pArea 0xEA -> 0x108 (drift grows to +0x1E across
-the effect-list/terrain members).  CASE['field_mapped'] bridges all
-four (exe_only/ours_only empty; the benign m_excludedTargets warning).
+LAYOUT: the four members sit at the SAME offsets on both sides (build()
+asserts 0x72/0x76/0x7A/0xEA on each; the drift this case was written
+for -- m_sourceId +0x0A, m_pArea +0x1E -- ended with the task-107
+CProjectile fix).  CASE['field_mapped'] stays: the identity map is what
+names the writes by member.
 
 Seams: ONE fake vtable on this (slot 0 dtor anchor, slot +0x70 OnArrival
-anchor, rest 0xDEADBEEF; ours' anchors are its real mapped callees, so
-ours' plant equals its true vtable content at the live slots).  No g2
-seam -- Fire never touches the object array or any global.  Returns
-'void' (callers ignore eax; the stub rets make it 0 anyway).
+anchor, rest 0xDEADBEEF; both anchors are the sides' REAL vtable content
+at those slots, so the plant hides no dispatch).  No g2 seam -- Fire
+never touches the object array or any global.  Returns 'void' (callers
+ignore eax; the stub rets make it 0 anyway).
 
 SETS cover:
   basic  common path: OnArrival then dtor(1); ids 0x1234/0x5678.
-  zero   all-zero args: same two calls, zero field stores.
+  zero   all-zero args: same two calls, zero field stores (the write
+         LIST is compared in order, so the stores of 0 are seen).
   neg    -1/-2/-3 ids and area, INT_MIN targetPos.y: sign handling.
   edges  unread slots filled with extremes + pad garbage (nType slot
          0xABCD8000 -- the SHORT arg is read as a word only, and by
          NEITHER side here).
+  peek-basic / peek-neg  same as basic / neg, but the OnArrival stub
+         records the four members AS THEY ARE AT THE CALL ('peek').
+
+Second read (listing 0x529950-0x529A8F against src/CProjectile.cpp:3314-3327):
+the listing is the source, store for store, call for call; the write
+order is target, source, area, callback (-1), then OnArrival, then the
+deleting dtor.  What the four first sets could not see: the write list
+and the call list are compared apart from each other, so a store that
+lands AFTER the delivery (OnArrival reading a stale m_targetId or
+m_pArea) compared EQUAL with one that lands before it.  The 'peek' sets
+close that: the stub's record carries the four members read at call
+time.  Control: with the exe's store 0x529969 (mov [esi+0xea],edx)
+NOPed the peek set reads pArea 0 on the exe side against 0x00112233 on
+ours -- DIFF, as it must.  NOT TESTED here: the two stubbed callees,
+CProjectile::OnArrival 0x529FB0 (the delivery: callback, arrival sound,
+RemoveSelf of field_182, DeliverEffects, Delete(m_id), delete this) and
+the deleting dtor 0x5308E0 -- neither has a case.  0x529990/0x5299B0,
+which share this row's byte range, are the CProjectile BASE scalar
+deleting thunk and complete dtor (effect list at +0x82, 0x7FB278 on
++0x7E, ~CString 0x7FCC1A on +0x17E, CSound dtor 0x7A8E20 on +0xEE,
+0x7FB298 on +0x7E, CGameObject dtor 0x4C7F60) -- another function, no
+case either.
 """
 
 import struct
@@ -96,7 +118,28 @@ SETS = {
     'edges': dict(pArea=0xBAADF00D, source=0x80000000, target=0x7FFFFFFF,
                   tx=0x7FFFFFFF, ty=0x80000000, nHeight=0x7FFFFFFF,
                   nType=0xABCD8000),
+    # 'peek': the OnArrival stub records the four members as they are at
+    # the call -- the write list and the call list are compared apart
+    # from each other, so only this pins that all four stores precede
+    # the delivery
+    'peek-basic': dict(pArea=0x00112233, source=0x1234, target=0x5678,
+                       tx=100, ty=200, nHeight=30, nType=1, peek=1),
+    'peek-neg': dict(pArea=0xFFFFFFFD, source=0xFFFFFFFF, target=0xFFFFFFFE,
+                     tx=0xFFFFFFFF, ty=0x80000000, nHeight=0xFFFFFFFB,
+                     nType=0xFFFFFFFE, peek=1),
 }
+
+# m_sourceId, m_targetId, m_callBackProjectile, m_pArea -- the same on
+# both sides (build() asserts the four)
+PEEK_OFFS = (0x72, 0x76, 0x7A, 0xEA)
+
+
+def _peek(m, raw):
+    """OnArrival stub of a 'peek' set: the call record carries the four
+    members read off the receiver AT THE CALL, after 'this'."""
+    obj = bytes(m.uc.mem_read(raw[0] & 0xFFFFFFFF, 0xF0))
+    return 0, (['this'] + ['0x%08X' % struct.unpack_from('<I', obj, o)[0]
+                           for o in PEEK_OFFS])
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -138,13 +181,16 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(0, struct.pack('<I', vtbl))
     m.uc.mem_write(this, struct.pack('<I', vtbl))
 
-    for name, val in inp.items():
-        m.set_arg(name, 0, struct.pack('<I', val))
+    for name in names:
+        m.set_arg(name, 0, struct.pack('<I', inp[name]))
 
     # OnArrival(): receiver = this, no stack args
-    m.add_stub({'name': 'CProjectile::OnArrival', 'kind': 'code',
-                'addr': addrs['onarr_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'default': {'ret': 0}})
+    onarr = {'name': 'CProjectile::OnArrival', 'kind': 'code',
+             'addr': addrs['onarr_' + side], 'conv': 'thiscall',
+             'nargs': 0, 'pop': 0, 'default': {'ret': 0}}
+    if inp.get('peek'):
+        onarr['action'] = _peek
+    m.add_stub(onarr)
     # scalar deleting dtor(delete flag): receiver = this, one stack arg
     m.add_stub({'name': '~CProjectile84D8B8', 'kind': 'code',
                 'addr': addrs['dtor_' + side], 'conv': 'thiscall',

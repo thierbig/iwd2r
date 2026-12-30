@@ -103,6 +103,31 @@ exe's 126) while the exe's inlined body interleaves the member
 constructions; the exe carries the thunk's extra transient 0x84EA40
 vtable stamp at +0x7E; and ours has extra zero/granularity stores
 (compat CString pool init, movq vs two dword CResRef stores).
+
+Second read (listing 0x530790-0x5308D3 against src/CProjectile.cpp:3249-3277
+and the base ctor, :42-69): same, store for store and in order -- the
+CGameObject ctor (0x5307B2), the effect list through the thunk
+(0x5307C4) and its vtable (0x5307C9), CSound at +0xEE (0x5307DA), the
+CResRef ctors at +0x152 / +0x15E / +0x18A, m_sVisualEffect (0x530803),
+the base vtable (0x530825), m_nSpellLevel, m_projectileType, m_speed,
+m_sourceId, m_targetId, m_nSparkleColour, m_driftDecay, field_E6,
+m_pArea, m_nStartHeight, m_nCurrentHeight, m_nStartDistance,
+field_17C, m_callBackProjectile = -1 as a literal (0x530873),
+m_bHasHeight, m_bTrackTargetHeight, m_bSparkle, m_fireSoundRef = ""
+(0x53088C), m_loopFireSound, m_arrivalSoundRef = "" (0x5308A3),
+m_loopArrivalSound, field_182 = [0x851878] (0x5308B2), the derived
+vtable (0x5308BE). No branch.
+What the zero-filled object hid: the verdict is by state, so a store
+of 0 that one side makes and the other does not changed nothing.
+set2-filled starts the object as 0xA5. Started so, one run differs:
++0xC8-+0xCF, m_targetPos, which the original never stores here and
+ours' CPoint default ctor zeroes -- the NOTE at src/CProjectile.cpp:60,
+kept. With m_targetPos started at (0,0) on both sides the set is
+EQUAL(state,layout): every other store of either side has its
+counterpart, by mapped offset and value. One missing store is enough
+to show, so the set decides.
+Not tested here: the stubbed CGameObject ctor, the vtable contents
+(normalised).
 """
 
 CASE = {
@@ -148,9 +173,21 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CGameObject::CGameObject', 'kind': 'code',
                 'addr': addrs['base_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'ret': 'ecx'})
+    # a set with 'fill' starts the object as that byte instead of zeros:
+    # a store of 0 then changes what it touches, so a member one side
+    # leaves alone and the other clears is seen (the write sequences are
+    # not compared here, the verdict is by state)
+    if 'fill' in inp:
+        m.uc.mem_write(this, bytes([inp['fill'] & 0xFF]) * CASE['this_size'])
+        # m_targetPos: the original leaves it as the allocator gave it, ours'
+        # CPoint default ctor zeroes it (the NOTE in CProjectile::CProjectile,
+        # src/CProjectile.cpp:60) -- both start at (0,0) in this set
+        m.uc.mem_write(this + ctx['off'][side]['m_targetPos'], b'\0' * 8)
+        m.this_init = bytes(m.uc.mem_read(this, CASE['this_size']))
     return m
 
 
 SETS = {
     'set1-ctor': dict(),
+    'set2-filled': {'fill': 0xA5},
 }

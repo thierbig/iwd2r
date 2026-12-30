@@ -6415,6 +6415,7 @@ CProjectileWallOfMoonlight::CProjectileWallOfMoonlight()
     m_targetMap.m_pOwner = this;
     m_targetMap.m_maxStrikesPerTarget = 1;
     m_targetMap.m_nRange = 70;
+    m_targetMap.field_34 = 0; // 0x58033A stores the range as one dword: its high half
     m_targetMap.field_36 = 20;
     m_targetMap.m_servicePeriod = 5;
     m_visualEffect.sub_586A90(TRUE); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
