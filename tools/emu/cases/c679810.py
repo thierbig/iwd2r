@@ -1,13 +1,16 @@
 """0x679810 CScreenStore::BuyContainerBagItems, in a made-up world (tools/emu/world.py).
 
-17 sets, found by the search in that module plus steered arms; they reach
-121 of the 135 basic blocks of the original.  Uncountable/unreachable,
-proven same on both sides: 0x679e67/0x679ede/0x679f38 (window-save and
-swap-sound heads entered only by fallthrough -- no jcc targets them, and
-the SetTopStore/GroupItem window jcc pair compares the same member twice
-so it can never turn), 0x679ea0/0x679f17 (the SetTopStore/GroupItem assert
-arms need the window-save to yield a negative, which needs the nTop member
-< 0, but then the nTopStoreItem >= 0 guard already skipped the clamp),
+18 sets, found by the search in that module plus steered arms; they reach
+122 of the 135 basic blocks of the original.  draw-17 turns the group guard
+jl at 0x679ec7 (m_nTopGroupItem < 0 skips the group clamp) so the swap-sound
+head 0x679f38 counts.  Uncountable/unreachable, proven same on both sides:
+0x679e67/0x679ede (the SetTopStore/GroupItem window-save heads -- their
+jg/jge pairs at 0x679e5a/0x679e61 and 0x679ed1/0x679ed8 compare the member
+against its own saved copy and the stubbed Update* calls never mutate it,
+so member == saved and neither jcc can ever turn), 0x679ea0/0x679f17 (the
+SetTopStore/GroupItem assert arms need min(max(count-6,0), nTop) negative
+or over the count, but the window-save assigns the member the >= 0 guard
+already proved non-negative and the min result is always <= count),
 0x67985f/0x679b7d/0x679d25/0x679d8e/0x679eb6/0x679f2d (dead add esp,0x10
 tails behind the noreturn UtilAssert 0x780c00) and 0x679b0c/0x679bf9/0x679cb5
 (the VC6 failed-new null-skip arms).
@@ -64,6 +67,10 @@ SETS = {
     # taken, 0x679f07 counts as a TB start.
     'draw-16': {'seed': 12, 'set': {'this.m_nTopGroupItem': 0,
                                     'this.m_lGroupItems.count': 10}, 'fix': {}},
+    # nTopGroupItem < 0: the guard jl at 0x679ec7 is taken -> the group clamp
+    # is skipped on both sides and the swap-sound head 0x679f38 counts as a
+    # TB start (the store clamp above still runs).
+    'draw-17': {'seed': 12, 'set': {'this.m_nTopGroupItem': -5}, 'fix': {}},
 }
 
 
