@@ -2,8 +2,9 @@
 address: 0x4BEDF0
 name: CGameEffectSetLocalVariable::ApplyEffect
 kind: trace
-trace_source: emu c4bedf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:1564053d448e3af4deea36f4dea424b456093a3efa1d65300b60d7756ec335c3 at:6bae7203b0ec sets=4 equal=4
+trace_source: emu c4bedf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:0e099eb1080b32d336322c4cd7ec4aa78920b0f0cdfc2309c249e693dfcf4835 at:7ef1ab98c6c2 sets=4 equal=4
 ghidra_version: 12.1.4
+parity_waiver: "asm 2026-12-30 thierbig: the callees are CString's inlined operators and strncpy"
 ---
 
 # 0x4BEDF0 CGameEffectSetLocalVariable::ApplyEffect
