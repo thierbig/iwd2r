@@ -18,9 +18,11 @@ word copy at 0x5799FD/0x579A04).  The listing compare is
 `cmp word ptr [edi+0x1da], ax` (0x57988A) -- raw 16-bit equality.
 
 Callees stubbed on both sides: CUtil::UtilAssert 0x780C00 (cdecl 4
-args -- ours is the ported CUtil::UtilAssert) with all four args
-masked to 0 (exe line ids 0x38B/0x3AE/0x3CE and string pointers
-cannot compare across images); the comparison keeps the presence and
+args -- ours is the ported CUtil::UtilAssert); since task 259 the
+arguments are compared (the line id 0x38B / 0x3AE / 0x3CE as a number,
+the file and "FALSE" by their bytes with arg_cstr, the fourth as NULL)
+-- before, all four were masked to 0, so a wrong line number or text
+in ours could not have been seen; the comparison keeps the presence and
 order of the assert.  The stub is `noreturn` on BOTH sides: ours is
 __declspec(noreturn), so MSVC emits no stack cleanup after the call
 and the next bytes belong to another arm -- a returning stub would
@@ -39,6 +41,23 @@ face, the four mirrors off and on (plus a non-1 mirror byte), the
 corner, a count matching no arm (3, tail only), and both tail arms
 (external cell: sequence set on the external block, cache not
 written; explicit own cell: cache written).
+
+Second read (task 259), listing 0x579860-0x579A0E against
+src/CProjectileSingleTarget.cpp:434-559: same, jump for jump.  Tables
+read from the image: jump table 0x579A10 sends 0 / 15 / 14 / 13 / 12 to
+the blocks that push 0 / 1 / 2 / 3 / 4 and 5..11 to the four +0x2A0
+blocks (5, 11 -> 3 or 5; 6, 10 -> 2 or 6; 7, 9 -> 1 or 7; 8 -> 0 or 8),
+byte table 0x579A60 + jump table 0x579A50 map the folded eight-way value
+0 / 8 -> 0, 2 / 6 / 10 / 14 -> 2, 4 / 12 -> 4 (byte 15 is 0x90, never
+read: the folded value is always even), byte table 0x579A78 + jump table
+0x579A70 map 0 / 4 / 8 / 12 -> 0 and the rest -> 1; the three asserts
+push 0, "FALSE" (0x8A636C), the file (0x8AF4AC, the same literal as
+ours) and the line.  Every direction of the three tables now has a set
+(set29 on).  Blocks of the original reached: 46 of 47; the one missed is
+0x5799F2 (`add esp,0x10` behind the assert call, which does not return).
+NOT TESTED: the body of CVidCell::SequenceSet (0x7AE290), the body of
+UtilAssert.
+returns 'void'.
 """
 
 import struct
@@ -85,7 +104,7 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['ua_' + side], 'conv': 'cdecl',
                 'nargs': 4, 'pop': 16, 'default': {'ret': 0},
                 'noreturn': True,
-                'arg_masks': [0, 0, 0, 0]})
+                'arg_cstr': [False, True, True, False]})
     m.add_stub({'name': 'CVidCell::SequenceSet', 'kind': 'code',
                 'addr': addrs['ss_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'default': {'ret': 1}})
@@ -138,4 +157,32 @@ SETS = {
                                    cell='ext'),
     'set28-owncell-explicit': dict(count=16, dir=6, mirror=0, cache=0,
                                    cell='anim'),
+    # task 259: the early outs with the other cells, and every direction
+    # of the three tables (the sets above leave 1, 3, 4, 9, 10, 11, 14 of
+    # the sixteen, most of the eight and most of the two without a set)
+    'set29-count1-owncell':   dict(count=1, dir=7, cache=0, cell='anim'),
+    'set30-count1-extcell':   dict(count=1, dir=7, cache=0, cell='ext'),
+    'set31-cached-owncell':   dict(count=16, dir=5, cache=5, cell='anim'),
+    'set32-cached-extcell':   dict(count=16, dir=5, cache=5, cell='ext'),
+    'set33-extcell-mirroron': dict(count=16, dir=6, mirror=1, cache=1,
+                                   cell='ext'),
+    'set34-extcell-owncache': dict(count=16, dir=6, mirror=0, cache=6,
+                                   cell='ext'),
+    'set35-count0-extcell':   dict(count=0, dir=6, cache=1, cell='ext'),
+    'set36-count0-owncell':   dict(count=0, dir=6, cache=1, cell='null'),
 }
+
+# cache 0x7F: equal to no direction below, so the early out never fires
+# (with cache 1 the direction-1 sets returned before the table)
+for _d in (1, 3, 4, 9, 10, 11, 14):
+    SETS['set37-16-d%d-direct' % _d] = dict(count=16, dir=_d, mirror=0,
+                                            cache=0x7F, cell='null')
+for _d in (5, 6, 9, 10, 11):
+    SETS['set38-16-d%d-mirroron' % _d] = dict(count=16, dir=_d, mirror=2,
+                                              cache=0x7F, cell='null')
+for _d in (0, 1, 2, 3, 5, 6, 7, 9, 11, 12, 13, 14, 15, -2, 17, 0x8000):
+    SETS['set39-8-d%x' % (_d & 0xFFFF)] = dict(count=8, dir=_d, cache=0x7F,
+                                               cell='null')
+for _d in (0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, -1, 0x8000):
+    SETS['set40-2-d%x' % (_d & 0xFFFF)] = dict(count=2, dir=_d, cache=0x7F,
+                                               cell='null')
