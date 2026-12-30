@@ -42,6 +42,30 @@ value region empty -> TRUE, no new), newfail (new -> NULL -> FALSE,
 notfound vs ok flips ONLY the Find stub ret (-1 vs 0) -- the
 control-flow-driving stub flip for this case (call count differs too:
 op_new only runs on ok/newfail).
+
+Second read (task 259), 0x4D0DA0-0x4D0F40 against src/CGameSpy.cpp: same,
+store for store, after one fix.  Ours cut the start and the value length to
+a byte (BYTE nStart, static_cast<BYTE>(nEnd - nStart)); the exe cuts only
+the scan index (0x4D0E5C `and eax,0xff`, 0x4D0E73 inc byte) and keeps the
+start in ebx as a full int (0x4D0E58 add ebx,eax; 0x4D0E8C sub ecx,ebx;
+0x4D0EE0 lea esi,[ebx+edi*1]).  Sets wrap-to-0 and late-key (a 300-byte
+query: 'data', 'nlen' and 'idx' come from the set, and operator new[]
+answers by the asked size -- 0x1000 or less gets the payload, more gets
+NULL) were DIFF before the fix: exe new[] 0xFFFFFFFB / 0xFFFFFF36, FALSE,
+*pValueLength 0; ours 251 / 54, TRUE, bytes of the query's tail copied.
+Different in shape, not compared here: the third parameter of the
+original is a CString BY VALUE -- every caller builds it in the argument
+slot (0x4D1620-0x4D1639: CString(LPCTSTR) called with ecx = esp) and the
+callee destroys it (0x4D0EC7 lea ecx,[esp+0x34]; 0x4D0ECB state -1;
+0x4D0ED3 call 0x7FCC1A); ours takes a const reference and the caller
+destroys its named local.  The case hands both sides one reference-shaped
+argument and lists the destructors as inline_ok.
+Not tested: the bodies of the needle helpers, CString::Find and operator
+new[] (stubs; the needle is planted with length 5, never built from
+sKey); a walk that meets no backslash in bytes 0..255 while nLength is
+greater than 255 (loops forever on both sides); the NULL arm after new[]
+in a real run (ours' new throws instead of returning NULL; reached here
+through the stub only).
 """
 
 CASE = {
@@ -91,15 +115,17 @@ def build(side, inp, pe, addrs, ctx):
     p = struct.pack
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(CASE['this_size'])
-    a_pdata = blk_alloc(0x20)          # pData buffer (arg is the address)
+    data = inp.get('data', _PDATA)
+    dsz = max(0x20, (len(data) + 15) & ~15)
+    a_pdata = blk_alloc(dsz)           # pData buffer (arg is the address)
     a_nlen = blk_alloc(4)              # nLength value
     a_skey = blk_alloc(0x18)           # sKey CString& (obj + header + text)
     a_ppv = blk_alloc(4)               # ppValue (function writes through it)
     a_pvl = blk_alloc(4)               # pValueLength (function writes through it)
     needle = blk_alloc(0x18)           # planted needle CString header + text
-    payload = blk_alloc(0x20)          # operator new[] result
+    payload = blk_alloc(0x100 if inp.get('bysize') else 0x20)
     m = Machine(side, pe, addrs[side], 'thiscall', this, CASE['this_size'], [
-        ('pData', a_pdata, 0x20, 'ref'),
+        ('pData', a_pdata, dsz, 'ref'),
         ('nLength', a_nlen, 4, 'val'),
         ('sKey', a_skey, 0x18, 'ref'),
         ('ppValue', a_ppv, 4, 'ref'),
@@ -107,8 +133,8 @@ def build(side, inp, pe, addrs, ctx):
     ])
     needle_data = needle + 12
     skey_data = a_skey + 12
-    m.uc.mem_write(a_pdata, _PDATA + b'\x00' * (0x20 - len(_PDATA)))
-    m.uc.mem_write(a_nlen, p('<I', _NLEN))
+    m.uc.mem_write(a_pdata, data + b'\x00' * (dsz - len(data)))
+    m.uc.mem_write(a_nlen, p('<I', inp.get('nlen', _NLEN)))
     m.uc.mem_write(a_skey, p('<I', skey_data))
     m.uc.mem_write(skey_data - 12, p('<III', 1, 3, 3) + b'foo\x00')
     m.uc.mem_write(a_ppv, p('<I', 0))
@@ -117,7 +143,7 @@ def build(side, inp, pe, addrs, ctx):
     # the ctor stubs plant this data pointer and both bodies read [ptr-8]
     # as the needle length (exe 0x4D0E55, ours GetLength inline).
     m.uc.mem_write(needle, p('<III', 1, _NEEDLE_LEN, 8) + _NEEDLE + b'\x00')
-    m.uc.mem_write(payload, b'\xAA' * 0x20)  # scratch: copy overwrites [0..6)
+    m.uc.mem_write(payload, b'\xAA' * (0x100 if inp.get('bysize') else 0x20))
 
     setname = ('notfound' if inp.get('nf') else
                'empty' if inp.get('empty') else
@@ -129,13 +155,24 @@ def build(side, inp, pe, addrs, ctx):
                 else addrs['find_orig'],
                 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
                 'arg_masks': [0],                # &needleObj vs LPCTSTR data
-                'rets': _FIND[setname]})
-    m.add_stub({'name': 'op_new', 'kind': 'code',
+                'rets': [inp['idx']] if 'idx' in inp else _FIND[setname]})
+
+    # 'bysize' sets: the answer follows the ASKED size, on both sides -- a
+    # request near 4 GB fails as the real allocator fails it, a small one
+    # gets the payload blob.  (rec None: the record carries the raw size.)
+    def alloc_by_size(mac, raw):
+        return (payload if 0 < raw[0] <= 0x1000 else 0), None
+
+    new_spec = {'name': 'op_new', 'kind': 'code',
                 'addr': addrs['new_ours'] if side == 'ours'
                 else addrs['new_orig'],
                 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
-                'arg_masks': [None],             # size equal both sides
-                'rets': ([payload] if not inp.get('newfail') else [0])})
+                'arg_masks': [None]}             # size equal both sides
+    if inp.get('bysize'):
+        new_spec['action'] = alloc_by_size
+    else:
+        new_spec['rets'] = [payload] if not inp.get('newfail') else [0]
+    m.add_stub(new_spec)
 
     # inline_ok helpers -- decomposition differs, never compared
     if side == 'ours':
@@ -193,3 +230,21 @@ SETS = {
     'newfail': {'newfail': True},
     'ok': {},
 }
+
+# second read: a query longer than 255 bytes.  The scan index is a BYTE
+# (exe 0x4D0E5C `and eax,0xff`, ours BYTE nEnd), so the walk leaves
+# nStart, runs to 255 and wraps round to 0; the start and the length it
+# is measured against stay 32-bit (exe 0x4D0E58 `add ebx,eax`,
+# 0x4D0E8C `sub ecx,ebx`).  The length handed to new[] is then negative
+# (near 4 GB as unsigned): the allocation fails and the answer is FALSE.
+_X = b'x'
+SETS.update({
+    # value runs from 5 to 255 with no backslash; the wrapped walk meets
+    # the query's first backslash at 0: length 0 - 5
+    'wrap-to-0': dict(bysize=True, idx=0, nlen=300,
+                      data=b'\\foo\\' + b'v' * 314),
+    # the key is found at 297: the start is 302, the walk begins at 46
+    # and stops at the backslash at 100: length 100 - 302
+    'late-key': dict(bysize=True, idx=297, nlen=300,
+                     data=_X * 100 + b'\\' + _X * 219),
+})
