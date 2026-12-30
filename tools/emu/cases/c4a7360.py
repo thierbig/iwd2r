@@ -26,4 +26,4 @@ def tune(m, inp, addrs):
 
 build = t.builder(CASE, tune)
 
-SETS = t.grid(flags=(0, 0x1E00FF, 0xFFFF0000), amounts=(0x11223300, 0x2A0B0CFF), durations=(1,), secondary=(1,), state=('clear',))
+SETS = t.grid(flags=(0, 0x1E00FF, 0xFFFF0000), amounts=(0x11223300, 0x2A0B0CFF, -0x7EDCBA99), durations=(1,), secondary=(1,), state=('clear',))
