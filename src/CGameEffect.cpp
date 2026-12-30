@@ -16592,7 +16592,10 @@ BOOL CGameEffectSetLocalVariable::ApplyEffect(CGameSprite* pSprite)
     var.m_dwValue = static_cast<DWORD>(m_dwFlags);
     var.m_intValue = static_cast<LONG>(m_effectAmount);
     var.m_resRefType = static_cast<WORD>(m_effectAmount2);
-    var.m_floatValue = static_cast<float>(m_effectAmount3);
+    // 0x4BEDF0: fild DWORD [esi+0x60] / fstp QWORD [var+0x2C] -- the exe
+    // widens the LONG straight to the double field; a float hop would lose
+    // the bits past 2^24 (0x20000001 arrived as 536870912, not ...913).
+    var.m_floatValue = static_cast<double>(m_effectAmount3);
     work = strRes1 + strRes2 + strRes3;
     strncpy(var.m_stringValue, work, SCRIPTNAME_SIZE);
     pSprite->GetLocalVariables()->AddKey(var);
