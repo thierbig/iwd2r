@@ -232,10 +232,15 @@ void CVisualEffect::AIUpdate()
                 m_activeAnimations.RemoveAt(current);
                 delete object;
                 objects->ReleaseDeny(id, CGameObjectArray::THREAD_ASYNCH, INFINITE);
-                // DEVIATION: 0x554C42 skips updating the saved removal
-                // position, so the next animation it takes out is this freed
-                // node again.
-                current = pos;
+                // 0x554C42 jmps straight to 0x554CE6, skipping the
+                // current=pos update at 0x554CE2 that every other exit
+                // takes: `current` keeps pointing at the node just
+                // unlinked and freed, so the NEXT RemoveAt in this same
+                // pass (a later m_done arm) re-removes that stale node
+                // -- relinks are idempotent but the count drops again
+                // and the finished animation stays linked with its
+                // object deleted.  Deliberately not updating `current`
+                // here to match (0x554C02 mov [esp+0x14]).
                 continue;
             } else {
                 animation->SetDirection(m_pos, m_posOld, targetPos, 0);
