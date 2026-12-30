@@ -324,7 +324,11 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
     do {
         while (true) {
             m_destDesc.dwSize = sizeof(DDSURFACEDESC);
-            hr = lpDDSurface->Lock(&rDest, &m_destDesc, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL);
+            // The NULL-rect divergence above: lock the whole surface.  A
+            // zeroed rDest would be an empty rect, which DirectDraw
+            // rejects -- it is not whole-surface semantics.
+            hr = lpDDSurface->Lock(lpDestRect == NULL ? NULL : &rDest,
+                                   &m_destDesc, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL);
 
             if (hr != DDERR_SURFACELOST) {
                 break;
@@ -346,7 +350,11 @@ HRESULT CVidBlitter::SoftColorFill(IDirectDrawSurface* lpDDSurface, LPRECT lpDes
     m_pDestSurface = m_destDesc.lpSurface;
 
     if (nHeight > 0) {
-        LONG lPitch = m_destDesc.lPitch;
+        // NOTE: The exe advances each row by 2*(lPitch/2), dropping the
+        // low bit of lPitch (0x7b718b sar eax,1, 0x7b7197 lea
+        // edx,[eax+eax*1]).  A real 16-bit lPitch is always even, so this
+        // only shows on a planted odd pitch (emu set odd-pitch).
+        LONG lPitch = m_destDesc.lPitch & ~1;
         WORD nColor = static_cast<WORD>(lpDDBltFx->dwFillColor);
         DWORD nColor2 = static_cast<DWORD>(nColor) << 16 | nColor;
 
