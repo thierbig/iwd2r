@@ -49,6 +49,27 @@ Not driven: the *pLength value when the datagram is longer than 0x100
 (recvfrom is stubbed to ret <= 0x100 always) and the sockaddr family
 branch (exe ignores sin_family entirely; the fused dword is compared
 through ours' identical stub write, not parsed).
+
+Second read (task 259), 0x4D0B80-0x4D0C68 against src/CGameSpy.cpp: same,
+store for store, call for call; no src change.  new(0x100) 0x4D0B8C, NULL
+arm 0x4D0B96; buffer zeroed before each read (rep stosd 0x4D0BB9 and
+0x4D0BFB; ours calls memset); recvfrom(s, buf, 0x100, 2 / 0, &from,
+&fromlen) 0x4D0BD6 / 0x4D0C18 with fromlen = 16 set before each (0x4D0BCE,
+0x4D0C10); -1 arm exact (0x4D0BD8, 0x4D0C1C): delete[] 0x7FC984 then
+FALSE; success stores in this order: *pAddress = from+4 (0x4D0C43),
+*pPort = ntohs(from+2) as a WORD (0x4D0C53), *pLength = the result of the
+real read (0x4D0C5A), *ppData = buffer (0x4D0C5D), TRUE.  Ours zeroes
+`addr` before the first read where the exe leaves its 16 stack bytes
+alone; nothing reads from+0 or from+8..15 on either side, so that is not
+a difference in effect.  4 new sets: zero (both reads answer 0: TRUE with
+*pLength 0, no write to the buffer), peek0 (peek 0, read 0x40: the peek's
+result is dropped), full (0x100 / 0x100), read-neg2 (0xFFFFFFFE is not -1:
+stored as it comes on both sides).
+Not tested: the bodies of operator new[], operator delete[] and recvfrom
+(stubs; a datagram over 0x100 bytes cannot be reported by either side);
+the exe's ntohs is a stub answering 0x3042 (ours runs its real byteswap
+of the planted port 0x4230, compared through *pPort); an aliased or NULL
+out-pointer.
 """
 
 CASE = {
@@ -92,6 +113,16 @@ _RECV_SPEC = {
     'recv2fail': ([0x30, 0xFFFFFFFF], [[(1, _PL1), (4, _ADDR_W), (5, _LEN_W)]]),
     'ok':        ([0x30, 0x40],       [[(1, _PL1), (4, _ADDR_W), (5, _LEN_W)],
                                        [(1, _PL2), (4, _ADDR_W), (5, _LEN_W)]]),
+    # second read: the result of the real read is compared with -1 exactly
+    # (0x4D0C1C cmp edi,-1) and stored as it comes (0x4D0C5A); the result
+    # of the peek is only compared with -1 and then dropped.
+    'zero':      ([0, 0],             [[], [(4, _ADDR_W), (5, _LEN_W)]]),
+    'peek0':     ([0, 0x40],          [[(4, _ADDR_W), (5, _LEN_W)],
+                                       [(1, _PL2), (4, _ADDR_W), (5, _LEN_W)]]),
+    'full':      ([0x100, 0x100],     [[(1, _PL1), (4, _ADDR_W), (5, _LEN_W)],
+                                       [(1, _PL2), (4, _ADDR_W), (5, _LEN_W)]]),
+    'read-neg2': ([0x30, 0xFFFFFFFE], [[(1, _PL1), (4, _ADDR_W), (5, _LEN_W)],
+                                       [(1, _PL2), (4, _ADDR_W), (5, _LEN_W)]]),
 }
 
 
@@ -119,7 +150,8 @@ def build(side, inp, pe, addrs, ctx):
 
     setname = ('newfail' if inp.get('newfail') else
                'recv2fail' if inp.get('r2fail') else
-               'recv1fail' if inp.get('r1fail') else 'ok')
+               'recv1fail' if inp.get('r1fail') else
+               inp.get('recv', 'ok'))
     recv_rets, hw = _RECV_SPEC[setname]
 
     if side == 'ours':
@@ -172,4 +204,8 @@ SETS = {
     'recv1fail': {'r1fail': True},
     'recv2fail': {'r2fail': True},
     'ok': {},
+    'zero': {'recv': 'zero'},
+    'peek0': {'recv': 'peek0'},
+    'full': {'recv': 'full'},
+    'read-neg2': {'recv': 'read-neg2'},
 }
