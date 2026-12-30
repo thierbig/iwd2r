@@ -2,9 +2,13 @@
 
 Ours src/CGameAnimationTypeMonsterLayered.cpp:190 (assert line 12951);
 m_currentVidCell +0x402, m_currentVidCellWeapon +0x79A,
-m_renderWeapons BOOL +0xB36.  Weapon arm additionally requires
-weapon->GetResRef().IsValid() (exe CResRef::IsValid 0x78AA20); body matches
-Monster::CalculateFxRect except for that resref gate.
+m_renderWeapons BOOL +0xB36.  Weapon arm additionally requires a non-empty
+resref: exe CResRef::IsValid 0x78AA20 is literally `mov eax,ecx; ret`
+(returns this), so the real gate is caller-side -- test eax 0x6bd9d7 (only
+false when the stub returns 0) then cmp byte [eax],0x0 0x6bd9df (the
+emptiness test); ours compiles GetResRef().IsValid() (m_resRef[0] != '\0',
+src/CResRef.cpp:62) as one BOOL check.  Body matches Monster::CalculateFxRect
+except for that resref gate.
 
 Fixture (c6c5fb0 Character shape with one weapon layer): fake body and
 weapon CVidCell blocks; getters stubbed by map name/address and keyed by

@@ -85,6 +85,12 @@ Sets:
                        chapter 0 is removed (chapter 5 count stays 1
                        in the final state -- first-match return),
                        tail ON with nChapter 0
+  set7-head-of-two   : match is the HEAD node of a 2-node list
+                       (node != tail -> nxt->pPrev = prv fixup store,
+                       head branch [list+4] = nxt), tail ON
+  set8-tail-of-two   : match is the TAIL node of a 2-node list
+                       (node != head -> prv->pNext = nxt fixup store,
+                       tail branch [list+8] = prv), tail ON
 """
 
 import struct
@@ -115,6 +121,10 @@ SETS = {
                                 nchapter=1, mnchapter=1, eng_ok=False),
     'set6-multi-first':    dict(chaps={0: [0xBEEF], 5: [0xBEEF]},
                                 nchapter=0, mnchapter=0),
+    'set7-head-of-two':    dict(chaps={2: [0xBEEF, 0x1111]},
+                                nchapter=2, mnchapter=2),
+    'set8-tail-of-two':    dict(chaps={2: [0x1111, 0xBEEF]},
+                                nchapter=2, mnchapter=2),
 }
 
 CASE = {
