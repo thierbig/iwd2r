@@ -295,6 +295,8 @@ void CAIAction::Read(CString sData)
     v2 = CAIUtil::ReadBetween(sData, CString("OB\n"));
     m_acteeID2.Read(v2);
 
+    // LP64: LONG is int32_t here, so the exe's first "%ld" is scanned as
+    // "%d" (the same conversion on 32-bit).
     sscanf(sData,
         "%d %d %d %d %d",
         &m_specificID,
