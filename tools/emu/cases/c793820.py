@@ -74,8 +74,25 @@ Fixture:
   (thiscall 5/20; rgbTempPal is a per-side static -> mask, bpp
   garbage-high / movzx -> mask 0xFFFF).
 - exe-only rect imports: IntersectRect (stdcall 3/12, rChar&/dst&
-  per-side stack -> masks, ret 1) and IsRectEmpty (stdcall 1/4, ret
-  0), inline_ok -- ours has no such calls.
+  per-side stack -> masks, 'intersect' action) and IsRectEmpty
+  (stdcall 1/4, answers from the rect: right <= left or bottom <=
+  top), inline_ok -- ours has no such calls.
+
+Task 260 re-read (0x793820..0x793A6A vs src/CVidFont.cpp:382): one
+difference, FIXED in src (3e56a2176).  The first SequenceSet of a
+round takes (BYTE)(b - 1) -- exe 0x7938EB `mov dl,[eax+ebp]; dec dl;
+xor ax,ax; mov al,dl`, 255 for a NUL byte -- where ours cast first
+(static_cast<BYTE>(b) - 1 = -1).  Set 'nul' ("A\0B", length 3) DIFFed
+on call 10 (0x00FF vs 0xFFFF) before the fix.  The round's second
+SequenceSet overwrites m_nCurrentSequence at once, so nothing was
+visible.  Everything else ticked off equal: SequenceSet pops its own
+argument, so ebx is y and edi x; rChar = (x, y-pt.y, x+size.cx,
+y+size.cy-pt.y) 0x79398F..0x7939B1; the exe ignores IntersectRect's
+EAX and gates on IsRectEmpty(&dst) 0x7939E4; Render y = max(y, pt.y)
+0x7939F9 and CPoint.y = max(pt.y - y, 0) (`sets dl` is the SIGN flag,
+0x7939F3); the trail byte FrameSet 0x79394F is `movzx; dec`, -1 for
+the terminator, as ours; x += size.cx 0x793A3D; signed `jl` with the
+length re-read 0x793A42.
 
 SETS (stub-driven control flow under test):
 - base      "AB", dbcs=0, bDemanded=0, dwFlags=0: Demand+Release run,
@@ -90,6 +107,23 @@ SETS (stub-driven control flow under test):
 - flags     dwFlags=1: Realize m_paletteAffects lane, exe garbage-high
             bpp push (mask 0xFFFF absorbs).
 - empty     len 0 -> loop body never runs, straight TRUE (FLIP).
+- Task 260, the skip lane 0x7939E4 (never taken above: IsRectEmpty
+            was pinned 0 and ours' inline clip always intersected) and
+            the arms every set above left one-sided:
+  clip-out  rClip top 100: both glyphs clipped, no Render, x 100 ->
+            116 all the same;
+  clip-first rClip left 108: glyph 0 only touches (skipped), glyph 1
+            rendered -- the loop goes on and x advanced in the lane;
+  clip-zero-w frame width 0: degenerate rChar, never rendered;
+  y-above   y 2 < pt.y 5: Render y 5, CPoint.y 3;
+  y-equal   y == pt.y: Render y 5, CPoint.y 0 (the `jg` not taken);
+  pal-changed [this+0xCC] = 1: SetPalette never called (FLIP);
+  surf-null NULL pSurface: FALSE at once, nothing called (FLIP);
+  nul       "A\0B": byte 0 inside the length (the src fix above);
+  dbcs-pairs two lead-byte pairs over 6 rounds (bytes 0x01, 0x7F,
+            0xE9 between them);
+  dbcs-tail a lead byte as the last byte: index++ reads the
+            terminator, trail FrameSet(-1) on both sides.
 """
 
 import struct
@@ -167,6 +201,48 @@ SETS = {
                        demanded=0, flags=1),
     'empty':      dict(text=b'', dbcs=0, isdb=[],
                        demanded=0, flags=0),
+    # Task 260: the clip gate's else arm (IsRectEmpty nonzero 0x7939E4),
+    # which no set above ever took (IsRectEmpty ret was pinned 0 and
+    # every planted rChar sat inside rClip).
+    # clip-out: rClip below the line (top 100, glyphs 45..57): every
+    #            glyph clipped -> no Render at all, x still 100 -> 116,
+    #            TRUE and Release.
+    # clip-first: rClip left edge 108: glyph 0 (100..108) only touches
+    #            -> skipped, glyph 1 (108..116) rendered -- decides that
+    #            the loop goes on and x advanced in the skip lane.
+    # clip-zero-w: frame width 0 -> degenerate rChar -> never rendered.
+    'clip-out':   dict(text=b'AB', dbcs=0, isdb=[0, 0],
+                       demanded=0, flags=0, rc=(0, 100, 200, 200)),
+    'clip-first': dict(text=b'AB', dbcs=0, isdb=[0, 0],
+                       demanded=0, flags=0, rc=(108, 0, 200, 200)),
+    'clip-zero-w': dict(text=b'AB', dbcs=0, isdb=[0, 0],
+                        demanded=0, flags=0, cxy=(0, 12)),
+    # y above/below the glyph centre: Render y = max(y, pt.y) and
+    # CPoint.y = max(pt.y - y, 0)  (every set above had y 50 > pt.y 5)
+    'y-above':    dict(text=b'AB', dbcs=0, isdb=[0, 0],
+                       demanded=0, flags=0, y=2),
+    'y-equal':    dict(text=b'A', dbcs=0, isdb=[0],
+                       demanded=0, flags=0, y=5),
+    # palette already loaded: [this+0xCC] nonzero -> SetPalette never
+    # called (FLIP)
+    'pal-changed': dict(text=b'A', dbcs=0, isdb=[0],
+                        demanded=0, flags=0, palchanged=1),
+    # NULL surface: FALSE at once, nothing called
+    'surf-null':  dict(text=b'A', dbcs=0, isdb=[0],
+                       demanded=0, flags=0, surf=0),
+    # a NUL inside the string's length: first SequenceSet gets
+    # (BYTE)(0 - 1) = 255 from the exe 0x7938EB
+    'nul':        dict(text=b'A\x00B', dbcs=0, isdb=[0, 0, 0],
+                       demanded=0, flags=0),
+    # second and later rounds with two DBCS pairs and bytes 0x01 / 0x7F
+    # / 0xE9 between them
+    'dbcs-pairs': dict(text=b'\x41\x82\x80\xe9\x82\x80\x7f\x01', dbcs=1,
+                       isdb=[0, 1, 0, 1, 0, 0, 0, 0],
+                       demanded=0, flags=0),
+    # a lead byte as the last byte: index++ reads the terminator (0)
+    # -> trail FrameSet((int)(BYTE)0 - 1) = -1 on both sides
+    'dbcs-tail':  dict(text=b'A\x82', dbcs=1, isdb=[0, 1],
+                       demanded=0, flags=0),
 }
 
 
@@ -211,10 +287,12 @@ def build(side, inp, pe, addrs, ctx):
                  ('dwFlags', fa, 4, 'val'),
                  ('bDemanded', ba, 4, 'val')])
     m.set_arg('sString', 0, pack('<I', cso))
-    m.set_arg('pSurface', 0, pack('<I', surf))
+    m.set_arg('pSurface', 0, pack('<I', inp.get('surf', surf)))
     m.set_arg('lPitch', 0, pack('<I', 400))
-    m.set_arg('x', 0, pack('<I', 100))
-    m.set_arg('y', 0, pack('<I', 50))
+    m.set_arg('x', 0, pack('<I', inp.get('x', 100) & 0xFFFFFFFF))
+    m.set_arg('y', 0, pack('<I', inp.get('y', 50) & 0xFFFFFFFF))
+    cx, cy = inp.get('cxy', (CX, CY))
+    px, py = inp.get('pt', (PX, PY))
     m.set_arg('rClip', 0, pack('<I', rc))
     m.set_arg('dwFlags', 0, pack('<I', inp['flags']))
     m.set_arg('bDemanded', 0, pack('<I', inp['demanded']))
@@ -224,7 +302,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(cso, pack('<I', sdata))
     m.uc.mem_write(sdata - 8, pack('<i', len(text)))
     m.uc.mem_write(sdata, text + b'\0')
-    m.uc.mem_write(rc, pack('<4i', *RC))
+    m.uc.mem_write(rc, pack('<4i', *(inp.get('rc', RC))))
     m.uc.mem_write(a('gchitin'), pack('<I', chit))
     m.uc.mem_write(
         chit + (0x1A0 if side == 'orig'
@@ -235,6 +313,10 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(chit + bpp, pack('<H', 16))
     m.uc.mem_write(this + 0xA8, pack('<I', pres))
     m.uc.mem_write(pres + 0x6A, pack('<I', pal))
+    # m_bPaletteChanged: exe 0x793860 [esi+0xCC], ours the same offset
+    m.uc.mem_write(this + (0xCC if side == 'orig' else layout.our_offsets(
+        ctx['pdb'], 'CVidFont')['m_bPaletteChanged'][0]),
+        pack('<I', inp.get('palchanged', 0)))
     # [this] = vptr (exe 0x7939fc `mov edx,[esi]`, ours 0x82cdd8 same);
     # [chit] = vptr for FontRectOutline (exe 0x793857, ours 0x82cc47)
     m.uc.mem_write(this, pack('<I', vt))
@@ -246,6 +328,13 @@ def build(side, inp, pe, addrs, ctx):
              'nargs': nargs, 'pop': pop}
         d.update(kw)
         m.add_stub(d)
+
+    def is_rect_empty(mach, raw):
+        # user32::IsRectEmpty(&rect): nonzero iff right <= left or
+        # bottom <= top.  rec None -> recorded with inline_ok (ours has
+        # no such call; its inline clip is what is really compared)
+        l, t, r, b = struct.unpack('<4i', mach.uc.mem_read(raw[0], 16))
+        return int(r <= l or b <= t), None
 
     # CChitin::FontRectOutline via the synthetic chitin vtable (kind
     # 'iat'): [vtable+0x54] on BOTH sides (exe 0x79385d, ours 0x82cc49)
@@ -274,10 +363,10 @@ def build(side, inp, pe, addrs, ctx):
     # 1) and push the same values through the real pointers on both sides
     stub('CVidCell::GetCurrentFrameSize', a('getframesize'), 'thiscall',
          2, 8, arg_masks=[None, 0, None],
-         default={'ret': 1, 'writes': [[0, [(CX, 4), (CY, 4)]]]})
+         default={'ret': 1, 'writes': [[0, [(cx, 4), (cy, 4)]]]})
     stub('CVidCell::GetCurrentCenterPoint', a('getcenter'), 'thiscall',
          2, 8, arg_masks=[None, 0, None],
-         default={'ret': 1, 'writes': [[0, [(PX, 4), (PY, 4)]]]})
+         default={'ret': 1, 'writes': [[0, [(px, 4), (py, 4)]]]})
 
     # resource seam: receiver-only thiscall 0/0 on BOTH sides (exe
     # 0x77f4e0/0x77f820 plain ret; ours 0x82cc34/0x82ce22 no pushes).
@@ -313,8 +402,11 @@ def build(side, inp, pe, addrs, ctx):
         # (machine.py 'write_args'), ret 1.  IntersectRect(dst&, rChar&,
         # rClip&) -- recompute the intersection per call ('intersect'
         # action; per-glyph coords rule out static rets_writes).  Both
-        # ret nonzero (non-empty).  IsRectEmpty(dst&) -> ret 0 (the clip
-        # contains every glyph rect in these fixtures).
+        # ret nonzero (non-empty).  IsRectEmpty(dst&) answers from the
+        # rect 'intersect' just wrote (right <= left or bottom <= top
+        # -> nonzero), the way the real call does.  It was pinned to 0
+        # before Task 260: the skip lane 0x7939E4 never ran, and ours'
+        # inline clip always intersected.
         stub('SetRect', EXE_SETRECT_IAT, 'stdcall', 5, 20,
              kind='iat', action='write_args', default={'ret': 1},
              inline_ok=True)
@@ -322,7 +414,7 @@ def build(side, inp, pe, addrs, ctx):
              kind='iat', action='intersect', arg_masks=[0, 0, None],
              inline_ok=True)
         stub('IsRectEmpty', EXE_ISRECTEMPTY_IAT, 'stdcall', 1, 4,
-             kind='iat', arg_masks=[0], default={'ret': 0},
+             kind='iat', action=is_rect_empty, arg_masks=[0],
              inline_ok=True)
     else:
         stub('IsDBCSLeadByte', a('isdbcs'), 'cdecl', 1, 0,
