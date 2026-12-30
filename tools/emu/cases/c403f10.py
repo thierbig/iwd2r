@@ -96,6 +96,11 @@ def build(side, inp, pe, addrs, ctx):
     t1 = blk_alloc(TRIG_SIZE)
     t2 = blk_alloc(TRIG_SIZE)
     nodes = [(n1, t1), (n2, t2)][:inp['n']]
+    if inp.get('nullfirst'):
+        # NULL trigger pointer in the first node: both sides must take the
+        # data-NULL skip arm (exe 0x403F45 test esi,esi / je 0x403F7F, ours
+        # `if (trigger != NULL)`) and still destroy the second node.
+        nodes = [(n1, 0)] + nodes[1:]
     m = Machine(side, pe, addrs[side], 'thiscall', this, size, [])
     for i, (node, trig) in enumerate(nodes):
         nxt = nodes[i + 1][0] if i + 1 < len(nodes) else 0
@@ -148,4 +153,7 @@ SETS = {
                             f1=0x7FFFFFFF, f2=0x80000001, f3=0xFFFF),
                     t2=dict(id=0, spec=-1,
                             f1=0x55AA55AA, f2=0xAA55AA55, f3=1)),
+    'nullfirst': dict(n=2, nullfirst=True,
+                      t1=dict(id=21, spec=-1, f1=0xA, f2=0xB, f3=0xC),
+                      t2=dict(id=7, spec=3, f1=1, f2=2, f3=3)),
 }
