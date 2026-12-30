@@ -107,3 +107,12 @@ undefined4 CGameEffectSetLocalVariable::ApplyEffect(int param_1)
 
 Case module: tools/emu/cases/c4bedf0.py
 
+3 seed sets from the search cover the straight-line body (the var is a stack
+temp, invisible to final_state -- which replays this/arg/heap only).  The
+AddKey record carries the pointed-to CVariable's float dwords via CASE
+dwords={'CVariableHash->AddKey': {0: [0x2C, 0x30]}} (param 0 = the CVariable&;
+this is separate in answer(), unlike machine.py's arg_dwords where idx0=this).  'float-hi' pins m_effectAmount3=0x20000001
+(> 2**24) so the float round trip in ours (static_cast<float>, CVTDQ2PS)
+diverges from the exe's direct FILD int->double at 0x4beea8/0x4beeb6:
+exe stack->00800000,41c00000 vs ours 00000000,41c00000. The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
