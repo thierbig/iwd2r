@@ -3,6 +3,7 @@
 #include "launcher/core/process.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace launcher {
 
@@ -14,6 +15,8 @@ namespace {
     const char kIwd2ee[] = "iwd2ee";
     const char kStaging[] = "iwd2ee.new";
     const char kReplaced[] = "iwd2ee.old";
+    // The launcher's folder beside its program.
+    const char kDataFolder[] = "iwd2r data";
 
     // What IWD2EE adds to a copy of the game: its own files, the changed ones
     // and its installer's backups.
@@ -928,20 +931,62 @@ std::string OwnVersionText()
     return IWD2R_VERSION_STRING;
 }
 
-stdfs::path ChosenRoot()
+namespace {
+
+    // Whether games and the pack can lie beside a launcher in this folder.
+    bool CanHoldAll(const stdfs::path& folder)
+    {
+        std::error_code ec;
+        const stdfs::path temporary = stdfs::temp_directory_path(ec);
+        // Started from inside a ZIP file, which Windows allows.
+        if (folder.empty() || (!ec && IsInside(folder, temporary)))
+            return false;
+        // Gigabytes that a cloud would upload.
+        for (const char* name : { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" }) {
+            const char* const cloud = std::getenv(name);
+            if (cloud != nullptr && *cloud != '\0' && IsInside(folder, FromGamePath(cloud)))
+                return false;
+        }
+        for (stdfs::path at = folder;; at = at.parent_path()) {
+            // Never in a game, nor in a macOS program.
+            if (FindChild(at, "chitin.key") || EndsWithNoCase(ToUtf8(at.filename()), ".app"))
+                return false;
+            if (at == at.parent_path())
+                break;
+        }
+        const stdfs::path test = folder / "iwd2r-can-write";
+        const bool writes = OpenFile(test, "wb") != nullptr;
+        stdfs::remove(test, ec);
+        return writes;
+    }
+
+}
+
+stdfs::path ChooseRoot(const stdfs::path& own, const stdfs::path& usual)
 {
-    const stdfs::path own = OwnProgram().parent_path();
-    if (!own.empty() && IsFile(own / "settings.json") && IsFile(own / "state.json"))
+    const auto used = [](const stdfs::path& folder) { return IsFile(folder / "state.json"); };
+    if (!own.empty() && IsFile(own / "settings.json") && used(own))
         return own;
+    if (!own.empty() && used(own / kDataFolder))
+        return own / kDataFolder;
     std::string text;
-    if (ReadWholeFile(DefaultRoot() / "location.json", text)) {
+    if (ReadWholeFile(usual / "location.json", text)) {
         if (const std::optional<Json> json = Json::Parse(text)) {
-            const std::string folder = (*json)["folder"].AsText();
-            if (!folder.empty())
-                return FromUtf8(folder);
+            const stdfs::path folder = FromUtf8((*json)["folder"].AsText());
+            // Not when the player threw the folder away. A missing disk is
+            // another matter: better an error than a second installation.
+            if (!folder.empty() && (IsFolder(folder) || !IsFolder(folder.root_path())))
+                return folder;
         }
     }
-    return DefaultRoot();
+    if (used(usual) || !CanHoldAll(own))
+        return usual;
+    return own / kDataFolder;
+}
+
+stdfs::path ChosenRoot()
+{
+    return ChooseRoot(OwnProgram().parent_path(), DefaultRoot());
 }
 
 Result RememberRoot(const stdfs::path& root)

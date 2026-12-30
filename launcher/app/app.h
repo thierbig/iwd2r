@@ -100,7 +100,6 @@ public:
     bool m_withSaves = false;
     bool m_allowMods = false;
     Settings m_settings;
-    bool m_havePack = false;
     bool m_getPack = false; // question 3: download it
     bool m_packAnswered = false; // the usual answer is given, or the player's
     Packs m_packs = Packs::None;
@@ -112,7 +111,7 @@ public:
     bool m_packBusy = false; // it is being fetched
     Progress m_packProgress; // of that
     double m_packSpeed = 0;
-    int m_packFrom = 0; // in Settings: off, the fetched one, folders of the player's own
+    bool m_packOn = true; // in Settings
     Progress m_progress; // of the pictures; the worker's otherwise
     bool m_pictures = false;
     std::string m_root;
@@ -175,6 +174,7 @@ private:
     void ApplyPack();
     void FetchPack(const std::vector<std::string>& parts);
     void ChangePack(const std::vector<std::string>& remove);
+    void KeepPackCurrent();
     bool PackWanted() const;
     std::string PackPace() const;
     void ChangeRoot(const std::string& folder);
@@ -208,8 +208,6 @@ private:
     Page m_shown = Page::Closed; // in the last frame
     bool m_newPage = false;
     std::string m_other; // the folder typed on the game page
-    std::string m_checkedPack; // the HD pack's folder looked at last
-    std::string m_packTrouble;
     std::string m_newRoot;
     bool m_changingRoot = false;
     Game m_running = Game::Vanilla;

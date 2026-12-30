@@ -181,6 +181,7 @@ void App::LookForPack()
             m_offer = result.Good() ? *offer : PackOffer();
             m_packNotes = m_offer.index.notes;
             NotePack();
+            KeepPackCurrent();
         });
 }
 
@@ -211,6 +212,23 @@ void App::NotePack()
     }
     m_packLeft = m_launcher->Pack().UnfinishedBytes();
     m_packFree = m_system.FreeSpace(FromUtf8(m_root));
+}
+
+// What is here is replaced when the server has it newer or it is damaged, and
+// a download that was cut off goes on. Nobody has to ask for either.
+void App::KeepPackCurrent()
+{
+    if (!m_ready[0] && !m_ready[1])
+        return;
+    const std::vector<std::string> coming = m_launcher->Pack().Unfinished();
+    std::vector<std::string> parts;
+    for (const PackRow& row : m_packRows) {
+        if (row.bytes > 0 && (row.here || std::find(coming.begin(), coming.end(), row.part.id) != coming.end()))
+            parts.push_back(row.part.id);
+    }
+    const std::string before = m_message;
+    FetchPack(parts);
+    m_message = before;
 }
 
 bool App::PackWanted() const
@@ -455,6 +473,9 @@ void App::Install()
                 m_page = Page::Paused;
                 return;
             }
+            // Another copy of the launcher finds this folder then.
+            if (!m_root.empty() && FromUtf8(m_root).parent_path() == OwnProgram().parent_path())
+                RememberRoot(FromUtf8(m_root));
             m_again = false;
             m_adding = false;
             m_notice = "Everything is in place. Have fun.";
@@ -1123,11 +1144,10 @@ void App::DrawPack()
             chosen += row.want ? row.part.download : 0;
         }
         // The pack belongs to the game unless the player says otherwise.
-        const bool first = !m_packAnswered && !m_havePack;
+        const bool first = !m_packAnswered;
         m_packAnswered = true;
         if (Choice("get", "Download it", "It comes while you play the game already, and goes in when you quit.", "Recommended, " + SizeText(m_getPack && chosen != 0 ? chosen : all), kGold, m_getPack || first, true) || first) {
             m_getPack = true;
-            m_havePack = false;
             if (chosen == 0) {
                 for (PackRow& row : m_packRows)
                     row.want = true;
@@ -1142,30 +1162,14 @@ void App::DrawPack()
     }
     if (Choice("without", "Play without it", known ? "You can add it at any time." : m_packs == Packs::None ? "The download is coming. You can add the pack later."
                                                                                                             : "Its page doesn't answer right now. You can add the pack later.",
-            "", kGood, !m_havePack && !m_getPack, true)) {
-        m_havePack = false;
+            "", kGood, !m_getPack, true)) {
         m_getPack = false;
         m_packAnswered = true;
-    }
-    if (Choice("have", "I have the pack already", "Pick its folder, the one with areas, movies, chapters and portraits in it.", "", kGood, m_havePack, true)) {
-        m_havePack = true;
-        m_getPack = false;
-    }
-    if (m_havePack) {
-        Gap(2);
-        FolderField("pack", m_settings.hdPack);
-        if (m_settings.hdPack != m_checkedPack) {
-            // Once for each folder rather than in every frame.
-            m_checkedPack = m_settings.hdPack;
-            m_packTrouble = m_checkedPack.empty() || m_pictures ? std::string() : CheckHdPack(FromUtf8(m_checkedPack));
-        }
-        if (!m_packTrouble.empty())
-            Small(m_packTrouble, kBad);
     }
     Gap(4);
     BeginPanel("where");
     const bool two = m_want[0] && m_want[1];
-    Small((two ? "The copies of your game go here. They take about " : "The copy of your game goes here. It takes about ") + SizeText((m_want[0] ? kVanillaSize : 0) + (m_want[1] ? kIwd2eeSize : 0)) + ".");
+    Small((two ? "The copies of your game and the HD pack go here. The copies take about " : "The copy of your game and the HD pack go here. The copy takes about ") + SizeText((m_want[0] ? kVanillaSize : 0) + (m_want[1] ? kIwd2eeSize : 0)) + ".");
     if (m_changingRoot) {
         FolderField("root", m_newRoot);
         if (Button("Use this folder"))
@@ -1185,14 +1189,10 @@ void App::DrawPack()
     if (Button("Back", WideButton()))
         m_page = Page::Play;
     ImGui::SameLine();
-    const bool good = !m_havePack || (!m_settings.hdPack.empty() && m_settings.hdPack == m_checkedPack && m_packTrouble.empty());
-    ImGui::BeginDisabled(!good || m_changingRoot || m_worker.Running());
+    ImGui::BeginDisabled(m_changingRoot || m_worker.Running());
     FocusIfNew();
-    if (Button("Install", WideButton(), Kind::Green)) {
-        if (!m_havePack)
-            m_settings.hdPack.clear();
+    if (Button("Install", WideButton(), Kind::Green))
         Install();
-    }
     ImGui::EndDisabled();
 }
 
@@ -1367,8 +1367,7 @@ void App::DrawHome()
         m_message.clear();
         m_notice.clear();
         m_settings = m_pictures ? m_settings : m_launcher->CurrentSettings();
-        m_packFrom = !m_settings.hdPack.empty() || !m_settings.creaturePack.empty() ? 2 : m_settings.usePack ? 1
-                                                                                                             : 0;
+        m_packOn = m_settings.usePack;
         m_page = Page::Settings;
     }
     ImGui::SameLine();
@@ -1799,15 +1798,10 @@ void App::DrawSettings()
     std::vector<std::string> packs { "Off", "On" };
     if (!fetched)
         packs[1] = "On, once it is downloaded";
-    packs.push_back("From my own folders");
     Row("HD pack", at);
-    Combo("##pack", packs, m_packFrom);
-    if (m_packFrom == 2) {
-        Small("Maps, interface, portraits, movies:");
-        FolderField("hd", m_settings.hdPack);
-        Small("Creatures (empty for none):");
-        FolderField("creatures", m_settings.creaturePack);
-    }
+    int pack = m_packOn ? 1 : 0;
+    if (Combo("##pack", packs, pack))
+        m_packOn = pack == 1;
     if (!m_settings.ShowsHd(m_desktop))
         Small("With this screen and these sizes the game shows no smooth or HD creatures and no HD maps. They need 1600 x 1200 or more, and the world near.");
     EndPanel();
@@ -1815,7 +1809,7 @@ void App::DrawSettings()
         BeginPanel("look", column);
         Heading("Updates");
         ImGui::Checkbox("Look for a newer version at the start", &m_settings.lookForUpdates);
-        Small("The launcher then asks " + (m_pictures ? OurReleases() : m_launcher->Releases()).page + (m_packs == Packs::None ? "" : " and the HD pack's page") + " and says nothing about you. It installs nothing by itself.");
+        Small("The launcher then asks " + (m_pictures ? OurReleases() : m_launcher->Releases()).page + (m_packs == Packs::None ? "" : " and the HD pack's page") + " and says nothing about you. New parts of an HD pack you have come by themselves; a new version of iwd2r waits for you.");
         EndPanel();
     }
     ImGui::EndGroup();
@@ -1867,11 +1861,12 @@ void App::DrawSettings()
     FocusIfNew();
     if (Button("Save", WideButton(), Kind::Green)) {
         const bool look = m_settings.lookForUpdates;
-        if (m_packFrom != 2) {
+        // A folder written into the INI by hand stays while the pack is on.
+        if (!m_packOn) {
             m_settings.hdPack.clear();
             m_settings.creaturePack.clear();
-            m_settings.usePack = m_packFrom == 1;
         }
+        m_settings.usePack = m_packOn;
         const Result result = m_launcher->SaveSettings(m_settings);
         m_message = result.message;
         if (result.Good()) {

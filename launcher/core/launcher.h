@@ -266,7 +266,10 @@ Version OwnVersion();
 std::string OwnVersionText(); // "iwd2r 0.1.0 1a2b3c4"
 
 // Where the launcher works: the folder it lies in when its settings are
-// there, the folder the player chose, or DefaultRoot().
+// there, the folder that was used before, or "iwd2r data" beside it. Where that
+// can't be (no right to write, a temporary folder, OneDrive), usual, which is
+// DefaultRoot().
+stdfs::path ChooseRoot(const stdfs::path& own, const stdfs::path& usual);
 stdfs::path ChosenRoot();
 Result RememberRoot(const stdfs::path& root);
 

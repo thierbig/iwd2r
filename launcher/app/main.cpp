@@ -285,7 +285,6 @@ int DrawPictures(const std::string& where, float scale)
         { "3-play-not", [](App& app) { app.m_page = App::Page::Play; app.m_canIwd2ee = false; } },
         { "3-parts", [](App& app) { app.m_page = App::Page::Parts; } },
         { "4-pack", [](App& app) { app.m_page = App::Page::Pack; } },
-        { "4-pack-have", [](App& app) { app.m_page = App::Page::Pack; app.m_havePack = true; app.m_settings.hdPack = "D:\\Downloads\\HD pack"; } },
         { "4-pack-get", [](App& app) { app.m_page = App::Page::Pack; SomeParts(app, false); app.m_getPack = true; for (App::PackRow& row : app.m_packRows) row.want = true; } },
         { "13-hd", [](App& app) { app.m_page = App::Page::Hd; SomeParts(app, false); app.m_packRows[0].want = app.m_packRows[3].want = true; } },
         { "13-hd-update", [](App& app) {
@@ -304,8 +303,7 @@ int DrawPictures(const std::string& where, float scale)
         { "7-home-hd", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; SomeParts(app, false); app.m_updates = App::Updates::Current; } },
         { "7-home-hd-busy", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; Downloading(app); app.m_updates = App::Updates::Current; } },
         { "7-home-hd-update", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; SomeParts(app, true); app.m_packRows[1].bytes = 160000000; NewVersion(app); app.m_otherVersion = "1.0.2"; app.m_otherOlder = true; } },
-        { "8-settings-own", [](App& app) { app.m_page = App::Page::Settings; SomeParts(app, true); app.m_packFrom = 2; app.m_settings.hdPack = "D:\\Packs\\HD pack"; } },
-        { "8-settings-hd", [](App& app) { app.m_page = App::Page::Settings; SomeParts(app, true); app.m_packFrom = 1; app.m_updates = App::Updates::Current; } },
+        { "8-settings-hd", [](App& app) { app.m_page = App::Page::Settings; SomeParts(app, true); app.m_packOn = true; app.m_updates = App::Updates::Current; } },
         { "5-copying", [](App& app) {
              app.m_page = App::Page::Copying;
              SomeGames(app);
@@ -320,7 +318,7 @@ int DrawPictures(const std::string& where, float scale)
         { "7-home-own-pack", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; SomeParts(app, false); app.m_settings.hdPack = "D:\\iwd2r-hd-pack"; app.m_updates = App::Updates::Current; } },
         { "7-home-iwd2ee", [](App& app) { app.m_page = App::Page::Home; app.m_ready[0] = false; app.m_ready[1] = true; } },
         { "7-home-crash", [](App& app) { app.m_page = App::Page::Home; app.m_crashed = true; } },
-        { "7-home-report", [](App& app) { app.m_page = App::Page::Home; app.m_report = "C:\\Users\\Player\\AppData\\Local\\iwd2r\\reports\\iwd2r-report-20261226-153000.txt"; } },
+        { "7-home-report", [](App& app) { app.m_page = App::Page::Home; app.m_report = "D:\\iwd2r\\iwd2r data\\reports\\iwd2r-report-20261226-153000.txt"; } },
         { "7-home-update", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; NewVersion(app); } },
         { "7-home-update-crash", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; app.m_crashed = true; NewVersion(app); app.m_otherVersion = "1.0.2"; app.m_otherOlder = true; } },
         { "7-home-current", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; app.m_updates = App::Updates::Current; app.m_otherVersion = "1.0.2"; app.m_otherOlder = true; } },
@@ -329,7 +327,7 @@ int DrawPictures(const std::string& where, float scale)
         { "12-updating", [](App& app) { app.m_page = App::Page::Updating; app.m_progress = { "Downloading version 1.0.4 from github.com/thierbig/iwd2r", "", 6100000, 14800000 }; } },
         { "14-uninstall", [](App& app) { app.m_page = App::Page::Uninstall; } },
         { "14-uninstall-saves", [](App& app) { app.m_page = App::Page::Uninstall; app.m_keepSaves = false; app.m_message = "The game is running. Quit it first."; } },
-        { "14-uninstalled", [](App& app) { app.m_page = App::Page::Uninstalled; app.m_uninstalled.saves = "C:\\Users\\Player\\AppData\\Local\\iwd2r\\Saved games"; app.m_uninstalled.left = "C:\\Users\\Player\\AppData\\Local\\iwd2r\\versions"; } },
+        { "14-uninstalled", [](App& app) { app.m_page = App::Page::Uninstalled; app.m_uninstalled.saves = "D:\\iwd2r\\iwd2r data\\Saved games"; app.m_uninstalled.left = "D:\\iwd2r\\iwd2r data\\versions"; } },
         { "12-back", [](App& app) { app.m_page = App::Page::Switching; app.m_version = "1.0.4"; app.m_otherVersion = "1.0.3"; app.m_otherOlder = true; } },
         { "12-back-saves", [](App& app) { app.m_page = App::Page::Switching; app.m_version = "1.0.4"; app.m_otherVersion = "1.0.3"; app.m_otherOlder = true; app.m_savesMayNotLoad = true; } },
         { "8-settings-updates", [](App& app) { app.m_page = App::Page::Settings; app.m_updates = App::Updates::Current; } },
@@ -380,7 +378,7 @@ int DrawPictures(const std::string& where, float scale)
             app.m_pictures = true;
             app.m_canIwd2ee = true;
             app.m_ready[0] = true;
-            app.m_root = "C:\\Users\\Player\\AppData\\Local\\iwd2r";
+            app.m_root = "D:\\iwd2r\\iwd2r data";
             app.m_version = "0.1.0";
             picture.fill(app);
             // The second frame knows how large everything is, the third is

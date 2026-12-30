@@ -27,7 +27,7 @@ On Windows: `cmake --preset windows-msvc-x64 -DIWD2R_LAUNCHER=ON`, then the same
 | `app/` | the window: `app` is the pages, `theme` the look, `worker` the second thread |
 | `tests/` | run on a small made-up game; `ctest -R "launcher: "` |
 
-iwd2r's folder is `%LOCALAPPDATA%\iwd2r`, `~/.local/share/iwd2r-launcher` or `~/Library/Application Support/iwd2r`. If the player picks another one, `location.json` there names it.
+iwd2r's folder is `iwd2r data` beside the launcher, with the game copies and the HD pack in it. Where that can't be (no right to write there, a temporary folder, OneDrive, inside a game or a macOS program) it is `%LOCALAPPDATA%\iwd2r`, `~/.local/share/iwd2r-launcher` or `~/Library/Application Support/iwd2r`. `location.json` there names the folder in use, so that a launcher unpacked elsewhere finds it (`ChooseRoot`).
 
 | In it | |
 |---|---|
@@ -79,7 +79,7 @@ Why it is done this way is on one page, [docs/launcher-hd-pack.md](../docs/launc
 - The player picks parts: maps, creatures, interface, portraits, chapter screens, movies. A signed index says what there is, a list per part names each file with its hash and its place in a bundle, and the launcher asks for exactly the bytes it lacks. So an update is only what changed.
 - `IWD2R_PACK_URL` in `CMakeLists.txt` is a **placeholder** until the pack is out, and `IWD2R_PACK_KEY` is empty, which means the releases' key. As long as the address or the key is missing, the launcher asks nobody and says that the pack comes with the first release.
 - It is fetched while everything else works, also while a game runs. A part that is complete goes in when no game runs, before the next Play at the latest, and always as a whole: `HdPack::PlaceOne` can be stopped at any point and done again.
-- With the first part in place the launcher turns on what the pack needs to be seen (`Settings::TurnOnHd`); after that the player's choices stay. Settings can switch the pack off or use folders of the player's own instead.
+- With the first part in place the launcher turns on what the pack needs to be seen (`Settings::TurnOnHd`); after that the player's choices stay. Settings can switch the pack off.
 - HD maps and creatures need `World Scale` 2, so 1600 x 1200 or more. The pack's page says so on a smaller screen.
 - Repair reads every file of the pack, takes damaged ones away and leaves it to the download to bring them again.
 
