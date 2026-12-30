@@ -48,8 +48,10 @@ Place Tracks::At(int64_t id, const void* scope, Kind kind, int64_t tick, double 
         t.moved = tick;
     } else if (!(at == t.track.Goal())) {
         const Place& was = t.track.Goal();
-        const double leap = kind == Kind::View ? kViewLeap : kind == Kind::Creature ? kCreatureLeap : kLeap;
-        const int span = kind == Kind::Creature ? 2 : kind == Kind::View ? 1 : static_cast<int>(std::clamp<int64_t>(tick - t.moved, 1, 2));
+        const double leap = kind == Kind::View ? kViewLeap : kind == Kind::Creature ? kCreatureLeap
+                                                                                    : kLeap;
+        const int span = kind == Kind::Creature ? 2 : kind == Kind::View ? 1
+                                                                         : static_cast<int>(std::clamp<int64_t>(tick - t.moved, 1, 2));
         if (std::hypot(at.x - was.x, at.y - was.y) > leap || std::abs(at.z - was.z) > leap)
             t.track.Snap(at);
         else
