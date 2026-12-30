@@ -1,13 +1,13 @@
 # Subsystem map
 
-Generated from commit `597ba3783` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `6c39ef7db` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
-Totals: 645 files, 453398 lines, 0 `TODO: Incomplete`, 12382 address comments.
+Totals: 645 files, 453420 lines, 0 `TODO: Incomplete`, 12387 address comments.
 
 | Family | Files | Lines | `TODO: Incomplete` | Address comments | Platform headers included |
 |---|---:|---:|---:|---:|---|
 | AI | 22 | 10044 | 0 | 429 | — |
-| Game | 113 | 145956 | 0 | 3262 | effect_runs.h, frame_gate.h, replay.h |
+| Game | 113 | 145978 | 0 | 3267 | effect_runs.h, frame_gate.h, replay.h |
 | Screens | 36 | 81616 | 0 | 2131 | — |
 | UI | 28 | 14444 | 0 | 546 | — |
 | Video | 34 | 33413 | 0 | 1251 | ddraw_shim.h, gl_compat.h |
@@ -18,4 +18,4 @@ Totals: 645 files, 453398 lines, 0 `TODO: Incomplete`, 12382 address comments.
 | Other | 149 | 66649 | 0 | 2089 | area_pack.h, backdrop.h, compose.h, creature_pack.h, ddraw_shim.h, frame_times.h, gamepad.h, hang_watch.h, map_layer.h, pixel_rows.h, portraits.h, present.h, replay.h, script.h, smooth_line.h, sprite_layer.h, state_dump.h, text_fonts.h, text_layer.h, ui_layer.h, ui_pack.h, window.h, world_view.h |
 | compat | 39 | 4700 | 0 | 11 | win32_api.h |
 | platform | 119 | 28530 | 0 | 5 | affinity.h, area_pack.h, backdrop.h, clock.h, compose.h, crash.h, creature_pack.h, data_dir.h, ddraw_shim.h, dsound_shim.h, effect_runs.h, frame_times.h, fs.h, gamepad.h, gamepad_overlay.h, gl_compat.h, glow.h, gpu_probe.h, handles.h, hang_watch.h, imm_stub.h, input_settings.h, map_layer.h, movie.h, pixel_rows.h, png.h, portraits.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, smooth_line.h, sprite_layer.h, state_dump.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, ui_layer.h, ui_pack.h, win32_api.h, window.h, world_view.h |
-| **Total** | 645 | 453398 | 0 | 12382 | |
+| **Total** | 645 | 453420 | 0 | 12387 | |
