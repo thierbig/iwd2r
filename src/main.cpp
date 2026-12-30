@@ -15,6 +15,7 @@
 #include "ScreenLayout.h"
 #include "platform/area_pack.h"
 #include "platform/backdrop.h"
+#include "platform/bug_report.h"
 #include "platform/creature_pack.h"
 #include "platform/gamepad.h"
 #include "platform/map_layer.h"
@@ -206,6 +207,24 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: Controller=" << controllerText << " is not on or off; using off" << std::endl;
     }
     platform::gamepad::SetEnabled(controller);
+
+    // Program Options/Bug Report Key (Ctrl+Shift+B, or off): opens the panel
+    // that saves a report of a bug (platform/bug_report.h).
+    char bugReportKey[64];
+    GetPrivateProfileStringA("Program Options", "Bug Report Key", "Ctrl+Shift+B", bugReportKey, sizeof(bugReportKey), ".\\Icewind2.ini");
+    if (!platform::bug_report::SetKey(bugReportKey)) {
+        std::cerr << "iwd2r: Bug Report Key=" << bugReportKey << " is no key like Ctrl+Shift+B, F9 or off; using Ctrl+Shift+B" << std::endl;
+    }
+
+    platform::bug_report::About about;
+#ifdef IWD2R_IWD2EE
+    if (::iwd2ee::g_iwd2eeActive) {
+        about.edition = "Icewind Dale II: Enhanced Edition";
+    }
+#endif
+    about.hdPack = hdPack;
+    about.creaturePack = creaturePack;
+    platform::bug_report::SetAbout(about);
 
     // Program Options/HD Pack=<folder>: the pack's movies, chapter screens,
     // portraits, maps and interface (platform/movie.h, backdrop.h, portraits.h,

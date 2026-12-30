@@ -45,6 +45,7 @@
 #include "CUtil.h"
 #include "ScreenLayout.h"
 #include "resource.h"
+#include "platform/bug_report.h"
 #include "platform/fs.h"
 #include "platform/hang_watch.h"
 #include "platform/replay.h"
@@ -870,6 +871,12 @@ CRes* CBaldurChitin::AllocResObject(int nType)
 // 0x4237A0
 void CBaldurChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD dw1, DWORD dw2)
 {
+    // DEVIATION: the game stands still while the bug report's panel is open
+    // (platform/bug_report.h), as it does behind another window.
+    if (platform::bug_report::HoldsGame()) {
+        return;
+    }
+
     if (!m_bReInitializing) {
         m_cMessageHandler.AsynchronousUpdate();
     }
