@@ -15,7 +15,8 @@ flag 2, the effect's m_sourceRes (+0x90) and m_casterLevel:
   IcewindMisc::sub_5853B0(pSource, m_numDice, m_diceSize, 0,
                           m_spellLevel, 4)  (save 4)
   IcewindMisc::CreateEffectBerserk(pSource, 7, m_spellLevel, 4)
-      (m_durationType = 1)
+      (m_dwFlags = 1 at 0x55E01C; the creator itself leaves
+      m_durationType 0)
   IcewindMisc::CreateEffectPortraitIcon(pSource, 4, 7, m_spellLevel, 4)
   IcewindMisc::CreateEffectDisplayString(pSource, 14036, m_spellLevel, 4)
 each added with sprite AddEffect (TIMED, FALSE, TRUE); ReleaseShare
@@ -42,6 +43,17 @@ MEASURED (oracle emu, 2026-12-13, build 3c71396e): all 6 sets EQUAL --
 set1-dead plain EQUAL, set2-amount0..set6-miss EQUAL(state) (the copy
 loop's and the four effects' field stores replay in a different order
 than the exe's inline stores; values and calls agree).
+
+FIND (task 262, 2026-12-30): the EQUAL(state) sets were masking a real
+divergence. The four CreateEffect* blocks come from blk_alloc, region
+'other', which final_state never replays -- so the exe's berserk-effect
+store m_dwFlags = 1 (0x55E01C, [eff+0x1C]) vs ours' m_durationType = 1
+([eff+0x20], src IcewindCGameEffects.cpp:171) never reached the compare.
+Write-seq (verbose, set2-amount0) showed it: orig 1 @ effs[1]+0x1C, ours
+1 @ effs[1]+0x20. set7-bersheap plants the berserk block in the
+preseeded HEAP region instead; pre-fix it read DIFF (heap bytes 0x101d =
+1 orig-only, 0x1021 = 1 ours-only). Fixed by commit 7b1c67021
+(m_dwFlags = 1); all 7 sets now EQUAL/EQUAL(state).
 """
 
 import struct
@@ -180,9 +192,14 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'IcewindMisc::sub_5853B0', 'kind': 'code',
                 'addr': addrs['dmg_' + side], 'conv': 'cdecl',
                 'nargs': 6, 'pop': 0, 'default': {'ret': effs[0]}})
+    # set7: the berserk effect block lives in the preseeded HEAP region so
+    # the body's field stores to it are inside the compared state (blk_alloc
+    # blocks are 'other' and final_state never replays them -- the mask that
+    # let the +0x1C/+0x20 divergence read EQUAL(state) in sets 1-6).
+    bers = m.preseed_heap(0x190, b'', 0) if inp.get('bers_heap') else effs[1]
     m.add_stub({'name': 'IcewindMisc::CreateEffectBerserk', 'kind': 'code',
                 'addr': addrs['bers_' + side], 'conv': 'cdecl',
-                'nargs': 4, 'pop': 0, 'default': {'ret': effs[1]}})
+                'nargs': 4, 'pop': 0, 'default': {'ret': bers}})
     m.add_stub({'name': 'IcewindMisc::CreateEffectPortraitIcon',
                 'kind': 'code', 'addr': addrs['port_' + side],
                 'conv': 'cdecl', 'nargs': 5, 'pop': 0,
@@ -225,4 +242,12 @@ SETS = {
                           diceSize=6, flags=0, casterLevel=5, sourceID=0x33,
                           resref=b'BELTYN', done=0, spriteId=0x79,
                           share='miss'),
+    # berserk effect block in the HEAP region: the exe stores
+    # m_dwFlags = 1 (0x55E01C, [bers+0x1C]); ours stored
+    # m_durationType = 1 (src IcewindCGameEffects.cpp:171) -- a real
+    # field divergence the blk_alloc sets above cannot see
+    'set7-bersheap': dict(dead=0, amount=0, spellLevel=2, numDice=1,
+                          diceSize=6, flags=0, casterLevel=5, sourceID=0x11,
+                          resref=b'BELTYN', done=0, spriteId=0x77,
+                          share='ok', bers_heap=1),
 }
