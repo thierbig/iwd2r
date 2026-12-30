@@ -6873,11 +6873,15 @@ void CProjectile8515DC::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurfac
     }
 
     CInfinity* pInfinity = m_pArea->GetInfinity();
+    // 0x581559-0x58159a (again per segment at 0x5816aa-0x5816ef): cmp ax,cx
+    // with jle/jge -- the direction word is compared SIGNED, so a negative
+    // direction (>= 0x8000) mirrors nothing.
+    const SHORT nDirection = static_cast<SHORT>(field_1DA);
     DWORD flags = 0x200;
-    if (CGameSprite::DIR_N < field_1DA) {
+    if (CGameSprite::DIR_N < nDirection) {
         flags |= CInfinity::MIRROR_FX;
     }
-    if (CGameSprite::DIR_W < field_1DA && field_1DA < CGameSprite::DIR_E) {
+    if (CGameSprite::DIR_W < nDirection && nDirection < CGameSprite::DIR_E) {
         flags |= CInfinity::MIRROR_FX_UPDOWN;
     }
     CRect viewport(pInfinity->nCurrentX, pInfinity->nCurrentY,
@@ -6898,10 +6902,10 @@ void CProjectile8515DC::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurfac
             continue;
         }
         CRect gcBounds;
-        gcBounds.left = CGameSprite::DIR_N < field_1DA
+        gcBounds.left = CGameSprite::DIR_N < nDirection
             ? reference.x - bounds.right + point.x + bounds.left
             : point.x - reference.x;
-        gcBounds.top = CGameSprite::DIR_W < field_1DA && field_1DA < CGameSprite::DIR_E
+        gcBounds.top = CGameSprite::DIR_W < nDirection && nDirection < CGameSprite::DIR_E
             ? bounds.top - bounds.bottom + reference.y + point.y
             : point.y - reference.y;
         gcBounds.right = gcBounds.left + bounds.Width();
