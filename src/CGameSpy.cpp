@@ -310,11 +310,9 @@ BOOLEAN CGameSpy::sub_4D0C70(unsigned long nAddress, unsigned short nPort)
 //
 // NOTE: The scan walks with a BYTE index compared against the full length
 // (0x4D0E5C: `and eax, 0xff`), so a query longer than 255 bytes wraps the
-// scan instead of rejecting it; kept as the bytes have it.  Only the index
-// is cut to a byte: the start it is measured from and the length handed to
-// new[] stay 32-bit (0x4D0E58 `add ebx,eax`, 0x4D0E8C `sub ecx,ebx`), so
-// a wrapped scan yields a negative length, the allocation of that size
-// fails and the answer is FALSE.
+// scan instead of rejecting it; kept as the bytes have it. A
+// wrapped scan ends before it starts: the exe asks new[] for that negative
+// length, gets NULL and answers FALSE (0x4D0E8C). We answer without asking.
 //
 // 0x4D0DA0
 BOOLEAN CGameSpy::sub_4D0DA0(const char* pData, DWORD nLength, const CString& sKey, BYTE** ppValue, DWORD* pValueLength)
@@ -336,6 +334,12 @@ BOOLEAN CGameSpy::sub_4D0DA0(const char* pData, DWORD nLength, const CString& sK
     BYTE nEnd = static_cast<BYTE>(nStart);
     while (nEnd < nLength && pData[nEnd] != '\\') {
         nEnd++;
+    }
+
+    if (nEnd < nStart) {
+        *ppValue = NULL;
+        *pValueLength = 0;
+        return FALSE;
     }
 
     DWORD nValueLength = static_cast<DWORD>(nEnd - nStart);
