@@ -6673,6 +6673,14 @@ void CUIControlScrollBarWorldContainer::OnScrollUp()
 
     switch (m_nID) {
     case 52:
+        // NOTE: Dead call, present in the original (0x696EDE-0x696F08):
+        // GetNumContainerRows is inlined here (pGame reload + NULL assert at
+        // 0x696EED, line 6075), calls CInfGame::GetNumGroundSlots 0x5B7FF0 at
+        // 0x696F08, and the result is discarded (eax is overwritten by the
+        // m_nTopContainerRow load at 0x696F0D before any test).  Case 53 has
+        // no such call.  Kept for exact parity.
+        pWorld->GetNumContainerRows(nContainer);
+
         if (pWorld->m_nTopContainerRow > 0) {
             pWorld->m_nTopContainerRow--;
 
