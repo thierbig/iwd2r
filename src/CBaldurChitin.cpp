@@ -2465,7 +2465,10 @@ WORD CBaldurChitin::GetMultiplayerDirectPlayPort()
 // 0x426EE0
 WORD CBaldurChitin::GetMultiplayerGameSpyPort()
 {
-    if (GetPrivateProfileIntA("GameSpy", "Enabled", 0, GetIniFileName()) != 1) {
+    // The original compares only the low WORD of the UINT return
+    // (exe 0x426f01 `cmp ax,0x1`), so Enabled values like 0x10001 reach
+    // the Port lookup.
+    if (static_cast<WORD>(GetPrivateProfileIntA("GameSpy", "Enabled", 0, GetIniFileName())) != 1) {
         return 0;
     }
 
