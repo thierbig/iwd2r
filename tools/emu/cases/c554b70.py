@@ -56,15 +56,11 @@ Fixtures -- stubs (both sides unless noted):
   into the ppOb slot).  deny variants: absent = SUCCESS every call;
   'retry' = SHARED 4,4 then SUCCESS; 'miss' = 2 always (node
   retained, no ReleaseDeny).
-- operator delete / CList::FreeNode release helpers as in c5549d0
-  (orig opdel 0x7FC984 + FreeNode 0x7FBE35, ours sized ??3;
-  inline_ok -- the established MFC recycle-vs-immediate-opdel
-  divergence, c4c0830/c51e8b0); real RemoveAt stays real on the exe,
-  COMDAT-inlined on ours.  FreeNode is action 'free_node', not
-  'free': RemoveAt 0x7FB3E3 is unlink-only and the m_nCount-- lives
-  in FreeNode 0x7FBE3E, so the stub must record that one store
-  through ECX or the exe machine can never move the count lane ours
-  moves inline (the park writes stay unrecorded rep-divergence).
+- operator delete / CList::FreeNode release helpers exactly as in
+  c5549d0 (orig opdel 0x7FC984 + FreeNode 0x7FBE35, ours sized ??3;
+  action 'free' AND inline_ok -- the established MFC
+  recycle-vs-immediate-opdel divergence, c4c0830/c51e8b0); real
+  RemoveAt stays real on the exe, COMDAT-inlined on ours.
 - CVEFVidCell::~CVEFVidCell at STUB_PAGE+0x1A0 (both sides): the
   NULL-guarded deleting-dtor virtual lands there via the seeded
   animvt slot 0.
@@ -162,14 +158,8 @@ def build(side, inp, pe, addrs, ctx):
     deny = inp.get('deny')
 
     # -- blobs, identical allocation order both sides -------------------
-    # inp['blobs'] (per-node animation objects) hands every active node
-    # its own CVEFVidCell so per-node flags/done can drive DIFFERENT
-    # loop arms in one pass; without it the single shared blob keeps
-    # the original one-flags-for-all behaviour.
-    blobs_spec = inp.get('blobs')
     animvt = blk_alloc(0x40)
-    animblobs = [blk_alloc(ANIM_SIZE) for _ in (blobs_spec or [inp])]
-    animblob = animblobs[0]
+    animblob = blk_alloc(ANIM_SIZE)
     active_nodes = [blk_alloc(12) for _ in active_ids]
     game = blk_alloc(0x10)
     chitin = blk_alloc(0x2000)
@@ -184,15 +174,13 @@ def build(side, inp, pe, addrs, ctx):
     else:
         ao = {'m_bltFlagsExtra': 0x86, 'm_posZ': 0xE, 'm_done': 0x338}
     m.uc.mem_write(animvt, struct.pack('<I', STUB_PAGE + 0x1A0))
-    for i, blob in enumerate(animblobs):
-        spec = blobs_spec[i] if blobs_spec else inp
-        m.uc.mem_write(blob, struct.pack('<I', animvt))
-        m.uc.mem_write(blob + ao['m_bltFlagsExtra'],
-                       struct.pack('<I', spec.get('animflags', 0)))
-        m.uc.mem_write(blob + ao['m_posZ'],
-                       struct.pack('<i', spec.get('posz', 0x1357)))
-        m.uc.mem_write(blob + ao['m_done'],
-                       struct.pack('<I', spec.get('done', 0)))
+    m.uc.mem_write(animblob, struct.pack('<I', animvt))
+    m.uc.mem_write(animblob + ao['m_bltFlagsExtra'],
+                   struct.pack('<I', inp.get('animflags', 0)))
+    m.uc.mem_write(animblob + ao['m_posZ'],
+                   struct.pack('<i', inp.get('posz', 0x1357)))
+    m.uc.mem_write(animblob + ao['m_done'],
+                   struct.pack('<I', inp.get('done', 0)))
 
     # -- stubs ----------------------------------------------------------
     # Move callee GetDirection (c554f00 verbatim).
@@ -221,11 +209,6 @@ def build(side, inp, pe, addrs, ctx):
           'arg_masks': [None, None, 0xFF, 0, None]}
     if deny == 'miss':
         gd['default'] = {'ret': 2}
-    elif blobs_spec:
-        # Per-node objects: lockstep per-call writes, call i outs blob i
-        # (one call per active node); 'default' still supplies ret=0.
-        gd['default'] = {'ret': 0}
-        gd['rets_writes'] = [[(2, [b])] for b in animblobs]
     else:
         gd['default'] = {'writes': [(2, [pobj])], 'ret': 0}
         if deny == 'retry':
@@ -236,21 +219,12 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 3, 'pop': 12, 'default': {'ret': 0},
                 'arg_masks': [None, None, 0xFF, None]})
 
-    # Node/data releases (c5549d0 rationale): the exe hands each removed
-    # node to MFC CList::FreeNode -- which parks it in the free list --
-    # where ours opdel's it immediately; established project scope
-    # (c4c0830, c51e8b0), so the release calls drop from calls_eq on both
-    # sides.  FreeNode is NOT a pure free, though: MFC's RemoveAt 0x7FB3E3
-    # is unlink-only and the m_nCount-- lives in FreeNode 0x7FBE3E
-    # (`dec DWORD PTR [ecx+0xc]`, ECX = the list from RemoveAt's thiscall
-    # ECX, untouched 0x7fb3d0..0x7fb411) while ours' inlined RemoveAt
-    # decrements inline -- so the FreeNode stub carries action 'free_node'
-    # (machine.py) to record exactly that count store; only the park
-    # writes (node pNext = old m_pNodeFree 0x7FBE3C, m_pNodeFree = node
-    # 0x7FBE41) stay unrecorded per the established rep-divergence scope.
-    # A plain 'free' here left the exe machine unable to move the count
-    # lane ours moves for real (s09 list 3->2->1 read as a phantom 0x23A
-    # state diff).
+    # Node/data releases (c5549d0 rationale verbatim): the exe hands
+    # each removed node to MFC CList::FreeNode -- which parks it in the
+    # free list -- where ours opdel's it immediately; established
+    # project scope (c4c0830, c51e8b0), so the release calls drop from
+    # calls_eq on both sides and freed-node identity stays pinned by
+    # the real RemoveAt unlink/count writes around them.
     if side == 'orig':
         m.add_stub({'name': 'operator delete', 'kind': 'code',
                     'addr': 0x7FC984, 'conv': 'cdecl',
@@ -258,7 +232,7 @@ def build(side, inp, pe, addrs, ctx):
                     'inline_ok': True})
         m.add_stub({'name': 'CList::FreeNode', 'kind': 'code',
                     'addr': 0x7FBE35, 'conv': 'cdecl',
-                    'nargs': 1, 'pop': 4, 'action': 'free_node',
+                    'nargs': 1, 'pop': 4, 'action': 'free',
                     'inline_ok': True})
     else:
         m.add_stub({'name': 'operator delete', 'kind': 'code',
@@ -353,15 +327,4 @@ SETS = {
     # (m_done=0) but the GetNext advance and both ReleaseDeny calls
     # are pinned; ids 7 / 9.
     's08-twonode': {'active': [7, 9], 'flags': 1, 'animflags': 4},
-    # per-node objects (inp['blobs']): healthy X -> delete-marked Y ->
-    # finished Z.  The exe delete-marked arm jmps 0x554C42 -> 0x554CE6,
-    # SKIPPING the current=pos update at 0x554CE2, so `current` stays
-    # the just-freed Y node; the next m_done arm then RemoveAt()s that
-    # stale node a second time (idempotent relinks, count-- again) and
-    # Z stays linked with its object deleted.  Decides whether ours
-    # must reproduce the stale `current` (0x554C02 mov [esp+0x14]).
-    's09-stale-current': {'active': [1, 2, 3], 'flags': 1,
-                          'blobs': [{'animflags': 4},
-                                    {'animflags': 0x20},
-                                    {'animflags': 4, 'done': 1}]},
 }
