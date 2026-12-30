@@ -62,7 +62,7 @@ CASE = {
     'field_mapped': False,
     'extra': {
         # CUIPanel::OnLButtonDown - DIRECT call both sides (declared
-        # nonvirtual in src/CUIPanel.h, exe calls 0x4D2D80 at 0x4d4289).
+        # nonvirtual in src/CUIPanel.h, exe calls 0x4D2D80 at 0x4d4292).
         'pnl_orig': 0x4D2D80,
         'pnl_ours': ('map', '?OnLButtonDown@CUIPanel@@QAEHABVCPoint@@@Z'),
         # exe IAT slot vs ours' user32 dllimport (c4cebe0 precedent).
