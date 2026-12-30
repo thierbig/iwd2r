@@ -77,6 +77,32 @@ Expected verdicts: full EQUAL per set -- writes are the two 8bpp word
 stores to *nTableIndex (value then >> 4) or the single 4bpp store, and
 the return value; 'ps1-sar-div' pins the radius semantics that the
 FIXING commit aligns.
+
+Second read (2026-12-29): the whole listing (0x547B10-0x547D2F) against
+src/CSearchBitmap.cpp:155 and our compiled 0x80DE50: same, call for call
+and store for store.  The push 0x1 at 0x547B46 is the third argument of
+GetPixelValue in both arms; the exe keeps maxY in the dead nTableIndex
+argument slot ([esp+0x38] at 0x547C58), ours keeps (nTableIndex & 0xF) +
+2 in the same slot ([ebp+0x14] at 0x80DEE7); the hug cost is imul / sar
+1 clamped at 254 by the signed jl at 0x547BC2 (ours shr 1 / jge, equal
+because the product is never negative); nTableIndex >>= 4 in all three
+8bpp arms; the bounds are inclusive and clamp against cx / cy, not cx-1
+/ cy-1; the cursors are sign-extended WORDs in the exe (movsx edi,cx /
+movsx eax,bp) and ints in ours, the same for every grid coordinate; the
+raw personalSpace DWORD goes to GetMobileCost unmasked on both sides.
+20 more sets: impassable in the first (4 calls) and a middle (9 calls)
+sweep cell; odd hug product (7); the clamp edge, 253 stays and 255
+becomes 254; hug flag -1 (read as a whole DWORD); table cost 0 with and
+without hugging; impassable head with hugging on; GetMobileCost
+returning 255; personalSpace 3 and 255 (the whole grid plus the sentinel
+row and column, 34 calls); a 4 bpp sweep (shift 0, raw index); 24 bpp
+takes the raw arm; a rectangle clipped by x < 0 and by y < 0 (3 cells
+each); four empty rectangles (x < 0: no outer turn; y < 0 and y beyond
+the grid: the inner loop is entered zero times, jg 0x547CF4 each turn;
+x beyond the grid).
+
+MEASURED 2026-12-29: 32/32 EQUAL, 34/35 blocks (was 33/35); the missed
+block is the add esp,0x10 after the noreturn assert (0x547B36).
 """
 
 import struct
