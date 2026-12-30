@@ -16,7 +16,13 @@ Compared: the two auto-pause reasons, the portrait lookups, every message by
 content, the object fields of the creature and the trigger flags.  CAIObjectType
 bodies, the list walk and the message constructors run for real; strings run on
 tools/emu/lib_model.py.  'eq-*' alters one field of a remembered object, which
-walks the comparison the exe has inlined in each arm.
+walks the comparison the exe has inlined in each arm; 'eq-*-F+N' alters byte N
+of a dword field (0x45D7C8 / 0x45D7E8 compare m_nClassMask and m_nInstance as
+whole dwords).  'new-null' makes the n-th operator new answer NULL: the member
+is kept and AddMessage(NULL, FALSE) is posted (0x45D714, 0x45DCFF, 0x45DB3C,
+0x45DE0D).  Not compared: caller and target of the reaction message, which the
+exe writes as the same m_id twice (0x45D6FD / 0x45D6FE), so no set can tell
+them apart.
 """
 import struct
 
@@ -74,6 +80,20 @@ SETS = {
     'time-3600': dict(trigs=[], time=3600),
     'time-high': dict(trigs=[], time=0xFFFFFFFC),
     'time-high-hit': dict(trigs=[], time=0x80000000 - 0x80000000 % 3600),
+    # (time / 4) % 900 is unsigned (shr / div 0x45D6CD-0x45D6D9): this time
+    # is 0 mod 900 unsigned and -424 signed (sar / idiv), so the reaction
+    # message is posted (a signed ours would post nothing)
+    'time-unsigned': dict(trigs=[], time=0x80000000 + 688 * 4),
+    # operator new fails on the reaction message: AddMessage(NULL, FALSE)
+    'new-null-reaction': dict(trigs=[], time=3600, new_null=(0,)),
+    'new-null-attacked': dict(trigs=[trig(2, b'a')], new_null=(0,)),
+    'new-null-hit': dict(trigs=[trig(0x20, b'a')], new_null=(0,)),
+    # the first message is made, the second is not
+    'new-null-second': dict(trigs=[trig(2, b'a'), trig(3, b'b')], new_null=(1,)),
+    'new-null-trigger': dict(trigs=[trig(5)], save=(5,), new_null=(0,)),
+    'new-null-all': dict(trigs=[trig(2, b'a'), trig(0x20, b'a'), trig(6, b'a'), trig(7, b'a'),
+                                trig(0x2F, b'a'), trig(3, b'a')], save=(2,), time=3600,
+                         new_null=tuple(range(8))),
     # flags
     'done': dict(trigs=[trig(2, flags=4), trig(3, flags=0xFFFFFFFF)], save=(2, 3)),
     'other-flags': dict(trigs=[trig(3, flags=0x7FFFFFFB)]),
@@ -101,6 +121,14 @@ for _t in LAST:
                'm_nSpecific', 'm_nGender', 'm_nAlignment', 'm_nClassMask', 'm_nAvClass',
                'm_SpecialCase', 'm_nLocationType', 'm_sName'):
         SETS[f'eq-{_t:#x}-{_f}'] = dict(trigs=[trig(_t)], last=b'cause', alter=_f)
+# bytes 1..3 of the two dword fields: the low-byte sets cannot tell a byte
+# compare from the dword compare the exe makes; the same for m_lTrigger
+for _f in ('m_nInstance', 'm_nClassMask'):
+    for _b in (1, 2, 3):
+        for _t in LAST:
+            SETS[f'eq-{_t:#x}-{_f}+{_b}'] = dict(trigs=[trig(_t)], last=b'cause', alter=f'{_f}+{_b}')
+        SETS[f'saved-eq-{_f}+{_b}'] = dict(trigs=[trig(5)], save=(5,), last_trigger=b'cause',
+                                           alter_trigger=f'{_f}+{_b}')
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -152,14 +180,21 @@ def build(side, inp, pe, addrs, ctx):
             objs.put_object(this + off[name], inp['last'])
     if inp.get('last_trigger'):
         objs.put_object(this + off['m_lTrigger'], inp['last_trigger'])
-    if inp.get('alter'):
-        name = LAST[inp['trigs'][0][0]][0]
-        if inp['alter'] == 'm_sName':
+    def alter(name, spec):
+        """Xor 0x40 into one byte of field `spec` ('member' or 'member+N') of
+        the remembered object at this+off[name]."""
+        field, _plus, byte = spec.partition('+')
+        if field == 'm_sName':
             lib.put(this + off[name] + objs.at('CAIObjectType', 'm_sName', 0), b'other')
-        else:
-            exe_off = next(o for n, o, _s in script_model.OBJECT if n == inp['alter'])
-            at = this + off[name] + objs.at('CAIObjectType', inp['alter'], exe_off)
-            m.uc.mem_write(at, bytes([m.uc.mem_read(at, 1)[0] ^ 0x40]))
+            return
+        exe_off = next(o for n, o, _s in script_model.OBJECT if n == field)
+        at = this + off[name] + objs.at('CAIObjectType', field, exe_off) + int(byte or 0)
+        m.uc.mem_write(at, bytes([m.uc.mem_read(at, 1)[0] ^ 0x40]))
+
+    if inp.get('alter'):
+        alter(LAST[inp['trigs'][0][0]][0], inp['alter'])
+    if inp.get('alter_trigger'):
+        alter('m_lTrigger', inp['alter_trigger'])
 
     # its pending triggers (CPtrList nodes: next, previous, data)
     trigs = [m._bump(0x60) for _ in inp['trigs']]
@@ -174,6 +209,8 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(off['pending'], pack('<I', nodes[0] if nodes else 0))
 
     def addmessage(_m, a):
+        if a[1] == 0:
+            return 0, [a[0] == chitin + off['msgs'], a[2], 'NULL']
         kind = {addrs['reaction_' + side]: 'reaction', addrs['lastobject_' + side]: 'last object'}[u32(a[1])]
         rec = [a[0] == chitin + off['msgs'], a[2], kind, u32(a[1] + off['msg_target']),
                u32(a[1] + off['msg_source'])]
@@ -209,6 +246,21 @@ def build(side, inp, pe, addrs, ctx):
                                      ('CAIIdList::Find', 'find', 1, find)):
         m.add_stub({'name': name, 'kind': 'code', 'addr': addrs[f'{key}_{side}'],
                     'conv': 'thiscall', 'nargs': nargs, 'pop': 4 * nargs, 'action': action})
+
+    # operator new: the calls listed in 'new_null' (0-based) answer NULL
+    nulls = set(inp.get('new_null', ()))
+    news = []
+
+    def m_new(_m, a):
+        k = len(news)
+        news.append(k)
+        if k in nulls:
+            return 0, [a[0], 'NULL']
+        ptr, rec = lib.m_new(_m, a)
+        return ptr, rec + ['ok']
+    if nulls:
+        m.add_stub({'name': 'm_new', 'kind': 'code', 'addr': addrs[f'm_new_{side}'], 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 0, 'action': m_new})
 
     def after():
         return ['after', [[n, objs.object(this + off[n])]

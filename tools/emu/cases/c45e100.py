@@ -77,6 +77,31 @@ Fixtures:
   mismatch (ReleaseShare, NO apply -- no ??2/Copy/AddMessage), share
   DENIED [0x851871]=5 (NO ReleaseShare, NO apply).
 
+READ AGAIN (src/CGameAIBase.cpp:3052, exe 0x45E100-0x45E248): no code
+difference.  What the six sets never saw: every set had ONE portrait, so
+the loop ran a single round -- m_characterPortraits[k] for k > 0, the count
+re-read at the tail (0x45E233-0x45E23D) and the failed-new arm (0x45E212
+xor eax,eax, then AddMessage(NULL)) were never taken -- and the state keeps
+only the last message written into the one new block.  AddMessage now
+records what it is handed at every call (target, caller, effect copy, or
+NULL); GetShare hands back sprite k on call k ('rids'), 'pids' plants the
+portrait table, 'news' scripts operator new (0 = fails), 'chg' changes the
+party count or the gate while the first message is posted.
+New sets: a negative count; three portraits answered SUCCESS / DENIED /
+SUCCESS; the gate clear for two; in control for the first sprite only;
+operator new failing on the second portrait (both sides post NULL); the
+count cut 3 -> 1 and grown 1 -> 3, the gate cleared and set midway (both
+sides re-read [OG+0x3846] at 0x45E127/0x45E233 and [OG+0x43D8] at
+0x45E142 every round).
+Not reached: 0x45E130, the out-of-range answer of the portrait table (dead
+code: the tail has just compared bx with the same count).
+Flips of ours, each caught (sets): the loop tail jl -> jle 13; the failed-new
+test of the direct and of the share arm je -> jne 6 each (and an ERROR: the
+message is then built at NULL); the caller id of each arm [+0x5C] -> [+0x58]
+6 / 7; the portrait index for the id 13; the gate je -> jne 13; the
+InControl answer je -> jne 7; the SUCCESS compare jne -> je 8; the portrait
+index pushed (ebx -> edi) 6 -- only the multi-round sets see that one.
+
 No ours-side address literals; ours' getters/vtables resolve via map
 symbols, struct offsets are source pins; exe image constants are exe-side
 literals (allowed).
@@ -120,7 +145,8 @@ CASE = {
 }
 
 W = dict(mid=0xBEEF000, pid=0x1234, count=1, gate=1, sp=0,
-         idl=0x5150, rid=0x5150, share=[0])
+         idl=0x5150, rid=0x5150, share=[0], pids=None, rids=None,
+         news=None, chg=None)
 SETS = {
     # count 0 -> loop body never runs, zero stub calls
     'empty': dict(W, count=0),
@@ -134,6 +160,30 @@ SETS = {
     'share-mp-skip': dict(W, sp=1, rid=0x999),
     # GetShare DENIED (5) -> skip with NO ReleaseShare
     'share-fail': dict(W, share=[5]),
+    # a negative count: SHORT compare, the body never runs
+    'negative-count': dict(W, count=-1),
+    # three portraits, one answer each (SUCCESS, DENIED, SUCCESS): the
+    # second round of the loop, a message for portraits 0 and 2 only
+    'three-portraits': dict(W, count=3, pids=[0x1234, 0x5678, 0x9ABC],
+                            share=[0, 5, 0]),
+    # gate clear for two portraits: two messages, no share call at all
+    'two-direct': dict(W, count=2, gate=0, pids=[0x1234, 0x5678]),
+    # in control for the first sprite only: the second is released, not applied
+    'mp-second-mismatch': dict(W, count=2, sp=1, share=[0, 0],
+                               rids=[0x5150, 0x999]),
+    # operator new fails on the second portrait: AddMessage(NULL) is posted
+    'new-fails-second': dict(W, count=2, gate=0, news=[1, 0]),
+    # a member leaves while the first message is posted (count 3 -> 1)
+    'count-cut-midway': dict(W, count=3, gate=0, chg=('count', 1)),
+    # the party grows while the first message is posted (count 1 -> 3)
+    'count-grows-midway': dict(W, count=1, gate=0, chg=('count', 3),
+                               pids=[0x1234, 0x5678, 0x9ABC]),
+    # the gate clears while the first message is posted: the second
+    # portrait takes the direct arm
+    'gate-clears-midway': dict(W, count=2, chg=('gate', 0)),
+    # the gate sets while the first message is posted: the second
+    # portrait takes the share arm
+    'gate-sets-midway': dict(W, count=2, gate=0, chg=('gate', 1)),
 }
 
 
@@ -153,7 +203,8 @@ def build(side, inp, pe, addrs, ctx):
     # planted pointers are cross-side stable
     THISD = blk_alloc(0x600)   # CGameAIBase this (m_id +0x5C)
     EFF = blk_alloc(0x200)     # CGameEffectAC (vptr only; Copy stubbed)
-    SPRITE = blk_alloc(0x100)  # shared sprite (m_remotePlayerID +0x62)
+    RIDS = inp.get('rids') or [inp['rid']]
+    SPRITES = [blk_alloc(0x100) for _ in RIDS]   # GetShare's answer k (m_remotePlayerID +0x62)
     CHIT = blk_alloc(0x2000)   # CChitin band (0x1C54 OG, 0x96E SP, 0x104C idl)
     OG = blk_alloc(0x4480)     # CInfGame band (0x372C ARRY, 0x382E/3846/43D8)
     ARRY = blk_alloc(0x10)     # CGameObjectArray this (stubs only)
@@ -162,15 +213,21 @@ def build(side, inp, pe, addrs, ctx):
 
     th = bytearray(0x600)
     pack_into('<I', th, 0x5C, inp['mid'])
-    sp = bytearray(0x100)
-    pack_into('<I', sp, 0x62, inp['rid'])
+    sprites = []
+    for rid in RIDS:
+        sp = bytearray(0x100)
+        pack_into('<I', sp, 0x62, rid)
+        sprites.append(bytes(sp))
 
     share = inp.get('share', [0])
+    news = inp.get('news') or [1]       # operator-new answers (0 = fails)
+    chg = inp.get('chg')                # ('count'|'gate', value) while the first message is posted
 
     m = Machine(side, pe, addrs[side], CASE['convention'], THISD, 0x600,
                 [('effect', EFF, 0x200, 'ref')])
     m.uc.mem_write(THISD, bytes(th))
-    m.uc.mem_write(SPRITE, bytes(sp))
+    for k, sp in enumerate(sprites):
+        m.uc.mem_write(SPRITES[k], sp)
     # chitin chain: [gchitin] -> CHIT; CHIT+0x1C54 -> OG; OG+0x372C -> ARRY
     # (ours' getters really run, same offsets both sides -- c467720 kit)
     m.uc.mem_write(GCHITIN, pack('<I', CHIT))
@@ -181,9 +238,10 @@ def build(side, inp, pe, addrs, ctx):
     # cNetwork+0x6FA == Chitin+0x104C -- the exe's inline reads the same
     m.uc.mem_write(CHIT + 0x96E, pack('<I', inp['sp']))
     m.uc.mem_write(CHIT + 0x104C, pack('<I', inp['idl']))
-    # party: m_characterPortraits[0] + m_nCharacters + GetGameSave gate
-    m.uc.mem_write(OG + 0x382E, pack('<I', inp['pid']))
-    m.uc.mem_write(OG + 0x3846, pack('<H', inp['count']))
+    # party: m_characterPortraits[k] + m_nCharacters + GetGameSave gate
+    for k, pid in enumerate(inp['pids'] or [inp['pid']]):
+        m.uc.mem_write(OG + 0x382E + 4 * k, pack('<I', pid))
+    m.uc.mem_write(OG + 0x3846, pack('<H', inp['count'] & 0xFFFF))
     m.uc.mem_write(OG + 0x43D8, pack('<I', inp['gate']))
     # effect vptr planted AFTER Machine() -- block_init snapshots were
     # taken at construction (zeroed), so the per-side image pointer never
@@ -198,7 +256,7 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub(d)
 
     # GetShare(id, THREAD_ASYNCH, &out, INFINITE): scripted rc per set;
-    # every call writes the SPRITE pointer through the out-ptr slot 2
+    # call k writes the pointer of sprite k through the out-ptr slot 2
     # (stack-arg indexing); arg_masks: this + the per-side stack temp out.
     # threadNum (slot 2) masks to the LOW BYTE only: it is a BYTE parameter
     # (exe callee reads bl of [esp+0x24] at 0x599a6d and only `cmp bl,3` /
@@ -209,7 +267,8 @@ def build(side, inp, pe, addrs, ctx):
     stub('GetShare', a('getshare'), 'thiscall', 4, 16,
          arg_masks=[0, 0xFFFFFFFF, 0x000000FF, 0, 0xFFFFFFFF],
          rets=share,
-         rets_writes=[[(2, [SPRITE])] for _ in share])
+         rets_writes=[[(2, [SPRITES[k % len(SPRITES)]])]
+                      for k in range(len(share))])
     # ReleaseShare(id, THREAD_ASYNCH, INFINITE): quiet; a call in a set
     # that must NOT call it surfaces in m.calls
     stub('ReleaseShare', a('relshare'), 'thiscall', 3, 12,
@@ -217,13 +276,35 @@ def build(side, inp, pe, addrs, ctx):
          default={'ret': 0})
     # CGameEffectAC::Copy -- function-level stub both sides (real bodies
     # are full new+ctor+CopyFromBase); ecx = pEffect compares
-    stub('Copy', a('copy'), 'thiscall', 0, 0, rets=[COPYB])
-    # CMessageHandler::AddMessage(msg, FALSE): handler this masked (known
-    # CBaldurChitin layout delta, see docstring)
-    stub('AddMessage', a('addmsg'), 'thiscall', 2, 8,
-         arg_masks=[0, 0xFFFFFFFF, 0xFFFFFFFF], default={'ret': 0})
+    stub('Copy', a('copy'), 'thiscall', 0, 0, default={'ret': COPYB})
+    posted = []
+
+    def add_message(machine, raw):
+        # What the handler is HANDED, read at the call: the final state
+        # keeps only the last message of a loop, the call record each one.
+        if chg is not None and not posted:
+            if chg[0] == 'count':
+                machine.uc.mem_write(OG + 0x3846, pack('<H', chg[1]))
+            else:
+                machine.uc.mem_write(OG + 0x43D8, pack('<I', chg[1]))
+        posted.append(1)
+        msg = raw[1]
+        if msg:
+            target, caller, effect = struct.unpack(
+                '<III', machine.uc.mem_read(msg + 4, 12))
+            fields = 'target %08x caller %08x effect %s' % (
+                target, caller, machine._norm(effect))
+        else:
+            fields = 'NULL'
+        # handler this masked (known CBaldurChitin layout delta, docstring)
+        return 0, ['handler', fields, machine._norm(raw[2])]
+
+    # CMessageHandler::AddMessage(msg, FALSE)
+    stub('AddMessage', a('addmsg'), 'thiscall', 2, 8, action=add_message)
     # operator new: only the 0x10 CMessageAddEffect (Copy is stubbed)
-    stub('??2', a('newobj'), 'cdecl', 1, 0, rets=[MSG])
+    stub('??2', a('newobj'), 'cdecl', 1, 0, **(
+        {'rets': [MSG if n else 0 for n in news]} if inp.get('news')
+        else {'default': {'ret': MSG}}))
     # the CMessageAddEffect construction itself is NOT stubbed: exe
     # inlines the four stores, ours runs the real ctor -- vptr_norm
     # absorbs the stamps, scalars compare

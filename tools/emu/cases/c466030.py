@@ -24,22 +24,42 @@ literal).  Both are planted with the same chitin block, and the exe's
 inlined m_pObjectGame read [chitin+0x1C54] is planted with the game
 block on both sides so FeedBack's this compares too.
 
-Out-of-scope contracts stubbed on both sides (c404090/c45fd20 seams):
-GetString1 x2 (sret = per-side stack temp -> mask 0), CString copy
-ctor (in-place temp, callee pops 4), GetObjectGame (inline_ok,
-default ret game block), GetWorldMap (CString temp masked, ret
-world-map block), CResRef ctor (copy_ecx n=0 -- ours READS EAX right
-after the call at 0x4E5AF3 `mov esi,eax`, same quirk c45fd20 fixed),
-sub_55A3A0 (ret = the per-set varied plumbing value), EnableArea (idx
-and TRUE compared at raw slots 1/3, CResRef temp ptr raw slot 2 ->
-mask 0),
-FeedBack (SHORT id 10 = FEEDBACK_WORLDMAP_UPDATE exe 0x8518D0 /
-src/CInfGame.cpp:131 vs ours static, 0, TRUE -- all compared),
-GetBaldurMessage (ret message block), SendMapWorldRevealArea (CString
-temp masked), ~CString (receiver = stack temp).  The varied axis is
-the sub_55A3A0 -> EnableArea(UINT, ...) plumbing value: 0, 1,
-0xFFFFFFFF, 0x1234 -- there is no branch in the body, so the sets
-prove every compared lane end to end.
+Contracts (read side by side again, Task 260): every callee is
+stubbed except CResRef::CResRef(const CString&), which runs FOR REAL on
+both sides (it reads only the planted CString bytes -- c78a970).  What
+the old sets never compared: the AREA NAME itself -- GetString1's
+by-value CStrings were masked and the CResRef argument of EnableArea was
+a masked pointer.  Now the two GetString1 calls hand back case-planted
+CStringData blobs (per set 'a' then 'b'; the game answers the same
+string twice -- two different answers tell the two lanes apart) and the
+stubs that take a by-value string record its CONTENT:
+
+  GetWorldMap        'cstr:<text>'  of the temp the copy ctor built
+  CResRef ctor       real: 8 bytes written into the caller's temp
+  EnableArea         idx, 'resref:<8 bytes>' (upcased/clipped by the real
+                     ctor), TRUE
+  SendMapWorldRevealArea 'cstr:<text>' of the by-value temp
+
+CString copy ctor = init_cstr/ecx_deref_arg0 (share the data pointer,
+the exe's nRefs >= 0 arm of 0x7FC98F; no refcount traffic is modelled).
+The frame starts zeroed, so a temp nobody wrote reads 'cstr:<null>'.
+
+Known, absorbed asymmetries: the exe INLINES the second GetObjectGame
+(`mov ecx,[edx+0x1C54]`, exe 0x4660B3) where ours calls the getter
+twice; the exe constructs the second GetString1 result straight into
+SendMapWorldRevealArea's by-value slot (0x4660CB..0x4660D5: one copy
+ctor 0x466070, one ~CString 0x466104) where the source's named local
+sAreaSend gives ours a second copy ctor and a second ~CString.  All
+three are inline_ok stubs, so the count difference is absorbed; the
+order GetString1 (0x4660D5) before GetBaldurMessage (0x4660E5) is the
+same.  The exe's `mov [esp+0x28],0` / `mov BYTE [esp+0x24],0` are its
+EH state byte (the pushed -1 of the SEH record), not a member store.
+
+Still masked / stubbed: CString copy ctor, ~CString, GetObjectGame,
+GetWorldMap (ret world-map block), sub_55A3A0 (ret = the per-set idx),
+FeedBack (SHORT id 10 = FEEDBACK_WORLDMAP_UPDATE, 0, TRUE -- compared),
+GetBaldurMessage (ret message block).  Return: ACTION_DONE = -1 (exe
+`mov si,[0x8485C4]`).
 """
 
 import struct
@@ -81,6 +101,9 @@ CASE = {
         'smw_ours': ('map', '?SendMapWorldRevealArea@CBaldurMessage@@QAEEVCString@@@Z'),
         'csdtor_orig': 0x7FCC1A,
         'csdtor_ours': ('map', '??1CString@@QAE@XZ'),
+        # the real CResRef ctor: ours imports memcpy (unbound IAT), the
+        # exe copies inline (rep movs 0x78ACEE) -- c78a970 precedent
+        'memcpy_ours': ('import', 'memcpy'),
     },
 }
 
@@ -90,6 +113,42 @@ MOBJGAME = 0x1C54             # CBaldurChitin::m_pObjectGame (exe pins the inlin
 CHITIN_SIZE = 0x2000          # covers MOBJGAME + 4
 WM_SIZE = 0x100
 BM_SIZE = 0x100
+
+
+def cstr_blob(m, text):
+    """A planted CStringData (nRefs 1, nDataLength at chars-8,
+    nAllocLength at chars-4) + the chars + NUL in one case block; returns
+    m_pchData (the char pointer)."""
+    from machine import blk_alloc
+    d = blk_alloc(12 + len(text) + 1)
+    m.uc.mem_write(d, struct.pack('<iii', 1, len(text), len(text))
+                   + bytes(text) + b'\0')
+    return d + 12
+
+
+def cstr_of(m, data):
+    """'cstr:<text>' of a CString passed BY VALUE: a CString is one dword
+    (m_pchData), so the argument slot itself holds the data pointer.  The
+    frame starts zeroed, so a temp nobody wrote into reads
+    'cstr:<null>'."""
+    if not data:
+        return 'cstr:<null>'
+    try:
+        return m._cstr_at(data)
+    except Exception:
+        return 'cstr:<unreadable %#x>' % data
+
+
+def enable_area(m, raw):
+    """CWorldMap::EnableArea(UINT, const CResRef&, int): raw = [this, idx,
+    &CResRef, flag].  The 8 resref bytes the real ctor wrote are the
+    claim; the pointer itself is a per-side stack temp."""
+    try:
+        res = bytes(m.uc.mem_read(raw[2], 8)).rstrip(b'\0').decode('latin-1')
+    except Exception:
+        res = '<unreadable %#x>' % raw[2]
+    return 0, [m._norm(raw[0]), '%#x' % raw[1], 'resref:' + res,
+               '%#x' % raw[3]]
 
 
 def build(side, inp, pe, addrs, ctx):
@@ -113,14 +172,22 @@ def build(side, inp, pe, addrs, ctx):
     # read and ours' stubbed call hand FeedBack the same this
     m.uc.mem_write(pg + MOBJGAME, struct.pack('<I', pg))
 
+    # what m_curAction.GetString1() answers: 'a' the first time, 'b' the
+    # second -- each a planted CStringData (nRefs, nDataLength at chars-8,
+    # nAllocLength) + chars; the sret slot gets the m_pchData of it
+    pa = cstr_blob(m, inp['a'])
+    pb = cstr_blob(m, inp['b'])
     m.add_stub({'name': 'CAIAction::GetString1', 'kind': 'code',
                 'addr': addrs['gs1_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4,
-                'arg_masks': [None, 0]})       # sret = per-side stack temp
+                'arg_masks': [None, 0],       # sret = per-side stack temp
+                'ret': 'arg0',
+                'rets_writes': [[(0, [pa])], [(0, [pb])]]})
     m.add_stub({'name': 'CString::CString(CString const&)', 'kind': 'code',
                 'addr': addrs['cscc_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'inline_ok': True,
-                'arg_masks': [0, 0]})          # in-place temp + src temp
+                'arg_masks': [0, 0],          # in-place temp + src temp
+                'action': 'init_cstr', 'via': 'ecx_deref_arg0'})  # share
     # exe: 1 out-of-line call (0x46607B) + 1 INLINED read [gpc+0x1C54];
     # ours: 2 out-of-line calls.  inline_ok absorbs the count asymmetry
     # (Task 208); default ret = the planted game block either way.
@@ -128,19 +195,24 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['gog_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'inline_ok': True,
                 'default': {'ret': pg}})
+    # the by-value string's CONTENT is the claim: a stack temp's address
+    # is 'STACK*' on both sides, its m_pchData text is not
     m.add_stub({'name': 'CInfGame::GetWorldMap', 'kind': 'code',
                 'addr': addrs['gwm_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4,
                 'arg_masks': [None, 0],        # CString by-value temp
-                'default': {'ret': pwm}})
-    # ours READS EAX right after this call (0x4E5AF3 `mov esi,eax` --
-    # passes the CResRef by value as two pushes), so the stub must
-    # return ECX (= temp both sides); copy_ecx with n=0 copies nothing
-    # (c45fd20 quirk).
-    m.add_stub({'name': 'CResRef::CResRef(CString const&)', 'kind': 'code',
-                'addr': addrs['crr_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'arg_masks': [0, 0],
-                'action': 'copy_ecx', 'n': 0, 'ret': 'ecx'})
+                'action': lambda m, raw: (pwm, [m._norm(raw[0]),
+                                                 cstr_of(m, raw[1])])})
+    # CResRef::CResRef(const CString&) runs FOR REAL on both sides (no
+    # stub; c78a970: it reads only the planted CString bytes and returns
+    # this -- ours reads EAX right after the call, 0x4E5AF3 `mov esi,eax`).
+    # Its one call: ours' memcpy import (honest 3-arg copy, cdecl; the
+    # exe's inline rep movs is its counterpart -> inline_ok).
+    if side == 'ours':
+        m.add_stub({'name': 'memcpy', 'addr': addrs['memcpy_' + side],
+                    'kind': 'iat', 'conv': 'cdecl',
+                    'nargs': 3, 'pop': 0, 'inline_ok': True,
+                    'action': 'copy'})
     # the varied plumbing value -> EnableArea's UINT arg
     m.add_stub({'name': 'CWorldMap::sub_55A3A0', 'kind': 'code',
                 'addr': addrs['s55_' + side], 'conv': 'thiscall',
@@ -149,11 +221,7 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CWorldMap::EnableArea', 'kind': 'code',
                 'addr': addrs['ea_' + side], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12,
-                # masks align to RAW args [this, idx, &CResRef, TRUE]:
-                # idx + TRUE compared full width, per-side &CResRef stack
-                # temp masked out (stack addrs normalize to 'STACK*'
-                # anyway -- mask 0 documents the intent).
-                'arg_masks': [None, None, 0, None]})
+                'action': enable_area})
     m.add_stub({'name': 'CInfGame::FeedBack', 'kind': 'code',
                 'addr': addrs['fb_' + side], 'conv': 'thiscall',
                 'nargs': 3, 'pop': 12})         # id=10, 0, TRUE + this all compared
@@ -164,7 +232,8 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CBaldurMessage::SendMapWorldRevealArea', 'kind': 'code',
                 'addr': addrs['smw_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4,
-                'arg_masks': [None, 0]})        # CString temp on stack
+                'action': lambda m, raw: (0, [m._norm(raw[0]),
+                                              cstr_of(m, raw[1])])})
     m.add_stub({'name': '~CString', 'kind': 'code',
                 'addr': addrs['csdtor_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'inline_ok': True,
@@ -172,9 +241,15 @@ def build(side, inp, pe, addrs, ctx):
     return m
 
 
+# idx = sub_55A3A0's answer (EnableArea's UINT); a / b = what
+# m_curAction.GetString1() answers the first / the second time.  In the
+# game it is the same member both times; two different answers tell the
+# GetWorldMap lane (a) from the SendMapWorldRevealArea lane (b).
 SETS = {
-    'idx-one': dict(idx=1),
-    'idx-zero': dict(idx=0),
-    'idx-u32-max': dict(idx=0xFFFFFFFF),
-    'idx-mid': dict(idx=0x1234),
+    'idx-one': dict(idx=1, a=b'AR1000', b=b'AR1000'),
+    'idx-zero': dict(idx=0, a=b'AR1100', b=b'AR1200'),
+    'idx-u32-max': dict(idx=0xFFFFFFFF, a=b'ar2000', b=b'AR2000'),
+    'idx-mid': dict(idx=0x1234, a=b'LONGNAME12', b=b'X'),
+    'empty-first': dict(idx=2, a=b'', b=b'AR3000'),
+    'eight': dict(idx=0x7FFFFFFF, a=b'ar4000xy', b=b'AR4000XY'),
 }
