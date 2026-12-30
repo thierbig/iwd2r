@@ -34,6 +34,7 @@
 #include <list>
 #include <math.h>
 #include <new>
+#include "render/smooth_motion.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #endif
@@ -5289,6 +5290,8 @@ void IcewindCProjectileScorcher::AIUpdate()
 // 0x57B780
 void IcewindCProjectileScorcher::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectiles.cpp
     // __LINE__: 207
     if (pVidMode == NULL) {
@@ -6866,6 +6869,8 @@ void CProjectile8515DC::AIUpdate()
 // The Scorcher's Render (0x57B780) again, for this class.
 void CProjectile8515DC::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectiles.cpp
     // __LINE__: 3167
     if (pVidMode == NULL) {

@@ -5,6 +5,7 @@
 #include "CInfGame.h"
 #include "CInfinity.h"
 #include "CUtil.h"
+#include "render/smooth_motion.h"
 
 // 0x535F20
 CProjectile84E9C0::CProjectile84E9C0(const CString& sAnimation, const CString& sSound, const CString& sPalette, DWORD dwFlags, BYTE nTransValue)
@@ -63,6 +64,8 @@ void CProjectile84E9C0::AIUpdate()
 // 0x5363F0
 void CProjectile84E9C0::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     (void)pArea;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CProjectile.cpp

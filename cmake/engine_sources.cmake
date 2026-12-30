@@ -34,6 +34,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/stone_frame.h"
     "src/render/smooth_creatures.cpp"
     "src/render/smooth_creatures.h"
+    "src/render/smooth_motion.cpp"
+    "src/render/smooth_motion.h"
     "src/render/text_capture.cpp"
     "src/render/text_capture.h"
     "src/render/ui_art.cpp"

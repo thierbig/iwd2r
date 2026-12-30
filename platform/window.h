@@ -59,6 +59,10 @@ void RefreshRegions();
 // when needed), for Resolution=desktop. False, with zeros, when unknown.
 bool NativeDesktopSize(int* width, int* height);
 
+// How many pictures a second the display with the window shows; 60 when it does
+// not say.
+double RefreshRate();
+
 // The live window, or NULL.
 HWND MainWindow();
 

@@ -16,6 +16,7 @@
 
 #include <math.h>
 #include <new>
+#include "render/smooth_motion.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #endif
@@ -197,6 +198,8 @@ void CProjectileBAM::AIUpdate()
 // 0x52B190
 void CProjectileBAM::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     (void)pArea;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CProjectile.cpp
@@ -954,6 +957,8 @@ void CProjectileExploding::Explode()
 // 0x52CF80
 void CProjectileExploding::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     CProjectileBAM::Render(pArea, pVidMode, a3);
 
     if (m_nState == 0 || m_bExplodeCell1Active == 0) {

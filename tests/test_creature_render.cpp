@@ -36,6 +36,7 @@
 #include "platform/ui_layer.h"
 #include "platform/ui_pack.h"
 #include "render/map_screen.h"
+#include "render/smooth_motion.h"
 #include "render/world_zoom.h"
 #include "render_surfaces.h"
 
@@ -2011,6 +2012,73 @@ TEST_CASE("creature render: the circles are smooth beside a frame that did not c
     CHECK(on == off);
     CHECK(shown);
     CHECK(halves > 50);
+}
+
+// Smooth Motion (render/smooth_motion.h): in a frame the creature and the view
+// are on their way; the game's own places are never written, and after the
+// frame the view is the engine's again.
+TEST_CASE("creature render: a frame shows a creature on its way and leaves its place alone", "[render][smooth_motion][data]")
+{
+    namespace smooth = render::smooth_motion;
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    CGameArea* pArea = world.pArea;
+    CInfinity* pInfinity = pArea->GetInfinity();
+    CGameSprite* pSprite = world.pCharacter;
+    AreaScope scope(pArea);
+    REQUIRE(scope.Ok());
+    const CPoint ptOld = pSprite->m_pos;
+    const CPoint ptNew(ptOld.x + 12, ptOld.y + 6);
+    scope.CentreOn(ptOld);
+    const CPoint ptView(pInfinity->nNewX, pInfinity->nNewY);
+    const auto tick = [] { const smooth::Update update; };
+
+    smooth::SetOn(true);
+    tick();
+    {
+        const smooth::Frame frame;
+        scope.RenderArea(pArea);
+        CHECK(smooth::Drawn(*pSprite).pos == ptOld);
+    }
+    pSprite->m_pos = ptNew;
+    pInfinity->SetViewPosition(ptView.x + 8, ptView.y, TRUE);
+    tick();
+    CPoint ptDrawn;
+    {
+        const smooth::Frame frame;
+        scope.RenderArea(pArea);
+        ptDrawn = smooth::Drawn(*pSprite).pos;
+        CHECK(pInfinity->nCurrentX >= ptView.x);
+        CHECK(pInfinity->nCurrentX < ptView.x + 8);
+    }
+    CHECK(ptDrawn.x >= ptOld.x);
+    CHECK(ptDrawn.x < ptNew.x);
+    CHECK(pSprite->m_pos == ptNew);
+    CHECK(smooth::Drawn(*pSprite).pos == ptNew);
+    CHECK(pInfinity->nCurrentX == ptView.x + 8);
+    // Two ticks later it has arrived, and the picture is that without the
+    // option.
+    tick();
+    tick();
+    std::vector<DWORD> on;
+    {
+        const smooth::Frame frame;
+        scope.RenderArea(pArea);
+        CHECK(smooth::Drawn(*pSprite).pos == ptNew);
+        on = scope.Back();
+    }
+    smooth::SetOn(false);
+    scope.RenderArea(pArea);
+    CHECK(on == scope.Back());
+    CHECK(pInfinity->nCurrentX == ptView.x + 8);
+    pSprite->m_pos = ptOld;
 }
 
 // The control factory's panel 2 of GUIMAP (0x773BFE): every number from ten up

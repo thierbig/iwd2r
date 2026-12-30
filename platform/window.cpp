@@ -497,6 +497,16 @@ bool NativeDesktopSize(int* width, int* height)
     return true;
 }
 
+double RefreshRate()
+{
+    if (!VideoUp())
+        return 60;
+    const WindowRecord* const rec = S().current;
+    const SDL_DisplayID display = rec && rec->window ? SDL_GetDisplayForWindow(rec->window) : SDL_GetPrimaryDisplay();
+    const SDL_DisplayMode* const mode = SDL_GetCurrentDisplayMode(display ? display : SDL_GetPrimaryDisplay());
+    return mode && mode->refresh_rate >= 20 ? static_cast<double>(mode->refresh_rate) : 60;
+}
+
 bool InitScreen(int width, int height, int scale, int uiScale)
 {
     platform::present::SetScreenSize(width, height);

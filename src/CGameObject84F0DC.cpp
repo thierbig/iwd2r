@@ -10,6 +10,7 @@
 #include "CPathSearch.h"
 #include "CUtil.h"
 #include "CVidMode.h"
+#include "render/smooth_motion.h"
 
 #include <math.h>
 
@@ -403,6 +404,8 @@ void CGameObject84F0DC::AIUpdate()
 // 0x56D730
 void CGameObject84F0DC::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     (void)pArea;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCGameFireball.cpp

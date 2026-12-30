@@ -45,6 +45,7 @@
 #include "marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/effect_runs.h"
+#include "render/smooth_motion.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #include "Iwd2eeUi.h"
@@ -5444,6 +5445,8 @@ BYTE CGameSprite::GetSound(BYTE soundID)
 // 0x703700
 void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     BOOLEAN bDithered = FALSE;
     BOOLEAN bFadeOut = FALSE;
     DWORD dwRenderFlags = 0x20000;
@@ -5708,9 +5711,9 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
             }
 
             if (m_derivedStats.m_visualEffects[IWD_VFX_BLUR]
-                && m_pos != m_posOld) {
-                LONG dx = (m_pos.x - m_posOld.x) / 2;
-                LONG dy = (m_pos.y - m_posOld.y) / 2;
+                && this->m_pos != m_posOld) {
+                LONG dx = (this->m_pos.x - m_posOld.x) / 2;
+                LONG dy = (this->m_pos.y - m_posOld.y) / 2;
                 for (int cnt = 0; cnt < 4; cnt++) {
                     m_animation.CalculateGCBoundsRect(rGCBounds,
                         newPos,
@@ -6003,6 +6006,8 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
 // 0x704770
 void CGameSprite::RenderMarkers(CVidMode* pVidMode, INT nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const CPoint m_pos = render::smooth_motion::Drawn(*this).pos;
     CPoint pt;
     pt.x = min(max(m_pos.x, 0), m_pArea->GetInfinity()->nAreaX - 1);
     pt.y = min(max(m_pos.y, 0), m_pArea->GetInfinity()->nAreaY - 1);
@@ -7460,6 +7465,8 @@ void CGameSprite::StartSpriteEffect(BYTE spriteEffect, BYTE intensityLevel, BYTE
 // 0x708D50
 void CGameSprite::RenderSpriteCover(CVidMode* pVidMode, INT nSurface, CVidCell* pVidCell, const IcewindCVisualEffect& vfx)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     CRect rFX;
     CSize objectSize;
     CRect rGCBounds;
@@ -7688,6 +7695,8 @@ void CGameSprite::RenderDamageArrow(CGameArea* pArea, CVidMode* pVidMode, INT nS
 // 0x7093E0
 void CGameSprite::RenderSpriteEffect(CVidMode* pVidMode, INT nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     CRect rFX;
     CRect rGCBounds;
     CRect rClip;
@@ -9815,6 +9824,8 @@ BYTE CGameSprite::GetChannel()
 // 0x70F2A0
 void CGameSprite::RenderMirrorImage(INT placement, CRect& rFX, CRect& rGCBounds, CRect& rViewRect, CPoint& ptReference, CSearchBitmap* pSearch, CVisibilityMap* pVisibility, CVidMode* pVidMode, INT nSurface, COLORREF& rgbTint, BOOLEAN& bDithered, BOOLEAN& bFadeOut, DWORD& dwRenderFlags)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     // 0x8B7308
     static int mirrorImagePlacementX[] = {
         -25,
