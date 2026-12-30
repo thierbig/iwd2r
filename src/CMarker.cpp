@@ -246,7 +246,7 @@ void CMarker::Render(CVidMode* pVidMode, INT nSurface, CGameSprite* pSprite)
             nSurface,
             pSprite->GetArea()->GetInfinity(),
             // DEVIATION: Smooth Motion.
-            pSprite->GetPos() + render::smooth_motion::Lag(*pSprite),
+            render::smooth_motion::Drawing() ? render::smooth_motion::Drawn(*pSprite).pos : pSprite->GetPos(),
             rEllipse.right,
             rEllipse.bottom);
 

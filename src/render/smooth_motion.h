@@ -25,6 +25,9 @@ namespace render::smooth_motion {
 bool ParseOption(const std::string& text, bool* on);
 void SetOn(bool on);
 
+// Whether this thread draws the world with the option on.
+bool Drawing();
+
 // Where an object is drawn in this frame. Outside the world's drawing on the
 // main thread (a save's picture, the rules) these are the object's own members;
 // in it they hold until the frame is over.

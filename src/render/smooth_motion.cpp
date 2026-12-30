@@ -98,8 +98,6 @@ namespace {
     State g;
     // Set while a frame of the world is drawn, on the thread that draws it.
     thread_local bool t_drawing = false;
-    // Off, nothing but the option is looked at.
-    bool Drawing() { return g_on && t_drawing; }
     // The one CInfinity whose tiles stand elsewhere (Moved).
     std::atomic<const CInfinity*> g_moved { nullptr };
 
@@ -181,6 +179,9 @@ void SetOn(bool on)
     g = {};
     g_moved = nullptr;
 }
+
+// Off, nothing but the option is looked at.
+bool Drawing() { return g_on && t_drawing; }
 
 Spot Drawn(const CGameObject& object)
 {
