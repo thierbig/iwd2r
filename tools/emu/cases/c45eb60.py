@@ -50,6 +50,34 @@ Fixture contract:
   (lea +0x542 cDimm) and in the MP block; ours reads its own cell.
   Both cells planted with the same block address; the image lane
   compares the cells byte-wise.
+
+Task 260 re-read (0x45EB60-0x45EDC9 vs src/CGameAIBase.cpp:6332 and
+the inlined CResHelper::SetResRef src/CRes.h:93), no code difference.
+Ticked off: bPoint is tested against 0 (0x45EB90 cmp eax,edi); when it
+is 0 the y ARGUMENT slot is overwritten with m_pos.y (0x45EBA1) and
+ebx takes m_pos.x, both read as dwords (0x45EB9B / 0x45EB9E); the
+outer compare is two inlined dword compares (0x45EBD7 / 0x45EBE1);
+the cancel guard is pRes, then cResRef != "", then bLoading (0x45EBEF
+/ 0x45EC01 / 0x45EC07), CancelRequest 0x45EC0D; cNewResRef == "" ->
+pRes = NULL and cResRef = "" (0x45EC24-0x45EC36); GetResObject gets
+(&cNewResRef, 4, 1) (0x45EC42-0x45EC51); a miss resets the same way
+(0x45EC5A-0x45EC6C); a hit stores pRes, then bLoading = 1, Request,
+and only then cResRef = cNewResRef (0x45EC75-0x45EC94); the temp
+CString dies before the looping gate (0x45ECA5); m_nLooping is
+compared as a dword (0x45ECAA); SetFireForget(1), SetChannel(2,
+m_pArea this+0x12), Play(x, y, 0, 0), ACTION_DONE / ACTION_ERROR in ax.
+Two fixture faults, fixed: m_pos was planted as two SHORTs (pack
+'<hh' at this+6) although both sides read two LONGs (x at +6, y at
++0xA) -- every bPoint=0 set played at (30 | 40<<16, 0) on both sides;
+and ours' operator!=(const CResRef&) stub folded both sides although
+the function is a memcmp of the 8 raw bytes (src/CResRef.cpp:77) like
+the exe's inline compare.  Lanes that had never run: cNewResRef == ""
+inside the dance (the old empty-resref-string set skips the dance
+because the stored resref is empty too), a stored name equal in its
+first four bytes, a full dance before the looping gate.  7 sets: empty
+new name after a loaded old one, GONG02 vs GONG01, a lowercase stored
+name, negative point coordinates, bPoint = 2, m_pos through cancel +
+request, ACTION_ERROR after a full dance with m_nLooping = -1.
 """
 from struct import pack, unpack_from
 
@@ -138,7 +166,10 @@ def build(side, inp, pe, addrs, ctx):
     # this: m_pos +6/+0xA, m_pArea +0x12 (CGameObject.h offsets, proven by
     # both listings: exe mov ebp+0xa/ebp+6 at 0x45EB8A; ours esi+6/esi+0xa
     # at 0x4DEAB6, and both push [esi+0x12] into SetChannel)
-    m.uc.mem_write(this + 6, pack('<hh', inp['px'], inp['py']))
+    # Two LONGs: x at +6, y at +0xA (both sides load dwords: exe
+    # 0x45EB9B / 0x45EB9E).  Task 260: was pack '<hh', so y always read
+    # as 0 and x carried y in its high word.
+    m.uc.mem_write(this + 6, pack('<ii', inp['px'], inp['py']))
     m.uc.mem_write(this + 0x12, pack('<I', area))
 
     # g_pChitin: same planted pointer in both cells (compared in the image
@@ -197,8 +228,11 @@ def build(side, inp, pe, addrs, ctx):
         return (0 if _first(mm, raw[0]) else 1), None
 
     def _ne_ref(mm, raw):
-        a = _fold(bytes(mm.uc.mem_read(raw[0], 8)))
-        b = _fold(bytes(mm.uc.mem_read(raw[1], 8)))
+        # operator!=(const CResRef&): memcmp of the 8 raw bytes
+        # (src/CResRef.cpp:77) -- the same bytes the exe compares
+        # inline.  No folding here: a lowercase stored name differs.
+        a = bytes(mm.uc.mem_read(raw[0], 8))
+        b = bytes(mm.uc.mem_read(raw[1], 8))
         return (1 if a != b else 0), None
 
     # recorded on both sides
@@ -304,4 +338,25 @@ SETS = {
     'cancel-gate-empty-resref': dict(W, pres=1, bloading=1),
     # guard clause 3 boundary: pRes set, resref set, bLoading FALSE.
     'cancel-gate-not-loading': dict(W, old=b'OLDRES1', pres=1),
+    # Task 260: lanes that had never run.
+    # A loaded old res and an empty new name: CancelRequest, then the
+    # cNewResRef == "" branch resets pRes and cResRef.
+    'empty-new-cancels-old': dict(W, resref=b'', old=b'OLDRES1', pres=1,
+                                  bloading=1),
+    # Equal in the first four bytes: only the second dword compare
+    # (0x45EBE1) tells the names apart.
+    'same-first-four': dict(W, resref=b'GONG01', old=b'GONG02'),
+    # A lowercase stored name: the compares are raw, so the dance runs.
+    'stored-lowercase': dict(W, resref=b'GONG01', old=b'gong01', pres=1,
+                             bloading=1, res_ok=1),
+    'point-negative': dict(W, x=-5, y=-7),
+    'point-flag-two': dict(W, bpoint=2, px=30, py=40),
+    # m_pos through the whole dance: cancel, new res found, request.
+    'area-pos-found': dict(W, bpoint=0, x=0x3FFFFFFF, y=0x3FFFFFFF,
+                           resref=b'AMBIEN1', old=b'OLDRES1', pres=1,
+                           bloading=1, res_ok=1),
+    # Full dance, then m_nLooping = -1 (dword compare): ACTION_ERROR,
+    # nothing played.
+    'looping-after-request': dict(W, old=b'OLDRES1', pres=1, bloading=1,
+                                  res_ok=1, looping=-1),
 }
