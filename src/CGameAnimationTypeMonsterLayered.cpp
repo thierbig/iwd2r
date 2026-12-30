@@ -348,9 +348,15 @@ void CGameAnimationTypeMonsterLayered::EquipWeapon(const CString& resRef, BYTE* 
             m_g1VidCellWeaponBase.CancelRequest();
             m_g2VidCellWeaponBase.CancelRequest();
 
-            m_currentVidCellWeaponExtend = NULL;
-            m_g1VidCellWeaponExtend.CancelRequest();
-            m_g2VidCellWeaponExtend.CancelRequest();
+            // 0x6BE250: the exe gates the extend teardown on !MIRROR_BAM --
+            // no-match arm 0x6be119 cmp ds:0x8F8E14 (MIRROR_BAM),ebp /
+            // 0x6be11f jne 0x6be145 skips the 0x6be121 weaponExtend=NULL
+            // store and the 0x6be127/0x6be136 g1/g2 extend CancelRequests.
+            if (!MIRROR_BAM) {
+                m_currentVidCellWeaponExtend = NULL;
+                m_g1VidCellWeaponExtend.CancelRequest();
+                m_g2VidCellWeaponExtend.CancelRequest();
+            }
 
             m_currentVidCellWeapon = NULL;
         }
@@ -361,9 +367,15 @@ void CGameAnimationTypeMonsterLayered::EquipWeapon(const CString& resRef, BYTE* 
         m_g1VidCellWeaponBase.CancelRequest();
         m_g2VidCellWeaponBase.CancelRequest();
 
-        m_currentVidCellWeaponExtend = NULL;
-        m_g1VidCellWeaponExtend.CancelRequest();
-        m_g2VidCellWeaponExtend.CancelRequest();
+        // 0x6BE250: same gate in the no-resref arm -- 0x6bdd50 cmp
+        // ds:0x8F8E14,ebp / 0x6bdd56 jne 0x6be145 skips 0x6bdd5c
+        // weaponExtend=NULL and the extend CancelRequests; both arms join
+        // at 0x6be145 (m_currentVidCellWeapon = NULL, still unconditional).
+        if (!MIRROR_BAM) {
+            m_currentVidCellWeaponExtend = NULL;
+            m_g1VidCellWeaponExtend.CancelRequest();
+            m_g2VidCellWeaponExtend.CancelRequest();
+        }
 
         m_currentVidCellWeapon = NULL;
     }
