@@ -1535,6 +1535,8 @@ class World:
                 vals = [self.lib.u32(vals[0])]
             rec.append(self.show(other or p, vals))
             base = re.sub(r'\bconst\b', '', p).strip()
+            if f'{name}:{j}' in (self.case.get('pointed') or ()) and vals[0] > 0x10000:   # what it points to is compared too
+                rec[-1] += self.pointed(base, vals[0])
             if (name, j) in IN_ONLY or 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
                     or not vals or not vals[0]:
                 continue
@@ -1660,6 +1662,19 @@ class World:
             w = 1 if t in BYTES1 else 2 if t in BYTES2 else 4
             if how == '&' or not in_world:
                 self.store(at, w, self.sh.number(key))
+
+    def pointed(self, p, at):
+        """The bytes a pointer argument points to: a flat class of ours in the original's
+        layout (CASE['pointed'] = ('Callee:parameter', ...); nothing happens without it)."""
+        t = p[:-1].strip()
+        if t not in headers():
+            return '->?'
+        top = class_size(t)
+        maps = field_maps(t, self.pdb) if self.side == 'ours' else None
+        data = bytes(self.m.uc.mem_read(at, maps[2] if maps else top))
+        if maps:
+            data = bytes(data[maps[0][o]] if maps[0].get(o, o) < len(data) else 0 for o in range(top))
+        return '->' + data.hex()
 
     def show(self, p, vals):
         """One argument as the call stream records it."""
@@ -2684,6 +2699,7 @@ def search(argv):
     ap.add_argument('--low', default='', help='callee:n for a parameter the original reads as a word')
     ap.add_argument('--pure', default='', help='callees that answer the same question alike and are not recorded')
     ap.add_argument('--deref', default='', help='callee:n for a parameter the original takes by reference and ours by value')
+    ap.add_argument('--pointed', default='', help="callee:n for a reference parameter whose object's bytes are compared too (CASE['pointed'])")
     ap.add_argument('--mute', default='', help='addresses of the original left out: messages to other players')
     ap.add_argument('--wide', default='', help='argN of a BYTE that the original reads as a dword')
     ap.add_argument('--ret')
@@ -2725,6 +2741,8 @@ def search(argv):
             table['pure'] = tuple(args.pure.split(','))
         if args.deref:
             table['deref'] = tuple(args.deref.split(','))
+        if args.pointed:
+            table['pointed'] = tuple(args.pointed.split(','))
         if args.mute:
             table['mute'] = tuple(int(x, 16) for x in args.mute.split(','))
         if args.ret:
@@ -2943,7 +2961,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
         table['real'] = tuple(dict.fromkeys(table['real']))
     if table.get('range'):                     # only the bounds that bound something here
         table['range'] = {k: v for k, v in table['range'].items() if k in _NOW.get('ranged', ())}
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range', 'structs') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range', 'structs', 'pointed') if table.get(k))
     if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
         at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
         more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more
