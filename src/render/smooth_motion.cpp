@@ -91,6 +91,8 @@ namespace {
     State g;
     // Set while a frame of the world is drawn, on the thread that draws it.
     thread_local bool t_drawing = false;
+    // Off, nothing but the option is looked at.
+    bool Drawing() { return g_on && t_drawing; }
     // The one CInfinity whose tiles stand elsewhere (Moved).
     std::atomic<const CInfinity*> g_moved { nullptr };
 
@@ -174,7 +176,7 @@ void SetOn(bool on)
 
 Spot Drawn(const CGameObject& object)
 {
-    if (!t_drawing) {
+    if (!Drawing()) {
         return { object.m_pos, object.m_posZ };
     }
     const motion::Place real { static_cast<double>(object.m_pos.x), static_cast<double>(object.m_pos.y), static_cast<double>(object.m_posZ) };
@@ -249,11 +251,11 @@ Frame::~Frame()
     }
 }
 
-bool Extra() { return t_drawing && g.extra; }
+bool Extra() { return Drawing() && g.extra; }
 
 void View(const CInfinity& infinity, INT& x, INT& y)
 {
-    if (!t_drawing) {
+    if (!Drawing()) {
         return;
     }
     if (!g.extra) {
@@ -281,7 +283,7 @@ void View(const CInfinity& infinity, INT& x, INT& y)
 
 void Corner(const CInfinity& infinity, double& x, double& y)
 {
-    if (t_drawing && g.viewed && g.pInfinity == &infinity) {
+    if (Drawing() && g.viewed && g.pInfinity == &infinity) {
         x = g.corner.x;
         y = g.corner.y;
     }
@@ -289,7 +291,7 @@ void Corner(const CInfinity& infinity, double& x, double& y)
 
 CPoint Lag(const CInfinity& infinity)
 {
-    return t_drawing && g.viewed && g.pInfinity == &infinity ? CPoint(infinity.nNewX - infinity.nCurrentX, infinity.nNewY - infinity.nCurrentY) : CPoint(0, 0);
+    return Drawing() && g.viewed && g.pInfinity == &infinity ? CPoint(infinity.nNewX - infinity.nCurrentX, infinity.nNewY - infinity.nCurrentY) : CPoint(0, 0);
 }
 
 bool Moved(const CInfinity& infinity) { return g_moved.load() == &infinity; }
@@ -367,10 +369,10 @@ void Between()
 
 void ReplayFrames()
 {
-    static const int frames = EnvNumber("IWD2R_SMOOTH_FRAMES", 16);
-    if (!g_on || frames == 0 || !platform::replay::Active()) {
+    if (!g_on || !platform::replay::Active()) {
         return;
     }
+    static const int frames = EnvNumber("IWD2R_SMOOTH_FRAMES", 16);
     const std::unique_lock<std::mutex> gate(motion::Gate(), std::try_to_lock);
     for (int i = 1; i <= frames && gate.owns_lock() && g.until > g.tau && Possible(); i++) {
         Draw(static_cast<double>(g.tick) + static_cast<double>(i) / (frames + 1));
