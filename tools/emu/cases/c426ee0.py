@@ -45,6 +45,16 @@ string/value lanes + the WORD return:
   Enabled lookup (one call), the port-zero set pins the hit path
   returning 0 with TWO calls (distinct from the xor miss arm).
 
+REREAD FINDING (enabled-word-lane set): exe gates the Port lookup with
+a 16-bit compare -- `cmp ax,0x1` at 0x426f01 on the UINT return --
+while ours compares the full UINT (`cmp eax,1` at ours 0x4c43f0; src
+compares `!= 1` uncast).  An ini Enabled value with low word 1 but
+high bits set (e.g. 65537 = 0x10001) reaches exe's Port lookup and is
+rejected by ours.  The set scripts rets=[0x10001, 7777]: exe = two
+lookups returning 7777, ours (pre-fix) = one lookup returning 0 --
+DIFF; after the src WORD-narrow fix both sides take the hit path and
+return 7777.
+
 `this` is one chitin blk with a planted fake vtable (this+0 -> blk
 table, slot +0xa0 -> the per-side getter stub address, c42ffd0 pocket
 slot rule) because the body dispatches the virtual getter through
@@ -122,4 +132,7 @@ SETS = {
     'port-zero': dict(W, rets=[1, 0]),
     # 16-bit lane sanity: max WORD port through the hit path
     'alt-port': dict(W, rets=[1, 0xFFFF]),
+    # Enabled low word 1 with high bits set: exe cmp ax,1 takes the hit
+    # path (two lookups, returns 7777); pre-fix ours cmp eax,1 misses
+    'enabled-word-lane': dict(W, rets=[0x10001, 7777]),
 }
