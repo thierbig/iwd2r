@@ -165,6 +165,9 @@ void PresentIfDirty();
 uint64_t HashPrimary();
 
 int PresentedFrames();
+// Frames presented while this is set are not counted: an extra one between two
+// ticks (platform/smooth_motion.h), which no script should wait for.
+void SetUncounted(bool uncounted);
 
 // A flip: exchanges the primary's pixels with the back buffer's.
 void SwapPrimary(std::vector<uint32_t>& front, std::vector<uint32_t>& back);

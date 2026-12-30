@@ -64,6 +64,7 @@ namespace {
         // The thread that made the present target: the only one that draws.
         std::atomic<std::thread::id> presentThread {};
         int frames = 0;
+        bool uncounted = false;
         // The engine flips a movie's frames on its AI thread
         // (CBaldurProjector::TimerAsynchronousUpdate): the swap and every
         // look at the primary take primaryMutex.
@@ -604,7 +605,8 @@ void Present(const uint32_t* xrgb, int width, int height, int pitchBytes)
 {
     State& s = S();
     s.dirty = false;
-    s.frames++;
+    if (!s.uncounted)
+        s.frames++;
 
     if (!s.backend || width <= 0 || height <= 0)
         return;
@@ -666,6 +668,8 @@ uint64_t HashPrimary()
 }
 
 int PresentedFrames() { return S().frames; }
+
+void SetUncounted(bool uncounted) { S().uncounted = uncounted; }
 
 void SwapPrimary(std::vector<uint32_t>& front, std::vector<uint32_t>& back)
 {
