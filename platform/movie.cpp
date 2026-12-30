@@ -638,6 +638,13 @@ void Hold()
         player->Pause();
 }
 
+void GoOn()
+{
+    const auto player = Open();
+    if (player)
+        player->Resume();
+}
+
 void SetBand(int x, int y, int width, int height)
 {
     std::lock_guard<std::mutex> lock(g_mutex);

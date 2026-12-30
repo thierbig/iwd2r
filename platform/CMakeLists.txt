@@ -58,7 +58,7 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/text_faces.cpp.in"
     "const Face kFaces[] = {\n${face_table}};\n\n}\n\n"
     "const Face* EmbeddedFaces(int* count)\n{\n    *count = ${face_count};\n    return kFaces;\n}\n\n}\n")
 configure_file("${CMAKE_CURRENT_BINARY_DIR}/text_faces.cpp.in" "${CMAKE_CURRENT_BINARY_DIR}/text_faces.cpp" COPYONLY)
-add_library(iwd2r_platform STATIC platform_version.cpp threads.cpp clock.cpp frame_gate.cpp effect_runs.cpp fs.cpp data_dir.cpp test_knobs.cpp ddraw_shim.cpp dsound_shim.cpp compose.cpp gpu_probe.cpp present.cpp present_classic.cpp present_gpu.cpp present_nis.cpp "${CMAKE_CURRENT_BINARY_DIR}/present_shaders.cpp" text_layer.cpp text_fonts.cpp text_atlas.cpp text_overlay.cpp area_pack.cpp map_layer.cpp sprite_layer.cpp smooth_line.cpp world_view.cpp creature_pack.cpp gamepad.cpp gamepad_overlay.cpp glow.cpp pixel_rows.cpp frame_times.cpp ui_pack.cpp ui_layer.cpp movie.cpp backdrop.cpp portraits.cpp "${CMAKE_CURRENT_BINARY_DIR}/text_faces.cpp" window.cpp window_keys.cpp win32_stubs.cpp gl_compat.cpp affinity.cpp png.cpp zip_file.cpp bug_report_file.cpp script_core.cpp script.cpp state_dump.cpp replay.cpp crash.cpp hang_watch.cpp)
+add_library(iwd2r_platform STATIC platform_version.cpp threads.cpp clock.cpp frame_gate.cpp effect_runs.cpp fs.cpp data_dir.cpp test_knobs.cpp ddraw_shim.cpp dsound_shim.cpp compose.cpp gpu_probe.cpp present.cpp present_classic.cpp present_gpu.cpp present_nis.cpp "${CMAKE_CURRENT_BINARY_DIR}/present_shaders.cpp" text_layer.cpp text_fonts.cpp text_atlas.cpp text_overlay.cpp area_pack.cpp map_layer.cpp sprite_layer.cpp smooth_line.cpp world_view.cpp creature_pack.cpp gamepad.cpp gamepad_overlay.cpp glow.cpp pixel_rows.cpp frame_times.cpp ui_pack.cpp ui_layer.cpp movie.cpp backdrop.cpp portraits.cpp "${CMAKE_CURRENT_BINARY_DIR}/text_faces.cpp" window.cpp window_keys.cpp win32_stubs.cpp gl_compat.cpp affinity.cpp png.cpp zip_file.cpp log_tail.cpp system_facts.cpp bug_report.cpp bug_report_file.cpp bug_report_panel.cpp script_core.cpp script.cpp state_dump.cpp replay.cpp crash.cpp hang_watch.cpp)
 # Their loops over every pixel of the picture: GCC and Clang make them two
 # times as fast at -O3; MSVC does at its /O2.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
@@ -71,5 +71,5 @@ target_link_libraries(iwd2r_platform PUBLIC Threads::Threads iwd2r_compat SDL3::
 target_include_directories(iwd2r_platform SYSTEM PRIVATE ${ZLIB_INCLUDE_DIRS})
 iwd2r_strict_warnings(iwd2r_platform)
 
-set_property(SOURCE win32_stubs.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+set_property(SOURCE win32_stubs.cpp bug_report.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "IWD2R_VERSION_STRING=\"${IWD2R_VERSION_STRING}\"")

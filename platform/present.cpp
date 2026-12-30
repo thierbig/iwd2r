@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "platform/present.h"
 #include "platform/backdrop.h"
+#include "platform/bug_report.h"
 #include "platform/frame_times.h"
 #include "platform/gamepad_overlay.h"
 #include "platform/movie.h"
@@ -315,7 +316,10 @@ namespace {
         b.placed.clear();
         // A movie of the HD pack is shown from its own pictures, letterboxed
         // in the whole window (platform/movie.h).
-        const std::shared_ptr<const movie::Picture> picture = movie::Current();
+        // So is the picture the bug report holds (platform/bug_report.h), with
+        // its panel over it.
+        const std::shared_ptr<const movie::Picture> still = bug_report::Still();
+        const std::shared_ptr<const movie::Picture> picture = still ? still : movie::Current();
         if (picture)
             b.letterbox = true;
         const bool begun = b.BeginFrame();
@@ -324,7 +328,10 @@ namespace {
             b.DrawRegion(WholeFrameRegion(picture->width, picture->height), Filter::Smooth);
             int ow = 0;
             int oh = 0;
-            const text::Overlay* subtitles = b.OutputSize(&ow, &oh) ? movie::Subtitles(ow, oh, s.fullscreen) : nullptr;
+            const bool sized = b.OutputSize(&ow, &oh);
+            if (const text::Overlay* const panel = sized && still ? bug_report::Compose(ow, oh) : nullptr)
+                b.DrawOverlay(*panel);
+            const text::Overlay* subtitles = sized && !still ? movie::Subtitles(ow, oh, s.fullscreen) : nullptr;
             if (subtitles)
                 b.DrawText(*subtitles);
             b.EndFrame();
@@ -461,6 +468,8 @@ void SetBackend(BackendKind kind)
 }
 
 BackendKind ActiveBackend() { return S().active; }
+
+std::string Device() { return S().backend ? S().backend->DeviceName() : "none"; }
 
 BackendKind ToggleBackend()
 {

@@ -186,6 +186,12 @@ namespace {
             return driver == "direct3d" || driver == "software" ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART;
         }
 
+        std::string DeviceName() const override
+        {
+            const char* const name = renderer_ ? SDL_GetRendererName(renderer_) : nullptr;
+            return name ? name : "no renderer";
+        }
+
         bool OutputSize(int* w, int* h) override
         {
             return frameReady_ && renderer_ && SDL_GetRenderOutputSize(renderer_, w, h) && *w > 0 && *h > 0;

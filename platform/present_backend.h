@@ -29,6 +29,8 @@ struct Backend {
     // classic backend needs a window. False with error set.
     virtual bool Init(SDL_Window* window) = 0;
     virtual void Shutdown() = 0;
+    // "vulkan <graphics card>", or the renderer's name.
+    virtual std::string DeviceName() const = 0;
     // Starts a frame: a target to draw into and black over all of it. False
     // skips the frame; lost then says whether it failed (device loss) or
     // only had nothing to draw into (a minimised window).

@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace platform::present {
@@ -59,6 +60,8 @@ const char* BackendKindName(BackendKind kind);
 void SetBackend(BackendKind kind);
 // The backend drawing now: Gpu or Classic (Classic before a window).
 BackendKind ActiveBackend();
+// What draws for it, "vulkan <graphics card>" or SDL's renderer; for people.
+std::string Device();
 // Switches between gpu and classic (the Ctrl+Shift+R hotkey) and returns
 // the backend now active (classic again when gpu cannot start, the probe
 // included).
