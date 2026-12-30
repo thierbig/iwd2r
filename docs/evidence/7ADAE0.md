@@ -190,3 +190,67 @@ changes needed anywhere; ours confirmed as-is.
 - `H-seq0`: EQUAL
 
 Case module: tools/emu/cases/c7adae0.py
+
+Exe (this = CVidCell, ret 8): VC6 arg-slot reuse -- Demand(&bDemanded)
+gets the ADDRESS OF THE CALLER'S OWN bDemanded ARG SLOT (lea eax,[esp+8]
+0x7adae0).  Demand 0x7ad490 FALSE -> pop edi; ret 8 with al = Demand's
+return low byte (0).  Then CResRef::operator!= 0x78ab40 (this = this+0xBC,
+arg &empty-global 0x8c5cf8) picks the header/sequences blocks:
+  differ  -> hdr = [pcur 0xB8 + 0x58], seqs = [pcur + 0x60]
+  same    -> dbl = [pRes 0xA8 + 0x7E]; hdr = [pRes+0x58] if dbl else
+             [pRes+0x54]; seqs = [pRes+0x60]   (0x7adb0e-2b)
+Count gate: movzx dx, byte [hdr+0xA] 0x7adb2e; arg nSequence (WORD,
+[esp+0x14] after 4 pushes) cmp si,dx UNSIGNED jae 0x7adb74 -> nFrames
+byte = 0.  In range (re-picking seqs the same way): nFrames = byte
+[seqs + (nSequence & 0xffff)*4] 0x7adb5b/6f.  Release arm: byte
+bDemanded ([esp+0x18], post-Demand slot read 0x7adb76) == 0 ->
+operator!= again -> this=pcur call 0x77fe40 (0x7adb94) else this=pRes
+call 0x77f820 (0x7adba8); both leaves inline_ok here.  Return al = bl =
+the sequence's nFrames byte (0x7adbae).
+
+Ours (0x85F000, ebp frame, src/CVidCell.cpp:339-360; addresses of the
+build at the second read): identical shape -- Demand via ILT 0x40c1da
+with &[ebp+0xc] (same arg slot, 0x85f00a), FALSE arm explicit xor al,al
+0x85f013 (0 vs exe's Demand-al -- Demand stub ret 0 makes both 0);
+GetResBamHeader 0x41b4cd 0x85f01e / GetResSequences 0x4203ab 0x85f032
+stubbed inline_ok returning the SAME hdr/seqs cells the exe's block picks
+land on (fixture aliases every slot: pres+0x54, pres+0x58, pres+0x60,
+pcur+0x58, pcur+0x60); same movzx byte [eax+0xa] count gate 0x85f027,
+same unsigned jae 0x85f02e, same byte [eax + n*4] 0x85f03a; Release
+0x4051af 0x85f043 inline_ok void.  No field map: CVidCell offsets
+identical both sides (c7add80 precedent).
+
+SETS cover: same-resref undoubled (resdiff=0, dbl=0, hdr=pRes+0x54),
+differ-resref (pcur blocks), same-resref doubled (dbl=1 -> pRes+0x58),
+out-of-range == count (jae taken), out-of-range 0xffff (unsigned
+width), demanded (no release), demand-false (return 0), and nSequence 0
+(first entry).
+
+Second read (listing 0x7ADAE0-0x7ADBC0 against the source and our
+0x85F000): same.  What the eight sets above could NOT see: they stub
+ours' GetResBamHeader, GetResSequences and CVidCell::Release inline_ok,
+so on our side neither the three-way header pick, nor the sequences pick,
+nor the choice between the header cell's and the resource cell's Release
+ever ran, and the leaf Release calls were inline_ok on both sides (not
+even the receiver compared).  The 'real' sets run them: ours'
+GetResBamHeader (0x85EF10), GetResSequences (0x85EFC0) and CVidCell::Release
+(0x85F240) un-stubbed, the resref test both share real on both sides
+(ours CResRef::operator!= 0x72D5A0, exe 0x78AB40, reading the empty
+string at 0x8C5CF8); only the leaves are stubbed -- CResCellHeader::Release
+(exe 0x77FE40, ours 0x72A6E0) and CResCell::Release (exe 0x77F820, ours
+0x729E10) -- inline_ok OFF, receiver unmasked.  Each pick slot owns a cell
+(pRes+0x54: nSequences 0x11; pRes+0x58: 0x22; pcur+0x58: 0x33) and a
+sequence table (pRes+0x60, pcur+0x60; stride 4, entry k nFrames = 0x0100+k
+resp. 0x8200+0x40+k: the high byte is NOT what is returned).  So the gate
+names the header slot and the returned byte the table: R1 -> 1, Release(pRes);
+R2 / R3 (m_bCacheHeader 1 and 0x100, a dword test) -> 1; R4 -> 0x41,
+Release(pcur); R8 nSequence 0x11 -> 0 (undoubled) but R9 -> 0x11 (doubled
+slot); R10 nSequence 0x33 -> 0 in the pcur slot (== its count); R11 ->
+0x43 (pcur entry 3 = 0x8243); R12 pRes entry 2 = 0xFF02 -> 2 (a byte, not
+the word); R13 nSequence 0xFFFF -> 0.  R5-R7: demanded (the byte, no
+Release) / demand FALSE (0).  Controls, each on our side only: nSequences
+0x34 in the pcur slot -> R10 DIFF (0x73 vs 0); pcur+0x60 pointed at the
+pRes table -> R4, R5, R11 DIFF (0x01 / 0x03 vs 0x41 / 0x43); the eight old
+sets stay EQUAL in both.  Still not tested: the leaf Release bodies,
+Demand's body, our NULL guard on the header cell (0x85F268). The callees are stand-ins that record their
+receiver and arguments; what the function writes is compared byte by byte.
