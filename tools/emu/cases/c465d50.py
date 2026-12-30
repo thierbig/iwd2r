@@ -8,7 +8,7 @@ else (MYAREA / unknown) -- after MYAREA rewrites the scope to the acting
 area's RESREF -- walks GetArea(sScope)->m_variables.  The found variable's
 m_intValue (+0x28) feeds AddExperienceParty(nAmount, FALSE, FALSE) and the
 function returns the ACTION_DONE word (0x8485C4, verified 0xFFFF); ours
-?AddexperiencePartyGlobal@CGameAIBase@@QAEFXZ, src/CGameAIBase.cpp:4538).
+?AddexperiencePartyGlobal@CGameAIBase@@QAEFXZ, src/CGameAIBase.cpp:4609).
 
 Fixture: this = CGameSprite blob (0x7300) INSIDE the emulator STACK region
 (writes normalize to 'stack' and drop): the exe plants m_string1 at +0x538
@@ -48,20 +48,27 @@ Waivers (all confirmed against the listing before writing this case):
    in ours, and there is NO AddKey call in this function, so one
    pack('<III', fk, fk, fk) plants a table that serves both layouts.
    The sprite vtable slot +4 = GetObjectType on both sides.
-3. MakeUpper: the exe's 0x7FD0F0 body = GetBuffer/unshare (0x7FCBC3) +
-   CRT _strupr (0x7EB13E) whose VC6 locale layer (locale lock, malloc ->
-   kernel32!HeapAlloc IAT) the emu does not model, so it is stubbed
-   inline_ok.  Net content effect for this case's inputs is identity --
-   every scope/name literal is already uppercase -- and the buffers are
-   stack-region on both sides, so nothing observable is skipped.  Ours
-   runs its real MakeUpper (plain loop, no CRT imports).
+3. MakeUpper runs REAL on both sides.  The exe's 0x7FD0F0 body =
+   GetBuffer/unshare (0x7FCBC3) + CRT _mbsupr 0x7EB13E, a byte loop over
+   two CRT tables: 0xA1AD61 (flag byte: 0x20 = lower-case letter, 0x04 =
+   MBCS lead byte) and 0xA1AC60 (upper map).  The CRT start-up builds
+   both from the OS (setSBUpLow 0x7EC098: GetStringTypeA / LCMapStringA
+   through the IAT, which the emu does not run), so in the image they are
+   zero and this case plants Windows-1252 ones as FIXTURE INPUT (a-z,
+   C0..DE except D7, 8A/9A, 8C/9C, 8E/9E, 9F/FF, no lead bytes -- the
+   code page compat's own tables start from, compat/mfc_string.cpp:47).
+   What runs is the exe's own mapping loop; only the _lock / _unlock
+   pair around it (0x7EDDDD / 0x7EDE3E, cdecl, caller pops) is stubbed
+   to 0.  Before this read the call was stubbed to an identity return, so
+   only already-uppercase names and scopes were ever tried; the
+   'lower-*' sets go through it with mixed case and accents.
 4. DROPPED SETS -- the missing-area arm is a permanent documented
    divergence: when GetArea returns NULL (exe 0x465EA7 je 0x465ED5) the
    exe loads the amount from [esp+0x14] at 0x465ED5 -- the slot holds
    the ADDRESS of the by-value GetArea CString argument (0x465E87 stores
    esp into it), i.e. a stack/pool pointer, not a game value.  ours
-   bounds that path to 0 (src/CGameAIBase.cpp NOTE at 4574-4580) -- the
-   exe's read is uninitialized-frame UB and is never copied.  The two
+   bounds that path to 0 (src/CGameAIBase.cpp NOTE at 4646-4650) -- a
+   stack address as an experience amount is never copied.  The two
    sets that would drive it (MYAREA / unknown scope with GetArea->0)
    are therefore left OUT of SETS: the emu could only make them "EQUAL"
    by scripting the exe's stack slot (stepping around a known
@@ -84,21 +91,30 @@ Waivers (all confirmed against the listing before writing this case):
    "AR1000" either way.  'unknown-found' drives the same else-arm
    WITHOUT the MYAREA rewrite (scope "FOOBAR" passed to GetArea
    untouched) to pin the fallthrough dispatch.
-8. By-value CString parameters (FindKey, GetArea): the exe copy-ctors a
-   COW temp (0 alloc) while ours' caller copy-ctor deeps (1 scripted
-   alloc); both sides then pass a STACK-region pointer.  The fk arg is
-   arg-masked like c469040's (COW temp vs deep buffer, different
-   addresses); the ga arg is masked likewise.  The dispatch itself pins
-   which string reached which arm.
+8. By-value CString parameters (FindKey, GetArea): both compilers build
+   the copy IN the argument slot (exe `push ecx` / `mov ecx,esp` at
+   0x465E23 / 0x465DC4 / 0x465E85; ours the same idiom), so at the call
+   the slot holds the copy's m_pchData and the callee takes the address
+   of its own parameter slot (GetArea 0x5B7510 `lea ecx,[esp+0x20]`; ours
+   0x670BC0 likewise) -- measured on both sides.  The fk / ga stubs
+   therefore read the TEXT at the argument and record it: the uppercased
+   name and the scope as each callee got it.  (Before this read both
+   arguments were masked to a bare 'STACK*' token, which could not tell
+   one string from another.)  The exe copy-ctor only addrefs (0 alloc)
+   and the exe never releases these two copies -- a refcount leak in the
+   exe, not copied; ours' copy mallocs and frees.
 9. Tail: the exe inlines the game pointer load (mov eax,[0x8CF6DC] /
    mov ecx,[eax+0x1C54] at 0x465ED9..0x465EDE -- the chitin blob's
    pObjectGame) and calls AddExperienceParty 0x5C0BB0 directly; ours
    reads its real m_pObjectGame member (live PDB offset, same planted
    chain) and calls its real ?AddExperienceParty@CInfGame@@QAEHIEE@Z
-   from the map.  The call is stubbed on BOTH sides with arg_masks
-   [0, 0, None, None]: this (== GAME, the planted CInfGame, compared)
-   and nAmount (the ONE behavioural output of the whole lookup,
-   compared); the two FALSE booleans are dropped.  Returns: exe reads
+   from the map.  The call is stubbed on BOTH sides and its record names
+   the receiver ('game' = the planted CInfGame; anything else prints as
+   hex) and carries nAmount at full width and the two booleans at byte
+   width.  (Before this read the stub's arg_masks were [0, 0, None,
+   None]: mask 0 zeroes an argument, so the record was four zeros on both
+   sides and the amount -- the one output of the whole lookup -- was
+   never compared.)  Returns: exe reads
    the word at 0x8485C4 (verified 0xFFFF) into si; ours returns
    ACTION_DONE = -1 as SHORT (src/CGameAIBase.cpp:46) -- identical
    0xFFFF as a u16.
@@ -111,6 +127,32 @@ Waivers (all confirmed against the listing before writing this case):
     verified; ours' mirrors resolved from the map and verified trivial
     over LIVE PDB offsets.  Invisible to parity; keeps the whole
     lookup chain honest.
+
+Receivers: got / fk are vtable calls and the objects behind them (this
+sprite, the locals / game / area hash) are blobs whose member offsets
+differ per side, so the fk record names the hash by its ROLE -- 'locals'
+/ 'game' / 'area'; any other pointer prints as hex and DIFFs.  ga and aep
+must both receive the planted CInfGame.
+
+Verdicts: a set that pops a pool node reads EQUAL(state), because the
+exe's pool pop rewrites that pool's free head inside the image (0xA169DC
+and brothers) and ours has no such state to replay against; every other
+exe write is stack/tib.  EQUAL otherwise.  Ours unmodified: 23 sets, 0
+DIFF.
+
+Read again on 2026-12-30 (8 -> 23 sets; the listing 0x465D50-0x465F27
+against src/CGameAIBase.cpp:4609, no code difference).  Blind before:
+MakeUpper was an identity stub, so only already-uppercase names and
+scopes were ever tried, and the FindKey / GetArea / AddExperienceParty
+records were four zeros -- the amount, the one output of the lookup, was
+never compared.  One-sided changes of ours' code bytes, each DIFF: the
+sName MakeUpper call nop'ed (0x4F5EC3) 5 sets, the sScope MakeUpper call
+nop'ed (0x4F5EDE) 7 sets, the TYPE_SPRITE gate's jne nop'ed (0x4F5F6C)
+2 sets, the amount load +0x28 -> +0x2C (0x4F5F96) 15 sets, the gate
+constant -> 0x32 (0x4F5F66) 6 sets.  Measured in the emu on the
+GetArea->NULL arm: 0x465ED5 reads the ADDRESS of the GetArea argument
+(0x465E87 stores esp in that slot; 0x100FED4 in the probe) -- a stack
+address credited as experience by the original.
 """
 import struct
 from pathlib import Path
@@ -132,6 +174,20 @@ THIS = 0x10090000  # sprite blob, 0x7300 bytes
 POOL = 0x100A0000  # seeded exe CString fixed-pool free lists (orig only)
 VT = 0x1F000000  # sprite vtable (fixed area, mem_map)
 HVT = 0x1F001000  # CVariableHash vtable (fixed area, mem_map)
+
+# Windows-1252 case tables, used twice: planted over the exe's two CRT
+# tables (upper map 0xA1AC60, flags 0xA1AD61 -- waiver 3) and, on this side
+# of the compare, to uppercase the scope for the reach model.
+UPPER = bytearray(range(256))
+LOWER = bytearray(256)  # flag table: 0x20 = a letter the OS calls lower-case
+for _lo, _up in ([(c + 0x20, c) for c in range(0x41, 0x5B)]
+                 + [(c + 0x20, c) for c in range(0xC0, 0xDF) if c != 0xD7]
+                 + [(0x9A, 0x8A), (0x9C, 0x8C), (0x9E, 0x8E), (0xFF, 0x9F)]):
+    UPPER[_lo] = _up
+    LOWER[_lo] = 0x20
+for _c in (0xB5, 0xDF, 0x83, 0xAA, 0xBA):  # lower-case letters, no upper form
+    LOWER[_c] = 0x20
+del _lo, _up, _c
 
 CASE = {
     'name': 'CGameAIBase::AddexperiencePartyGlobal',
@@ -173,8 +229,9 @@ CASE = {
 # no ':' parsing); amt is the found variable's m_intValue plant; found
 # drives the FindKey stub result; got drives GetObjectType (49 =
 # TYPE_SPRITE); area gates GetArea (1 -> AREA, 0 -> the DROPPED-SET arm,
-# never exercised here -- see waiver 4).
-W = dict(str1='MYVAR', str2='GLOBAL', amt=1234, found=1, got=49, area=1)
+# never exercised here -- see waiver 4); an = the acting area's name.
+W = dict(str1='MYVAR', str2='GLOBAL', amt=1234, found=1, got=49, area=1,
+         an='AR1000')
 SETS = {
     'global-found': dict(W),
     'global-missing': dict(W, found=0),
@@ -184,6 +241,25 @@ SETS = {
     'area-found': dict(W, str2='MYAREA', amt=99),
     'area-found-missing': dict(W, str2='MYAREA', found=0),
     'unknown-found': dict(W, str2='FOOBAR'),
+    # mixed case: name and scope pass through MakeUpper before anything
+    # reads them (the exe's real 0x7FD0F0 now, waiver 3)
+    'global-lower': dict(W, str1='myvar', str2='global'),
+    'global-lower-scope': dict(W, str2='gLoBal'),
+    'global-lower-accents': dict(W, str1='\xe7\x9a\x9c\x9e\xff\xdf\xb5_x'),
+    'global-empty-name': dict(W, str1=''),
+    'locals-lower': dict(W, str1='MyVar', str2='locals', amt=77),
+    'locals-missing-lower': dict(W, str2='LocalS', found=0),
+    'area-lower': dict(W, str1='ar_var', str2='myarea', amt=99),
+    'area-name-lower': dict(W, str2='MYAREA', an='ar1000', amt=99),
+    'area-missing-lower': dict(W, str2='MyArea', found=0),
+    'unknown-lower': dict(W, str1='nope', str2='foobar'),
+    # the LOCALS gate is TYPE_SPRITE exactly: one past it must not search
+    'locals-type-next': dict(W, str2='LOCALS', got=50),
+    # amount edges through the arms (full width in the aep record)
+    'global-amount-zero': dict(W, amt=0),
+    'global-amount-minus1': dict(W, amt=0xFFFFFFFF),
+    'locals-amount-min': dict(W, str2='LOCALS', amt=0x80000000),
+    'area-amount-max': dict(W, str2='MYAREA', amt=0x7FFFFFFF),
 }
 
 
@@ -265,10 +341,10 @@ def build(side, inp, pe, addrs, ctx):
     # m_string1 (NAME) + m_string2 (SCOPE) over real CStringData headers so
     # both sides' CString code can copy from them; then the per-role
     # per-side sprite plants.
-    text = inp['str1'].encode()
+    text = inp['str1'].encode('latin-1')  # one byte per character
     m.uc.mem_write(S - 0xC, pack('<iii', 1, len(text), len(text))
                    + text + bytes(1))
-    text2 = inp['str2'].encode()
+    text2 = inp['str2'].encode('latin-1')
     m.uc.mem_write(S2 - 0xC, pack('<iii', 1, len(text2), len(text2))
                    + text2 + bytes(1))
     m.uc.mem_write(THIS + off_str, pack('<I', S))
@@ -286,12 +362,19 @@ def build(side, inp, pe, addrs, ctx):
     # dropped, never run).  The MYAREA scope SOURCE diverges (exe m_area
     # CString bytes at this+0x12 -> RES, ours
     # m_pArea->m_header.m_areaName) -- same "AR1000" bytes.
-    m.uc.mem_write(RES, b'AR1000' + bytes(2))
+    # (an: the area's name -- 'AR1000' or a set's own, NOT uppercased
+    # here: this function hands it to GetArea as the area stores it)
+    an = inp['an'].encode('latin-1')
+    m.uc.mem_write(RES, an + bytes(2))
     if side == 'orig':
         m.uc.mem_write(THIS + 0x12, pack('<I', RES))
+        # the two CRT case tables the real _mbsupr loop reads (waiver 3):
+        # built from the OS at start-up, zero in the image
+        m.uc.mem_write(0xA1AC60, bytes(UPPER))  # lint: ok
+        m.uc.mem_write(0xA1AD61, bytes(LOWER))  # lint: ok
     else:
         m.uc.mem_write(THIS + off_area, pack('<I', AREA))
-        m.uc.mem_write(AREA + off_an, b'AR1000' + bytes(2))
+        m.uc.mem_write(AREA + off_an, an + bytes(2))
     m.uc.mem_write(AREA + off_av, pack('<I', HVT))
 
     # the found CVariable: m_intValue at +0x28 on both sides (asserted) --
@@ -300,8 +383,9 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(fv_s + 0x28, pack('<I', inp['amt']))
 
     # reach model (shared by both sides' expected call lists); the
-    # GetArea->NULL paths from waiver 4 are NOT in SETS
-    scope = inp['str2']
+    # GetArea->NULL paths from waiver 4 are NOT in SETS.  The function
+    # uppercases the scope before it compares it, so the model does too.
+    scope = bytes(UPPER[b] for b in text2).decode('latin-1')
     sprite_ok = inp['got'] == 49
     area_arm = scope not in ('GLOBAL', 'LOCALS')
     ga_reach = area_arm
@@ -346,17 +430,45 @@ def build(side, inp, pe, addrs, ctx):
     malloc_rets = rets
 
     # COMPARED stubs - same spec shape on both sides (a() resolves per side)
+    def who(p):
+        """name a receiver by the role it was planted for; anything else
+        prints as hex, so a wrong member offset DIFFs"""
+        if p == GAME:
+            return 'game'
+        if p == h2:
+            return 'locals-hash'
+        if p == GAME + off_hv:
+            return 'game-hash'
+        if p == AREA + off_av:
+            return 'area-hash'
+        return '%08x' % p
+
+    fk_out = list(fk_rets)
+    ga_out = list(ga_rets)
+
+    def fk_act(m, raw):
+        # which hash was searched + the NAME as FindKey got it (waiver 8)
+        return (fk_out.pop(0) if fk_out else 0), \
+            [who(raw[0]), m._cstr_at(raw[1])]
+
+    def ga_act(m, raw):
+        return (ga_out.pop(0) if ga_out else 0), \
+            [who(raw[0]), m._cstr_at(raw[1])]
+
+    def aep_act(m, raw):
+        # receiver, nAmount (full width), the two booleans (byte width)
+        return 0, [who(raw[0]), '%08x' % raw[1],
+                   '%02x' % (raw[2] & 0xFF), '%02x' % (raw[3] & 0xFF)]
+
     for spec in (
         {'name': 'got', 'addr': a('got'), 'conv': 'thiscall',
          'nargs': 0, 'pop': 0, 'arg_masks': [0], 'rets': [inp['got']]},
         {'name': 'fk', 'addr': a('fk'), 'conv': 'thiscall',
-         'nargs': 1, 'pop': 4, 'arg_masks': [0, None], 'rets': fk_rets},
+         'nargs': 1, 'pop': 4, 'action': fk_act},
         {'name': 'ga', 'addr': a('ga'), 'conv': 'thiscall',
-         'nargs': 1, 'pop': 4, 'arg_masks': [None, None], 'rets': ga_rets},
-        # the tail call: this (GAME) + nAmount compared, two FALSE bools
+         'nargs': 1, 'pop': 4, 'action': ga_act},
         {'name': 'aep', 'addr': a('aep'), 'conv': 'thiscall',
-         'nargs': 3, 'pop': 12, 'arg_masks': [0, 0, None, None],
-         'rets': [0]},
+         'nargs': 3, 'pop': 12, 'action': aep_act},
     ):
         m.add_stub(spec)
 
@@ -410,19 +522,17 @@ def build(side, inp, pe, addrs, ctx):
              'kind': 'iat', 'conv': 'stdcall', 'nargs': 1, 'pop': 4,
              'arg_masks': [None], 'inline_ok': True,
              'default': {'ret': 0}},
-            # exe MakeUpper (0x7FD0F0, thiscall on the scope temp): verified
-            # body = GetBuffer/unshare (0x7FCBC3) + CRT _strupr (0x7EB13E).
-            # _strupr routes through the VC6 locale layer (locale lock,
-            # malloc -> kernel32!HeapAlloc IAT) which the emu does not
-            # model, so the call is stubbed.  Net content effect for this
-            # case's input is identity -- every scope/name literal is
-            # already uppercase -- and the buffer is stack-region on both
-            # sides, so nothing observable is skipped.  Ours runs its real
-            # MakeUpper (plain loop, no CRT imports); the stub is
-            # inline_ok so neither side's call list carries an entry.
-            {'name': 'mu', 'addr': 0x7FD0F0, 'conv': 'thiscall',
-             'nargs': 0, 'pop': 0, 'arg_masks': [0],
-             'inline_ok': True, 'default': {'ret': 0}},
+            # CRT _lock / _unlock(0x19) around _mbsupr's loop (0x7EB145 /
+            # 0x7EB1B0; cdecl, the caller pops with `pop ecx`).  The lock
+            # table is start-up state the emu does not have; single
+            # thread, so ret 0 is faithful.  MakeUpper itself (0x7FD0F0)
+            # and _mbsupr (0x7EB13E) run REAL over the planted tables.
+            {'name': 'lock', 'addr': 0x7EDDDD, 'conv': 'cdecl',
+             'nargs': 1, 'pop': 0, 'arg_masks': [0], 'inline_ok': True,
+             'default': {'ret': 0}},
+            {'name': 'unlock', 'addr': 0x7EDE3E, 'conv': 'cdecl',
+             'nargs': 1, 'pop': 0, 'arg_masks': [0], 'inline_ok': True,
+             'default': {'ret': 0}},
         ):
             m.add_stub(spec)
     else:
