@@ -67,6 +67,10 @@ static void __stdcall GameSpyRc4Crypt(BYTE* pData, INT nLength, BYTE* pState)
     BYTE nI = pState[0x100];
     BYTE nJ = pState[0x101];
 
+    // DEVIATION: the original counts with a 16-bit index compared signed
+    // (movsx edi,si 0x4D0648, jl 0x4D0651), so from 32768 bytes on its index
+    // turns negative and it reads and writes before the buffer.  Ours counts
+    // an INT and stops at nLength.
     for (INT n = 0; n < nLength; n++) {
         nI = static_cast<BYTE>(nI + pData[n] + 1);
         nJ = static_cast<BYTE>(nJ + pState[nI]);
