@@ -180,7 +180,8 @@ def build(side, inp, pe, addrs, ctx):
         mbt = EXE_MBT_IN_GAME
     m.uc.mem_write(addrs['chitin_' + side], struct.pack('<I', chitin))
     m.uc.mem_write(chitin + game_in_chitin, struct.pack('<I', game))
-    m.uc.mem_write(game + mbt, struct.pack('<I', 1 if inp.get('hug') else 0))
+    m.uc.mem_write(game + mbt,
+                   struct.pack('<I', inp.get('hug', 0) & 0xFFFFFFFF))
 
     # Scan-order GetPixelValue script: head pixel first, then the sweep
     # rectangle in x-outer/y-inner order (both sides' loop shape).  With
@@ -262,4 +263,70 @@ SETS = {
     # terrainTable == NULL -> UtilAssert on both sides (noreturn EQUAL).
     'null-tt':      dict(pt=(2, 1), ps=2, bcb=0, hug=0, bits=8,
                          head=0x76, tt={}, mob=0, tt_null=True),
+    # second read.  Sweep order around (2,1), radius 1, table index =
+    # pixel >> 4: (1,0)=1 (1,1)=6 (1,2)=11 (2,0)=2 (2,1)=7 (2,2)=12
+    # (3,0)=3 (3,1)=8 (3,2)=13.
+    # impassable in the FIRST sweep cell: one sweep read, then return 255.
+    'b8-scan-imp-first': dict(pt=(2, 1), ps=4, bcb=1, hug=0, bits=8,
+                              head=0x76, tt={1: 255}, mob=0),
+    # impassable in the sixth cell (2,2): six sweep reads, (3,x) never read.
+    'b8-scan-imp-mid':   dict(pt=(2, 1), ps=4, bcb=1, hug=0, bits=8,
+                              head=0x76, tt={12: 255}, mob=0),
+    # hug on, odd product: (1+2) * 5 = 15, sar 1 -> 7.
+    'b8-hug-odd':        dict(pt=(2, 1), ps=2, bcb=0, hug=1, bits=8,
+                              head=0x71, tt={7: 5}, mob=0),
+    # hug clamp edge: (11+2) * 39 = 507 -> 253 stays; (15+2) * 30 = 510 ->
+    # 255 -> clamped to 254 by the signed jl at 0x547BC2.
+    'b8-hug-253':        dict(pt=(2, 1), ps=2, bcb=0, hug=1, bits=8,
+                              head=0xFB, tt={15: 39}, mob=0),
+    'b8-hug-255':        dict(pt=(2, 1), ps=2, bcb=0, hug=1, bits=8,
+                              head=0xFF, tt={15: 30}, mob=0),
+    # the hug flag is tested as a whole DWORD (cmp dword,0): -1 hugs too.
+    'b8-hug-neg':        dict(pt=(2, 1), ps=2, bcb=0, hug=-1, bits=8,
+                              head=0x76, tt={7: 8}, mob=0),
+    # table cost 0 with and without hugging: totalCost 0 is not
+    # impassable, the sweep runs and GetMobileCost still decides.
+    'b8-hug-zero':       dict(pt=(2, 1), ps=2, bcb=0, hug=1, bits=8,
+                              head=0x76, tt={7: 0}, mob=0),
+    'b8-zero':           dict(pt=(2, 1), ps=2, bcb=0, hug=0, bits=8,
+                              head=0x76, tt={7: 0}, mob=0),
+    # the impassable test comes before the hug read: hug on changes nothing.
+    'b8-imp-head-hug':   dict(pt=(2, 1), ps=2, bcb=0, hug=1, bits=8,
+                              head=0x76, tt={7: 255}, mob=0),
+    # GetMobileCost itself returns impassable: returned as it is (al).
+    'b8-mob-imp':        dict(pt=(2, 1), ps=4, bcb=1, hug=0, bits=8,
+                              head=0x76, tt={}, mob=255),
+    # personalSpace 255: radius 126, the rectangle is the whole 5x4 grid
+    # plus the sentinel row and column (clamp against cx/cy): 30 sweep
+    # reads after the head read, then GetMobileCost.
+    'ps255-full':        dict(pt=(2, 1), ps=255, bcb=1, hug=0, bits=8,
+                              head=0x76, tt={}, mob=0),
+    # personalSpace 3: radius 0 like personalSpace 2.
+    'ps3':               dict(pt=(2, 1), ps=3, bcb=0, hug=0, bits=8,
+                              head=0x76, tt={}, mob=0),
+    # 4 bpp sweep: shift 0, the raw pixel indexes the table; the last cell
+    # (3,2) = 0xDB is impassable.
+    'b4-scan-imp':       dict(pt=(2, 1), ps=4, bcb=1, hug=0, bits=4,
+                              head=0x0D, tt={0xDB: 255}, mob=0),
+    # any bit count but 8 takes the raw arm (cmp ax,8 / jne).
+    'bits24-raw':        dict(pt=(2, 1), ps=2, bcb=0, hug=0, bits=24,
+                              head=0x0D, tt={13: 13}, mob=0),
+    # point outside the grid, rectangle clipped by the max(..., 0) side:
+    # x = -1 -> column 0 only, rows 0..2 (3 cells); y = -1 -> row 0 only,
+    # columns 0..2 (3 cells).
+    'neg-x-partial':     dict(pt=(-1, 1), ps=4, bcb=0, hug=0, bits=8,
+                              head=0x76, tt={}, mob=0),
+    'neg-y-partial':     dict(pt=(1, -1), ps=4, bcb=0, hug=0, bits=8,
+                              head=0x76, tt={}, mob=0),
+    # empty rectangles: max(x - r, 0) > cx (x < 0, no outer turn), the inner
+    # loop entered zero times (y < 0, or y beyond the grid: jg 0x547CF4
+    # from the loop head each turn), x beyond the grid (no outer turn).
+    'neg-x-noscan':      dict(pt=(-3, 2), ps=4, bcb=0, hug=0, bits=8,
+                              head=0x76, tt={}, mob=0),
+    'neg-y-noscan':      dict(pt=(2, -7), ps=8, bcb=0, hug=0, bits=8,
+                              head=0x76, tt={}, mob=0),
+    'far-y-noscan':      dict(pt=(2, 9), ps=4, bcb=0, hug=0, bits=8,
+                              head=0x76, tt={}, mob=0),
+    'far-x-noscan':      dict(pt=(7, 2), ps=4, bcb=0, hug=0, bits=8,
+                              head=0x76, tt={}, mob=0),
 }
