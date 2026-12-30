@@ -21,9 +21,13 @@ Stubs:
   semantically no-ops, so the seam stubs both sides under one name
   (machine.py assign_ecx precedent) instead of faking string states.
 - frees: exe-only unsized 'operator delete(void*)' 0x7FC984 vs
-  ours-only sized 'operator delete(void*,size_t)' (??3@YAXPAXI@Z
-  behind its IC thunk) -- different names so the shapes never compare
-  (c406110 pattern), inline_ok both.
+  ours-only unsized 'operator delete[](void*)' (??_V@YAXPAX@Z behind
+  its IC thunk) -- different names so the shapes never compare
+  (c406110 pattern), inline_ok both.  Note the exe frees the
+  m_pIdArray array through the same unsized delete as the CAIId nodes
+  (0x40a44c and 0x40a42c both call 0x7FC984): the exe compiled
+  `delete m_pIdArray` without brackets, benign for this POD pointer
+  array, while ours correctly uses delete[]; never compared.
 - exe-only inline_ok no-ops for CPtrList::RemoveAll (0x7FB278) and
   ~CPtrList (0x7FB298): ours inlines both bodies into the dtor, so a
   checked exe call with no ours counterpart would diff the calls lane;
