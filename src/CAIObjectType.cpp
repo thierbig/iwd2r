@@ -931,6 +931,22 @@ void CAIObjectType::Set(const CAIObjectType& type)
     m_sName = type.m_sName;
 }
 
+// CAIObjectType operator= (exe 0x40B6E0 -- the SAME body as Set above: MSVC
+// emitted one user-defined operator= with full Set semantics, no separate
+// implicit flat copy exists in the exe; every `typeA = typeB` site in the exe
+// runs the SubRace clamp 0x40b6f9-0x40b701, the ClassMask derivation jump
+// table 0x40b854 and the LocationType-gated location copy, then the name
+// CString op= 0x7fcd07).  Deliberately carries NO `// 0xADDR` label: pairs.py
+// keys 0x40B6E0 to Set (last matching definition wins) and ~85 committed case
+// files pair through that mapping; the mangled name
+// ??4CAIObjectType@@QAEAAV0@ABV0@@Z is identical for implicit and
+// user-defined op= so existing ('map', ...) references resolve unchanged.
+CAIObjectType& CAIObjectType::operator=(const CAIObjectType& type)
+{
+    Set(type);
+    return *this;
+}
+
 // 0x40B880
 void CAIObjectType::Decode(CGameAIBase* caller)
 {
