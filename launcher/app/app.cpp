@@ -1514,6 +1514,11 @@ std::string App::PackPace() const
 // One line on the first page.
 void App::DrawHdHome()
 {
+    if (!m_settings.hdPack.empty() && !m_packBusy) {
+        // What was downloaded isn't used then.
+        ImGui::TextUnformatted("The HD pack comes from your own folder.");
+        return;
+    }
     if (m_packs == Packs::None)
         return;
     const auto line = [](const std::string& text, const char* button, Kind kind = Kind::Stone) {
