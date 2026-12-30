@@ -1,7 +1,7 @@
 """emu case 0x7BF7D0 CVidPalette::SetRange (ours 0x8426C0).
 
 void CVidPalette::SetRange(USHORT nRange, USHORT nValue, CVidBitmap&
-bmpMasterPalette): assert m_nType == TYPE_RESOURCE (exe compares the
+bmpMasterPalette): assert m_nType == TYPE_RANGE (exe compares the
 WORD at this+0x14 against 1; mismatch -> CUtil::UtilAssert and never
 returns), store m_rangeColors[nRange] = (BYTE)nValue (this+0x1C table,
 7 entries), Demand the master palette's CResBitmap (this = [bmp+0xA4]),
@@ -10,6 +10,26 @@ out = m_pPalette + nRange*48 + 0x10 advancing by 4, Release the res,
 and finally clear m_bSubRangesCalculated (this+0x18 = 0).  Source
 parity verified arm-for-arm (exe /tmp/task97-nsb9h/exe-7BF7D0.txt,
 ours /tmp/task97-nsb9h/ours-8426C0.txt).
+
+Second read (2026-12-30): the whole function listed again
+(0x7BF7D0-0x7BF860) against ours (0x885670..0x8856EB) and the source
+(src/CVidPalette.cpp:848): same, instruction for instruction -- type
+check, byte store before Demand, out = m_pPalette + nRange*48 + 0x10,
+twelve GetPixelColor calls (signed `cmp esi,0xc; jl`, counter and out
+pointer never reset early), Release on the re-read [bmp+0xA4], the
+DWORD clear, `ret 0xc`.  The first note named the asserted constant
+TYPE_RESOURCE; 1 is TYPE_RANGE (TYPE_RESOURCE is 0, and the exe's
+assert string at 0x8BD710 reads "m_nType == TYPE_RANGE") -- a naming
+slip only, both sides compare against 1.  Set 'assert-type0' added:
+TYPE_RESOURCE is refused exactly like 2.  Coverage over the sets: 8 of
+9 blocks; the one missed is 0x7BF7FB, the `add esp,0x10` right after
+the noreturn UtilAssert.
+
+Not tested: the bodies of Demand, GetPixelColor (the RGBQUAD it writes
+through the out pointer is not modelled; the twelve out pointers are
+compared as call arguments) and Release; nRange >= 7 (both sides store
+past m_rangeColors[7] and walk past the palette -- the exe has no
+guard and none was added).
 
 Waivers (both sides listing-verified):
 
@@ -58,7 +78,7 @@ import struct
 
 # exe listing literals (/tmp/task97-nsb9h/exe-7BF7D0.txt).
 EXE_PAL_OFF = 0x8     # m_pPalette (RGBQUAD*)
-EXE_TYPE_OFF = 0x14   # m_nType, WORD, compared against 1 (TYPE_RESOURCE)
+EXE_TYPE_OFF = 0x14   # m_nType, WORD, compared against 1 (TYPE_RANGE)
 EXE_SUB_OFF = 0x18    # m_bSubRangesCalculated, cleared at the end
 EXE_RC_OFF = 0x1C     # m_rangeColors[7], byte store at [nRange]
 EXE_DEMAND = 0x77EC60
@@ -72,7 +92,7 @@ OURS_EXPECTED = (EXE_PAL_OFF, EXE_TYPE_OFF, EXE_SUB_OFF, EXE_RC_OFF)
 CASE = {
     'name': 'CVidPalette::SetRange',
     'short': 'range-colors byte store from the master palette bitmap '
-             '(assert m_nType==TYPE_RESOURCE, 12x GetPixelColor walk, '
+             '(assert m_nType==TYPE_RANGE, 12x GetPixelColor walk, '
              'm_bSubRangesCalculated cleared)',
     'exe': 0x7BF7D0,
     'ours': ('map', '?SetRange@CVidPalette@@QAEXGGAAVCVidBitmap@@@Z'),
@@ -195,4 +215,7 @@ SETS = {
     # m_nType != 1: both sides terminate at CUtil::UtilAssert with no
     # stores at all (waiver 1).
     'assert-flag': dict(range=2, value=5, type=2),
+    # m_nType == 0 (TYPE_RESOURCE): refused exactly like 2 -- the check
+    # is == 1, not != 2.
+    'assert-type0': dict(range=2, value=5, type=0),
 }
