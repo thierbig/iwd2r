@@ -183,3 +183,26 @@ TEST_CASE("a data view without saves has empty save folders", "[dataview]")
     std::error_code ec;
     fs::remove_all(tmp, ec);
 }
+
+#ifndef _WIN32
+TEST_CASE("a data view redirects an absolute POSIX HD0 only in its own INI", "[dataview]")
+{
+    const fs::path tmp = TempFolder();
+    const fs::path data = tmp / "install";
+    const std::string cd = "CD2:=/media/disc/\r\n";
+    const std::string original = "[Alias]\r\nhD0:=" + data.string() + "/\r\n" + cd;
+    Write(data / "Icewind2.INI", original);
+    {
+        DataView view(data.string());
+        CHECK(Read(fs::path(view.Path()) / "Icewind2.INI") == "[Alias]\r\nhD0:=C:/IWD2/\r\n" + cd);
+    }
+    CHECK(Read(data / "Icewind2.INI") == original);
+    for (const char* path : { "D:/Games/IWD2/", "./", "//server/share/" }) {
+        const std::string ini = std::string("[Alias]\nHD0:=") + path + "\n";
+        Write(data / "Icewind2.INI", ini);
+        DataView view(data.string());
+        CHECK(Read(fs::path(view.Path()) / "Icewind2.INI") == ini);
+    }
+    fs::remove_all(tmp);
+}
+#endif

@@ -1,4 +1,9 @@
+#define NOMINMAX
 #include "data_view.h"
+
+#ifndef _WIN32
+#include "compat/ini.h"
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -173,6 +178,16 @@ void MakeDataView(const fs::path& data, const fs::path& view, const DataViewRule
             fs::copy(entry.path(), dst, fs::copy_options::recursive | fs::copy_options::copy_symlinks);
         } else if (!isDir && std::any_of(rules.copiedFiles.begin(), rules.copiedFiles.end(), [&](const std::string& pat) { return DataViewGlob(pat, name); })) {
             fs::copy_file(entry.path(), dst);
+#ifndef _WIN32
+            // The engine rebases drive-letter aliases, but an absolute POSIX
+            // HD0 would send cache writes back to the original install.
+            if (low == "icewind2.ini") {
+                char hd0[3] = {};
+                GetPrivateProfileStringA("Alias", "HD0:", "", hd0, sizeof(hd0), dst.c_str());
+                if (hd0[0] == '/' && hd0[1] != '/' && !WritePrivateProfileStringA("Alias", "HD0:", "C:/IWD2/", dst.c_str()))
+                    throw std::runtime_error("cannot isolate HD0 in " + dst.string());
+            }
+#endif
         } else {
             LinkEntry(entry.path(), dst, windowsLinks);
         }

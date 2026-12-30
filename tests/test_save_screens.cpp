@@ -31,6 +31,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -807,31 +808,36 @@ TEST_CASE("save: a frame during a script's save leaves the pictures to the save"
     const auto provider = g_pChitin->cNetwork.m_nServiceProvider;
     g_pChitin->cNetwork.m_nServiceProvider = CNetwork::SERV_PROV_NULL; // as in a game
 
-    // The main thread's frames, as WinMain brackets them.
-    std::atomic<bool> stop(false);
-    std::atomic<int> refused(0);
-    std::thread frames([&] {
-        while (!stop) {
-            if (pGame->field_366E && platform::frame_gate::Begin()) {
-                pGame->SynchronousUpdate();
-                platform::frame_gate::End();
-            } else if (pGame->field_366E) {
-                refused++;
-            }
-            std::this_thread::yield();
-        }
+    // Attempt one frame while the script holds the gate. Polling the
+    // pending-picture flag races the saver and can miss the whole hold.
+    std::promise<void> held;
+    auto attempt = std::async(std::launch::async, [ready = held.get_future()] {
+        if (ready.wait_for(std::chrono::seconds(5)) != std::future_status::ready)
+            return false;
+        if (!platform::frame_gate::Begin())
+            return true;
+        platform::frame_gate::End();
+        return false;
+    });
+    bool completed = false;
+    platform::frame_gate::OnNextHoldForTesting([&] {
+        held.set_value();
+        completed = attempt.wait_for(std::chrono::seconds(5)) == std::future_status::ready;
     });
     CMessageSaveGame(16202, pGame->GetCharacterId(0), pGame->GetCharacterId(0)).Run();
-    for (int n = 0; n < 500 && pGame->field_366E; n++) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    }
-    stop = true;
-    frames.join();
+    platform::frame_gate::OnNextHoldForTesting({});
     g_pChitin->cNetwork.m_nServiceProvider = provider;
+    REQUIRE(completed);
+    CHECK(attempt.get());
 
-    CHECK(refused > 0);
+    // The first frame after release must deliver the pending picture.
+    REQUIRE(pGame->field_366E);
+    REQUIRE(platform::frame_gate::Begin());
+    pGame->SynchronousUpdate();
+    platform::frame_gate::End();
+    CHECK_FALSE(pGame->field_366E);
     const fs::path save = Child(SaveRoot(), (LPCSTR)pGame->m_sSaveGame);
-    CHECK(fs::exists(Child(save, "ICEWIND2.GAM")));
-    CHECK(fs::exists(Child(save, "PORTRT0.BMP")));
+    CHECK(ReadFile(Child(save, "ICEWIND2.GAM")).substr(0, 8) == "GAMEV2.2");
+    CHECK(ReadFile(Child(save, "PORTRT0.BMP")) == "picture");
     ClearSaves();
 }
