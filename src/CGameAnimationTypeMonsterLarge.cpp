@@ -646,7 +646,7 @@ SHORT CGameAnimationTypeMonsterLarge::SetSequence(SHORT nSequence)
         break;
     default:
         // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
-        // __LINE__: 8995
+        // __LINE__: 8985
         UTIL_ASSERT(FALSE);
     }
 
