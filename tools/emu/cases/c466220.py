@@ -58,13 +58,35 @@ Conventions (inherited from c460300):
  6. Message body: the exe writes ids inline; ours goes through the
     stubbed ctor, whose net effect is modeled as ours-side write-log
     entries (final_state replays the write log: +4 target did, +8
-    sender sid, dwords; ids stay <= 0xffff so the short-param ctor
-    truncation is invisible).  Sets report EQUAL(state) by design.
+    sender sid, dwords).  Sets report EQUAL(state) by design.  The
+    ctor takes LONGs (src/CMessage.h:1490); set open-wide-ids drives
+    ids above 0xffff and nothing is truncated on either side.
  7. exe image constants arbitrated clean (asserted orig-side): OPENED
     word 0x847e3c == 0x52, TYPE_SPRITE byte 0x84c507 == 49, SHARED
     0x851870 == 4, SUCCESS 0x85186c == 0, THREAD_ASYNCH 0x851873 == 0.
     ACTION_DONE/ACTION_ERROR words are read for real on both sides and
     compared through the u16 return.
+
+Task 260 re-read (0x466220-0x466461 vs src/CGameAIBase.cpp:7049), no
+code difference.  Ticked off: pDoor is read under the SEH frame
+(0x466247 mov edi,[esp+0x80]); the flag test loads the BYTE
+[door+0x5C4] and tests bit 0 only (0x466258 mov al / 0x466260 test
+bl,al) -- 0x81 is "already open", 0xFE goes on; GetCloserDestPt gets
+&this+6 (0x46626F); the gate compares whole dwords (0x46628F cmp
+eax,[edi+0x62], sete); the deny loop re-reads the door id every round
+and parks &pObject in the pDoor argument slot (0x4662F2 lea
+ecx,[esp+0x84]) -- before, no set ever ran a second round with a
+different result than the first; the message ids are whole dwords
+(0x46634F mov edi,[edi+0x5C], 0x466352 mov eax,[ebp+0x5C], stores
+0x46635B / 0x46635E) and the caller is this->m_id, the target the
+door's; GetObjectType is compared in AL only (0x4663C2 cmp al,dl) and
+setne feeds ToggleDoor's bForce; ReleaseDeny re-reads the door id after
+ToggleDoor (0x4663E0); the three inlined CString dtors are ours'
+out-of-line ~CAITrigger (shape).  5 sets: ids above 0xffff on both
+sides of the message and in the deny calls, flag byte 0x81, flag byte
+0xFE, two SHARED rounds before SUCCESS, a wide equal local-player id at
+the gate.  In-body tests (flag bit, gate, loop) have no fixture mutant:
+the sets are input coverage.
 
 Undriven: the remote-owner arm (ADR-0002, see above); operator new
 returning 0 (exe posts a NULL message via AddMessage -- ours crashes);
@@ -196,7 +218,8 @@ def build(side, inp, pe, addrs, ctx):
         assert m.uc.mem_read(EXE_CELL_SUCCESS, 1) == b'\x00'
         assert m.uc.mem_read(EXE_CELL_ASYNCH, 1) == b'\x00'
 
-    DENY = {'ok': [0], 'retry': [4, 0], 'fail': [1], 'none': []}
+    DENY = {'ok': [0], 'retry': [4, 0], 'retry2': [4, 4, 0], 'fail': [1],
+            'none': []}
     NB = m.preseed_heap(0x70, bytes(0x70), 0)
     NEWSEQ = {'full': [NB], 'none': []}
     DOOR = 0
@@ -338,6 +361,23 @@ SETS = {
                        sp=0, idlp=0, deny='retry', newseq='full', sid=0x1234),
     'deny-fail': dict(door=True, did=0x5678, rpid=0x2222, flags=0, ot=49,
                       sp=0, idlp=0, deny='fail', newseq='none', sid=0x1234),
+    # Task 260: ids above 0xffff, non-canonical flag bytes, a second
+    # SHARED round, a wide equal id at the gate.
+    'open-wide-ids': dict(door=True, did=0x87654321, rpid=0xA5A5A5A5,
+                          flags=0xFE, ot=0xB1, sp=0, idlp=0, deny='ok',
+                          newseq='full', sid=0x12345678),
+    'open-flag-fe': dict(door=True, did=0x5678, rpid=0x2222, flags=0xFE,
+                         ot=49, sp=0, idlp=0, deny='ok', newseq='full',
+                         sid=0x1234),
+    'already-open-81': dict(door=True, did=0x5678, rpid=0x2222, flags=0x81,
+                            ot=49, sp=0, idlp=0, deny='none', newseq='none',
+                            sid=0x1234),
+    'deny-retry2': dict(door=True, did=0x5678, rpid=0x2222, flags=0, ot=49,
+                        sp=0, idlp=0, deny='retry2', newseq='full',
+                        sid=0x1234),
+    'sp-equal-wide': dict(door=True, did=0x5678, rpid=0xA5A5A5A5, flags=0,
+                          ot=49, sp=1, idlp=0xA5A5A5A5, deny='ok',
+                          newseq='full', sid=0x1234),
     'sp-equal-id': dict(door=True, did=0x5678, rpid=0x2222, flags=0, ot=49,
                         sp=1, idlp=0x2222, deny='ok', newseq='full',
                         sid=0x1234),
