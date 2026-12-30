@@ -134,8 +134,15 @@ def build(side, inp, pe, addrs, ctx):
     # __cdecl -- the CALLER cleans (exe `add esp,4` @0x403FEF, ours same),
     # so the stub pops 0; a pop=4 here desyncs ESP by 4 per node and the
     # exe's [esp+0xc] this-reload @0x404062 reads the wrong slot.
+    new_rets = [nb1, nb2]
+    if inp.get('newfail'):
+        # operator new returns NULL on the first call: both sides must take
+        # the new-NULL arm (exe 0x403FF6 test esi,esi / je 0x404060 -> xor
+        # esi,esi -> AddTail(NULL); ours 0x4A293A test eax,eax / je 0x4A2948
+        # -> xor eax,eax -> AddTail(NULL)) and still copy node 2.
+        new_rets = [0] + new_rets[1:]
     stub('operator::new', addrs['new_' + which], 1, 0, conv='cdecl',
-         rets=[nb1, nb2])
+         rets=new_rets)
     stub('CPtrList::AddTail', addrs['addtail_' + which], 1, 4)
     stub('CAIObjectType::Set', addrs['set_' + which], 1, 4)
     stub('CString::op=CString', addrs['opcs_' + which], 1, 4)
@@ -161,4 +168,7 @@ SETS = {
                             f1=0x7FFFFFFF, f2=0x80000001, f3=0xFFFF),
                     t2=dict(id=0, spec=-1,
                             f1=0x55AA55AA, f2=0xAA55AA55, f3=1)),
+    'newfail': dict(n=2, newfail=True,
+                    t1=dict(id=21, spec=-1, f1=0xA, f2=0xB, f3=0xC),
+                    t2=dict(id=34, spec=-2, f1=0x14, f2=0x15, f3=0x16)),
 }

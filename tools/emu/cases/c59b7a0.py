@@ -10,8 +10,11 @@ compare and the GetShare result, the multi-area/multi-change scan with
 its no-break outer loop, and the zero-area early-out.
 
 Compared calls (same label both sides): LoadArea (1 per match),
-CResRef::operator== (7 per walked change), FindObjectId + GetShare +
-ReleaseShare (per share hit), ChangeControl (per change), the CString
+CResRef::operator== (7 per walked change, 6 when a slot is NULL --
+set7 plants a NULL m_pArea[i] exe-side and scripts ours' GetArea ret
+to 0 at the same index so both sides take their pArea != NULL skip
+arm), FindObjectId + GetShare + ReleaseShare (per share hit),
+ChangeControl (per change), the CString
 copy ctor (per match) and CString::operator= (per parsed area record),
 and UtilAssert as a noreturn guard (dwSize is exact, so it must never
 fire).
@@ -183,10 +186,15 @@ def build(side, inp, pe, addrs, ctx):
         # plant at game+0x1C54 covers either base register read
         m.uc.mem_write(chitin + chitin_game, struct.pack('<I', game_side))
         m.uc.mem_write(game + CHITIN_GAME_ORIG, struct.pack('<I', game_side))
-        # exe's fixed 7-slot m_pArea[] walk: game_side + 0x37E2 + i*4
+        # exe's fixed 7-slot m_pArea[] walk: game_side + 0x37E2 + i*4.
+        # 'nullArea' plants a NULL slot so the exe's pArea != NULL guard
+        # (test esi,esi 0x59b9be / je 0x59ba6e 0x59b9c0, before the
+        # operator== call 0x78aba0 at 0x59b9d5) takes its skip arm; ours
+        # takes the same arm through the scripted GetArea ret below.
         for i in range(7):
+            slot = 0 if i == inp.get('nullArea') else parea
             m.uc.mem_write(game_side + MPARRAY_ORIG + 4 * i,
-                           struct.pack('<I', parea))
+                           struct.pack('<I', slot))
         m.uc.mem_write(parea + area_resref, b'AR1000\0\0')
         m.uc.mem_write(parea + area_firstobj, struct.pack('<I', FIRST_OBJECT))
     else:
@@ -310,13 +318,22 @@ def build(side, inp, pe, addrs, ctx):
             'conv': 'cdecl', 'nargs': 4, 'pop': 16,
             'default': {'ret': 0}, 'inline_ok': True,
         })
-        m.add_stub({
+        getarea = {
             'name': 'CInfGame::GetArea',
             'kind': 'code', 'addr': addrs['getarea_ours'],
             'conv': 'thiscall', 'nargs': 1, 'pop': 4,
             'default': {'ret': parea},
             'inline_ok': True,          # exe inlines the m_pArea[] walk
-        })
+        }
+        if 'nullArea' in inp:
+            # one NULL slot: the walk calls GetArea(otherArea) in order
+            # 0..6 once per matched walk, so script the NULL at that
+            # index (matches the exe-side plant above; one change + one
+            # matched area = exactly 7 calls, no exhaustion).
+            rets = [parea] * 7
+            rets[inp['nullArea']] = 0
+            getarea['rets'] = rets
+        m.add_stub(getarea)
         m.add_stub({
             'name': 'CInfGame::GetObjectArray',
             'kind': 'code', 'addr': addrs['objarr_ours'],
@@ -389,5 +406,16 @@ SETS = {
         'resrefMatch': 1,
         'shareRet': 0,
         'findRet': 0x1234,
+    },
+    # one NULL m_pArea slot (exe plant + ours' GetArea ret script): the
+    # pArea != NULL guard skips operator== for that slot, so the compared
+    # op== count drops to 6 while the walk still covers all 7 indices.
+    'set7-null-area-slot': {
+        'areas': [(b'AR1000', 'chitin', 5)],
+        'changes': [('chitin', 7, 0x60, 8, 1)],
+        'resrefMatch': 0,
+        'shareRet': 0,
+        'findRet': 0x1234,
+        'nullArea': 3,
     },
 }

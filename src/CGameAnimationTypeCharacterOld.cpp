@@ -990,9 +990,9 @@ void CGameAnimationTypeCharacterOld::EquipHelmet(const CString& resRef, BYTE* co
 
         SHORT nSequence;
         if (MIRROR_BAM && m_currentBamDirection > m_extendDirectionTest) {
-            if ((m_currentVidCell == &m_g1VidCellBase
+            if ((m_currentVidCellBase == &m_g1VidCellBase
                     && m_currentBamSequence == 0)
-                || m_currentVidCell == &m_w2VidCellBase) {
+                || m_currentVidCellBase == &m_w2VidCellBase) {
                 nSequence = 8 * m_currentBamSequence + ((16 - m_currentBamDirection) % 16) / 2;
             } else {
                 nSequence = 8 * m_currentBamSequence + ((17 - m_currentBamDirection) % 16) / 2;

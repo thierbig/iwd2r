@@ -10,6 +10,11 @@ exe body (docs/evidence/43F900.md, 0x43F900..0x43F9AF; SEH frame):
     Release, slot = 0
   tail: CString_Destruct(this+0)                            0x7FCC1A
 
+  task-263 sweep addition: the pvm key used to be dead (chain planted
+  unconditionally, nosurf == empty), so exe je 0x43f962 (pVidMode NULL)
+  was unreached.  Now pvm=0 plants pVidMode NULL -- empty/lines reach the
+  skip arm, nosurf (pvm=1, surf=0) still covers slot-NULL je 0x43f96f.
+
 ours' compiled Unload (current build, 0x4945D0..0x494680) uses the SAME
 member offsets live-verified in its disassembly: m_pLines [edi+8]
 (0x4945f6), cookie [eax-4] (0x494602), elem size 8 (0x49460f), COM chain
@@ -95,7 +100,7 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(this + plines, pack('<I', lineptr))
     m.uc.mem_write(a('gch'), pack('<I', g))
     m.uc.mem_write(g + G_PAE, pack('<I', eng))
-    m.uc.mem_write(eng + epvm, pack('<I', vm2))
+    m.uc.mem_write(eng + epvm, pack('<I', vm2 if inp['pvm'] else 0))
     m.uc.mem_write(vm2 + psurf, pack('<I', surf))
     m.uc.mem_write(surf + SLOT8, pack('<I', wobj if inp['surf'] else 0))
     m.uc.mem_write(wobj + 0, pack('<I', vt4))
@@ -140,8 +145,8 @@ def build(side, inp, pe, addrs, ctx):
 
 W = {'lines': 0, 'pvm': 0, 'surf': 0}
 SETS = {
-    'empty': dict(W),                          # text dtor only
+    'empty': dict(W),                          # pVidMode NULL: skip arm je 0x43f962
     'lines': dict(W, lines=1),                 # + array free arm
-    'nosurf': dict(W, pvm=1),                  # + chain read, slot NULL
-    'full': dict(W, lines=1, pvm=1, surf=1),   # everything
+    'nosurf': dict(W, pvm=1),                  # chain read, slot NULL je 0x43f96f
+    'full': dict(W, lines=1, pvm=1, surf=1),   # everything, Release fires
 }

@@ -57,7 +57,16 @@ two conditions with Hold FALSE (walk + back-edge shapes, 1/2 Hold calls,
 cursor advanced at the node top before the call), and one condition with
 Hold flipped TRUE (ctor/Choose/Add/inline SHORT merges/InListEnd FALSE
 exit, resSet dtor on the return path, m_responseNum copied from the planted
-resp2+2 = 0x1234).
+resp2+2 = 0x1234).  Two more decide the sweep gaps: two-second-true (Hold
+FALSE then TRUE on the second call -- the merge must carry the surviving
+iteration counter, resp+4 = 2, not a per-round reset or a post-Hold 1) and
+true-empty-walk (InListEnd TRUE with the preseeded action list empty -- the
+response!=NULL guard at 0x40eca0 and the empty-walk je 0x40ef60 through the
+shared resSet dtor and the pos==NULL exit, response still returned).  The
+walk body behind a NON-empty action list is still unreached by any set
+(driving it needs a caller vtable with SetCurrAction/ExecuteAction slots +
+the g_pBaldurChitin->GetObjectGame()->GetRuleTables().m_lSCRINST chain --
+other rows; read side by side instead, matches ours' statements).
 """
 
 import struct
@@ -142,6 +151,8 @@ def build(side, inp, pe, addrs, ctx):
             'default': {'ret': 0}, 'inline_ok': True}
     if inp.get('hold_true'):
         hold['rets'] = [1]
+    elif inp.get('hold_rets'):
+        hold['rets'] = list(inp['hold_rets'])
     m.add_stub(hold)
     if inp.get('conds'):
         # TRUE-arm plumbing; the ctor shapes are per-side (exe takes the
@@ -164,10 +175,13 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': addrs['add_' + side], 'conv': 'thiscall',
                     'nargs': 1, 'pop': 4, 'arg_masks': [0, 0xFFFFFFFF],
                     'default': {'ret': 0}, 'inline_ok': True})
-        m.add_stub({'name': 'CAIResponse::InListEnd', 'kind': 'code',
-                    'addr': addrs['ile_' + side], 'conv': 'thiscall',
-                    'nargs': 1, 'pop': 4, 'arg_masks': [0, 0xFFFF],
-                    'default': {'ret': 0}, 'inline_ok': True})
+        ile = {'name': 'CAIResponse::InListEnd', 'kind': 'code',
+               'addr': addrs['ile_' + side], 'conv': 'thiscall',
+               'nargs': 1, 'pop': 4, 'arg_masks': [0, 0xFFFF],
+               'default': {'ret': 0}, 'inline_ok': True}
+        if inp.get('ile_true'):
+            ile['rets'] = [1]
+        m.add_stub(ile)
     return m
 
 
@@ -182,4 +196,15 @@ SETS = {
     # InListEnd FALSE `return response` exit (ctor/Choose/Add/SHORT merges/
     # resSet dtor)
     'one-true': dict(conds=[0], hold_true=1),
+    # second round decides: Hold FALSE then TRUE on the SECOND call -> the
+    # merge must carry the surviving iteration counter (m_responseSetNum = 2
+    # at resp+4); a counter reset per round or an increment after the Hold
+    # test would read 1
+    'two-second-true': dict(conds=[0, 0], hold_rets=[0, 1]),
+    # InListEnd TRUE on the only call with the preseeded action list empty ->
+    # the response!=NULL guard and the empty-walk exit 0x40eca0/0x40ecab ->
+    # je 0x40ef60 (shared resSet dtor) -> pos==NULL -> epilogue, response
+    # still returned (walk body behind a non-empty list stays unreached; it
+    # would need a caller vtable + the SCRINST chain, other rows)
+    'true-empty-walk': dict(conds=[0], hold_true=1, ile_true=1),
 }
