@@ -64,30 +64,41 @@ nav .home{display:flex;align-items:center;gap:10px;font-size:24px;margin-right:a
 .scenes small{font-size:17px;color:var(--soft);margin-left:auto}
 ol{list-style:none;margin:32px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
 ol p{color:var(--soft)}ol img{margin-bottom:16px;width:100%;height:auto;border:5px solid #38382c;outline:1px solid var(--edge)}
-.new{background:var(--deep)}
-.new dl{margin:30px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,72px)}
-.new dl div{padding:16px 0;border-top:1px solid #38584d}
+.deep{background:var(--deep)}
+.lead{margin-bottom:clamp(20px,2.6vw,34px)}
+.row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(20px,4vw,60px);align-items:center;padding:clamp(28px,3.6vw,52px) 0;border-top:1px solid #38584d}
+.row:nth-of-type(even)>div:first-child{order:2}.row:nth-of-type(even){grid-template-columns:minmax(0,8fr) minmax(0,5fr)}
+.row.wide,.row.wide:nth-of-type(even){grid-template-columns:minmax(0,1fr);gap:12px}.row.wide:nth-of-type(even)>div:first-child{order:0}
+.row h3{font-size:clamp(24px,2.5vw,31px)}
+.row p,.plain p,.plain li{color:var(--soft)}
+.pic{border:5px solid #38382c;outline:1px solid var(--edge);width:100%;height:auto}
+.duo{display:grid;gap:14px}.duo.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure{margin:0;position:relative}
+figcaption{font-size:17px;color:var(--soft);padding-top:7px}
+.also{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px clamp(24px,3.6vw,52px);margin:0;padding-top:clamp(26px,3vw,40px);border-top:1px solid #38584d}
+.plain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(34px,5vw,56px) clamp(28px,5vw,72px)}
+.plain ul{margin:0;padding-left:1.1em}.plain li{margin-bottom:9px;max-width:66ch}.plain li::marker{color:var(--gold)}
 dt{font:22px/1.2 Marcellus,Georgia,serif;margin-bottom:4px}dd{margin:0;color:var(--soft)}
 .ask{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px clamp(28px,5vw,72px);margin-top:28px}
 .ask p{color:var(--soft)}
 footer{background:var(--stone);border-top:7px solid #38382c;font-size:17px;color:var(--soft)}
 footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:32px}
 footer ul{list-style:none;margin:0;padding:0}footer li a{display:inline-block;padding:7px 0}
-@media(max-width:860px){.top,ol,footer .in{grid-template-columns:minmax(0,1fr)}ol{gap:36px}.scenes small{margin:4px 0;width:100%}}
-@media(max-width:680px){.new dl{grid-template-columns:minmax(0,1fr)}.ask{grid-template-columns:minmax(0,1fr)}nav{gap:0 20px}nav .home{width:100%}}
+@media(max-width:860px){.top,ol,footer .in,.plain,.row,.row:nth-of-type(even){grid-template-columns:minmax(0,1fr)}.row:nth-of-type(even)>div:first-child{order:0}.also{grid-template-columns:repeat(2,minmax(0,1fr))}ol{gap:36px}.scenes small{margin:4px 0;width:100%}}
+@media(max-width:680px){.ask,.also,.duo.two{grid-template-columns:minmax(0,1fr)}nav{gap:0 20px}nav .home{width:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <nav>
   <a class="home" href="#"><img src="img/icon.png" width="38" height="38" alt="">iwd2r</a>
-  <a href="#install">Installing</a><a href="#new">What's new</a><a href="#questions">Questions</a><a href="https://github.com/thierbig/iwd2r">GitHub</a>
+  <a href="#in-it">What's in it</a><a href="#install">Installing</a><a href="#making">How it's made</a><a href="#modders">For modders</a><a href="#questions">Questions</a><a href="https://github.com/thierbig/iwd2r">GitHub</a>
 </nav>
 <main>
 <div class="band top">
   <div>
     <h1>Icewind Dale&nbsp;II, at home on today's computers</h1>
-    <p>iwd2r is a new engine for the 2002 classic, rebuilt from the original game's own program. Same story, same rules, on any screen, with a camera that zooms and art redrawn in HD. It's free. You bring the game.</p>
+    <p>iwd2r is a new engine for the 2002 classic, rebuilt from the original game's own program. Same story, same rules, on any screen, with a camera that zooms and the art in HD. It's free. You bring the game.</p>
   </div>
   <div class="slab" id="get"><i></i><i></i><i></i><i></i>
     <h2 id="get-title">The first version is on its way</h2>
@@ -96,18 +107,45 @@ footer ul{list-style:none;margin:0;padding:0}footer li a{display:inline-block;pa
   </div>
 </div>
 <div class="cmp" id="cmp">
-  <img class="hd" src="img/camp-hd.webp" width="1840" height="920" alt="A drow camp in the Underdark, with the HD pack">
-  <img class="old" src="img/camp-old.webp" width="1840" height="920" alt="The same moment with the original art">
+  <img class="hd" src="img/dragon-hd.webp" width="1940" height="950" alt="A party facing a white dragon in the snow, with the HD pack">
+  <img class="old" src="img/dragon-old.webp" width="1940" height="950" alt="The same moment with the original art">
   <b></b><span>Original</span><span>HD pack</span>
   <input type="range" id="line" min="0" max="100" step="0.1" value="50" aria-label="Move the line between the original and the HD picture">
 </div>
 <div class="under"><div class="in scenes" id="scenes">
-  <button type="button" data-s="camp" data-t="A drow camp in the Underdark" aria-pressed="true">Drow camp</button>
+  <button type="button" data-s="dragon" data-t="A party facing a white dragon in the snow" aria-pressed="true">White dragon</button>
+  <button type="button" data-s="camp" data-t="A drow camp in the Underdark" aria-pressed="false">Drow camp</button>
   <button type="button" data-s="wreck" data-t="The crashed airship in the snow" aria-pressed="false">Airship wreck</button>
   <button type="button" data-s="kuldahar" data-t="Kuldahar" aria-pressed="false">Kuldahar</button>
   <button type="button" data-s="jungle" data-t="The jungle of Chult" aria-pressed="false">Chult</button>
   <small>Drag the line. Both sides are the running game.</small>
 </div></div>
+
+<section class="band deep" id="in-it"><div class="in">
+  <h2>What's in it</h2>
+  <p class="lead">The story and the rules are the original's. What changes is how it looks and how it runs.</p>
+
+  <div class="row"><div><h3>The whole game in HD</h3><p>Every area, with the portraits, menus, films, people and monsters at up to four times the detail. It comes as a separate pack of several gigabytes. Add it or leave it out whenever you like: without it you see the original art.</p></div>
+  <figure><img class="pic" src="img/inventory.webp" width="1334" height="996" loading="lazy" alt="The inventory with the HD pack: a painted portrait, stone frames and items in fine detail"><figcaption>The inventory with the HD pack</figcaption></figure></div>
+
+  <div class="row wide"><div><h3>A camera that zooms</h3><p>Turn the mouse wheel to step back and plan the battle, or move in close and watch it.</p></div>
+  <div class="duo two"><figure><img class="pic" src="img/zoom-far.webp" width="1280" height="550" loading="lazy" alt="The party and three dragons seen from far away"><figcaption>All the way out</figcaption></figure><figure><img class="pic" src="img/zoom-max.webp" width="1280" height="560" loading="lazy" alt="The same moment from close by"><figcaption>All the way in</figcaption></figure></div></div>
+
+  <div class="row"><div><h3>Text you can read</h3><p>Play at your screen's own resolution, with the menus and the world each at a size that suits you. Real fonts replace the old pixel letters.</p></div>
+  <div class="duo"><figure><img class="pic" src="img/text-old.webp" width="640" height="72" loading="lazy" alt="A line of dialogue in the original's pixel letters"><figcaption>Original</figcaption></figure><figure><img class="pic" src="img/text-hd.webp" width="640" height="126" loading="lazy" alt="The same line in sharp letters"><figcaption>iwd2r</figcaption></figure></div></div>
+
+  <div class="row"><div><h3>The films in widescreen</h3><p>The intro, the interlude and the ending in 1080p, with the original voices and subtitles. Part of the HD pack.</p></div>
+  <figure><img class="pic" src="img/film.webp" width="1280" height="720" loading="lazy" alt="The drawn journal from the intro, showing travellers in a snowy town"><figcaption>From the intro</figcaption></figure></div>
+
+  <div class="row"><div><h3>Icewind Dale II: Enhanced Edition</h3><p>The <a href="https://github.com/RedChimera/IWD2EE">large fan-made overhaul</a> with new spells, feats, items, companions and rules. The launcher gets it from its authors' page and sets it up for you. You can keep it next to the original game.</p></div>
+  <figure><img class="pic" src="img/enhanced.webp" width="1300" height="674" loading="lazy" alt="A character's record in the Enhanced Edition: a level 6 Monk of the Dark Moon"><figcaption>A character in the Enhanced Edition, with the HD pack</figcaption></figure></div>
+
+  <dl class="also">
+    <div><dt>Windows and Linux</dt><dd>Both run it natively, on 64-bit systems.</dd></div>
+    <div><dt>Your old saves</dt><dd>Saved games from the original can come along.</dd></div>
+    <div><dt>Gamepad</dt><dd>Works in the world, in talks and in menus. You switch it on in the settings file.</dd></div>
+  </dl>
+</div></section>
 
 <section class="band" id="install"><div class="in">
   <h2>One launcher sets everything up</h2>
@@ -119,17 +157,31 @@ footer ul{list-style:none;margin:0;padding:0}footer li a{display:inline-block;pa
   </ol>
 </div></section>
 
-<section class="band new" id="new"><div class="in">
-  <h2>What's new, and what isn't</h2>
-  <p>The rules are the original's, checked against the original program function by function. What changes is around them.</p>
-  <dl>
-    <div><dt>Any screen</dt><dd>Your desktop's own resolution, with the interface and the world each scaled to a size you can read.</dd></div>
-    <div><dt>Camera zoom</dt><dd>Turn the mouse wheel to step back from a battle or move in on your party.</dd></div>
-    <div><dt>HD pack, if you want it</dt><dd>Every area, the portraits, the interface, creatures and movies in high resolution. A separate download of several gigabytes that you can add or leave out at any time.</dd></div>
-    <div><dt>Sharp text</dt><dd>Real fonts in place of the old pixel letters, in dialogue, menus and descriptions.</dd></div>
-    <div><dt>Icewind Dale II: Enhanced Edition</dt><dd>The fans' large overhaul, with new spells, feats, items and rules, installed for you.</dd></div>
-    <div><dt>Windows and Linux</dt><dd>Both natively. A gamepad works too, if you switch it on in the settings.</dd></div>
-  </dl>
+<section class="band deep" id="making"><div class="in plain">
+  <div><h2>How it's made</h2>
+  <p>We turned the original program back into source code, piece by piece, and made it run on today's systems. To check a piece, we run the original's code and ours on the same input and compare the results. That has been done for more than 7,600 functions so far.</p>
+  <p><b>Made with AI.</b> Much of the code is written with AI. The HD art comes from the game's own pictures, enlarged with AI and checked in the running game. All of that happens before you download it: nothing is computed by AI on your computer.</p></div>
+  <div id="missing"><h2>What's still missing</h2>
+  <ul>
+    <li>Some people and monsters don't have their HD look yet. They show the original art, smoothed.</li>
+    <li>Sounds in the world play from the middle, not from where they happen.</li>
+    <li>There is no Mac download.</li>
+    <li>We're working on smoother movement for fast screens, and on a key that packs a bug report for you.</li>
+  </ul></div>
+  <div id="modders"><h2>For modders</h2>
+  <ul>
+    <li><b>The source is open.</b> You can <a href="https://github.com/thierbig/iwd2r#build">build it yourself</a> and change what you like.</li>
+    <li><b>Art packs are plain folders.</b> The <a href="https://github.com/thierbig/iwd2r-hd-pack">HD pack project</a> has the tools that make them, and wants help from people with an eye for sprites.</li>
+    <li><b>Other mods are untested.</b> So far we check the clean game and the Enhanced Edition. Mods that patch the original program itself can't work here.</li>
+  </ul></div>
+  <div id="hear"><h2>What we'd love to hear</h2>
+  <ul>
+    <li>Does it start on your computer? Which system, which graphics card?</li>
+    <li>Where did it break? A saved game from just before helps most.</li>
+    <li>Does anything play differently from the game you remember?</li>
+    <li>Which mods matter most to you?</li>
+  </ul>
+  <p><a href="https://github.com/thierbig/iwd2r/issues">Tell us on GitHub</a></p></div>
 </div></section>
 
 <section class="band" id="questions"><div class="in">
