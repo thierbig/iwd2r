@@ -6873,9 +6873,7 @@ void CProjectile8515DC::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurfac
     }
 
     CInfinity* pInfinity = m_pArea->GetInfinity();
-    // 0x581559-0x58159a (again per segment at 0x5816aa-0x5816ef): cmp ax,cx
-    // with jle/jge -- the direction word is compared SIGNED, so a negative
-    // direction (>= 0x8000) mirrors nothing.
+    // 0x581559, 0x5816AA: compared signed.
     const SHORT nDirection = static_cast<SHORT>(field_1DA);
     DWORD flags = 0x200;
     if (CGameSprite::DIR_N < nDirection) {

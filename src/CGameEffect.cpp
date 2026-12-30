@@ -15199,10 +15199,7 @@ BOOL CGameEffectReplaceSelf::ApplyEffect(CGameSprite* pSprite)
             pNewSprite = static_cast<CGameSprite*>(pObject);
 
             // NOTE: Inlined CGameAnimation::GetListType (ObjAnimation.h line
-            // 2086 asserts m_animation) -- called via the shared helper so the
-            // exe's NULL check (cmp [edx+0x50f0],ebp 0x4BD3FD / jne 0x4BD421 /
-            // UtilAssert(2086) 0x4BD405..0x4BD415) is kept; the other two
-            // inlined copies (CGameEffect.cpp 9119, 14158) do the same.
+            // 2086 asserts m_animation).
             BYTE nListType = pNewSprite->GetAnimation()->GetListType();
             pNewSprite->AddToArea(pSprite->GetArea(), pos, 0, nListType);
 

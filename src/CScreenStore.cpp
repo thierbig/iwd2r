@@ -8308,9 +8308,6 @@ void CUIControlButtonStoreBuyDrinksDrink::OnLButtonClick(CPoint pt)
 CUIControlButtonStorePopupDone::CUIControlButtonStorePopupDone(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    // 0x683ae2: call 0x427b60 (CBaldurEngine::FetchString) — its !Fetch fallback
-    // sets "", ours' former raw GetTlkTable().Fetch call passed uninitialized
-    // szText on Fetch's two "strRes is not reset" FALSE paths (src/CTlkTable.cpp).
     SetText(CBaldurEngine::FetchString(11973)); // "Done"
 }
 
@@ -8337,9 +8334,6 @@ void CUIControlButtonStorePopupDone::OnLButtonClick(CPoint pt)
 CUIControlButtonStoreError::CUIControlButtonStoreError(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    // 0x683c80: call 0x427b60 (CBaldurEngine::FetchString) — its !Fetch fallback
-    // sets "", ours' former raw GetTlkTable().Fetch call passed uninitialized
-    // szText on Fetch's two "strRes is not reset" FALSE paths (src/CTlkTable.cpp).
     SetText(CBaldurEngine::FetchString(11973)); // "Done"
 }
 
@@ -8646,9 +8640,6 @@ void CUIControlButtonStoreCloseBag::OnLButtonClick(CPoint pt)
 CUIControlButtonStoreOpenBag::CUIControlButtonStoreOpenBag(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    // 0x6852e0: call 0x427b60 (CBaldurEngine::FetchString) — its !Fetch fallback
-    // sets "", ours' former raw GetTlkTable().Fetch call passed uninitialized
-    // szText on Fetch's two "strRes is not reset" FALSE paths (src/CTlkTable.cpp).
     SetText(CBaldurEngine::FetchString(24891)); // "Open Container"
 }
 

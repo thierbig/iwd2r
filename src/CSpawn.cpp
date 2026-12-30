@@ -465,37 +465,20 @@ CSpawnList::CSpawnList(CMemINI* pMemINI, const CString& sSection)
         }
 
         // NOTE: Uninline.
-        // 0x768c7e: CheckSpawnTimes is reset BEFORE the ControlKey Get.
         CheckSpawnTimes = FALSE;
         if (GetINIKey(pSection, ControlKey, sValue)) {
             sValue.TrimRight();
             sValue.TrimLeft();
             sValue.MakeLower();
-            // 0x768cb2..0x768ceb: parse the value into the spawn-times
-            // hour mask.  The exe walks a char index and accumulates
-            // bits for characters other than '0' (0x768cd4 `cmp al,0x30`
-            // / 0x768cd6 `je`) and 'o' (0x768cd8 `cmp al,0x6f` / je),
-            // then stores the mask at 0x768ce8 `mov [esi+0x30],edi` and
-            // arms the gate at 0x768ceb `mov dword [esi+0x2c],1`.  As
-            // emitted the loop is `41 42 79 e8` = `inc ecx; inc edx;
-            // jns` -- it climbs FORWARD through the bytes and only
-            // exits on sign, so with any non-empty value it runs past
-            // the NUL (UB); empty values terminate at 0x768cce
-            // `jl 0x768ce8`.  We repair the evident intent (read the
-            // value from the END backwards, bit 0 = last char) and do
-            // not copy the unbounded walk.
-            SpawnTimeOfDay = 0;
-            int nText = sValue.GetLength() - 1;   // 0x768cb6/0x768cbd
-            if (nText > 31) {                     // 0x768cbe `cmp eax,0x1f`/jle
-                nText = 31;                       // 0x768cc3
+            // The exe reads "control_var" a second time where it means
+            // SpawnTimesKey, and turns the text into the hours of the day
+            // (0x768CB2-0x768CEB). An empty text gives no hour at all.
+            // DEVIATION: 0x768CE5 counts up from the text's last character
+            // and never finds an end. We leave the hours alone then.
+            if (sValue.IsEmpty()) {
+                SpawnTimeOfDay = 0;
+                CheckSpawnTimes = TRUE;
             }
-            for (int nBit = 0; nText >= 0; --nText, ++nBit) {
-                const char ch = sValue.GetAt(nText);
-                if (ch != '0' && ch != 'o') {
-                    SpawnTimeOfDay |= (1u << nBit);
-                }
-            }
-            CheckSpawnTimes = TRUE;               // 0x768ceb
         }
     }
 }
