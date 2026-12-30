@@ -6007,7 +6007,7 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
 void CGameSprite::RenderMarkers(CVidMode* pVidMode, INT nSurface)
 {
     // DEVIATION: Smooth Motion, drawn where it glides.
-    const CPoint m_pos = render::smooth_motion::Drawn(*this).pos;
+    const CPoint& m_pos = render::smooth_motion::Drawn(*this).pos;
     CPoint pt;
     pt.x = min(max(m_pos.x, 0), m_pArea->GetInfinity()->nAreaX - 1);
     pt.y = min(max(m_pos.y, 0), m_pArea->GetInfinity()->nAreaY - 1);

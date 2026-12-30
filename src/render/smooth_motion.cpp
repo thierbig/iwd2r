@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <mutex>
 
 #include "CBaldurChitin.h"
@@ -83,6 +84,12 @@ namespace {
         CPoint current; // nCurrentX and nCurrentY
         unsigned int seed = 0; // rand's state when it began
 
+        struct Held {
+            CPoint pos;
+            LONG posZ;
+        };
+        std::deque<Held> spots; // what Drawn gave out in this frame
+
         motion::Place corner; // the view as drawn
         bool viewed = false; // it is set in this frame
         double refresh = 1000.0 / 60;
@@ -120,6 +127,7 @@ namespace {
         g.tau = std::max(tau, g.tau);
         g.until = 0;
         g.viewed = false;
+        g.spots.clear();
         g.began = Now();
         t_drawing = true;
         if (std::FILE* const out = Trace()) {
@@ -183,7 +191,8 @@ Spot Drawn(const CGameObject& object)
     const auto kind = object.m_objectType == CGameObject::TYPE_SPRITE ? motion::Tracks::Kind::Creature : motion::Tracks::Kind::Other;
     const motion::Place at = g.things.At(object.m_id, object.m_pArea, kind, g.tick, g.tau, real);
     const auto whole = [](double v) { return static_cast<LONG>(std::floor(v + 0.5)); };
-    const Spot spot { CPoint(whole(at.x), whole(at.y)), whole(at.z) };
+    const State::Held& held = g.spots.emplace_back(State::Held { CPoint(whole(at.x), whole(at.y)), whole(at.z) });
+    const Spot spot { held.pos, held.posZ };
     const double end = g.things.End(object.m_id);
     if (end > g.tau && g.pInfinity != nullptr) {
         CRect near(CPoint(static_cast<LONG>(g.corner.x), static_cast<LONG>(g.corner.y)), CSize(g.port.Width(), g.port.Height()));
@@ -201,6 +210,9 @@ Spot Drawn(const CGameObject& object)
 
 CPoint Lag(const CGameObject& object)
 {
+    if (!Drawing()) {
+        return CPoint(0, 0);
+    }
     const CPoint at = Drawn(object).pos;
     return CPoint(at.x - object.m_pos.x, at.y - object.m_pos.y);
 }

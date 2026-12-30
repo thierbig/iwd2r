@@ -26,10 +26,11 @@ bool ParseOption(const std::string& text, bool* on);
 void SetOn(bool on);
 
 // Where an object is drawn in this frame. Outside the world's drawing on the
-// main thread (a save's picture, the rules) that is where it is.
+// main thread (a save's picture, the rules) these are the object's own members;
+// in it they hold until the frame is over.
 struct Spot {
-    CPoint pos;
-    LONG posZ;
+    const CPoint& pos;
+    const LONG& posZ;
 };
 Spot Drawn(const CGameObject& object);
 // How far that is from where it is, for what is attached to it.
