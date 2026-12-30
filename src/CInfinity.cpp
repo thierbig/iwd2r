@@ -19,6 +19,7 @@
 #include "render/api.h"
 #include "render/hd_map.h"
 #include "render/smooth_creatures.h"
+#include "render/smooth_motion.h"
 #include "render/world_zoom.h"
 
 #include "Iwd2eeUi.h"
@@ -2477,6 +2478,10 @@ BOOL CInfinity::PostRender(CVidMode* pNewVidMode, int a2, CSearchBitmap* pVisibi
     if (bRenderCallLightning) {
         CPoint ptLightning = GetScreenCoordinates(cLightningPoint);
         if (ptLightning.x != -1) {
+            // DEVIATION: Smooth Motion.
+            ptLightning = ptLightning + render::smooth_motion::Lag(*this);
+        }
+        if (ptLightning.x != -1) {
             RenderLightning(a2,
                 rViewPort,
                 ptLightning.x,
@@ -2526,12 +2531,17 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
     }
 
 #ifdef IWD2R_IWD2EE
-    if (IWD2EE_SEAM_TEST(0x5CF098, "IEex_UncapFPS.lua:198", iwd2ee::DragsView(*this))) {
-        nScrollState = 0;
+    if (!render::smooth_motion::Extra()) {
+        if (IWD2EE_SEAM_TEST(0x5CF098, "IEex_UncapFPS.lua:198", iwd2ee::DragsView(*this))) {
+            nScrollState = 0;
+        }
+        IWD2EE_SEAM(0x5CF098, "IEex_UncapFPS.lua:26", iwd2ee::ScrollsByKeys(*this));
     }
-    IWD2EE_SEAM(0x5CF098, "IEex_UncapFPS.lua:26", iwd2ee::ScrollsByKeys(*this));
 #endif
-    if (nScrollState != 0
+    // DEVIATION: Smooth Motion, an extra frame scrolls and shakes nothing.
+    const bool bExtra = render::smooth_motion::Extra();
+    if (bExtra) {
+    } else if (nScrollState != 0
         || (m_ptScrollDest.x == -1 && m_ptScrollDest.y == -1)) {
         AdjustViewPosition(nScrollState);
     } else {
@@ -2551,7 +2561,7 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
     INT nUnshakenX = nNewX;
     INT nUnshakenY = nNewY;
 
-    if (m_bScreenShake) {
+    if (m_bScreenShake && !bExtra) {
         if (bWorldTimerActive && !bTimeStop) {
             SetViewPosition(nNewX + (m_screenShakeDelta.x >> CGameSprite::EXACT_SCALE),
                 nNewY + (m_screenShakeDelta.y >> CGameSprite::EXACT_SCALE),
@@ -2646,8 +2656,14 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
         }
     }
 
-    if (nNewX != nCurrentX
-        || nNewY != nCurrentY
+    // DEVIATION: Smooth Motion, the view glides too.
+    INT nViewX = nNewX;
+    INT nViewY = nNewY;
+    render::smooth_motion::View(*this, nViewX, nViewY);
+
+    if (nViewX != nCurrentX
+        || nViewY != nCurrentY
+        || render::smooth_motion::Moved(*this)
         || bRefreshVRamRect
         || m_bResizedViewPort) {
         if (bRefreshVRamRect) {
@@ -2662,8 +2678,8 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
 
         m_bResizedViewPort = FALSE;
 
-        nCurrentX = nNewX;
-        nCurrentY = nNewY;
+        nCurrentX = nViewX;
+        nCurrentY = nViewY;
 
         if (nCurrentX >= 0) {
             nCurrentTileX = nCurrentX / 64;
@@ -2883,7 +2899,7 @@ DWORD CInfinity::Render(CVidMode* pNewVidMode, INT nSurface, INT nScrollState, C
     // DEVIATION: HD Pack, as in CInfTileSet::Render: the ground is complete.
     render::hd_map::EndTiles(*this, pVidMode, *pVisibilityMap);
 
-    if (m_bScreenShake) {
+    if (m_bScreenShake && !bExtra) {
         if (bWorldTimerActive
             && !bTimeStop
             && nUnshakenX != -1) {

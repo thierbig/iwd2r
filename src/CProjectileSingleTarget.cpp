@@ -13,6 +13,7 @@
 #include "CPathSearch.h"
 #include "CUtil.h"
 #include "CVisualEffect.h"
+#include "render/smooth_motion.h"
 
 #include <math.h>
 #include <string.h>
@@ -246,6 +247,8 @@ void CProjectileSingleTarget::AIUpdate()
 // 0x578480
 void CProjectileSingleTarget::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     (void)pArea;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectileBAM.cpp

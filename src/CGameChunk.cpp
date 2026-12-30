@@ -9,6 +9,7 @@
 #include "CPathSearch.h"
 #include "CUtil.h"
 #include "CVidMode.h"
+#include "render/smooth_motion.h"
 
 #include <math.h>
 
@@ -144,6 +145,8 @@ void CGameChunk::AIUpdate()
 // 0x70FA90
 void CGameChunk::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
     // __LINE__: 13882
     UTIL_ASSERT(pVidMode != NULL);
@@ -355,6 +358,8 @@ void CGameObject85BF7C::AIUpdate()
 // 0x710330
 void CGameObject85BF7C::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     (void)pArea;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp

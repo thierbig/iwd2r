@@ -17,6 +17,7 @@
 #include "platform/frame_gate.h"
 #include "platform/hang_watch.h"
 #include "platform/test_knobs.h"
+#include "render/smooth_motion.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #endif
@@ -865,6 +866,9 @@ int CChitin::WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
                     platform::frame_gate::End();
 
                     m_bAIStale = TRUE;
+                } else {
+                    // DEVIATION: Smooth Motion, an extra frame of the world.
+                    render::smooth_motion::Between();
                 }
             }
         }

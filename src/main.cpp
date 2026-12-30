@@ -26,6 +26,7 @@
 #include "platform/text_layer.h"
 #include "platform/ui_pack.h"
 #include "platform/window.h"
+#include "render/smooth_motion.h"
 #include "render/text_capture.h"
 #include "render/world_zoom.h"
 
@@ -195,6 +196,16 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: " << zoom.error << std::endl;
     }
     render::world_zoom::SetRange(zoom.on, screen.scale >= 2 && screen.width > 800 ? zoom.least : 1, zoom.most, zoom.start);
+
+    // Program Options/Smooth Motion (off, the default, or on): the world is
+    // drawn as often as the screen shows a picture (render/smooth_motion.h).
+    char smoothMotionText[32];
+    GetPrivateProfileStringA("Program Options", "Smooth Motion", "off", smoothMotionText, sizeof(smoothMotionText), ".\\Icewind2.ini");
+    bool smoothMotion = false;
+    if (!render::smooth_motion::ParseOption(smoothMotionText, &smoothMotion)) {
+        std::cerr << "iwd2r: Smooth Motion=" << smoothMotionText << " is not on or off; using off" << std::endl;
+    }
+    render::smooth_motion::SetOn(smoothMotion);
 
     // Program Options/Controller (off, the default, or on): the optional
     // local SDL3 gamepad (platform/gamepad.h, issue #384 P1). Off, the

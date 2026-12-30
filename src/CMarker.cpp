@@ -5,6 +5,7 @@
 #include "CGameSprite.h"
 #include "CInfGame.h"
 #include "CUtil.h"
+#include "render/smooth_motion.h"
 
 // 0x85C17A
 const BYTE CMarker::RECTICLE = 0;
@@ -244,7 +245,8 @@ void CMarker::Render(CVidMode* pVidMode, INT nSurface, CGameSprite* pSprite)
         Render(pVidMode,
             nSurface,
             pSprite->GetArea()->GetInfinity(),
-            pSprite->GetPos(),
+            // DEVIATION: Smooth Motion.
+            render::smooth_motion::Drawn(*pSprite).pos,
             rEllipse.right,
             rEllipse.bottom);
 
