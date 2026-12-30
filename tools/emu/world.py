@@ -2604,6 +2604,15 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
     assert game
     for key in ('chitin_', 'base_'):
         m.uc.mem_write(addrs[key + side], struct.pack('<I', chitin))
+    for a_exe, a_ours, plants in table.get('image_init') or ():
+        # runtime-initialized globals: the emu loads file bytes and never runs
+        # the CRT dynamic initializers, so (exe address, ours mangled name,
+        # [(offset, 'hex bytes'), ...]) plants the true startup values;
+        # _publics is an rva (parse_map subtracts the load address), the
+        # warp write below adds 0x400000 back for the same reason
+        at = a_exe if side == 'orig' else 0x400000 + _publics(map_path)[a_ours]
+        for off, data in plants:
+            m.uc.mem_write(at + off, bytes.fromhex(data))
     for key, value in shared.inp.get('set', {}).items():       # 'static CChitin::byte_8FB950': 1
         if key.startswith('static '):
             (at, size), = {(at, size) for at, (name, size) in data_labels(map_path)[side == 'ours'].items()
