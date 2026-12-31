@@ -5,7 +5,7 @@ One program that installs iwd2r and starts it. It finds the player's Icewind Dal
 ```
 cmake -B build/linux-gcc -DIWD2R_LAUNCHER=ON     # with your usual options
 cmake --build build/linux-gcc --target iwd2r iwd2r-launcher iwd2r_launcher_tests
-build/linux-gcc/iwd2r-launcher
+"build/linux-gcc/Icewind Dale II Resurrected"
 ```
 
 It expects the game program (`iwd2r`, `iwd2r.exe`) beside itself, and with IWD2EE also the `iwd2ee` folder the build puts there.
@@ -14,7 +14,7 @@ On Windows: `cmake --preset windows-msvc-x64 -DIWD2R_LAUNCHER=ON`, then the same
 
 | Command | What it does |
 |---|---|
-| `iwd2r-launcher` | opens the window |
+| `Icewind Dale II Resurrected` | opens the window |
 | `--folder DIR` | uses DIR as iwd2r's folder this time |
 | `--unattended FILE` | does the same work without a window, see below |
 | `--pictures DIR [SCALE]` | draws every page with made-up content to DIR as PNG files, without a window. The pictures on the pages are screenshots of iwd2r in `app/art`, built into the program |

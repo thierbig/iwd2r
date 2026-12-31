@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(iwd2r VERSION 0.1.0 LANGUAGES C CXX)
+project(iwd2r VERSION 0.0.20 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED YES)
@@ -38,6 +38,10 @@ endif()
 # icon's. The engine asks for neither (platform/win32_stubs.cpp).
 function(iwd2r_windows_resources name description)
     if(WIN32)
+        get_target_property(program ${name} OUTPUT_NAME)
+        if(NOT program)
+            set(program "${name}")
+        endif()
         set(file "${CMAKE_CURRENT_BINARY_DIR}/${name}.rc")
         configure_file("${PROJECT_SOURCE_DIR}/platform/windows/program.rc.in" "${file}" @ONLY)
         set_property(SOURCE "${file}" APPEND PROPERTY OBJECT_DEPENDS "${PROJECT_SOURCE_DIR}/platform/windows/${name}.ico")

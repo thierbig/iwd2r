@@ -21,7 +21,7 @@ BEGIN
             VALUE "FileDescription", "@description@"
             VALUE "FileVersion", "@PROJECT_VERSION@"
             VALUE "InternalName", "@name@"
-            VALUE "OriginalFilename", "@name@.exe"
+            VALUE "OriginalFilename", "@program@.exe"
             VALUE "ProductName", "Icewind Dale II Resurrected"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         END

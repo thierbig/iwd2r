@@ -9,10 +9,10 @@ namespace launcher {
 
 #ifdef _WIN32
 const char* const kProgramName = "iwd2r.exe";
-const char* const kLauncherName = "iwd2r-launcher.exe";
+const char* const kLauncherName = "Icewind Dale II Resurrected.exe";
 #else
 const char* const kProgramName = "iwd2r";
-const char* const kLauncherName = "iwd2r-launcher";
+const char* const kLauncherName = "Icewind Dale II Resurrected";
 #endif
 
 std::optional<Version> Version::Parse(const std::string& text)

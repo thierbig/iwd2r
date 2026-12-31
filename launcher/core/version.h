@@ -29,7 +29,7 @@ struct InstalledVersion {
 
 // "iwd2r.exe" on Windows, "iwd2r" elsewhere.
 extern const char* const kProgramName;
-// "iwd2r-launcher", with ".exe" on Windows.
+// "Icewind Dale II Resurrected", with ".exe" on Windows: what the player starts.
 extern const char* const kLauncherName;
 
 // The whole versions below folder, oldest first. A folder without the

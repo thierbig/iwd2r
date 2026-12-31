@@ -1407,12 +1407,20 @@ void App::DrawPaused()
         Install();
 }
 
+// The versions before the first release are for testers.
+static bool IsBeta(const std::string& text)
+{
+    const std::optional<Version> version = Version::Parse(text);
+    const std::optional<Version> first = Version::Parse("0.1.0");
+    return version && first && *version < *first;
+}
+
 void App::DrawHome()
 {
     // What the player switched to, or the game played last.
     const Game usual = m_pictures ? (m_ready[1] ? Game::Iwd2ee : Game::Vanilla) : m_launcher->Played();
     const Game playing = m_playing && m_ready[At(*m_playing)] ? *m_playing : usual;
-    BeginPage(playing == Game::Iwd2ee ? "Icewind Dale II: Enhanced Edition" : "Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
+    BeginPage(playing == Game::Iwd2ee ? "Icewind Dale II: Enhanced Edition" : "Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version + (IsBeta(m_version) ? " beta" : "")).c_str(), U(kFooter));
     if (m_crashed) {
         BeginPanel("crash");
         Say("The game stopped with an error.", kBad);

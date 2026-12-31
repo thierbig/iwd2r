@@ -29584,7 +29584,7 @@ class ReleasePackTest(unittest.TestCase):
         self.build = os.path.join(self.dir, 'build')
         os.makedirs(os.path.join(self.build, 'iwd2ee', 'iwd2r'))
         self.write('build/iwd2r.exe', 'MZ game iwd2r %s abc' % self.version)
-        self.write('build/iwd2r-launcher.exe', 'MZ iwd2r %s abc %s' % (self.version, self.public))
+        self.write('build/Icewind Dale II Resurrected.exe', 'MZ iwd2r %s abc %s' % (self.version, self.public))
         self.write('build/iwd2ee/iwd2r/iwd2r_Boot.lua', 'boot')
         self.write('notes.txt', '- One thing.\n\nAnother.\n')
         self.out = os.path.join(self.dir, 'out')
@@ -29633,7 +29633,7 @@ class ReleasePackTest(unittest.TestCase):
         item = release['systems']['windows-x64']
         self.assertEqual(item['archive'], {'name': os.path.basename(self.archive), 'size': len(first), 'sha256': hashlib.sha256(first).hexdigest()})
         names = [file['name'] for file in item['files']]
-        for name in ('iwd2r.exe', 'iwd2r-launcher.exe', 'iwd2ee/iwd2r/iwd2r_Boot.lua', 'LICENSE.md', 'THIRD_PARTY.md', 'licences/monocypher-LICENCE.md'):
+        for name in ('iwd2r.exe', 'Icewind Dale II Resurrected.exe', 'iwd2ee/iwd2r/iwd2r_Boot.lua', 'LICENSE.md', 'THIRD_PARTY.md', 'licences/monocypher-LICENCE.md'):
             self.assertIn(name, names)
         check = ('check', '--out', self.out, '--public')
         self.assertEqual(self.run_tool(*check, self.public).returncode, 0)

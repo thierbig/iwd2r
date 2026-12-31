@@ -24,6 +24,9 @@ using namespace launcher_tests;
 
 namespace {
 
+// The version this was built as, whichever it is.
+const std::string kOwn = OwnVersion().Text();
+
 void SetEnd(const char* value)
 {
 #ifdef _WIN32
@@ -190,14 +193,14 @@ TEST_CASE("an update is offered, installed beside the old version and played")
     CHECK(release.version.Text() == "1.0.0");
     CHECK(release.notes == std::vector<std::string> { "Something is better in 1.0.0" });
     // Looking changes nothing.
-    CHECK(world.Folders() == std::vector<std::string> { "0.1.0" });
-    CHECK(world.Played() == "0.1.0");
+    CHECK(world.Folders() == std::vector<std::string> { kOwn });
+    CHECK(world.Played() == kOwn);
 
     Job job;
     REQUIRE(world.launcher->Update(release, job).Good());
     CHECK(world.Played() == "1.0.0");
-    CHECK(world.Other() == "0.1.0");
-    CHECK(world.Folders() == std::vector<std::string> { "0.1.0", "1.0.0" });
+    CHECK(world.Other() == kOwn);
+    CHECK(world.Folders() == std::vector<std::string> { kOwn, "1.0.0" });
     CHECK(ListNames(world.root / "downloads").empty());
     CHECK(Read(world.root / "versions" / "1.0.0" / "iwd2ee" / "iwd2r" / "iwd2r_Boot.lua") == "boot 1.0.0");
     // Saves, characters and settings are outside of it.
@@ -218,7 +221,7 @@ TEST_CASE("before the first installation only a version newer than the launcher 
     fresh.SetReleases(world.source);
     Job job;
     Release release;
-    for (const char* version : { "0.0.9", "0.1.0" }) {
+    for (const std::string& version : { std::string("0.0.9"), kOwn }) {
         INFO(version);
         world.Publish(FakeRelease(version));
         CHECK(fresh.LookForUpdate(job, release).code == Code::NoUpdate);
@@ -286,7 +289,7 @@ TEST_CASE("only a list signed with our key is read")
     forged.text = text;
     Job job;
     CHECK(world.launcher->Update(forged, job).code == Code::Refused);
-    CHECK(world.Folders() == std::vector<std::string> { "0.1.0" });
+    CHECK(world.Folders() == std::vector<std::string> { kOwn });
     CHECK(world.Play().Good());
 }
 
@@ -295,12 +298,12 @@ TEST_CASE("a list signed with OpenSSL, as the release tool does it, is read")
     // The key was thrown away.
     ReleaseSource source;
     source.system = kSystem;
-    source.key = "e3fca1cf01fa1103eb11cd9d7d393fbf77e0531ed6eb637f4557c1572fabf7e6";
+    source.key = "4b0bc5c6ee70fe7490bf25a8124167dc3086e282b653d2adde7e5addf74714bb";
     const std::string text = "iwd2r-signature-1 "
-                             "76a28cec3825b666fbd008d341e6cee6edae37be36adcd4631a8da54c6e12e3c0a33d9613f98121089a6307ede02fada9b7d3ae2ae8d2232e0bcee5641961807\n"
-                             R"({ "what": "iwd2r release", "format": 1, "version": "9.9.9", "launcher": "0.1.0", "save_format": 3, "notes": [],
+                             "c3b3ccb353c540b5ebab4666b844a0e57de5db6351af9f6017bacc9e995d576303ee03c7e8ca8014e5b7138435bb6edc348079693e678c8e1e62a7a54957790c\n"
+                             R"({ "what": "iwd2r release", "format": 1, "version": "9.9.9", "launcher": "0.0.1", "save_format": 3, "notes": [],
   "systems": { "test-x64": { "archive": { "name": "a.zip", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" },
-    "files": [ { "name": "iwd2r", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" }, { "name": "iwd2r.exe", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" }, { "name": "iwd2r-launcher", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" }, { "name": "iwd2r-launcher.exe", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" } ] } } }
+    "files": [ { "name": "iwd2r", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" }, { "name": "iwd2r.exe", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" }, { "name": "Icewind Dale II Resurrected", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" }, { "name": "Icewind Dale II Resurrected.exe", "size": 1, "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" } ] } } }
 )";
     Release release;
     REQUIRE(ReadRelease(text, source, release).Good());
@@ -357,8 +360,8 @@ TEST_CASE("an archive that isn't what was signed is never used")
     }
     const Result result = world.Update();
     CHECK_FALSE(result.Good());
-    CHECK(world.Played() == "0.1.0");
-    CHECK(world.Folders() == std::vector<std::string> { "0.1.0" });
+    CHECK(world.Played() == kOwn);
+    CHECK(world.Folders() == std::vector<std::string> { kOwn });
     CHECK(world.Play().Good());
 }
 
@@ -367,7 +370,7 @@ TEST_CASE("an older version is never offered, also when it is signed")
     World world;
     world.Publish(FakeRelease("1.1.0"));
     REQUIRE(world.Update().Good());
-    for (const char* number : { "1.0.9", "0.1.0", "1.1.0" }) {
+    for (const std::string& number : { std::string("1.0.9"), kOwn, std::string("1.1.0") }) {
         const FakeRelease release(number);
         world.Publish(release);
         CHECK(world.Look().code == Code::NoUpdate);
@@ -379,10 +382,10 @@ TEST_CASE("an older version is never offered, also when it is signed")
     // Also not while an older one is played.
     Job job;
     REQUIRE(world.launcher->SwitchVersion(job).Good());
-    CHECK(world.Played() == "0.1.0");
+    CHECK(world.Played() == kOwn);
     world.Publish(FakeRelease("1.0.9"));
     CHECK(world.Look().code == Code::NoUpdate);
-    CHECK(world.Played() == "0.1.0");
+    CHECK(world.Played() == kOwn);
 }
 
 TEST_CASE("play works without a network, and the failed look says so")
@@ -475,7 +478,7 @@ TEST_CASE("the end of the power between any two steps leaves a version that play
             CHECK(world.Play().code == Code::Damaged);
             continue;
         }
-        CHECK((played == "0.1.0" || played == "1.0.0"));
+        CHECK((played == kOwn || played == "1.0.0"));
         CHECK(world.Play().Good());
         if (done)
             break;
@@ -490,7 +493,7 @@ TEST_CASE("the end of the power between any two steps leaves a version that play
             std::error_code ec;
             stdfs::remove_all(world.root / "versions" / "1.0.0", ec);
             world.Open();
-            REQUIRE(world.Played() == "0.1.0");
+            REQUIRE(world.Played() == kOwn);
         }
     }
     CHECK(cuts > 8);
@@ -502,7 +505,7 @@ TEST_CASE("the end of the power between any two steps leaves a version that play
     CHECK(cutAt("Switching to version 1.0.0 in place"));
     CHECK(cutAt("Switching to version 1.0.0 switched"));
     CHECK(world.Played() == "1.0.0");
-    CHECK(world.Folders() == std::vector<std::string> { "0.1.0", "1.0.0" });
+    CHECK(world.Folders() == std::vector<std::string> { kOwn, "1.0.0" });
 }
 
 TEST_CASE("an update can be stopped and goes on")
@@ -516,8 +519,8 @@ TEST_CASE("an update can be stopped and goes on")
                 job.Stop();
         };
         CHECK(world.Update(job).code == Code::Stopped);
-        CHECK(world.Played() == "0.1.0");
-        CHECK(world.Folders() == std::vector<std::string> { "0.1.0" });
+        CHECK(world.Played() == kOwn);
+        CHECK(world.Folders() == std::vector<std::string> { kOwn });
     }
     REQUIRE(world.Update().Good());
     CHECK(world.Played() == "1.0.0");
@@ -529,7 +532,7 @@ TEST_CASE("a full disk is named and harms nothing")
     world.Publish(FakeRelease("1.0.0"));
     world.system.room = 1000;
     CHECK(world.Update().code == Code::NoSpace);
-    CHECK(world.Folders() == std::vector<std::string> { "0.1.0" });
+    CHECK(world.Folders() == std::vector<std::string> { kOwn });
     CHECK(world.Play().Good());
     world.system.room = 1000000000;
     CHECK(world.Update().Good());
@@ -626,9 +629,9 @@ TEST_CASE("a damaged version isn't started and can be had again")
     REQUIRE(world.Update().Good());
     CHECK(world.launcher->CheckProgram(job).Good());
     CHECK(world.Played() == "1.0.0");
-    CHECK(world.Other() == "0.1.0");
+    CHECK(world.Other() == kOwn);
     CHECK(world.Play().Good());
-    CHECK(world.Folders() == std::vector<std::string> { "0.1.0", "1.0.0" });
+    CHECK(world.Folders() == std::vector<std::string> { kOwn, "1.0.0" });
 }
 
 TEST_CASE("a release this launcher can't install says where to get it")
@@ -644,7 +647,7 @@ TEST_CASE("a release this launcher can't install says where to get it")
     CHECK(result.message.find("example.org/iwd2r") != std::string::npos);
     Job job;
     CHECK(world.launcher->Update(found, job).code != Code::Ok);
-    CHECK(world.Folders() == std::vector<std::string> { "0.1.0" });
+    CHECK(world.Folders() == std::vector<std::string> { kOwn });
 }
 
 TEST_CASE("a release without this system is no update")

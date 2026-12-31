@@ -389,7 +389,7 @@ int DrawPictures(const std::string& where, float scale)
             app.m_canIwd2ee = true;
             app.m_ready[0] = true;
             app.m_root = "D:\\iwd2r\\iwd2r data";
-            app.m_version = "0.1.0";
+            app.m_version = launcher::OwnVersion().Text();
             picture.fill(app);
             // The second frame knows how large everything is, the third is
             // the one to keep.

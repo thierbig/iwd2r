@@ -82,7 +82,7 @@ configure_file("${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp.in" "${CMAKE_CURRENT_B
 add_executable(iwd2r-launcher WIN32 app/app.cpp app/art.cpp app/main.cpp app/theme.cpp "${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp" "${faces}")
 target_link_libraries(iwd2r-launcher PRIVATE iwd2r_launcher_core iwd2r_imgui)
 # Beside iwd2r, where the launcher looks for the game program.
-set_target_properties(iwd2r-launcher PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+set_target_properties(iwd2r-launcher PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}" OUTPUT_NAME "Icewind Dale II Resurrected")
 iwd2r_strict_warnings(iwd2r-launcher)
 iwd2r_windows_resources(iwd2r-launcher "Icewind Dale II Resurrected, the launcher")
 

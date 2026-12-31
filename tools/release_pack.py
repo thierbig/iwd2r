@@ -40,7 +40,7 @@ SYSTEMS = {"windows-x64": b"MZ", "windows-x86": b"MZ", "linux-x64": b"\x7fELF"}
 DER = bytes.fromhex("302a300506032b6570032100")
 # The oldest launcher that can install a release of this kind. Raise it when
 # the list or the way of installing changes.
-OLDEST_LAUNCHER = "0.1.0"
+OLDEST_LAUNCHER = "0.0.20"
 # core/unzip.cpp reads no larger file.
 LARGEST = 256 * 1024 * 1024
 
@@ -71,7 +71,7 @@ def save_format():
 
 def programs(system):
     end = ".exe" if system.startswith("windows") else ""
-    return "iwd2r" + end, "iwd2r-launcher" + end
+    return "iwd2r" + end, "Icewind Dale II Resurrected" + end
 
 
 def program(path, system):
