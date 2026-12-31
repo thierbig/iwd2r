@@ -67,14 +67,18 @@ TEST_CASE("start screen smoke", "[data]")
     // The local time is noon at the start (day background); the run is far shorter than the six hours to the night background at 18:00.
     const std::string tz = NoonTimeZone();
 
+    // The pinned frame has the pointer in it; the system's isn't.
+    const char* given = std::getenv("IWD2R_INI_OVERRIDE");
+    const std::string options = (given != nullptr && *given != '\0' ? std::string(given) + ";" : std::string()) + "Program Options/Smooth Pointer=0";
+
     const std::string out = (std::filesystem::temp_directory_path() / ("iwd2r-smoke-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".txt")).string();
 #ifdef _WIN32
     // No timeout on Windows.
-    const std::string cmd = "set SDL_VIDEO_DRIVER=dummy&& set SDL_AUDIO_DRIVER=dummy&& set TZ=" + tz + "&& set IWD2R_SMOKE_FRAMES=300&& set IWD2_DATA=" + view.Path() + "&& \"" IWD2R_EXE "\" > \"" + out + "\" 2>&1";
+    const std::string cmd = "set SDL_VIDEO_DRIVER=dummy&& set SDL_AUDIO_DRIVER=dummy&& set TZ=" + tz + "&& set IWD2R_SMOKE_FRAMES=300&& set IWD2R_INI_OVERRIDE=" + options + "&& set IWD2_DATA=" + view.Path() + "&& \"" IWD2R_EXE "\" > \"" + out + "\" 2>&1";
     const std::string full = "\"" + cmd + "\"";
 #else
     // coreutils timeout bounds the run to 120 seconds.
-    const std::string full = "SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TZ=" + tz + " IWD2R_SMOKE_FRAMES=300 IWD2_DATA=\"" + view.Path() + "\" timeout 120 \"" IWD2R_EXE "\" > \"" + out + "\" 2>&1";
+    const std::string full = "SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TZ=" + tz + " IWD2R_SMOKE_FRAMES=300 IWD2R_INI_OVERRIDE=\"" + options + "\" IWD2_DATA=\"" + view.Path() + "\" timeout 120 \"" IWD2R_EXE "\" > \"" + out + "\" 2>&1";
 #endif
     const int raw = std::system(full.c_str());
 #ifdef _WIN32
