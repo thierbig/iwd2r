@@ -178,6 +178,8 @@ public:
     bool m_bringSaves = true;
     ApplyReport m_modReport;
     Result m_modResult;
+    std::optional<ModQuestion> m_modQuestion; // an installer waits for the player
+    std::string m_modAnswer;
     bool m_modPast = false; // the results are of an earlier time
     bool m_modReading = false; // one is being added
 
@@ -222,6 +224,8 @@ private:
     void DrawModChoices(ModRow& row);
     void DrawModApply();
     void DrawModBuild();
+    void DrawModQuestion();
+    void NoteQuestion();
     void DrawModResults();
     void DrawRunning();
     void DrawClosed();
@@ -286,6 +290,16 @@ private:
     bool m_quitAfter = false; // when the game or the copy has ended
     Page m_shown = Page::Closed; // in the last frame
     bool m_newPage = false;
+    // Between the page and the thread that installs.
+    struct Asking {
+        std::mutex mutex;
+        std::optional<ModQuestion> question;
+        std::optional<std::string> answer;
+    };
+    std::shared_ptr<Asking> m_asking;
+    // Frames that still give the answer's field the keyboard: a panel that has
+    // just come doesn't take it in its first one.
+    int m_modQuestionNew = 0;
     bool m_modAskNew = false; // the field for the address has just come
     bool m_modHeld = false; // a row of the mods' list is pulled
     std::string m_other; // the folder typed on the game page

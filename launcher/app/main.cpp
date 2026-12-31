@@ -307,7 +307,7 @@ void SomeMods(App& app, size_t most = 99)
     mods.push_back(SomeMod("winter", "Winter Clothes", "Ola", "0.9", "Coats."));
     mods.back().choices = { ModChoice { 0, "Coats", "", "", {} }, ModChoice { 1, "Hats", "", "", {} }, ModChoice { 2, "Gloves", "", "", {} } };
     mods.push_back(SomeMod("coast", "Tales of the Coast", "M. Ferro", "3.2", "For the first game."));
-    launcher::ModList list = { { "ravens", true, { 0 }, {} }, { "repairs", true, { 11, 22, 24 }, {} }, { "lantern", true, {}, {} }, { "shields", true, { 0, 1 }, {} }, { "bard", false, { 0 }, {} }, { "winter", true, { 0, 1, 2 }, {} }, { "coast", true, {}, {} } };
+    launcher::ModList list = { { "ravens", true, { 0 }, {} }, { "repairs", true, { 11, 22, 24 }, { { 11, { { "Which side?", "the north" } } } } }, { "lantern", true, {}, {} }, { "shields", true, { 0, 1 }, {} }, { "bard", false, { 0 }, {} }, { "winter", true, { 0, 1, 2 }, {} }, { "coast", true, {}, {} } };
     if (list.size() > most)
         list.erase(list.begin() + static_cast<std::ptrdiff_t>(most), list.end());
     app.SetModRows(mods, list);
@@ -459,6 +459,8 @@ int DrawPictures(const std::string& where, float scale)
         { "17-apply-first", [](App& app) { SomeMods(app); app.m_page = App::Page::ModApply; app.m_modPlan.first = true; app.m_modPlan.removed.clear(); app.m_modPlan.empty.clear(); app.m_modPlan.seconds = -1; } },
         { "17-apply-away", [](App& app) { SomeMods(app); app.m_page = App::Page::ModApply; app.m_modPlan = launcher::ModPlan(); app.m_modPlan.removed = { "Small Repairs" }; app.m_modPlan.needed = true; } },
         { "18-build", [](App& app) { SomeMods(app); app.m_page = App::Page::ModBuild; app.m_progress = { "Installing Small Repairs (2 of 5)", "The bridge in Targos can be crossed from both sides", 1, 3, false }; } },
+        { "18-question", [](App& app) { SomeMods(app); app.m_page = App::Page::ModBuild; app.m_progress = { "Installing Small Repairs (2 of 5)", "A third of the price", 1, 3, false }; app.m_modQuestion = launcher::ModQuestion { "repairs", "Small Repairs", 22, "A third of the price", "How many potions may one shop have?\n\n[1] As many as in the original\n[2] Half of them\n[3] One of each kind\n\nPlease type 1, 2 or 3 and press Enter.", "2" }; app.m_modAnswer = "2"; } },
+        { "18-question-silent", [](App& app) { SomeMods(app); app.m_page = App::Page::ModBuild; app.m_progress = { "Installing Small Repairs (2 of 5)", "A third of the price", 1, 3, false }; app.m_modQuestion = launcher::ModQuestion { "repairs", "Small Repairs", 22, "A third of the price", "", "" }; } },
         { "19-results", [](App& app) { SomeResults(app); } },
         { "19-results-failed", [](App& app) {
              SomeResults(app);

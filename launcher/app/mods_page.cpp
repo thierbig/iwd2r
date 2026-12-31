@@ -105,6 +105,14 @@ namespace {
         }
     }
 
+    // The keyboard goes to the next widget. The one that had it lets go first:
+    // drawn later, in another part of the page, it would take it back.
+    void FocusField()
+    {
+        ImGui::SetWindowFocus(nullptr);
+        ImGui::SetKeyboardFocusHere();
+    }
+
     // One line of text at a place, cut where the room ends.
     void Line(const ImVec2& at, const std::string& text, const ImVec4& color, float room, bool small_ = false)
     {
@@ -337,11 +345,23 @@ void App::ApplyMods()
         return;
     }
     auto report = std::make_shared<ApplyReport>();
+    m_asking = std::make_shared<Asking>();
     m_worker.Start(
-        [this, game, report, saves = m_bringSaves && m_modPlan.first](Job& job) {
+        [this, game, report, saves = m_bringSaves && m_modPlan.first, asking = m_asking](Job& job) {
             ApplyRequest request;
             request.game = game;
             request.bringSaves = saves;
+            request.ask = [asking](const ModQuestion* question) {
+                const std::lock_guard<std::mutex> guard(asking->mutex);
+                std::optional<std::string> answer;
+                if (question != nullptr)
+                    answer.swap(asking->answer);
+                if (question == nullptr || answer)
+                    asking->question.reset();
+                else
+                    asking->question = *question;
+                return answer;
+            };
             return m_launcher->ApplyMods(request, job, *report);
         },
         [this, report](const Result& result) {
@@ -353,6 +373,68 @@ void App::ApplyMods()
             if (m_page == Page::Mods)
                 (result.code == Code::Stopped ? m_notice : m_message) = result.code == Code::Stopped ? "Stopped. Your game is as it was." : result.message;
         });
+}
+
+void App::NoteQuestion()
+{
+    if (!m_asking)
+        return;
+    if (!m_worker.Running()) {
+        m_asking.reset();
+        m_modQuestion.reset();
+        return;
+    }
+    const std::lock_guard<std::mutex> guard(m_asking->mutex);
+    // It takes a moment until an answer is fetched.
+    const bool open = m_asking->question.has_value() && !m_asking->answer;
+    if (open && !m_modQuestion) {
+        m_modAnswer = m_asking->question->before;
+        m_modQuestionNew = 4;
+        CallPlayer();
+    }
+    if (open)
+        m_modQuestion = m_asking->question; // more of its text may have come
+    else
+        m_modQuestion.reset();
+}
+
+void App::DrawModQuestion()
+{
+    const ModQuestion& question = *m_modQuestion;
+    BeginPanel("question");
+    Heading("The installer asks you something");
+    Small("Installing " + question.mod + (question.choiceName.empty() || question.choiceName == question.mod ? "" : ": " + question.choiceName) + ". It waits until you answer.");
+    Gap(6);
+    if (question.text.empty()) {
+        Say("It doesn't say what it wants to know. The mod's readme may tell. An empty answer is often the usual one.");
+    } else {
+        // As much as fits; a longer one starts at its end, where the question is.
+        const float room = ImGui::CalcTextSize(question.text.c_str(), nullptr, false, ImGui::GetContentRegionAvail().x - U(40)).y + U(30);
+        const float most = U(210);
+        BeginPanel("text", 0, std::min(room, most));
+        Say(question.text);
+        if (m_modQuestionNew > 0 && room > most)
+            ImGui::SetScrollHereY(1);
+        EndPanel();
+    }
+    Gap(6);
+    const float wide = U(150);
+    ImGui::SetNextItemWidth(-wide - U(10));
+    if (m_modQuestionNew > 0) {
+        FocusField();
+        --m_modQuestionNew;
+    }
+    const bool entered = TextField("##answer", m_modAnswer, "Your answer");
+    ImGui::SameLine(0, U(10));
+    const bool pressed = Button("Answer", ImVec2(wide, ImGui::GetFrameHeight()), Kind::Green);
+    if (!question.before.empty())
+        Small("What you answered the last time is filled in.");
+    EndPanel();
+    if ((entered || pressed) && m_asking) {
+        const std::lock_guard<std::mutex> guard(m_asking->mutex);
+        m_asking->answer = m_modAnswer;
+        m_modQuestion.reset();
+    }
 }
 
 void App::DrawMods()
@@ -487,6 +569,8 @@ void App::DrawMods()
         if (busy)
             m_worker.Finish();
         m_modReading = false;
+        m_notice.clear();
+        m_message.clear();
         GoHome();
     }
     ImGui::SameLine();
@@ -734,7 +818,7 @@ void App::DrawModAdd()
         ImGui::SetCursorScreenPos(ImVec2(a.x + U(20), b.y - U(50)));
         ImGui::SetNextItemWidth(width - get - U(48));
         if (m_modAskNew)
-            ImGui::SetKeyboardFocusHere();
+            FocusField();
         m_modAskNew = false;
         const bool entered = TextField("##address", m_modAddress, "The address of the mod's page: github.com/...");
         ImGui::SameLine(0, U(10));
@@ -757,12 +841,12 @@ void App::DrawModAdd()
 void App::DrawModOthers()
 {
     if (!m_modOthers.empty() && !m_modReading) {
-        Small(std::string("Here already, for ") + (m_modsEnhanced ? "the original game" : "the Enhanced Edition") + ":");
+        Small("Here already, but not in this list:");
         for (const auto& [id, name] : m_modOthers) {
             ImGui::PushID(id.c_str());
             Small(name, kText);
             ImGui::SameLine(0, U(12));
-            if (Link("Add it here too")) {
+            if (Link("Add it")) {
                 const Result result = m_launcher->Mods().Enlist(id, m_modsEnhanced, m_modFacts);
                 m_notice.clear();
                 m_message = result.message;
@@ -888,6 +972,7 @@ void App::DrawModChoices(ModRow& row)
     const auto shown = [&](size_t i) { return row.fits[i].kind != Fit::Kind::OtherGame; };
     int changed = -1;
     bool to = false;
+    int forget = -1; // the answers to its installer
     const auto draw = [&](size_t i, bool one) {
         const ModChoice& choice = choices[i];
         const bool on = row.listed.Has(choice.number);
@@ -910,6 +995,17 @@ void App::DrawModChoices(ModRow& row)
         }
         if (row.fits[i].kind != Fit::Kind::Yes)
             Small(Why(row.fits[i], m_modRows), on ? kGold : kDim);
+        if (const auto given = row.listed.answers.find(choice.number); on && given != row.listed.answers.end() && !given->second.empty()) {
+            std::vector<std::string> answers;
+            for (const ModAnswer& answer : given->second)
+                answers.push_back(answer.answer.empty() ? "nothing" : Quoted(answer.answer));
+            ImGui::PushFont(nullptr, 17.0f);
+            ImGui::TextDisabled("%s", Cut("It asked, and you answered " + Together(answers) + ".", ImGui::GetContentRegionAvail().x - U(130)).c_str());
+            ImGui::SameLine(0, U(12));
+            if (Link("Ask me again"))
+                forget = choice.number;
+            ImGui::PopFont();
+        }
         ImGui::EndGroup();
         ImGui::PopID();
     };
@@ -995,6 +1091,15 @@ void App::DrawModChoices(ModRow& row)
     }
     if (!any)
         Small("Nothing here is called that.");
+    if (forget >= 0) {
+        ModList list = m_launcher->Mods().List(m_modsEnhanced);
+        for (ListedMod& listed : list) {
+            if (listed.id == row.mod.id)
+                listed.answers.erase(forget);
+        }
+        ChangeMods(list);
+        return;
+    }
     if (changed < 0)
         return;
     std::vector<int> now;
@@ -1075,12 +1180,17 @@ void App::DrawModBuild()
     Bar(now.total == 0 || (!now.bytes && now.done == 0) ? -1.0f : static_cast<float>(static_cast<double>(now.done) / static_cast<double>(now.total)), U(26));
     Small(now.total == 0 || !now.bytes ? now.file.empty() ? " " : now.file : SizeText(now.done) + " of " + SizeText(now.total));
     Gap(8);
-    DrawShow();
+    const bool asked = m_modQuestion.has_value();
+    if (asked)
+        DrawModQuestion();
+    else
+        DrawShow();
     Gap(8);
     Small("Your game stays as it is until everything is in the new one. You can do something else meanwhile: the taskbar blinks at the end.");
     StartFooter(U(170));
     ImGui::BeginDisabled(m_worker.Stopping());
-    FocusIfNew();
+    if (!asked)
+        FocusIfNew();
     if (Button(m_worker.Stopping() ? "Stopping..." : "Stop", WideButton()))
         m_worker.Stop();
     ImGui::EndDisabled();

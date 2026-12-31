@@ -679,6 +679,7 @@ void App::Poll()
 {
     ShowInTaskbar();
     m_worker.Poll();
+    NoteQuestion();
     m_looker.Poll();
     m_packLooker.Poll();
     m_packer.Poll();
