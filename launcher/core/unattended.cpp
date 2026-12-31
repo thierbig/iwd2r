@@ -160,8 +160,12 @@ namespace {
                 games.push_back(Game::Vanilla);
             if (play == "iwd2ee" || play == "both")
                 games.push_back(Game::Iwd2ee);
+            if (play == "vanilla-mods")
+                games.push_back(Game::VanillaMods);
+            if (play == "iwd2ee-mods")
+                games.push_back(Game::Iwd2eeMods);
             if (games.empty())
-                return { Code::BadAnswers, "\"play\" is \"vanilla\", \"iwd2ee\" or \"both\", not \"" + play + "\"." };
+                return { Code::BadAnswers, "\"play\" is \"vanilla\", \"iwd2ee\", \"both\", \"vanilla-mods\" or \"iwd2ee-mods\", not \"" + play + "\"." };
             return {};
         }
 
@@ -226,6 +230,17 @@ namespace {
                     Say("lost: " + name);
                 return result;
             }
+            if (step.compare(0, 5, "mods-") == 0) {
+                std::vector<Game> games;
+                if (const Result result = Games(games); !result.Good())
+                    return result;
+                for (const Game game : games) {
+                    const Result result = Mods(step, WithoutMods(game));
+                    if (!result.Good())
+                        return result;
+                }
+                return {};
+            }
             if (step == "report") {
                 std::string path;
                 const Result result = m_launcher.SaveReport(path);
@@ -234,6 +249,123 @@ namespace {
                 return result;
             }
             return { Code::BadAnswers, "Unknown step \"" + step + "\"." };
+        }
+
+        Result Mods(const std::string& step, Game game)
+        {
+            ModShelf& shelf = m_launcher.Mods();
+            const bool enhanced = IsIwd2ee(game);
+            if (step == "mods-add") {
+                for (const Json& path : m_answers["mods_add"].Items()) {
+                    std::vector<std::string> added;
+                    const Result result = shelf.Add(FromUtf8(path.AsText()), {}, {}, m_launcher.ModLister(), m_job, added);
+                    if (!result.Good())
+                        return result;
+                    for (const std::string& id : added) {
+                        SayMod(*shelf.Find(id), m_launcher.Facts(game));
+                        if (const Result listed = shelf.Enlist(id, enhanced, m_launcher.Facts(game)); !listed.Good())
+                            return listed;
+                    }
+                }
+                return {};
+            }
+            if (step == "mods-set") {
+                const Result result = shelf.SetList(enhanced, ListFromJson(m_answers["mods"]));
+                SayPlan(game);
+                return result;
+            }
+            if (step == "mods-sort") {
+                ModList list = shelf.List(enhanced);
+                for (const std::string& id : shelf.Sort(list))
+                    Say("circle: " + id);
+                return shelf.SetList(enhanced, list);
+            }
+            if (step == "mods-remove") {
+                for (const Json& id : m_answers["mods_remove"].Items()) {
+                    if (const Result result = shelf.Remove(id.AsText(), enhanced); !result.Good())
+                        return result;
+                }
+                return {};
+            }
+            if (step == "mods-list") {
+                SayPlan(game);
+                return {};
+            }
+            if (step == "mods-apply") {
+                ApplyRequest request;
+                request.game = game;
+                request.bringSaves = m_answers["bring_saves"].AsBool();
+                request.afresh = m_answers["again"].AsBool();
+                size_t typed = 0;
+                std::string open;
+                request.ask = [&](const ModQuestion* question) -> std::optional<std::string> {
+                    if (question == nullptr)
+                        return std::nullopt;
+                    Say("question: " + question->mod + ", " + question->choiceName);
+                    Say(question->text);
+                    if (typed < m_answers["answers"].Items().size())
+                        return m_answers["answers"].Items()[typed++].AsText();
+                    open = question->mod + " asks something, and there is no answer to it in \"answers\".";
+                    m_job.Stop();
+                    return std::nullopt;
+                };
+                ApplyReport report;
+                const Result result = m_launcher.ApplyMods(request, m_job, report);
+                for (const ModResult& mod : report.mods)
+                    SayResult(mod);
+                if (!report.words.empty())
+                    Say("weidu:\n" + report.words);
+                if (result.Good())
+                    Say("built: " + ToUtf8(m_launcher.GameFolder(WithMods(game))));
+                return open.empty() ? result : Result { Code::BadAnswers, open };
+            }
+            if (step == "mods-take-away") {
+                stdfs::path saves;
+                const Result result = m_launcher.RemoveModded(game, m_job, saves);
+                if (!saves.empty())
+                    Say("saves: " + ToUtf8(saves));
+                return result;
+            }
+            return { Code::BadAnswers, "Unknown step \"" + step + "\"." };
+        }
+
+        void SayMod(const Mod& mod, const GameFacts& facts) const
+        {
+            Say("mod: " + mod.id + " " + mod.version + ", " + mod.name + (mod.author.empty() ? std::string() : " by " + mod.author));
+            for (const ModChoice& choice : mod.choices) {
+                static const char* const kFits[] = { "", ", for other games", ", not with ", ", needs ", ", misses files" };
+                const Fit fit = CheckFit(choice, facts);
+                Say("choice: " + std::to_string(choice.number) + " " + choice.FullName() + kFits[static_cast<size_t>(fit.kind)] + (fit.part.mod.empty() ? std::string() : fit.part.mod + " " + std::to_string(fit.part.number)));
+            }
+        }
+
+        void SayPlan(Game game) const
+        {
+            const ModShelf& shelf = m_launcher.Mods();
+            for (const ListedMod& listed : shelf.List(IsIwd2ee(game))) {
+                std::string line = "listed: " + listed.id + (listed.on ? " on" : " off");
+                for (const int choice : listed.choices)
+                    line += " " + std::to_string(choice);
+                Say(line);
+            }
+            for (const OrderTrouble& trouble : shelf.Troubles(shelf.List(IsIwd2ee(game))))
+                Say("order: " + trouble.first + " wants to come before " + trouble.then);
+            const ModPlan plan = m_launcher.PlanMods(game);
+            Say(std::string("apply: ") + (plan.needed ? "needed" : "nothing to do"));
+        }
+
+        void SayResult(const ModResult& mod) const
+        {
+            for (const ChoiceResult& choice : mod.choices) {
+                const char* const how = choice.kind == ChoiceResult::Kind::Installed ? "installed" : choice.kind == ChoiceResult::Kind::Warned ? "installed with a warning"
+                    : choice.kind == ChoiceResult::Kind::LeftOut                                                                               ? "left out"
+                                                                                                                                               : "failed";
+                Say("result: " + mod.id + " " + std::to_string(choice.number) + " " + how + (choice.why.empty() ? std::string() : ": " + choice.why));
+            }
+            if (mod.changedProgram)
+                Say("note: " + mod.name + " changed iwd2.exe, which iwd2r doesn't use");
+            for (const std::string& name : mod.libraries)
+                Say("note: " + mod.name + " brought " + name + ", which iwd2r doesn't use");
         }
 
         void SayVersion() const

@@ -10,6 +10,10 @@
 //   games/iwd2ee/        a second copy with IWD2EE installed
 //   games/iwd2ee.new/    that copy while it is made; it gets its name when
 //                        everything in it is right
+//   games/vanilla-mods/  the original game with the player's mods, made from
+//                        games/vanilla; games/iwd2ee-mods in the same way. Also
+//                        made in a folder ".new" first (modded.cpp)
+//   mods/, mods.json     the player's mods and their lists (mods.h)
 //   packs/               the HD pack's parts (pack.h)
 //   downloads/           IWD2EE and its installer, as fetched from their pages
 //   logs/, reports/      what the game printed, saved crash reports
@@ -22,6 +26,8 @@
 #include "launcher/core/iwd2ee.h"
 #include "launcher/core/job.h"
 #include "launcher/core/lock.h"
+#include "launcher/core/mod_install.h"
+#include "launcher/core/mods.h"
 #include "launcher/core/pack.h"
 #include "launcher/core/release.h"
 #include "launcher/core/result.h"
@@ -29,6 +35,7 @@
 #include "launcher/core/system.h"
 #include "launcher/core/version.h"
 
+#include <iterator>
 #include <optional>
 #include <string>
 #include <vector>
@@ -41,9 +48,16 @@ enum class CopyState { None,
 
 // The games the launcher keeps, each in a folder of its own.
 enum class Game { Vanilla,
-    Iwd2ee };
-constexpr Game kGames[] = { Game::Vanilla, Game::Iwd2ee };
-const char* GameName(Game game); // "the original game", "IWD2EE"
+    Iwd2ee,
+    VanillaMods,
+    Iwd2eeMods };
+constexpr Game kGames[] = { Game::Vanilla, Game::Iwd2ee, Game::VanillaMods, Game::Iwd2eeMods };
+const char* GameName(Game game); // "the original game", "the Enhanced Edition with mods"
+constexpr bool IsIwd2ee(Game game) { return game == Game::Iwd2ee || game == Game::Iwd2eeMods; }
+constexpr bool HasMods(Game game) { return game == Game::VanillaMods || game == Game::Iwd2eeMods; }
+constexpr Game WithMods(Game game) { return IsIwd2ee(game) ? Game::Iwd2eeMods : Game::VanillaMods; }
+constexpr Game WithoutMods(Game game) { return IsIwd2ee(game) ? Game::Iwd2ee : Game::Vanilla; }
+using GameLocks = FileLock[std::size(kGames)];
 
 struct InstallRequest {
     Game game = Game::Vanilla;
@@ -81,6 +95,34 @@ struct PackOffer {
 struct UninstallReport {
     stdfs::path saves; // where the player's saves are now; empty for none
     stdfs::path left; // what this running program can't remove; empty for none
+};
+
+// What building a game with the mods of its list would do.
+struct ModPlan {
+    bool needed = false; // the game with mods isn't what the list says
+    bool first = false; // there is none yet
+    bool baseIsNew = false; // the game it was made from was made anew since
+    bool damaged = false; // Repair couldn't put it right
+    bool moved = false;
+    std::vector<std::string> added; // names
+    std::vector<std::string> removed;
+    std::vector<std::string> changed; // other choices, or another version
+    std::vector<std::string> empty; // switched on, but nothing chosen
+    size_t mods = 0; // that will be installed
+    double seconds = -1; // what it took the last time, when all of it is known
+};
+
+struct ApplyRequest {
+    Game game = Game::Vanilla; // the one without mods
+    bool bringSaves = false; // the first time: from the game without mods
+    AskPlayer ask;
+    bool afresh = false; // never goes on from the game with mods that is there
+};
+
+struct ApplyReport {
+    std::vector<ModResult> mods; // as far as it came
+    std::string failed; // the id of the one that failed; empty for none
+    std::string words; // the end of what WeiDU printed about it
 };
 
 class Launcher {
@@ -183,6 +225,25 @@ public:
     // Starts the game and waits until it has ended.
     Result Play(Job& job, Game game = Game::Vanilla);
 
+    // The player's mods (modded.cpp). The lists are changed there; the game
+    // with mods only by ApplyMods.
+    ModShelf& Mods() { return m_shelf; }
+    const ModShelf& Mods() const { return m_shelf; }
+    // Lists a mod's choices; fetches WeiDU the first time.
+    ModShelf::Lister ModLister();
+    // What is known about a game without mods, for CheckFit.
+    GameFacts Facts(Game game) const;
+    ModPlan PlanMods(Game game) const;
+    // Builds the game with the mods of its list beside the one that is there,
+    // which it replaces when everything in it is right.
+    Result ApplyMods(const ApplyRequest& request, Job& job, ApplyReport& report);
+    // What became of each mod in the finished game with mods.
+    const std::vector<ModResult>& ModResults(Game game) const { return Of(WithMods(game)).results; }
+    // Takes the game with mods away. Its saves go to "Saved games".
+    Result RemoveModded(Game game, Job& job, stdfs::path& saves);
+    // The game "Play" starts: with mods where there are some.
+    Game ToPlay() const;
+
     // Writes the last run's report to reports/ and says where.
     Result SaveReport(std::string& path);
     void CrashSeen();
@@ -196,18 +257,27 @@ private:
         bool modded = false;
         std::vector<int> parts; // of IWD2EE
         std::string revision; // of IWD2EE, when the launcher installed it
+        int64_t made = 0; // a new number for each copy that is made anew
+        // Of a game with mods:
+        int64_t from = 0; // the number of the game it was made from
+        ModList mods; // what it was made with
+        std::map<std::string, std::string> hashes; // of their files, by id
+        std::vector<ModResult> results;
+        bool damaged = false;
     };
-    // How far the folder iwd2ee.new is.
+    // How far the folder iwd2ee.new, or the one of a game with mods, is.
     enum class Stage { None,
         Copying, // can go on after an interruption
         Installing, // half changed: of no more use
         Finished }; // only needs its name
 
-    const Copy& Of(Game game) const { return game == Game::Vanilla ? m_vanilla : m_iwd2ee; }
+    const Copy& Of(Game game) const { return game == Game::Vanilla ? m_vanilla : game == Game::Iwd2ee ? m_iwd2ee
+                                                                                                      : m_modded[game == Game::Iwd2eeMods ? 1 : 0]; }
+    int64_t NextNumber() const;
     stdfs::path ListFile(Game game) const;
     stdfs::path StagingFolder() const;
     stdfs::path StagingList() const;
-    Result TakeGameLocks(FileLock (&locks)[2]) const;
+    Result TakeGameLocks(GameLocks& locks) const;
     // Writes the settings after parts came or went.
     Result NotePack();
     // The settings from an INI; the launcher's own pack in it isn't taken for
@@ -235,9 +305,20 @@ private:
     Result InstallIwd2ee(const GameReport& report, const InstallRequest& request, Job& job);
     Result FillStaging(const InstallRequest& request, const FileLock& lock, Job& job);
     Result KeepPlayersFiles();
-    Result KeepSaves(stdfs::path& kept) const;
+    Result KeepSaves(Game game, stdfs::path& kept) const;
     // Gives iwd2ee.new its name; also after an interruption in the middle.
     Result PutInPlace();
+    Result PutModdedInPlace();
+    Result SwapFolders(Game game);
+    stdfs::path NewFolder(Game game) const; // where it is made
+    Result ClearNew(Game game) const;
+    // The mods that are installed: switched on, with something chosen.
+    ModList Wanted(Game game) const;
+    Result BuildModded(const ApplyRequest& request, bool goOn, const GameLocks& locks, Job& job, ApplyReport& report);
+    Result InstallMods(const ApplyRequest& request, size_t from, const FileLock& lock, Job& job, ApplyReport& report);
+    Result CopyBase(Game from, Game to, Job& job);
+    Result BringSaves(Game from, Game to, bool all) const;
+    Result PatchForMods(Game game, const stdfs::path& weidu, const FileLock& lock, Job& job, ApplyReport& report);
     static Json CopyToJson(const Copy& copy);
     static Copy CopyFromJson(const Json& json);
     bool SaveState() const;
@@ -257,6 +338,12 @@ private:
 
     Copy m_vanilla;
     Copy m_iwd2ee;
+    Copy m_modded[2]; // the original game, the Enhanced Edition
+    ModShelf m_shelf;
+    // The game with mods that is being made; one at a time.
+    Copy m_next;
+    Game m_nextGame = Game::VanillaMods;
+    bool m_nextFinished = false; // only needs its name
     Copy m_staging;
     Stage m_stage = Stage::None;
     std::string m_version;

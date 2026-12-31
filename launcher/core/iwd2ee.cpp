@@ -4,6 +4,7 @@
 #include "launcher/core/process.h"
 #include "launcher/core/sha256.h"
 #include "launcher/core/unzip.h"
+#include "launcher/core/weidu.h"
 
 #include <algorithm>
 #include <chrono>
@@ -11,7 +12,6 @@
 #include <cstdlib>
 #include <map>
 #include <set>
-#include <thread>
 
 namespace launcher {
 
@@ -95,61 +95,6 @@ namespace {
 
     constexpr char kInstaller[] = "iwd2ee/iwd2ee.tp2";
 
-    // WeiDU's text files. Its Linux and macOS versions take a Windows line
-    // end for a part of the text, and then find none of the game's texts.
-    bool IsWeiduText(const std::string& name)
-    {
-        for (const char* end : { ".tra", ".tp2", ".tpa", ".tph", ".baf", ".d" }) {
-            if (EndsWithNoCase(name, end))
-                return true;
-        }
-        return false;
-    }
-
-    void PlainLines(const std::string& name, std::string& data)
-    {
-        if (OnWindows() || !IsWeiduText(name))
-            return;
-        // Only the \r of a line's end.
-        size_t to = 0;
-        for (size_t from = 0; from < data.size(); ++from) {
-            if (data[from] == '\r' && (from + 1 == data.size() || data[from + 1] == '\n'))
-                continue;
-            data[to++] = data[from];
-        }
-        data.resize(to);
-    }
-
-    // The program is taken from the checked archive again each time, so that
-    // nothing changed on the disk since is ever run.
-    Result UnpackWeidu(const Iwd2eeSources& sources, const stdfs::path& downloads, Job& job, stdfs::path& program)
-    {
-        const stdfs::path folder = downloads / "weidu";
-        const std::string name = sources.weiduProgram.substr(sources.weiduProgram.rfind('/') + 1);
-        program = folder / FromUtf8(name);
-        UnpackRequest unpack;
-        unpack.archive = downloads / FromUtf8(sources.weidu.file);
-        unpack.folder = folder;
-        unpack.choose = [&](const std::string& entry) { return entry == sources.weiduProgram ? name : std::string(); };
-        // Windows keeps a program that has just run, or that a virus scanner
-        // reads, for a moment.
-        std::error_code ec;
-        Result result;
-        for (int i = 0; i < 20; ++i) {
-            stdfs::remove(program, ec);
-            result = Unpack(unpack, "Unpacking WeiDU", job);
-            if (!OnWindows() || result.code != Code::WriteFailed)
-                break;
-            std::this_thread::sleep_for(std::chrono::milliseconds(250));
-        }
-        if (!result.Good())
-            return result;
-        if (!IsFile(program))
-            return { Code::Refused, sources.weidu.file + " has no " + sources.weiduProgram + " in it." };
-        stdfs::permissions(program, stdfs::perms::owner_all, ec);
-        return {};
-    }
-
     // The name of one of the mod's files, without the archive's top folder;
     // empty for anything else.
     std::string ModFile(const std::string& entry)
@@ -164,7 +109,7 @@ namespace {
         unpack.archive = downloads / FromUtf8(sources.mod.file);
         unpack.folder = folder;
         unpack.choose = ModFile;
-        unpack.change = PlainLines;
+        unpack.change = WeiduLines;
         if (const Result result = Unpack(unpack, "Unpacking the Enhanced Edition", job); !result.Good())
             return result;
         if (!IsFile(folder / "iwd2ee" / "iwd2ee.tp2"))
@@ -473,15 +418,8 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
     std::error_code ec;
     if (!FindChild(install.game, "iwd2.exe"))
         return { Code::Incomplete, "Your game has no iwd2.exe, which the Enhanced Edition's installer needs. Install the game again." };
-    if (!OnWindows()) {
-        // The installer lists this folder by the name in small letters.
-        const std::optional<stdfs::path> folder = FindChild(install.game, "override");
-        if (folder && folder->filename() != "override")
-            stdfs::rename(*folder, install.game / "override", ec);
-        if (ec)
-            return { Code::WriteFailed, "Can't rename " + ToUtf8(*folder) + " (" + ec.message() + ")." };
-    }
-    stdfs::create_directories(install.game / "override", ec);
+    if (const Result result = PlainOverride(install.game); !result.Good())
+        return result;
     if (const Result result = UnpackMod(install.sources, install.downloads, install.game, job); !result.Good())
         return result;
     ProcessRequest request;
@@ -495,11 +433,7 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
         request.arguments.push_back(std::to_string(part));
     stdfs::path details = install.log;
     details.replace_extension(".debug");
-    // From the game's folder, because WeiDU can't take every letter a
-    // player's own folder may have.
-    if (const stdfs::path fromGame = details.lexically_relative(install.game); !fromGame.empty())
-        details = fromGame;
-    for (const std::string& word : { std::string("--no-exit-pause"), std::string("--skip-at-view"), std::string("--noautoupdate"), std::string("--language"), std::string("0"), std::string("--log"), ToUtf8(details), std::string(kInstaller) })
+    for (const std::string& word : WeiduWords(install.game, details, 0, kInstaller))
         request.arguments.push_back(word);
     request.folder = install.game;
     request.log = install.log;

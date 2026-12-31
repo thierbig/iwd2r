@@ -154,7 +154,7 @@ Result Launcher::LookForUpdate(Job& job, Release& release) const
 Result Launcher::Update(const Release& release, Job& job)
 {
     const std::string name = "version " + release.version.Text();
-    FileLock locks[2];
+    GameLocks locks;
     if (const Result result = TakeGameLocks(locks); !result.Good())
         return result;
     // Once more from its signed text: only that is to be trusted.
@@ -280,7 +280,7 @@ bool Launcher::SavesMayNotLoad() const
 
 Result Launcher::SwitchVersion(Job& job)
 {
-    FileLock locks[2];
+    GameLocks locks;
     if (const Result result = TakeGameLocks(locks); !result.Good())
         return result;
     const std::optional<InstalledVersion> played = PlayedVersion();

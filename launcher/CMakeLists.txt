@@ -28,8 +28,8 @@ add_library(iwd2r_monocypher STATIC "${PROJECT_SOURCE_DIR}/third_party/monocyphe
 target_include_directories(iwd2r_monocypher SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/monocypher")
 
 add_library(iwd2r_launcher_core STATIC
-    core/copy.cpp core/download.cpp core/files.cpp core/game_check.cpp core/handover.cpp core/http.cpp core/ini.cpp core/iwd2ee.cpp core/job.cpp core/json.cpp core/launcher.cpp core/lock.cpp core/pack.cpp core/process.cpp core/release.cpp
-    core/result.cpp core/settings.cpp core/sha256.cpp core/signed.cpp core/system.cpp core/unattended.cpp core/uninstall.cpp core/unzip.cpp core/update.cpp core/version.cpp)
+    core/copy.cpp core/download.cpp core/files.cpp core/game_check.cpp core/handover.cpp core/http.cpp core/ini.cpp core/iwd2ee.cpp core/job.cpp core/json.cpp core/launcher.cpp core/lock.cpp core/mod_info.cpp core/mod_install.cpp core/modded.cpp core/mods.cpp core/oggdec.cpp core/pack.cpp core/process.cpp core/release.cpp
+    core/result.cpp core/settings.cpp core/sha256.cpp core/signed.cpp core/system.cpp core/unattended.cpp core/uninstall.cpp core/unzip.cpp core/update.cpp core/version.cpp core/weidu.cpp)
 target_include_directories(iwd2r_launcher_core PUBLIC "${PROJECT_SOURCE_DIR}")
 find_package(Threads REQUIRED)
 target_link_libraries(iwd2r_launcher_core PUBLIC Threads::Threads PRIVATE iwd2r_monocypher ${ZLIB_LIBRARIES} ${CMAKE_DL_LIBS})
@@ -45,6 +45,15 @@ target_compile_definitions(iwd2r_launcher_core PRIVATE UNICODE _UNICODE
 set_property(SOURCE core/launcher.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "IWD2R_VERSION_STRING=\"${IWD2R_VERSION_STRING}\"")
 iwd2r_strict_warnings(iwd2r_launcher_core)
+
+# The Ogg decoder that comes with miniaudio (extras/stb_vorbis.c, unmodified,
+# MIT or public domain), for mods' installers (core/oggdec.cpp). Third-party
+# code, so not held to our warnings.
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c.in" "#define STB_VORBIS_NO_STDIO\n#include \"extras/stb_vorbis.c\"\n")
+configure_file("${CMAKE_CURRENT_BINARY_DIR}/vorbis.c.in" "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c" COPYONLY)
+add_library(iwd2r_vorbis STATIC "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c")
+target_include_directories(iwd2r_vorbis SYSTEM PUBLIC "${miniaudio_SOURCE_DIR}")
+target_link_libraries(iwd2r_launcher_core PRIVATE iwd2r_vorbis)
 
 # Dear ImGui (third_party/imgui, unmodified, MIT) draws the window's controls
 # through SDL's 2D renderer. Third-party code, so not held to our warnings.

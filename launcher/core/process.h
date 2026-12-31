@@ -23,6 +23,11 @@ struct ProcessRequest {
     // end when this job is asked to stop, or when the launcher ends.
     const Job* job = nullptr;
     std::function<void()> watch; // with a job: called a few times a second
+    // With a job: gives the program a keyboard. Called as often as watch, with
+    // the seconds since the program last did anything, or 0 while a program it
+    // started runs. What it returns is typed. Without it the program finds the
+    // end of its input at once.
+    std::function<std::string(double idle)> type;
 };
 
 struct ProcessEnd {

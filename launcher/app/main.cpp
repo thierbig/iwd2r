@@ -23,6 +23,7 @@
 #include "launcher/core/handover.h"
 #include "launcher/core/launcher.h"
 #include "launcher/core/unattended.h"
+#include "launcher/core/weidu.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -418,6 +419,9 @@ int DrawPictures(const std::string& where, float scale)
 
 int main(int argc, char** argv)
 {
+    // Called by a mod's installer (core/weidu.h).
+    if (argc > 1 && std::strcmp(argv[1], "--oggdec") == 0)
+        return launcher::RunOggdec(std::vector<std::string>(argv + 2, argv + argc));
     if (argc > 1 && std::strcmp(argv[1], "--folder") != 0)
         UseConsole();
     if (argc == 3 && std::strcmp(argv[1], "--unattended") == 0)

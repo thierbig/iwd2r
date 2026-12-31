@@ -22,7 +22,18 @@ namespace {
     // and its installer's backups.
     constexpr uint64_t kIwd2eeRoom = 700u * 1000u * 1000u;
 
-    const char* FolderName(Game game) { return game == Game::Vanilla ? kVanilla : kIwd2ee; }
+    const char* FolderName(Game game)
+    {
+        return game == Game::Vanilla ? kVanilla : game == Game::Iwd2ee ? kIwd2ee
+            : game == Game::VanillaMods                                ? "vanilla-mods"
+                                                                       : "iwd2ee-mods";
+    }
+
+    Result NotInstalled(Game game)
+    {
+        return { Code::NotInstalled, HasMods(game) ? "There is no game with mods yet." : game == Game::Vanilla ? "The game isn't installed yet."
+                                                                                                               : "The Enhanced Edition isn't installed yet." };
+    }
 
     // The end of a text file, starting at a line.
     std::string Tail(const stdfs::path& path, size_t most)
@@ -91,7 +102,9 @@ namespace {
 
 const char* GameName(Game game)
 {
-    return game == Game::Vanilla ? "the original game" : "the Enhanced Edition";
+    return game == Game::Vanilla ? "the original game" : game == Game::Iwd2ee ? "the Enhanced Edition"
+        : game == Game::VanillaMods                                           ? "the original game with mods"
+                                                                              : "the Enhanced Edition with mods";
 }
 
 Launcher::Launcher(stdfs::path root, System& system)
@@ -126,6 +139,14 @@ Result Launcher::Open()
     // Only its name was missing. When that fails again, Install says why.
     if (m_stage == Stage::Finished)
         (void)PutInPlace();
+    if (m_nextFinished)
+        (void)PutModdedInPlace();
+    // A game with mods that wasn't finished: nothing of it is used again.
+    for (const Game game : kGames) {
+        if (HasMods(game) && !(m_nextFinished && m_nextGame == game))
+            (void)ClearNew(game);
+    }
+    m_shelf.Open(m_root);
     m_pack.Open(m_root / "packs");
     return {};
 }
@@ -187,6 +208,8 @@ Json Launcher::CopyToJson(const Copy& copy)
     json.Set("source", copy.source);
     json.Set("with_saves", copy.withSaves);
     json.Set("modded", copy.modded);
+    if (copy.made != 0)
+        json.Set("made", copy.made);
     return json;
 }
 
@@ -203,6 +226,14 @@ Launcher::Copy Launcher::CopyFromJson(const Json& json)
         copy.parts.push_back(static_cast<int>(part.AsInt()));
     if (!copy.parts.empty())
         copy.revision = json["revision"].AsText(kFirstRevision);
+    copy.made = json["made"].AsInt();
+    copy.from = json["from"].AsInt();
+    copy.mods = ListFromJson(json["mods"]);
+    for (const auto& hash : json["hashes"].Members())
+        copy.hashes[hash.first] = hash.second.AsText();
+    for (const Json& result : json["results"].Items())
+        copy.results.push_back(ResultFromJson(result));
+    copy.damaged = json["damaged"].AsBool();
     return copy;
 }
 
@@ -228,10 +259,27 @@ void Launcher::ReadState()
     m_stage = stage == "copying" ? Stage::Copying : stage == "installing" ? Stage::Installing
         : stage == "finished"                                             ? Stage::Finished
                                                                           : Stage::None;
+    for (const Game game : kGames) {
+        if (!HasMods(game))
+            continue;
+        Copy& copy = m_modded[game == Game::Iwd2eeMods ? 1 : 0];
+        copy = CopyFromJson((*json)["games"][FolderName(game)]);
+        if (!FindChild(GameFolder(game), "CHITIN.KEY"))
+            copy.state = CopyState::None;
+        // Only written when it was finished.
+        if (const Json* const next = (*json)["games"].Find(std::string(FolderName(game)) + ".new")) {
+            m_next = CopyFromJson(*next);
+            m_nextGame = game;
+            m_nextFinished = true;
+        }
+    }
     m_version = (*json)["version"].AsText();
     m_versionBefore = (*json)["version_before"].AsText();
     const Json& run = (*json)["last_run"];
-    m_last.game = run["game"].AsText() == kIwd2ee ? Game::Iwd2ee : Game::Vanilla;
+    for (const Game game : kGames) {
+        if (run["game"].AsText() == FolderName(game))
+            m_last.game = game;
+    }
     m_last.started = run["started"].AsText();
     m_last.log = run["log"].AsText();
     m_last.exitCode = static_cast<int>(run["exit_code"].AsInt());
@@ -256,6 +304,21 @@ bool Launcher::SaveState() const
     if (m_stage != Stage::None)
         games.Set(kStaging, withParts(m_staging).Set("stage", m_stage == Stage::Copying ? "copying" : m_stage == Stage::Installing ? "installing"
                                                                                                                                    : "finished"));
+    const auto withMods = [](const Copy& copy) {
+        Json hashes = Json::Object();
+        for (const auto& hash : copy.hashes)
+            hashes.Set(hash.first, hash.second);
+        Json results = Json::List();
+        for (const ModResult& result : copy.results)
+            results.Append(ResultToJson(result));
+        return CopyToJson(copy).Set("from", copy.from).Set("mods", ListToJson(copy.mods)).Set("hashes", hashes).Set("results", results).Set("damaged", copy.damaged);
+    };
+    for (const Game game : kGames) {
+        if (HasMods(game) && Of(game).state == CopyState::Ready)
+            games.Set(FolderName(game), withMods(Of(game)));
+    }
+    if (m_nextFinished)
+        games.Set(std::string(FolderName(m_nextGame)) + ".new", withMods(m_next));
     Json run = Json::Object();
     run.Set("game", FolderName(m_last.game));
     run.Set("started", m_last.started);
@@ -394,7 +457,8 @@ Result Launcher::TakeGameLock(FileLock& lock, Game game) const
     stdfs::create_directories(m_root / "games", ec);
     switch (lock.Take(m_root / "games" / (std::string(FolderName(game)) + ".lock"))) {
     case FileLock::Answer::Held:
-        return { Code::GameRunning, game == Game::Vanilla ? "The game is running. Quit it first." : "The Enhanced Edition is running, or its installer is still busy. Wait for it, or quit it first." };
+        return { Code::GameRunning, game == Game::Vanilla ? "The game is running. Quit it first." : HasMods(game) ? "The game with mods is running, or a mod's installer is still busy. Wait for it, or quit it first."
+                                                                                                                  : "The Enhanced Edition is running, or its installer is still busy. Wait for it, or quit it first." };
     case FileLock::Answer::Failed:
         return { Code::WriteFailed, "Can't write in " + ToUtf8(m_root / "games") + "." };
     case FileLock::Answer::Taken:
@@ -403,9 +467,9 @@ Result Launcher::TakeGameLock(FileLock& lock, Game game) const
     return {};
 }
 
-Result Launcher::TakeGameLocks(FileLock (&locks)[2]) const
+Result Launcher::TakeGameLocks(GameLocks& locks) const
 {
-    for (size_t i = 0; i < 2; ++i) {
+    for (size_t i = 0; i < std::size(kGames); ++i) {
         if (const Result result = TakeGameLock(locks[i], kGames[i]); !result.Good())
             return result;
     }
@@ -457,6 +521,8 @@ Result Launcher::InstallVanilla(const GameReport& report, const InstallRequest& 
     m_vanilla.source = report.folder;
     m_vanilla.withSaves = request.withSaves;
     m_vanilla.modded = report.modded;
+    if (!finished)
+        m_vanilla.made = NextNumber();
     if (!SaveState())
         return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };
     if (const Result result = CopyGame(copy, m_system, job); !result.Good())
@@ -493,6 +559,7 @@ Result Launcher::InstallIwd2ee(const GameReport& report, const InstallRequest& r
     next.source = report.folder;
     next.withSaves = asItIs && request.withSaves;
     next.modded = true;
+    next.made = NextNumber();
     if (!asItIs) {
         next.parts = request.parts.empty() ? RecommendedParts() : request.parts;
         if (const std::string wrong = PutInOrder(next.parts); !wrong.empty())
@@ -622,33 +689,55 @@ Result Launcher::KeepPlayersFiles()
     return {};
 }
 
-Result Launcher::PutInPlace()
+int64_t Launcher::NextNumber() const
 {
-    const stdfs::path folder = GameFolder(Game::Iwd2ee);
-    const stdfs::path old = m_root / "games" / kReplaced;
+    return std::max({ m_vanilla.made, m_iwd2ee.made, m_staging.made }) + 1;
+}
+
+stdfs::path Launcher::NewFolder(Game game) const
+{
+    return m_root / "games" / (std::string(FolderName(game)) + ".new");
+}
+
+// Puts the new folder in the old one's place, with its list. Doing it again
+// after an interruption anywhere in it finishes it.
+Result Launcher::SwapFolders(Game game)
+{
+    const stdfs::path folder = GameFolder(game);
+    const stdfs::path next = NewFolder(game);
+    const stdfs::path old = m_root / "games" / (std::string(FolderName(game)) + ".old");
+    const stdfs::path list = m_root / "games" / (std::string(FolderName(game)) + ".new.files");
     std::error_code ec;
-    if (IsFolder(StagingFolder())) {
+    if (IsFolder(next)) {
         if (IsFolder(folder)) {
             stdfs::remove_all(old, ec);
             if (ec || !RenameFolder(folder, old, ec))
                 return { Code::WriteFailed, "Can't move " + ToUtf8(folder) + " away (" + ec.message() + "). Close what uses it and try again." };
         }
-        if (!RenameFolder(StagingFolder(), folder, ec)) {
+        if (!RenameFolder(next, folder, ec)) {
             const std::string why = ec.message();
             if (IsFolder(old))
                 RenameFolder(old, folder, ec);
-            return { Code::WriteFailed, "Can't rename " + ToUtf8(StagingFolder()) + " (" + why + "). Close what uses it and try again." };
+            return { Code::WriteFailed, "Can't rename " + ToUtf8(next) + " (" + why + "). Close what uses it and try again." };
         }
     }
-    if (IsFile(StagingList()) && !PutFileInPlace(StagingList(), ListFile(Game::Iwd2ee)))
-        return { Code::WriteFailed, "Can't write " + ToUtf8(ListFile(Game::Iwd2ee)) + "." };
+    if (IsFile(list) && !PutFileInPlace(list, ListFile(game)))
+        return { Code::WriteFailed, "Can't write " + ToUtf8(ListFile(game)) + "." };
+    return {};
+}
+
+Result Launcher::PutInPlace()
+{
+    if (const Result result = SwapFolders(Game::Iwd2ee); !result.Good())
+        return result;
     m_iwd2ee = m_staging;
-    m_iwd2ee.state = IsFolder(folder) ? CopyState::Ready : CopyState::None;
+    m_iwd2ee.state = IsFolder(GameFolder(Game::Iwd2ee)) ? CopyState::Ready : CopyState::None;
     m_staging = Copy();
     m_stage = Stage::None;
     if (!SaveState())
         return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };
-    stdfs::remove_all(old, ec);
+    std::error_code ec;
+    stdfs::remove_all(m_root / "games" / kReplaced, ec);
     return {};
 }
 
@@ -656,22 +745,30 @@ Result Launcher::Repair(Job& job, RepairReport& report, Game game)
 {
     report = RepairReport();
     if (!Ready(game))
-        return { Code::NotInstalled, game == Game::Vanilla ? "The game isn't installed yet." : "The Enhanced Edition isn't installed yet." };
+        return NotInstalled(game);
     FileLock lock;
     if (const Result result = TakeGameLock(lock, game); !result.Good())
         return result;
     // Files IWD2EE's installer made can't come from the original.
-    const bool installed = !Of(game).parts.empty();
-    const char* const again = "Install the Enhanced Edition again to put it right; your saves stay.";
+    const bool installed = !Of(game).parts.empty() || HasMods(game);
+    const char* const again = HasMods(game) ? "Apply your mods again to put it right; your saves stay." : "Install the Enhanced Edition again to put it right; your saves stay.";
     Settings settings = CurrentSettings();
     if (IniFile ini; ini.Load(IniPath(GameFolder(game))))
         TakeIni(settings, ini);
     const std::string source = Of(game).source;
+    // Applying the mods again is offered then.
+    const auto damaged = [&](const Result& answer) {
+        if (HasMods(game)) {
+            m_modded[game == Game::Iwd2eeMods ? 1 : 0].damaged = true;
+            SaveState();
+        }
+        return answer;
+    };
     CopyList list;
     Result result;
     if (!list.Load(ListFile(game)) || list.files.empty()) {
         if (installed)
-            return { Code::Damaged, std::string("The list of the Enhanced Edition's files is gone. ") + again };
+            return damaged({ Code::Damaged, std::string(HasMods(game) ? "The list of the files of your game with mods is gone. " : "The list of the Enhanced Edition's files is gone. ") + again });
         // Without the list only the original can tell what is right.
         CopyRequest copy;
         copy.source = FromUtf8(source);
@@ -694,7 +791,7 @@ Result Launcher::Repair(Job& job, RepairReport& report, Game game)
             result.message = "Damaged: " + report.lost.front() + (report.lost.size() > 1 ? " and " + std::to_string(report.lost.size() - 1) + " more" : std::string()) + ". " + again;
     }
     if (!result.Good())
-        return result;
+        return result.code == Code::Damaged ? damaged(result) : result;
     // A fetched INI is the original's.
     if (std::any_of(report.repaired.begin(), report.repaired.end(), [](const std::string& name) { return EqualsNoCase(name, "icewind2.ini"); }))
         result = WriteIni(GameFolder(game), FolderName(game), settings);
@@ -707,13 +804,15 @@ void Launcher::DropOldLogs() const
 {
     // The newest ten of each kind stay. Their names sort by time.
     std::error_code ec;
-    for (const char* kind : { "game-", "iwd2ee-" }) {
+    for (const char* kind : { "game-", "iwd2ee-", "mods-" }) {
         std::vector<std::string> logs;
         for (const std::string& name : ListNames(m_root / "logs")) {
             if (StartsWithNoCase(name, kind))
                 logs.push_back(name);
         }
-        for (size_t i = 0; i + 10 < logs.size(); ++i)
+        // One mod after the other has a log of its own, and WeiDU's beside it.
+        const size_t most = std::string(kind) == "mods-" ? 100 : 10;
+        for (size_t i = 0; i + most < logs.size(); ++i)
             stdfs::remove(m_root / "logs" / FromUtf8(logs[i]), ec);
     }
 }
@@ -721,7 +820,7 @@ void Launcher::DropOldLogs() const
 Result Launcher::Play(Job& job, Game game)
 {
     if (!Ready(game))
-        return { Code::NotInstalled, game == Game::Vanilla ? "The game isn't installed yet." : "The Enhanced Edition isn't installed yet." };
+        return NotInstalled(game);
     // New parts of the HD pack that came in the meantime. When it doesn't
     // work the game shows what it had, or its own art.
     if (PackWaits())
@@ -741,7 +840,7 @@ Result Launcher::Play(Job& job, Game game)
     if (!version)
         return { Code::NoProgram, "The game program (" + std::string(kProgramName) + ") is missing. It belongs beside the launcher." };
     // Without the option it would play IWD2EE's files by the original rules.
-    if (game == Game::Iwd2ee && !PlaysIwd2ee(version->program))
+    if (IsIwd2ee(game) && !PlaysIwd2ee(version->program))
         return NoIwd2ee();
     const std::optional<std::string> data = ToGamePath(GameFolder(game));
     if (!data)
@@ -844,7 +943,7 @@ Result Launcher::PlacePack(Job& job)
 {
     Result placed;
     {
-        FileLock locks[2];
+        GameLocks locks;
         if (const Result result = TakeGameLocks(locks); !result.Good())
             return result;
         placed = m_pack.Place(job);
@@ -857,7 +956,7 @@ Result Launcher::RemovePack(const std::vector<std::string>& parts, Job& job)
 {
     Result removed;
     {
-        FileLock locks[2];
+        GameLocks locks;
         if (const Result result = TakeGameLocks(locks); !result.Good())
             return result;
         removed = m_pack.Remove(parts, job);
@@ -869,7 +968,7 @@ Result Launcher::RemovePack(const std::vector<std::string>& parts, Job& job)
 
 Result Launcher::CheckPack(Job& job, RepairReport& report)
 {
-    FileLock locks[2];
+    GameLocks locks;
     if (const Result result = TakeGameLocks(locks); !result.Good())
         return result;
     return m_pack.Check(job, report);
@@ -896,13 +995,20 @@ Result Launcher::SaveReport(std::string& path)
     text += "System: " + SystemName() + "\n";
     text += "Screen: " + std::to_string(m_desktop.width) + "x" + std::to_string(m_desktop.height) + "\n";
     const Copy& copy = Of(m_last.game);
-    text += std::string("Game copy: ") + (m_last.game == Game::Iwd2ee ? "IWD2EE" : copy.modded ? "with mods"
-                                                                                               : "clean");
-    if (m_last.game == Game::Iwd2ee && copy.parts.empty())
+    text += std::string("Game copy: ") + (IsIwd2ee(m_last.game) ? "IWD2EE" : copy.modded ? "with mods"
+                                                                                         : "clean");
+    if (IsIwd2ee(m_last.game) && Of(WithoutMods(m_last.game)).parts.empty())
         text += ", copied as it was";
-    for (size_t i = 0; i < copy.parts.size(); ++i)
-        text += (i == 0 ? ", parts " : " ") + std::to_string(copy.parts[i]);
+    const std::vector<int>& parts = Of(WithoutMods(m_last.game)).parts;
+    for (size_t i = 0; i < parts.size(); ++i)
+        text += (i == 0 ? ", parts " : " ") + std::to_string(parts[i]);
     text += "\n";
+    for (const ModResult& mod : copy.results) {
+        text += "Mod: " + mod.id + " " + mod.version + ", choices";
+        for (const ChoiceResult& choice : mod.choices)
+            text += " " + std::to_string(choice.number) + (choice.kind == ChoiceResult::Kind::LeftOut ? " (left out)" : "");
+        text += "\n";
+    }
     std::string log;
     ReadWholeFile(FromUtf8(m_last.log), log);
     // The start names the graphics card and the settings, the end the crash.

@@ -9,7 +9,7 @@ namespace launcher {
 
 namespace {
 
-    const char* const kGameNames[] = { "vanilla", "iwd2ee", "iwd2ee.new", "iwd2ee.old" };
+    const char* const kGameNames[] = { "vanilla", "iwd2ee", "iwd2ee.new", "iwd2ee.old", "vanilla-mods", "vanilla-mods.new", "vanilla-mods.old", "iwd2ee-mods", "iwd2ee-mods.new", "iwd2ee-mods.old" };
     // What a player makes in a copy of the game.
     const char* const kPlayers[] = { "mpsave", "save", "characters", "portraits" };
 
@@ -60,24 +60,44 @@ namespace {
 
 }
 
-Result Launcher::KeepSaves(stdfs::path& kept) const
+Result Launcher::KeepSaves(Game game, stdfs::path& kept) const
 {
     const stdfs::path folder = m_root / "Saved games";
-    for (const Game game : kGames) {
-        stdfs::path to;
-        for (const char* name : kPlayers) {
-            const std::optional<stdfs::path> mine = FindChild(GameFolder(game), name);
-            if (!mine || !IsFolder(*mine) || IsEmpty(*mine))
-                continue;
-            std::error_code ec;
-            if (to.empty()) {
-                to = FreeName(folder / (game == Game::Vanilla ? "Icewind Dale II" : "Enhanced Edition"));
-                stdfs::create_directories(to, ec);
-            }
-            if (ec || !RenameFolder(*mine, to / mine->filename(), ec))
-                return { Code::WriteFailed, "Can't move " + ToUtf8(*mine) + " (" + ec.message() + "), so nothing was removed. Close what uses it and try again." };
-            kept = folder;
+    stdfs::path to;
+    for (const char* name : kPlayers) {
+        const std::optional<stdfs::path> mine = FindChild(GameFolder(game), name);
+        if (!mine || !IsFolder(*mine) || IsEmpty(*mine))
+            continue;
+        std::error_code ec;
+        if (to.empty()) {
+            to = FreeName(folder / (std::string(IsIwd2ee(game) ? "Enhanced Edition" : "Icewind Dale II") + (HasMods(game) ? " with mods" : "")));
+            stdfs::create_directories(to, ec);
         }
+        if (ec || !RenameFolder(*mine, to / mine->filename(), ec))
+            return { Code::WriteFailed, "Can't move " + ToUtf8(*mine) + " (" + ec.message() + "), so nothing was removed. Close what uses it and try again." };
+        kept = folder;
+    }
+    return {};
+}
+
+Result Launcher::RemoveModded(Game game, Job& job, stdfs::path& saves)
+{
+    const Game modded = WithMods(game);
+    saves.clear();
+    FileLock lock;
+    if (const Result result = TakeGameLock(lock, modded); !result.Good())
+        return result;
+    job.Begin("Removing the game with mods", 0);
+    if (const Result result = KeepSaves(modded, saves); !result.Good())
+        return result;
+    const std::string name = ToUtf8(GameFolder(modded).filename());
+    // First it is no game any more, then its files go.
+    m_modded[modded == Game::Iwd2eeMods ? 1 : 0] = Copy();
+    if (!SaveState())
+        return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };
+    for (const std::string& one : { name, name + ".files", name + ".new", name + ".new.files", name + ".old" }) {
+        if (!Remove(m_root / "games" / one))
+            return { Code::WriteFailed, "Can't remove " + ToUtf8(m_root / "games" / one) + ". Close what uses it and try again." };
     }
     return {};
 }
@@ -85,13 +105,15 @@ Result Launcher::KeepSaves(stdfs::path& kept) const
 Result Launcher::Uninstall(bool keepSaves, Job& job, UninstallReport& report)
 {
     report = UninstallReport();
-    FileLock locks[2];
+    GameLocks locks;
     if (const Result result = TakeGameLocks(locks); !result.Good())
         return result;
     job.Begin("Removing iwd2r", 0);
     if (keepSaves) {
-        if (const Result result = KeepSaves(report.saves); !result.Good())
-            return result;
+        for (const Game game : kGames) {
+            if (const Result result = KeepSaves(game, report.saves); !result.Good())
+                return result;
+        }
     }
 
     std::vector<stdfs::path> gone;
@@ -110,8 +132,13 @@ Result Launcher::Uninstall(bool keepSaves, Job& job, UninstallReport& report)
         static const char* const ours[] = { "hd", "creatures", "changing", "new", "gone", "number.txt", "number.txt.new" };
         return EndsWithNoCase(name, ".json") || EndsWithNoCase(name, ".json.new") || std::any_of(std::begin(ours), std::end(ours), [&](const char* one) { return name == one; });
     });
-    matching("downloads", [&](const std::string& name) { return name == "weidu" || name == "parts" || StartsWithNoCase(name, "iwd2r-") || StartsWithNoCase(name, m_sources.mod.file) || StartsWithNoCase(name, m_sources.weidu.file); });
-    matching("logs", [](const std::string& name) { return StartsWithNoCase(name, "game-") || StartsWithNoCase(name, "iwd2ee-"); });
+    matching("downloads", [&](const std::string& name) { return name == "weidu" || name == "parts" || name == "tools" || name == "mods" || StartsWithNoCase(name, "iwd2r-") || StartsWithNoCase(name, m_sources.mod.file) || StartsWithNoCase(name, m_sources.weidu.file); });
+    matching("logs", [](const std::string& name) { return StartsWithNoCase(name, "game-") || StartsWithNoCase(name, "iwd2ee-") || StartsWithNoCase(name, "mods-"); });
+    // Only folders that are a mod's, or were to be one's.
+    matching("mods", [&](const std::string& name) {
+        const stdfs::path folder = m_root / "mods" / FromUtf8(name);
+        return IsFile(folder / "mod.json") || (EndsWithNoCase(name, ".new") && (IsFolder(folder / "files") || IsEmpty(folder)));
+    });
     matching("reports", [](const std::string& name) { return StartsWithNoCase(name, "iwd2r-report-"); });
     // Windows doesn't remove a program that runs, and after an update this
     // launcher is one of them.
@@ -135,7 +162,7 @@ Result Launcher::Uninstall(bool keepSaves, Job& job, UninstallReport& report)
         lock.Release();
     for (const char* game : kGameNames)
         Remove(m_root / "games" / (std::string(game) + ".lock"));
-    for (const char* name : { "settings.json", "settings.json.new", "launcher-try.json", "launcher-try.json.new", "state.json.new", "state.json" }) {
+    for (const char* name : { "settings.json", "settings.json.new", "mods.json", "mods.json.new", "launcher-try.json", "launcher-try.json.new", "state.json.new", "state.json" }) {
         if (!Remove(m_root / name))
             return { Code::WriteFailed, "Can't remove " + ToUtf8(m_root / name) + "." };
     }
@@ -143,7 +170,7 @@ Result Launcher::Uninstall(bool keepSaves, Job& job, UninstallReport& report)
     Remove(m_root / "launcher.lock");
     // Only empty folders: stdfs::remove refuses the others.
     std::error_code ec;
-    for (const char* name : { "games", "packs", "downloads", "logs", "reports", "versions" })
+    for (const char* name : { "games", "mods", "packs", "downloads", "logs", "reports", "versions" })
         stdfs::remove(m_root / name, ec);
     stdfs::remove(m_root, ec);
     // The note that says which folder the player chose.
