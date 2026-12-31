@@ -102,10 +102,37 @@ namespace {
         return quoted + L'"';
     }
 
-    int64_t TimeUsed(HANDLE group)
+    // Whether the group is the program alone. Windows gives every console
+    // program a conhost.exe, which is in the group and does nothing by itself.
+    bool Alone(HANDLE group, DWORD program)
+    {
+        struct {
+            JOBOBJECT_BASIC_PROCESS_ID_LIST list;
+            ULONG_PTR more[63];
+        } all = {};
+        if (!QueryInformationJobObject(group, JobObjectBasicProcessIdList, &all, sizeof(all), nullptr))
+            return false;
+        for (DWORD i = 0; i < all.list.NumberOfProcessIdsInList; ++i) {
+            const DWORD id = static_cast<DWORD>(all.list.ProcessIdList[i]);
+            if (id == program)
+                continue;
+            const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id);
+            if (process == nullptr)
+                continue; // gone by now
+            wchar_t path[1024];
+            DWORD length = static_cast<DWORD>(sizeof(path) / sizeof(path[0]));
+            const bool known = QueryFullProcessImageNameW(process, 0, path, &length) != 0;
+            CloseHandle(process);
+            if (known && !EqualsNoCase(ToUtf8(stdfs::path(std::wstring(path, length)).filename()), "conhost.exe"))
+                return false;
+        }
+        return true;
+    }
+
+    int64_t TimeUsed(HANDLE group, DWORD program)
     {
         JOBOBJECT_BASIC_AND_IO_ACCOUNTING_INFORMATION all = {};
-        if (group == nullptr || !QueryInformationJobObject(group, JobObjectBasicAndIoAccountingInformation, &all, sizeof(all), nullptr) || all.BasicInfo.ActiveProcesses > 1)
+        if (group == nullptr || !QueryInformationJobObject(group, JobObjectBasicAndIoAccountingInformation, &all, sizeof(all), nullptr) || !Alone(group, program))
             return -1;
         // What it read and wrote counts as well: a slow disk isn't a pause.
         return static_cast<int64_t>(all.BasicInfo.TotalUserTime.QuadPart + all.BasicInfo.TotalKernelTime.QuadPart) + static_cast<int64_t>(all.IoInfo.ReadOperationCount + all.IoInfo.WriteOperationCount + all.IoInfo.OtherOperationCount);
@@ -194,7 +221,7 @@ ProcessEnd RunProcess(const ProcessRequest& request)
                     if (request.watch)
                         request.watch();
                     if (types) {
-                        const std::string text = request.type(idle.Note(TimeUsed(group)));
+                        const std::string text = request.type(idle.Note(TimeUsed(group, process.dwProcessId)));
                         DWORD written = 0;
                         if (!text.empty()) {
                             WriteFile(keyboard, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
