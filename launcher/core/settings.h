@@ -44,6 +44,8 @@ struct Settings {
     bool smoothCreatures = true;
     bool smoothMotion = true; // more pictures than the game's 30 a second
     bool zoom = true; // with the mouse wheel over the world
+    // A new game starts in Heart of Fury mode; a saved one keeps its own.
+    bool heartOfFury = false;
     bool sound = true;
     // Music, voices, ambients, effects, movies; kept while the sound is off.
     std::array<int, 5> volumes { { 100, 100, 100, 100, 85 } };

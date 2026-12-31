@@ -66,12 +66,14 @@ TEST_CASE("settings go to the ini and back")
     settings.hdPack = ToUtf8(pack);
     settings.smoothCreatures = false;
     settings.smoothMotion = false;
+    settings.heartOfFury = true;
     settings.volumes = { { 10, 20, 30, 40, 50 } };
     settings.pause[0] = true;
     settings.pause[9] = true;
     IniFile ini;
     settings.ToIni(ini, {});
     CHECK(ini.Get("Program Options", "Smooth Motion") == std::string("off"));
+    CHECK(ini.Get("Game Options", "Nightmare Mode") == std::string("1"));
     CHECK(ini.Get("Movies", "INTRO") == std::string("1")); // may be skipped
     Settings read;
     read.FromIni(ini);

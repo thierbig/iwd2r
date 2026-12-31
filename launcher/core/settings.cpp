@@ -104,6 +104,7 @@ void Settings::FromJson(const Json& json)
     smoothCreatures = json["smooth_creatures"].AsBool(smoothCreatures);
     smoothMotion = json["smooth_motion"].AsBool(smoothMotion);
     zoom = json["zoom"].AsBool(zoom);
+    heartOfFury = json["heart_of_fury"].AsBool(heartOfFury);
     sound = json["sound"].AsBool(sound);
     lookForUpdates = json["look_for_updates"].AsBool(lookForUpdates);
     for (size_t i = 0; i < volumes.size(); ++i)
@@ -129,6 +130,7 @@ void Settings::ToJson(Json& json) const
     json.Set("smooth_creatures", smoothCreatures);
     json.Set("smooth_motion", smoothMotion);
     json.Set("zoom", zoom);
+    json.Set("heart_of_fury", heartOfFury);
     json.Set("sound", sound);
     json.Set("look_for_updates", lookForUpdates);
     Json loud = Json::Object();
@@ -171,6 +173,8 @@ void Settings::FromIni(const IniFile& ini)
     sound = std::any_of(loud.begin(), loud.end(), [](int volume) { return volume > 0; });
     if (sound)
         volumes = loud;
+
+    heartOfFury = ini.GetInt(kGame, "Nightmare Mode", heartOfFury ? 1 : 0) == 1;
 
     // A reason the player never chose stays at our default.
     const std::optional<std::string> state = ini.Get(kGame, "Auto Pause State");
@@ -250,6 +254,8 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
 
     for (size_t i = 0; i < volumes.size(); ++i)
         ini.Set(kProgram, kVolumeKeys[i], std::to_string(sound ? volumes[i] : 0));
+
+    SetFlag(ini, kGame, "Nightmare Mode", heartOfFury);
 
     // Bits the launcher has no name for stay as they are.
     unsigned state = static_cast<unsigned>(ini.GetInt(kGame, "Auto Pause State", 0));
