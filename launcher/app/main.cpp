@@ -338,6 +338,8 @@ int DrawPictures(const std::string& where, float scale)
         { "14-uninstalled", [](App& app) { app.m_page = App::Page::Uninstalled; app.m_uninstalled.saves = "D:\\iwd2r\\iwd2r data\\Saved games"; app.m_uninstalled.left = "D:\\iwd2r\\iwd2r data\\versions"; } },
         { "12-back", [](App& app) { app.m_page = App::Page::Switching; app.m_version = "1.0.4"; app.m_otherVersion = "1.0.3"; app.m_otherOlder = true; } },
         { "12-back-saves", [](App& app) { app.m_page = App::Page::Switching; app.m_version = "1.0.4"; app.m_otherVersion = "1.0.3"; app.m_otherOlder = true; app.m_savesMayNotLoad = true; } },
+        { "8-changes", [](App& app) { app.m_page = App::Page::Changes; } },
+        { "8-changes-iwd2ee", [](App& app) { app.m_page = App::Page::Changes; app.m_ready[1] = true; } },
         { "8-settings-updates", [](App& app) { app.m_page = App::Page::Settings; app.m_updates = App::Updates::Current; } },
         { "8-settings", [](App& app) { app.m_page = App::Page::Settings; app.m_settings.pause = { { true, true, false, true, true, false, false, false, false, true } }; } },
         { "9-repairing", [](App& app) { app.m_page = App::Page::Repairing; app.m_progress = { "Checking every file", "Data/ANMchar.bif", 212000000, 1390000000 }; } },

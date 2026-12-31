@@ -1,0 +1,51 @@
+#pragma once
+
+#include <initializer_list>
+
+// What a player notices of the differences to the original game, for the page
+// "What's different from 2002". Every one of them is also in
+// docs/deviations.md, with the ones only a developer sees.
+
+struct ChangeGroup {
+    const char* title;
+    std::initializer_list<const char*> changes;
+};
+
+inline const ChangeGroup kLooks {
+    "How it looks",
+    {
+        "With the HD pack: maps, creatures, portraits, menus, chapter screens and movies in high resolution. Insert switches to the original's look and back.",
+        "Without the HD pack the movies are skipped.",
+        "Any screen size, with menus as large as fit. The original had four sizes.",
+        "The mouse wheel over the world zooms. In the original it scrolled the message window; it still does over the panels.",
+        "Walking, projectiles and the camera glide instead of moving 30 times a second. The game itself is not faster.",
+        "The letters are sharp at every size, and the tips on the loading screen are no longer cut off.",
+    }
+};
+
+inline const ChangeGroup kPlays {
+    "How it plays",
+    {
+        "Closing the window closes the game. The original asked if you were sure.",
+        "A new game pauses by itself only when an enemy is sighted or a trap is found. More reasons are in Settings.",
+        "There is no multiplayer.",
+        "You can switch to other programs with Alt+Tab; the game waits.",
+        "Areas full of creatures open faster. The original waited a moment for each of them.",
+        "Ctrl+Shift+B saves a report when you find a bug.",
+        "The option for 3D sound changes nothing: every sound comes from the middle.",
+    }
+};
+
+inline const ChangeGroup kRepairs {
+    "Mistakes of the original, repaired",
+    {
+        "Undead Ward turns the undead with its caster's charisma and level, as its text says. Before, its strength was chance.",
+        "Killing someone just before they would speak in a scene, such as Saablic Tan in the Fields of Slaughter, no longer locks the game.",
+        "The attack roll shows the bonus that counted, not numbers like \"17 + 65546\".",
+        "A hero you made and sent away keeps their name after saving.",
+        "Saves the game makes at a new chapter have their picture and portraits.",
+        "What a shop has few of can be bought before it is identified.",
+        "Spells, items and effects that mods bring from the older games do nothing where the original crashed.",
+        "Many crashes and freezes are gone, such as on Alt+Tab while loading, on loading while the party walks, or on aiming a spell after its caster died.",
+    }
+};

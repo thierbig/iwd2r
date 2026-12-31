@@ -1,5 +1,6 @@
 #include "launcher/app/app.h"
 
+#include "launcher/app/changes.h"
 #include "launcher/app/theme.h"
 
 #include <SDL3/SDL.h>
@@ -793,6 +794,9 @@ void App::Draw(float width, float height)
     case Page::Settings:
         DrawSettings();
         break;
+    case Page::Changes:
+        DrawChanges();
+        break;
     case Page::Repairing:
         DrawRepairing();
         break;
@@ -1498,6 +1502,11 @@ void App::DrawHome()
     EndPanel();
     DrawUpdates();
     StartFooter(U(710));
+    const ImVec2 back = ImGui::GetCursorPos();
+    ImGui::SetCursorPos(ImVec2(0, back.y + (U(44) - ImGui::GetTextLineHeight()) / 2));
+    if (Link("What we changed"))
+        m_page = Page::Changes;
+    ImGui::SetCursorPos(back);
     ImGui::BeginDisabled(m_packs == Packs::None);
     if (Button("HD pack", WideButton()))
         OpenHd(false);
@@ -2032,6 +2041,49 @@ void App::DrawSettings()
             GoHome();
         }
     }
+}
+
+void App::DrawChanges()
+{
+    BeginPage("What's different from 2002", nullptr, U(kFooter));
+    Say("The story, the rules and your saves are the original's. This is what we changed on purpose.");
+    Gap(4);
+    const float gap = U(18);
+    const float column = (ImGui::GetContentRegionAvail().x - gap) / 2;
+    const auto panel = [&](const ChangeGroup& group) {
+        BeginPanel(group.title, column);
+        Heading(group.title);
+        for (const char* change : group.changes) {
+            Small(change, kText);
+            Gap(3);
+        }
+        EndPanel();
+    };
+    ImGui::BeginGroup();
+    panel(kLooks);
+    ImGui::EndGroup();
+    ImGui::SameLine(0, gap);
+    ImGui::BeginGroup();
+    panel(kPlays);
+    ImGui::EndGroup();
+    BeginPanel(kRepairs.title);
+    Heading(kRepairs.title);
+    for (const char* change : kRepairs.changes) {
+        Small(change, kText);
+        Gap(3);
+    }
+    EndPanel();
+    if (m_ready[1])
+        Small("The Enhanced Edition changes the rules and much more; that is its authors' work.");
+    StartFooter(U(170));
+    const ImVec2 back = ImGui::GetCursorPos();
+    ImGui::SetCursorPos(ImVec2(0, back.y + (U(44) - ImGui::GetTextLineHeight()) / 2));
+    if (Link("The full list, for the curious"))
+        OpenLink("https://github.com/thierbig/iwd2r/blob/main/docs/deviations.md");
+    ImGui::SetCursorPos(back);
+    FocusIfNew();
+    if (Button("Back", WideButton(), Kind::Green))
+        GoHome();
 }
 
 void App::DrawRepairing()

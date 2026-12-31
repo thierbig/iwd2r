@@ -34,6 +34,7 @@ public:
         Hd, // the HD pack's parts
         Changing, // parts go in or out
         Settings,
+        Changes, // what is different from the original
         Repairing,
         Repaired,
         Updating,
@@ -158,6 +159,7 @@ private:
     void DrawPaused();
     void DrawHome();
     void DrawSettings();
+    void DrawChanges();
     void DrawRepairing();
     void DrawRepaired();
     void DrawUpdates();
