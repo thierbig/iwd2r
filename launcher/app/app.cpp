@@ -1551,8 +1551,12 @@ void App::DrawHome()
         y += U(28);
     }
     ImGui::SetCursorScreenPos(ImVec2(left, y));
+    if (playing == Game::Iwd2ee) {
+        ImGui::TextUnformatted("Enhanced Edition (recommended).");
+        ImGui::SameLine(0, U(12));
+    }
     if (both) {
-        if (Link(playing == Game::Iwd2ee ? "Switch to the original game" : "Switch to the Enhanced Edition"))
+        if (Link(playing == Game::Iwd2ee ? "Switch to the original game" : "Switch to the Enhanced Edition (recommended)"))
             m_playing = playing == Game::Iwd2ee ? Game::Vanilla : Game::Iwd2ee;
     } else if (!m_ready[0]) {
         if (Link("Add the original game"))
