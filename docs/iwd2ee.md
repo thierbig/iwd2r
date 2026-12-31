@@ -1,6 +1,6 @@
 # The IWD2EE build option
 
-IWD2EE support is a compile-time patch. Vanilla stays vanilla: the CMake option `IWD2R_IWD2EE` is OFF by default, and a default build compiles none of the IWD2EE code and behaves exactly as without it. The plan and its phases are in the README's IWD2EE section; the IWD2EE Lua is in [mod/iwd2ee/](../mod/iwd2ee/README.md); the grant is in [THIRD_PARTY.md](THIRD_PARTY.md#iwd2ee-and-ieex).
+IWD2EE support is a compile-time patch. Vanilla stays vanilla: the CMake option `IWD2R_IWD2EE` is OFF by default, and a default build compiles none of the IWD2EE code and behaves exactly as without it. The plan and its phases are in [status.md](status.md#iwd2ee); the IWD2EE Lua is in [mod/iwd2ee/](../mod/iwd2ee/README.md); the grant is in [THIRD_PARTY.md](THIRD_PARTY.md#iwd2ee-and-ieex).
 
 ## Building with it
 

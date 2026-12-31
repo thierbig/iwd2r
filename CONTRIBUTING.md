@@ -27,7 +27,7 @@ Not wanted: multiplayer ([it was removed for good](docs/adr/0002-single-player-o
 
 You need your own copy of Icewind Dale II, patch 2.01 ([GOG](https://www.gog.com/en/game/icewind_dale_2) sells it), without mods. iwd2r never contains game files.
 
-1. Install the build tools for your system, listed under [Build](README.md#build) in the README.
+1. Install the build tools for your system, listed under [Build](docs/building.md#build).
 2. Get the code, build it and run its tests:
 
    ```
@@ -45,7 +45,7 @@ You need your own copy of Icewind Dale II, patch 2.01 ([GOG](https://www.gog.com
    IWD2_DATA="/path/to/Icewind Dale II" ./build/linux-gcc/iwd2r
    ```
 
-   The README has the [Windows form and the best-looking settings](README.md#run).
+   [docs/building.md](docs/building.md#run) has the Windows form and the best-looking settings.
 
 Keep a backup of your saved games. iwd2r writes into the game folder you give it.
 

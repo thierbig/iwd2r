@@ -6,7 +6,7 @@ The open work on iwd2r as a list anyone can pick from, people and coding agents 
 
 **Who works where.** No area is reserved right now (bartschneider released theirs on 2026-12-26). The maintainer's own workers go through the rest, so look at the latest commits on `main` before you pick a class, and claim it.
 
-Status as of 2026-12-28: 87.5% of functions recovered, 85.5% verified against the original ([Recovery status](../README.md#recovery-status)).
+Status as of 2026-12-28: 87.5% of functions recovered, 85.5% verified against the original ([Recovery status](status.md#recovery-status)).
 
 ## Engine: verification (project 3, the bulk of the work)
 
@@ -27,7 +27,7 @@ Status as of 2026-12-28: 87.5% of functions recovered, 85.5% verified against th
 
 ## IWD2EE (optional build, project 5)
 
-- **T10. IWD2EE's rules.** Saves load and IWD2EE's Lua runs in a build with the option ([docs/iwd2ee.md](iwd2ee.md)). Next: the engine calls the rules still miss and the hooks that trigger them (P3). See the README's [IWD2EE](../README.md#iwd2ee) section for the plan and its rules: players get IWD2EE from its own page.
+- **T10. IWD2EE's rules.** Saves load and IWD2EE's Lua runs in a build with the option ([docs/iwd2ee.md](iwd2ee.md)). Next: the engine calls the rules still miss and the hooks that trigger them (P3). See [IWD2EE](status.md#iwd2ee) for the plan and its rules: players get IWD2EE from its own page.
 
 ## HD (project 6; engine work starts after project 3)
 

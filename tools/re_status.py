@@ -1,14 +1,14 @@
 """Recovery status: how much of the engine is recovered and how much of that
 is verified against the original, kept in docs/re-status.json and in the
-README's `### Recovery status` block.
+`### Recovery status` block of docs/status.md.
 
 Usage: python3 -I tools/re_status.py compute | --check | --markdown
                                      [--repo DIR] [--exports DIR]
 
 compute   reads the Ghidra function table (<exports>/functions.tsv, tab
           separated `addr name size`), src/**/*.cpp, docs/evidence/*.md and
-          scenarios/, then writes docs/re-status.json and the README block.
---check   exit 1 when the README block differs from the rendering of the
+          scenarios/, then writes docs/re-status.json and the block in docs/status.md.
+--check   exit 1 when that block differs from the rendering of the
           committed docs/re-status.json (needs no exports; the gate runs it).
 --markdown prints the block for the committed docs/re-status.json.
 
@@ -555,7 +555,7 @@ def _snapshot(repo):
 
 
 def _splice(text, block):
-    """README text with the block in place; None when there is no block."""
+    """The page's text with the block in place; None when there is no block."""
     a, b = text.find(BEGIN), text.find(END)
     if a < 0 or b < a:
         return None
@@ -568,7 +568,7 @@ SECTION = '### Recovery status\n\n'
 def _insert(text, block):
     i = text.find('### Roadmap')
     if i < 0:
-        raise SystemExit('re_status: README.md has no "### Roadmap" heading '
+        raise SystemExit('re_status: docs/status.md has no "### Roadmap" heading '
                          'to put the Recovery status block before')
     return text[:i] + SECTION + block + '\n\n' + text[i:]
 
@@ -586,7 +586,7 @@ def main(argv):
         print(__doc__.split('\n\n')[0], file=sys.stderr)
         return 2
     cmd = args[0]
-    readme = os.path.join(repo, 'README.md')
+    page = os.path.join(repo, 'docs', 'status.md')
     if cmd == 'compute':
         if exports is None:
             exports = _load('truth').exports_default()
@@ -595,11 +595,11 @@ def main(argv):
         with open(os.path.join(repo, 'docs', 're-status.json'), 'w') as f:
             json.dump(snap, f, indent=2)
             f.write('\n')
-        with open(readme, encoding='utf-8') as f:
+        with open(page, encoding='utf-8') as f:
             text = f.read()
         block = render(snap)
         new = _splice(text, block) or _insert(text, block)
-        with open(readme, 'w', encoding='utf-8') as f:
+        with open(page, 'w', encoding='utf-8') as f:
             f.write(new)
         print(block)
         return 0
@@ -612,12 +612,12 @@ def main(argv):
         print(render(snap))
         return 0
     try:
-        with open(readme, encoding='utf-8') as f:
+        with open(page, encoding='utf-8') as f:
             text = f.read()
     except OSError:
         text = ''
     if _splice(text, render(snap)) != text:
-        print('README.md: the Recovery status block is stale or missing; run '
+        print('docs/status.md: the Recovery status block is stale or missing; run '
               'python3 -I tools/re_status.py compute', file=sys.stderr)
         return 1
     return 0

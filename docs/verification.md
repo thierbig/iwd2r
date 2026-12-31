@@ -1,6 +1,6 @@
 # Verification
 
-How iwd2r checks its recovered code against the original `iwd2.exe`, tool by tool. The [README](../README.md#verification) has the summary and the current counts; the format of an evidence file is in [evidence/README.md](evidence/README.md), and what a machine needs to run all of this is in [maintaining.md](maintaining.md#what-you-need).
+How iwd2r checks its recovered code against the original `iwd2.exe`, tool by tool. [status.md](status.md#verification) has the summary and the current counts; the format of an evidence file is in [evidence/README.md](evidence/README.md), and what a machine needs to run all of this is in [maintaining.md](maintaining.md#what-you-need).
 
 GitHub Actions is disabled while the parallel streams push often (`gh workflow disable CI`; `gh workflow enable CI` turns it back on). `tools/gates.sh` runs the same steps locally and adds structural parity and the emulator regression sweep, with `--windows` for the Windows builds; every integration into `first` runs it ([maintaining.md](maintaining.md#the-gate)).
 

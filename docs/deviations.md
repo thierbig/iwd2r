@@ -1,6 +1,6 @@
 # Deviations from the original
 
-Everything iwd2r does differently from `iwd2.exe` v2.01 on purpose. The [README](../README.md#deviations-from-the-original) carries the ones a player notices; the launcher tells them on its page "What's different from 2002" ([launcher/app/changes.h](../launcher/app/changes.h)); this is the full list, including the differences only a developer or a replay comparison would see. The reasons for the first one are in [ADR 0002](adr/0002-single-player-only.md), and for the platform layer under several of the others in [ADR 0001](adr/0001-platform-layer.md).
+Everything iwd2r does differently from `iwd2.exe` v2.01 on purpose. The [README](../README.md#what-is-different-from-the-original) carries the ones a player notices; the launcher tells them on its page "What's different from 2002" ([launcher/app/changes.h](../launcher/app/changes.h)); this is the full list, including the differences only a developer or a replay comparison would see. The reasons for the first one are in [ADR 0002](adr/0002-single-player-only.md), and for the platform layer under several of the others in [ADR 0001](adr/0001-platform-layer.md).
 
 - Multiplayer is removed permanently: DirectPlay and the multiplayer screen are deleted, and the engine runs the original's single-player null-provider path.
 - The OpenGL 3D video mode is inert: OpenGL calls are no-ops, and a failed 3D init falls back to 2D with a line on stderr instead of a dialog.

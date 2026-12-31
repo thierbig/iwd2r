@@ -28219,7 +28219,7 @@ class ReStatusTest(unittest.TestCase):
         self.write(self.repo, 'scenarios/a.expect.json', '{}\n')
         self.write(self.repo, 'scenarios/pending/p.txt', 'x\n')
         self.write(self.repo, 'scenarios/pending/p.expect.json', '{}\n')
-        self.write(self.repo, 'README.md',
+        self.write(self.repo, 'docs/status.md',
                    '## Status\n\ntable\n\n### Roadmap\n\nsteps\n')
 
     def write(self, base, rel, text):
@@ -28281,9 +28281,9 @@ class ReStatusTest(unittest.TestCase):
         self.assertEqual(self.snap()['verified']['by_kind'],
                          {'oracle': 1, 'replay': 0, 'trace': 0, 'emu': 0})
 
-    def test_block_rendered_into_readme(self):
+    def test_block_rendered_into_the_page(self):
         self.compute()
-        with open(os.path.join(self.repo, 'README.md')) as f:
+        with open(os.path.join(self.repo, 'docs', 'status.md')) as f:
             text = f.read()
         self.assertLess(text.index('table'), text.index('### Recovery status'))
         self.assertLess(text.index('### Recovery status'), text.index('### Roadmap'))
@@ -28299,20 +28299,20 @@ class ReStatusTest(unittest.TestCase):
         self.assertEqual(md.returncode, 0)
         self.assertIn(md.stdout.strip(), text)
         self.compute()  # idempotent: one block only
-        with open(os.path.join(self.repo, 'README.md')) as f:
+        with open(os.path.join(self.repo, 'docs', 'status.md')) as f:
             self.assertEqual(f.read().count('re-status:begin'), 1)
 
     def test_check_passes_then_fails_when_stale(self):
         self.compute()
         self.assertEqual(self.run_tool('--check').returncode, 0)
-        path = os.path.join(self.repo, 'README.md')
+        path = os.path.join(self.repo, 'docs', 'status.md')
         with open(path) as f:
             text = f.read()
         with open(path, 'w') as f:
             f.write(text.replace('85.7%', '99.9%'))
         r = self.run_tool('--check')
         self.assertEqual(r.returncode, 1)
-        self.assertIn('README.md', r.stderr)
+        self.assertIn('docs/status.md', r.stderr)
 
     def test_check_without_snapshot_fails(self):
         r = self.run_tool('--check')

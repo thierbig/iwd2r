@@ -1,7 +1,7 @@
 # The HD plan
 
 How iwd2r goes from a faithful port to a remaster, in what order, and why the order is
-fixed. Status: plan, 2026-10-23. Owner: project 6 in the [README](../README.md#status).
+fixed. Status: plan, 2026-10-23. Owner: project 6 in [status.md](status.md#status).
 The render seam it builds on is project 4
 ([design](superpowers/specs/2026-10-13-iwd2r-render-api-design.md), done); the scalable
 text path is [its own design](superpowers/specs/2026-10-14-iwd2r-scalable-text-design.md).

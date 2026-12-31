@@ -24,7 +24,7 @@ The oracle, the replays, the Frida traces and the Windows Sandbox runs need one 
   - `python3 tools/oracle.py run` then copies the vanilla `iwd2.exe` into the build it measures.
 - The sandbox never sees your install either: `tools/winsandbox.py` keeps its own game copy at `%USERPROFILE%\iwd2r-vm\game`, filled by default from the vanilla copy, with the source and the copy's hash recorded in `%USERPROFILE%\iwd2r-vm\game.source.json`.
 - **Python 3** — `python3 --version` on the WSL side. The tools import only the standard library, always run as `python3 -I`, and declare no version floor beyond your distribution's Python 3. Two parts run in their own venvs: the exe-based parity columns (`tools/parity/setup.sh`) and the emulator (below).
-- **The Linux build presets** — CMake, gcc and clang, ccache optional — exactly as the README's [Build](../README.md#build) section describes; the gate below uses them. Engine tests always run under a memory cap (`systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 --`), so give WSL that much headroom plus the two builds.
+- **The Linux build presets** — CMake, gcc and clang, ccache optional — exactly as [Build](building.md#build) describes; the gate below uses them. Engine tests always run under a memory cap (`systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 --`), so give WSL that much headroom plus the two builds.
 - **Frida inside the sandbox**, for the differential trace phase:
   - `C:\Python314\python.exe -m venv %USERPROFILE%\iwd2r-frida\venv`
   - `%USERPROFILE%\iwd2r-frida\venv\Scripts\python.exe -m pip install frida==17.24.1` (measured on Python 3.14.8; provisioning is in [docs/frida-tracing.md](frida-tracing.md))

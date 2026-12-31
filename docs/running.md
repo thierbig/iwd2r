@@ -1,6 +1,6 @@
 # Running iwd2r
 
-How to start the engine, by hand or through `tools/play.py`, and every setting that changes what it shows. The short version is in the [README](../README.md#run); this file is the reference. What you need on a machine to run the verification pipeline (Windows Sandbox, the oracle's game copies, Frida) is in [maintaining.md](maintaining.md).
+How to start the engine, by hand or through `tools/play.py`, and every setting that changes what it shows. The short version is in [building.md](building.md#run); this file is the reference. What you need on a machine to run the verification pipeline (Windows Sandbox, the oracle's game copies, Frida) is in [maintaining.md](maintaining.md).
 
 Nothing here ships game data: every run reads your own copy of Icewind Dale II.
 
