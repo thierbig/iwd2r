@@ -79,7 +79,7 @@ HELPERS = {
     'c_strncmp': ('crt', (0x7E9A30, C, 3), (('import', 'strncmp'), C, 3)),
     'c_strtol': ('crt_num', (0x7E7BCD, C, 3), (('import', 'strtol'), C, 3)),
     'c_sscanf': ('crt_num', (0x7E7B99, C, 8), (('map', '_sscanf'), C, 8)),
-    'c_atol': ('crt_atol', (0x7E7B03, C, 1), (('import', 'atol'), C, 1)),
+    'c_atol': ('crt_atol', (0x7E7B03, C, 1), ('?iwd2r_atol@@YAHPBD@Z', C, 1)),
     'c_atoi': ('crt_atol', (0x7E7B8E, C, 1), (('import', 'atoi'), C, 1)),
     'c_strncpy': ('crt_str', (0x7E83A0, C, 3), (('import', 'strncpy'), C, 3)),
     'c_vsnprintf': ('crt_fmt', (0x7E849E, C, 4), None),
