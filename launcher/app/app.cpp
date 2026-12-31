@@ -1682,7 +1682,7 @@ Tile App::Iwd2eeTile() const
         tile.more = known ? "Version " + m_modRelease + "." : "";
         if (m_ready[0])
             tile.more += (tile.more.empty() ? "" : " ") + std::string("It has its own saves.");
-        tile.button = "Change its parts";
+        tile.button = "Config";
     }
     return tile;
 }
