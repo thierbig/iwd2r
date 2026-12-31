@@ -1,13 +1,13 @@
 # Subsystem map
 
-Generated from commit `994315419` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `3906ebca8` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
-Totals: 666 files, 464136 lines, 0 `TODO: Incomplete`, 12393 address comments.
+Totals: 666 files, 464155 lines, 0 `TODO: Incomplete`, 12393 address comments.
 
 | Family | Files | Lines | `TODO: Incomplete` | Address comments | Platform headers included |
 |---|---:|---:|---:|---:|---|
 | AI | 22 | 10063 | 0 | 429 | — |
-| Game | 113 | 146008 | 0 | 3268 | effect_runs.h, frame_gate.h, replay.h |
+| Game | 113 | 146014 | 0 | 3268 | effect_runs.h, frame_gate.h, replay.h |
 | Screens | 36 | 81633 | 0 | 2133 | — |
 | UI | 28 | 14444 | 0 | 546 | — |
 | Video | 34 | 33437 | 0 | 1251 | ddraw_shim.h, gl_compat.h |
@@ -17,5 +17,5 @@ Totals: 666 files, 464136 lines, 0 `TODO: Incomplete`, 12393 address comments.
 | Engine core | 10 | 8472 | 0 | 456 | area_pack.h, backdrop.h, bug_report.h, classic_look.h, creature_pack.h, data_dir.h, ddraw_shim.h, frame_gate.h, fs.h, gamepad.h, hang_watch.h, map_layer.h, movie.h, portraits.h, present.h, replay.h, sprite_layer.h, test_knobs.h, text_layer.h, ui_pack.h, window.h |
 | Other | 152 | 67430 | 0 | 2091 | area_pack.h, backdrop.h, bug_report.h, classic_look.h, compose.h, creature_pack.h, ddraw_shim.h, frame_gate.h, frame_times.h, gamepad.h, hang_watch.h, map_layer.h, pixel_rows.h, portraits.h, present.h, replay.h, script.h, smooth_line.h, smooth_motion.h, sprite_layer.h, state_dump.h, text_fonts.h, text_layer.h, ui_layer.h, ui_pack.h, window.h, world_view.h |
 | compat | 39 | 4700 | 0 | 11 | win32_api.h |
-| platform | 137 | 38241 | 0 | 5 | affinity.h, area_pack.h, backdrop.h, bug_report.h, bug_report_file.h, bug_report_panel.h, classic_look.h, clock.h, compose.h, crash.h, creature_pack.h, data_dir.h, ddraw_shim.h, dsound_shim.h, effect_runs.h, frame_gate.h, frame_times.h, fs.h, gamepad.h, gamepad_overlay.h, gl_compat.h, glow.h, gpu_probe.h, handles.h, hang_watch.h, hotkey.h, imm_stub.h, input_settings.h, log_tail.h, map_layer.h, movie.h, pixel_rows.h, png.h, portraits.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, smooth_line.h, smooth_motion.h, sprite_layer.h, state_dump.h, system_facts.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, ui_layer.h, ui_pack.h, win32_api.h, window.h, world_view.h, zip_file.h |
-| **Total** | 666 | 464136 | 0 | 12393 | |
+| platform | 137 | 38254 | 0 | 5 | affinity.h, area_pack.h, backdrop.h, bug_report.h, bug_report_file.h, bug_report_panel.h, classic_look.h, clock.h, compose.h, crash.h, creature_pack.h, data_dir.h, ddraw_shim.h, dsound_shim.h, effect_runs.h, frame_gate.h, frame_times.h, fs.h, gamepad.h, gamepad_overlay.h, gl_compat.h, glow.h, gpu_probe.h, handles.h, hang_watch.h, hotkey.h, imm_stub.h, input_settings.h, log_tail.h, map_layer.h, movie.h, pixel_rows.h, png.h, portraits.h, present.h, present_backend.h, replay.h, replay_clock.h, replay_probe.h, script.h, script_core.h, smooth_line.h, smooth_motion.h, sprite_layer.h, state_dump.h, system_facts.h, text_atlas.h, text_fonts.h, text_layer.h, text_overlay.h, ui_layer.h, ui_pack.h, win32_api.h, window.h, world_view.h, zip_file.h |
+| **Total** | 666 | 464155 | 0 | 12393 | |
