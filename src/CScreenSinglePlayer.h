@@ -1,6 +1,9 @@
 #ifndef CSCREENSINGLEPLAYER_H_
 #define CSCREENSINGLEPLAYER_H_
 
+#include <cstddef>
+#include <cstdint>
+
 #include "CBaldurEngine.h"
 #include "CKeyInfo.h"
 #include "CUIControlButton.h"
@@ -9,7 +12,9 @@
 #include "CUIControlScrollBar.h"
 #include "CVidFont.h"
 
-#define CSCREENSINGLEPLAYER_VIRTUAL_KEYS 92
+// The loop count at 0x65FAF5 is 90. Vtable 0x858390 slots +0xA0 and +0xA8
+// return 90 and this + 0x3D6 (the first flag) respectively.
+#define CSCREENSINGLEPLAYER_VIRTUAL_KEYS 90
 
 // NOTE: There is a misleading typo in the original code. This constant is
 // called `CSCREENMULTIPLAYER_ERROR_BUTTONS` as can be seen in
@@ -20,6 +25,9 @@ class CAIObjectType;
 class CDerivedStats;
 class CGameSprite;
 
+#if INTPTR_MAX == INT32_MAX
+#pragma pack(push, 2)
+#endif
 class CScreenSinglePlayer : public CBaldurEngine {
 public:
     static const CString TOKEN_GOLD;
@@ -123,6 +131,18 @@ public:
     /* 139A */ INT m_nParty;
     /* 139E */ int field_139E;
 };
+#if INTPTR_MAX == INT32_MAX
+#pragma pack(pop)
+#endif
+
+static_assert(sizeof(void*) != 4 || sizeof(CScreenSinglePlayer) == 0x13A2,
+    "CScreenSinglePlayer allocation at 0x423C46");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenSinglePlayer, m_pVirtualKeysFlags) == 0x3D6,
+    "CScreenSinglePlayer::GetVirtualKeysFlags at 0x699620");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenSinglePlayer, field_45C) == 0x45C,
+    "CScreenSinglePlayer::field_45C at 0x6606DB");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenSinglePlayer, m_preLoadFontRealms) == 0x48E,
+    "CScreenSinglePlayer::m_preLoadFontRealms at 0x65FB22");
 
 class CUIControlButtonSinglePlayerReady : public CUIControlButton3State {
 public:

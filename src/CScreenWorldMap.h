@@ -1,6 +1,9 @@
 #ifndef CSCREENWORLDMAP_H_
 #define CSCREENWORLDMAP_H_
 
+#include <cstddef>
+#include <cstdint>
+
 #include "CBaldurEngine.h"
 #include "CKeyInfo.h"
 #include "CUIControlButtonPlusMinus.h"
@@ -15,6 +18,9 @@ class CUIControlButtonWorldMapWorldMap;
 class CUIControlTextDisplay;
 class CUIPanel;
 
+#if INTPTR_MAX == INT32_MAX
+#pragma pack(push, 2)
+#endif
 class CScreenWorldMap : public CBaldurEngine {
 public:
     static const LONG FATIGUE_TIME_CAP;
@@ -88,6 +94,11 @@ public:
     /* 0516 */ CVidCell m_vcAreas;
     /* 05F0 */ CVidCell m_vcMarker;
     /* 06CA */ CVidFont m_vfLabel;
+#if INTPTR_MAX == INT32_MAX
+    // The label at 0x6988E5 spans 0x500 bytes, as do the two fonts
+    // at +0x1058 and +0x1558. The colour store at 0x699522 leaves this gap.
+    /* 0BCA */ BYTE field_BCA[1024];
+#endif
     /* 0FCA */ COLORREF field_FCA;
     /* 0FCE */ DWORD m_nHighlightArea;
     /* 0FD2 */ DWORD m_nSelectedArea;
@@ -114,6 +125,18 @@ public:
     /* 1058 */ CVidFont m_preLoadFontRealms;
     /* 1558 */ CVidFont m_preLoadFontTool;
 };
+#if INTPTR_MAX == INT32_MAX
+#pragma pack(pop)
+#endif
+
+static_assert(sizeof(void*) != 4 || sizeof(CScreenWorldMap) == 0x1A58,
+    "CScreenWorldMap allocation at 0x423CB2");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorldMap, m_vfLabel) == 0x6CA,
+    "CScreenWorldMap::m_vfLabel at 0x6988E5");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorldMap, field_FCA) == 0xFCA,
+    "CScreenWorldMap::field_FCA at 0x699522");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenWorldMap, m_bInControl) == 0x104E,
+    "CScreenWorldMap::m_bInControl at 0x698996");
 
 class CUIControlButtonWorldMapScroll : public CUIControlButtonPlusMinus {
 public:
@@ -129,6 +152,9 @@ public:
     void OnLButtonClick(CPoint pt) override;
 };
 
+#if INTPTR_MAX == INT32_MAX
+#pragma pack(push, 2)
+#endif
 class CUIControlButtonWorldMapWorldMap : public CUIControlButton {
 public:
     CUIControlButtonWorldMapWorldMap(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo);
@@ -138,8 +164,20 @@ public:
     void OnLButtonUp(CPoint pt) override;
     BOOL Render(BOOL bForce) override;
 
+#if INTPTR_MAX == INT32_MAX
+    // The base ends at +0x666. The first derived store is at +0x676.
+    /* 0666 */ BYTE field_666[16];
+#endif
     /* 0676 */ int field_676;
     /* 067A */ int field_67A;
 };
+#if INTPTR_MAX == INT32_MAX
+#pragma pack(pop)
+#endif
+
+static_assert(sizeof(void*) != 4 || sizeof(CUIControlButtonWorldMapWorldMap) == 0x67E,
+    "CUIControlButtonWorldMapWorldMap allocation at 0x7741CB");
+static_assert(sizeof(void*) != 4 || offsetof(CUIControlButtonWorldMapWorldMap, field_676) == 0x676,
+    "CUIControlButtonWorldMapWorldMap::field_676 at 0x6A06D4");
 
 #endif /* CSCREENWORLDMAP_H_ */

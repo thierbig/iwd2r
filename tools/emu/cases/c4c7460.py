@@ -2,7 +2,7 @@
 
 exe 0x4C7460 (returns AX = m_wType):
     nChapter  = [g_pBaldurChitin]->m_pEngineJournal->m_nChapter
-                (exe 0x1C6C / 0x442; ours via live layout, known +2 drift)
+                (exe 0x1C6C / 0x442; ours via live layout)
     list      = m_aChapters[nChapter]                    ; assert 0x3F9 (1017) if NULL
     edi       = walk node->data from m_pNodeHead until counter==nIndex
                 (exhausted walk keeps the LAST entry: same result as ours,
@@ -43,7 +43,7 @@ import struct
 
 EXE_PD_OFF = 0x4              # exe m_aChapters: m_pData at this+4
 EXE_ENGINE_JOURNAL = 0x1C6C    # CBaldurChitin::m_pEngineJournal
-EXE_JOURNAL_CHAPTER = 0x442    # CScreenJournal::m_nChapter (ours 0x440)
+EXE_JOURNAL_CHAPTER = 0x442    # CScreenJournal::m_nChapter (ours live)
 EXE_VT_LIST = 0x84C4E8         # CTypedPtrList<CPtrList, CGameJournalEntry*>
 
 SETS = {

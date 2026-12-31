@@ -1,6 +1,9 @@
 #ifndef CSCREENJOURNAL_H_
 #define CSCREENJOURNAL_H_
 
+#include <cstddef>
+#include <cstdint>
+
 #include "CBaldurEngine.h"
 #include "CKeyInfo.h"
 #include "CUIControlButton.h"
@@ -9,6 +12,10 @@
 #define CSCREENJOURNAL_VIRTUAL_KEYS 92
 #define CSCREENJOURNAL_ERROR_BUTTONS 3
 
+// The constructor at 0x635420 places 92 keys at +0x106 and 92 flags at +0x3E6.
+#if INTPTR_MAX == INT32_MAX
+#pragma pack(push, 2)
+#endif
 class CScreenJournal : public CBaldurEngine {
 public:
     CScreenJournal();
@@ -76,11 +83,25 @@ public:
     /* 0483 */ unsigned char field_483;
     /* 0484 */ CResRef field_484;
     /* 048C */ CResRef field_48C;
+#if INTPTR_MAX == INT32_MAX
+    // The last CResRef (0x635487) ends at +0x494. The first font starts at +0x49C (0x635494).
+    /* 0494 */ BYTE field_494[8];
+#endif
     /* 049C */ CVidFont m_preLoadFontRealms;
     /* 099C */ CVidFont m_preLoadFontTool;
     /* 0E9C */ int field_E9C;
     /* 0EA0 */ unsigned char field_EA0;
 };
+#if INTPTR_MAX == INT32_MAX
+#pragma pack(pop)
+#endif
+
+static_assert(sizeof(void*) != 4 || sizeof(CScreenJournal) == 0xEA2,
+    "CScreenJournal allocation at 0x423A2A");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenJournal, m_nChapter) == 0x442,
+    "CScreenJournal::m_nChapter at 0x6354B5");
+static_assert(sizeof(void*) != 4 || offsetof(CScreenJournal, m_preLoadFontRealms) == 0x49C,
+    "CScreenJournal::m_preLoadFontRealms at 0x635494");
 
 class CUIControlButtonJournalScroll : public CUIControlButton {
 public:
