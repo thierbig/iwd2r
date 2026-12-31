@@ -35817,7 +35817,7 @@ INT CGameSprite::GetRacialFavoredClass(DWORD& nSpecialization)
     // it. Ours takes the class with the most levels, as for a human.
     if (iClass == 0) {
         CString sLine;
-        sLine.Format("race %d, subrace %d has no favored class", m_typeAI.m_nRace, m_typeAI.m_nSubRace);
+        sLine.Format(_T("race %d, subrace %d has no favored class"), m_typeAI.m_nRace, m_typeAI.m_nSubRace);
         CUtil::LogOnce(sLine);
         iClass = m_derivedStats.m_nLevel == 0 ? CAIOBJECTTYPE_C_FIGHTER : m_derivedStats.GetBestClass();
     }
