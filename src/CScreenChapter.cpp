@@ -190,7 +190,11 @@ void CScreenChapter::EngineDeactivated()
         }
     }
 
-    render::chapter_art::Hide();
+    // iwd2r: when only the window lost the focus the HD pack's picture stays;
+    // without it the engine's frame shows it at the size of its screen.
+    if (!CChitin::byte_8FB950) {
+        render::chapter_art::Hide();
+    }
     m_preLoadFontRealms.Unload();
 
     g_pBaldurChitin->GetObjectCursor()->CursorUpdate(pVidMode);
