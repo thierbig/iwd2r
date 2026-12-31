@@ -5,6 +5,7 @@
 #include "imgui.h"
 
 struct SDL_Renderer;
+struct SDL_Window;
 
 namespace launcher::art {
 
@@ -19,6 +20,8 @@ struct Picture {
 void Load(SDL_Renderer* renderer);
 // Before the renderer goes.
 void Free();
+// The window's icon; without it the window is as good.
+void SetIcon(SDL_Window* window);
 // By its file's name without ".png".
 const Picture& Get(const char* name);
 

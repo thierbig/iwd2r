@@ -105,6 +105,10 @@ int RunWindow(const std::string& folder)
     ImGui_ImplSDLRenderer3_Init(renderer);
     launcher::theme::Load();
     launcher::art::Load(renderer);
+#ifndef _WIN32
+    // On Windows it is the program's own, which has a drawing for each size.
+    launcher::art::SetIcon(window);
+#endif
 
     const std::unique_ptr<launcher::System> system = launcher::RealSystem();
     {

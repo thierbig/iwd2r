@@ -43,6 +43,20 @@ void Free()
     g_count = 0;
 }
 
+void SetIcon(SDL_Window* window)
+{
+    int count = 0;
+    const File* const files = Files(&count);
+    for (int i = 0; i < count; ++i) {
+        if (std::strcmp(files[i].name, "icon") == 0) {
+            SDL_Surface* const surface = SDL_LoadPNG_IO(SDL_IOFromConstMem(files[i].bytes, files[i].size), true);
+            if (surface != nullptr)
+                SDL_SetWindowIcon(window, surface);
+            SDL_DestroySurface(surface);
+        }
+    }
+}
+
 const Picture& Get(const char* name)
 {
     static const Picture kNone;
