@@ -59,6 +59,11 @@ void SetRegionSource(RegionSource source);
 // them (present::SetRegions) when they changed.
 void RefreshRegions();
 
+// Whether the pointer may be the system's with the game's picture
+// (platform/os_pointer.h): the mouse is the player's own, over the window, and
+// nobody wants the arrow. False on any thread but the main one.
+bool OwnPointer();
+
 // The primary display's native desktop size in pixels (starting SDL video
 // when needed), for Resolution=desktop. False, with zeros, when unknown.
 bool NativeDesktopSize(int* width, int* height);

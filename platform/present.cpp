@@ -6,6 +6,7 @@
 #include "platform/frame_times.h"
 #include "platform/gamepad_overlay.h"
 #include "platform/movie.h"
+#include "platform/os_pointer.h"
 #include "platform/portraits.h"
 
 #include "platform/gpu_probe.h"
@@ -344,6 +345,8 @@ namespace {
         const std::shared_ptr<const movie::Picture> picture = still ? still : movie::Current();
         if (picture)
             b.letterbox = true;
+        if (picture && !still)
+            os_pointer::Hide();
         const bool begun = b.BeginFrame();
         if (begun && picture) {
             b.Upload(picture->pixels.data(), picture->width, picture->height, picture->width * 4);

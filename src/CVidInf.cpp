@@ -6,7 +6,9 @@
 #include "CVidImage.h"
 #include "CVidPoly.h"
 #include "CVideo3d.h"
+#include "platform/window.h"
 #include "render/api.h"
+#include "render/mouse_pointer.h"
 #include "render/ui_art.h"
 #include "render/world_zoom.h"
 
@@ -714,6 +716,7 @@ BOOL CVidInf::FullScreenFlip(BOOL bRenderCursor)
         g_pChitin->m_bPointerUpdated = FALSE;
         bPointerRendered = RenderPointer(CVIDINF_SURFACE_BACK);
     } else {
+        render::mouse_pointer::Hide();
         bPointerRendered = FALSE;
     }
 
@@ -770,6 +773,7 @@ BOOL CVidInf::WindowedFlip(BOOL bRenderCursor)
         g_pChitin->m_bPointerUpdated = FALSE;
         bPointerRendered = RenderPointer(CVIDINF_SURFACE_BACK);
     } else {
+        render::mouse_pointer::Hide();
         bPointerRendered = FALSE;
     }
 
@@ -2228,11 +2232,27 @@ BOOL CVidInf::RenderPointer()
     renderLock.Unlock();
 
     if (!m_bPointerInside || pPointerVidCell == NULL || !m_bPointerEnabled) {
+        render::mouse_pointer::Hide();
         field_10 = FALSE;
         return FALSE;
     }
 
     g_pChitin->m_bPointerUpdated = TRUE;
+
+    // DEVIATION: the pointer is the system's (render/mouse_pointer.h); what an
+    // earlier one covered is put back.
+    if (field_10 && rPointer.Width() > 0 && rPointer.Height() > 0 && platform::window::OwnPointer()) {
+        pPointerVidCell->RestoreBackground(CVIDINF_SURFACE_4, CVIDINF_SURFACE_FRONT, rPointer);
+        field_10 = FALSE;
+    }
+    renderLock.Lock(INFINITE);
+    const bool bSystem = render::mouse_pointer::Draw(*this, pPointerVidCell, m_nPointerNumber);
+    renderLock.Unlock();
+    if (bSystem) {
+        m_rPointerStorage.SetRectEmpty();
+        field_10 = FALSE;
+        return TRUE;
+    }
 
     positionLock.Lock(INFINITE);
     CPoint pt = g_pChitin->m_ptPointer;
@@ -2323,11 +2343,27 @@ BOOL CVidInf::RenderPointer(UINT nSurface)
     renderLock.Unlock();
 
     if (!m_bPointerInside || pPointerVidCell == NULL || !m_bPointerEnabled) {
+        render::mouse_pointer::Hide();
         field_10 = FALSE;
         return FALSE;
     }
 
     g_pChitin->m_bPointerUpdated = TRUE;
+
+    // DEVIATION: the pointer is the system's (render/mouse_pointer.h); what an
+    // earlier one covered is put back.
+    if (field_10 && m_rPointerStorage.Width() > 0 && m_rPointerStorage.Height() > 0 && platform::window::OwnPointer()) {
+        pPointerVidCell->RestoreBackground(CVIDINF_SURFACE_4, nSurface, m_rPointerStorage);
+        field_10 = FALSE;
+    }
+    renderLock.Lock(INFINITE);
+    const bool bSystem = render::mouse_pointer::Draw(*this, pPointerVidCell, m_nPointerNumber);
+    renderLock.Unlock();
+    if (bSystem) {
+        m_rPointerStorage.SetRectEmpty();
+        field_10 = FALSE;
+        return TRUE;
+    }
 
     positionLock.Lock(INFINITE);
     CPoint pt = g_pChitin->m_ptPointer;
@@ -2439,8 +2475,7 @@ void CVidInf::RestoreSurfaces()
 
             // exe 0x7a001c-0x7a0020: test pSurfaces[BACK] for NULL before
             // the gated Restore (missing check crashed the emu case).
-            if (!g_pChitin->m_bFullscreen &&
-                pSurfaces[CVIDINF_SURFACE_BACK] != NULL) {
+            if (!g_pChitin->m_bFullscreen && pSurfaces[CVIDINF_SURFACE_BACK] != NULL) {
                 hr = pSurfaces[CVIDINF_SURFACE_BACK]->Restore();
                 CheckResults(hr);
             }

@@ -14,6 +14,7 @@
 #include "platform/gamepad.h"
 #include "platform/input_settings.h"
 #include "platform/movie.h"
+#include "platform/os_pointer.h"
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/script.h"
@@ -479,6 +480,7 @@ void PumpEvents()
     // The engine switches screens (world, full UI) and the world screen its
     // view size between pumps; the regions follow before the next present.
     RefreshRegions();
+    platform::os_pointer::Pump();
     platform::bug_report::Pump(S().current ? S().current->window : nullptr);
     platform::classic_look::Pump();
     const bool chapterDue = platform::backdrop::TakeDue();
@@ -522,6 +524,12 @@ void ScriptKey(int vk, bool ctrl, bool shift, bool alt)
 void EnqueueMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
     Enqueue(MainWindow(), message, wParam, lParam);
+}
+
+bool OwnPointer()
+{
+    const State& s = S();
+    return platform::present::OnPresentThread() && VideoUp() && s.current && s.cursor == NULL && platform::os_pointer::Ready(s.current->window);
 }
 
 bool NativeDesktopSize(int* width, int* height)
@@ -1019,7 +1027,9 @@ HCURSOR SetCursor(HCURSOR cursor)
     if (VideoUp()) {
         // The engine draws its own pointer and passes NULL to hide the
         // system one; the arrow brings it back.
-        if (cursor == NULL)
+        if (cursor != NULL)
+            platform::os_pointer::Release();
+        if (cursor == NULL && !platform::os_pointer::Shown())
             SDL_HideCursor();
         else if (s.cursorCount >= 0)
             SDL_ShowCursor();

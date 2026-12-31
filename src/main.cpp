@@ -21,10 +21,11 @@
 #include "platform/bug_report.h"
 #include "platform/classic_look.h"
 #include "platform/creature_pack.h"
+#include "platform/data_dir.h"
 #include "platform/gamepad.h"
 #include "platform/map_layer.h"
 #include "platform/movie.h"
-#include "platform/data_dir.h"
+#include "platform/os_pointer.h"
 #include "platform/portraits.h"
 #include "platform/present.h"
 #include "platform/sprite_layer.h"
@@ -211,6 +212,13 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: Smooth Motion=" << smoothMotionText << " is not on or off; using off" << std::endl;
     }
     render::smooth_motion::SetOn(smoothMotion);
+
+    // Program Options/Smooth Pointer (on, the default, or off): the mouse
+    // pointer is the system's with the game's picture and follows the hand at
+    // once (render/mouse_pointer.h). Off, it is drawn into the game's frames.
+    char smoothPointer[16];
+    GetPrivateProfileStringA("Program Options", "Smooth Pointer", "on", smoothPointer, sizeof(smoothPointer), ".\\Icewind2.ini");
+    platform::os_pointer::SetOn(std::string(smoothPointer) != "off" && std::string(smoothPointer) != "0");
 
     // Program Options/Controller (off, the default, or on): the optional
     // local SDL3 gamepad (platform/gamepad.h, issue #384 P1). Off, the
