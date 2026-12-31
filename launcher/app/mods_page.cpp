@@ -228,6 +228,7 @@ void App::ChangeMods(const ModList& list)
 void App::AddMods(const std::vector<std::string>& paths)
 {
     m_modWaiting = paths;
+    m_modAsking = false;
     if (m_page != Page::Mods)
         m_page = Page::Mods;
     m_message.clear();
@@ -251,7 +252,7 @@ void App::ReadMods()
             ModShelf& shelf = m_launcher->Mods();
             for (const std::string& path : paths) {
                 std::vector<std::string> ids;
-                Result result = shelf.Add(FromUtf8(path), {}, {}, m_launcher->ModLister(), job, ids);
+                Result result = ReadGitHub(path) ? m_launcher->AddModFrom(path, job, ids) : shelf.Add(FromUtf8(path), {}, {}, m_launcher->ModLister(), job, ids);
                 for (const std::string& id : ids) {
                     added->push_back(id);
                     if (result.Good())
@@ -331,7 +332,7 @@ void App::ApplyMods()
                 if (!result.Good())
                     m_message = result.message;
                 else
-                    m_notice = "The game with mods is gone." + (saves->empty() ? std::string() : " Its saved games are in " + ToUtf8(*saves) + ".");
+                    m_notice = "The game with mods is removed." + (saves->empty() ? std::string() : " Its saved games are in " + ToUtf8(*saves) + ".");
             });
         return;
     }
@@ -691,24 +692,24 @@ void App::DrawModAdd()
         Gap(6);
     }
     const float width = ImGui::GetContentRegionAvail().x;
-    const float high = U(empty ? 170.0f : 66.0f);
+    const float high = U((empty ? 170.0f : 66.0f) + (m_modAsking ? 50.0f : 0.0f));
     const ImVec2 a = ImGui::GetCursorScreenPos();
     const ImVec2 b(a.x + width, a.y + high);
     ImGui::GetWindowDrawList()->AddRectFilled(a, b, IM_COL32(12, 13, 11, 110));
     Dashed(a, b, IM_COL32(128, 120, 92, 255));
-    const float file = U(130);
-    const float buttons = file * 2 + U(10);
+    const float file = U(118);
+    const float buttons = file * 3 + U(20);
     const char* const title = empty ? "Drop a mod here" : "Drop another mod here";
-    const char* const line = "A .zip, an .iemod, or its unpacked folder";
+    const char* const line = "A .zip, an .iemod or its unpacked folder";
     ImVec2 at;
     if (empty) {
         Line(ImVec2(a.x + (width - ImGui::CalcTextSize(title).x) / 2, a.y + U(28)), title, kGold, width);
         Line(ImVec2(a.x + (width - SmallWidth(line)) / 2, a.y + U(56)), line, kDim, width, true);
-        at = ImVec2(a.x + (width - buttons) / 2, b.y - U(68));
+        at = ImVec2(a.x + (width - buttons) / 2, a.y + U(102));
     } else {
         Line(ImVec2(a.x + U(20), a.y + U(10)), title, kGold, width - buttons - U(50));
         Line(ImVec2(a.x + U(20), a.y + U(36)), line, kDim, width - buttons - U(50), true);
-        at = ImVec2(b.x - buttons - U(18), a.y + (high - U(38)) / 2);
+        at = ImVec2(b.x - buttons - U(18), a.y + U(14));
     }
     ImGui::SetCursorScreenPos(at);
     if (Button("File...", ImVec2(file, U(38))))
@@ -716,6 +717,39 @@ void App::DrawModAdd()
     ImGui::SameLine(0, U(10));
     if (Button("Folder...", ImVec2(file, U(38))))
         BrowseMods(true);
+    ImGui::SameLine(0, U(10));
+    if (Button("GitHub...", ImVec2(file, U(38)))) {
+        m_modAsking = !m_modAsking;
+        m_modAddress.clear();
+        // Most have it copied already.
+        if (char* const copied = m_modAsking ? SDL_GetClipboardText() : nullptr) {
+            if (ReadGitHub(copied))
+                m_modAddress = copied;
+            SDL_free(copied);
+        }
+        m_modAskNew = m_modAsking;
+    }
+    if (m_modAsking) {
+        const float get = U(118);
+        ImGui::SetCursorScreenPos(ImVec2(a.x + U(20), b.y - U(50)));
+        ImGui::SetNextItemWidth(width - get - U(48));
+        if (m_modAskNew)
+            ImGui::SetKeyboardFocusHere();
+        m_modAskNew = false;
+        const bool entered = TextField("##address", m_modAddress, "The address of the mod's page: github.com/...");
+        ImGui::SameLine(0, U(10));
+        ImGui::BeginDisabled(m_modAddress.empty());
+        if (Button("Get it", ImVec2(get, ImGui::GetFrameHeight()), Kind::Green) || (entered && !m_modAddress.empty())) {
+            if (ReadGitHub(m_modAddress)) {
+                m_modAsking = false;
+                AddMods({ m_modAddress });
+            } else {
+                m_notice.clear();
+                m_message = "This isn't the address of a page on GitHub. Download the mod in your browser and drop it here.";
+            }
+        }
+        ImGui::EndDisabled();
+    }
     ImGui::SetCursorScreenPos(a);
     ImGui::Dummy(ImVec2(width, high));
 }
@@ -750,7 +784,7 @@ void App::DrawModConfig()
     }
     ModRow& row = *found;
     const Mod& mod = row.mod;
-    const std::string corner = Cut(mod.version, U(260));
+    const std::string corner = Cut(mod.version, U(180));
     BeginPage(CutTitle(mod.name, ImGui::GetContentRegionAvail().x - SmallWidth(corner) - U(130)).c_str(), corner.empty() ? nullptr : corner.c_str(), U(kFooter));
     const bool busy = m_modReading || (!m_pictures && m_worker.Running());
     if (!m_message.empty())
@@ -985,7 +1019,7 @@ void App::DrawModApply()
     const std::string which = m_modsEnhanced ? "the Enhanced Edition" : "the original game";
     BeginPage("Apply", nullptr, U(kFooter));
     if (away)
-        Say("No mod is switched on any more. The game with mods is taken away, and Play starts " + which + " without them.");
+        Say("No mod is switched on any more. The game with mods is removed, and Play starts " + which + " without them.");
     else
         Say(plan.first ? "This makes a second copy of " + which + " and puts " + Count(plan.mods, "mod") + " into it." : "This builds the game again, with " + Count(plan.mods, "mod") + ".");
     BeginPanel("what");
@@ -994,7 +1028,7 @@ void App::DrawModApply()
     for (const std::string& name : plan.changed)
         Point(Mark::New, name, "Changed", kGood);
     for (const std::string& name : plan.removed)
-        Point(Mark::Off, name, "Taken out", kDim);
+        Point(Mark::Off, name, "Removed", kDim);
     const size_t same = plan.mods - std::min(plan.mods, plan.added.size() + plan.changed.size());
     if (same > 0)
         Point(Mark::Done, plan.added.size() + plan.changed.size() + plan.removed.size() == 0 ? Count(same, "mod") : same == 1 ? "The other one"
@@ -1011,7 +1045,7 @@ void App::DrawModApply()
     }
     if (!plan.removed.empty()) {
         BeginPanel("saves");
-        Say(plan.removed.size() == 1 ? "A save made with " + plan.removed.front() + " may not load without it." : "Saves made with the mods that are taken out may not load without them.", kGold);
+        Say(plan.removed.size() == 1 ? "A save made with " + plan.removed.front() + " may not load without it." : "Saves made with the mods that are removed may not load without them.", kGold);
         if (away)
             Small("Your saved games are kept: they are put into the folder \"Saved games\" in iwd2r's folder.");
         EndPanel();
@@ -1029,7 +1063,7 @@ void App::DrawModApply()
         m_page = Page::Mods;
     ImGui::SameLine();
     FocusIfNew();
-    if (Button(away ? "Take away" : "Apply", WideButton(), Kind::Green))
+    if (Button(away ? "Remove" : "Apply", WideButton(), Kind::Green))
         ApplyMods();
 }
 

@@ -170,6 +170,8 @@ public:
     size_t m_modCount[2] = { 0, 0 }; // in the games with mods that are there
     bool m_modsOld[2] = { false, false }; // they have to be applied again
     std::vector<std::string> m_modWaiting; // paths to add, once the player has read the warning
+    bool m_modAsking = false; // for the address of a page
+    std::string m_modAddress;
     std::string m_modShown; // the id of the one that is configured
     std::string m_modFilter;
     int m_modLeaving = -1; // the row that asks whether to remove it
@@ -284,6 +286,7 @@ private:
     bool m_quitAfter = false; // when the game or the copy has ended
     Page m_shown = Page::Closed; // in the last frame
     bool m_newPage = false;
+    bool m_modAskNew = false; // the field for the address has just come
     bool m_modHeld = false; // a row of the mods' list is pulled
     std::string m_other; // the folder typed on the game page
     std::string m_newRoot;

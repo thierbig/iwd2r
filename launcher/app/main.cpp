@@ -132,6 +132,9 @@ int RunWindow(const std::string& folder)
                 frames = 3;
                 if (event.type == SDL_EVENT_DROP_FILE && event.drop.data != nullptr)
                     app.Drop(event.drop.data);
+                // A link from the browser.
+                if (event.type == SDL_EVENT_DROP_TEXT && event.drop.data != nullptr && launcher::ReadGitHub(event.drop.data))
+                    app.Drop(event.drop.data);
                 if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(window))) {
                     if (app.Close())
                         open = false;
@@ -445,6 +448,8 @@ int DrawPictures(const std::string& where, float scale)
         { "15-mods-one", [](App& app) { SomeMods(app, 1); app.m_ready[1] = false; app.m_notice = "Ravens of the Northern Pass is in the list."; app.m_modCount[1] = 0; app.m_modPlan.first = true; } },
         { "15-mods", [](App& app) { SomeMods(app); } },
         { "15-mods-order", [](App& app) { SomeMods(app, 3); app.m_modTroubles = { { "Small Repairs", "Ravens of the Northern Pass" } }; app.m_modLeaving = 1; } },
+        { "15-mods-github", [](App& app) { SomeMods(app, 2); app.m_modAsking = true; app.m_modAddress = "https://github.com/example/ravens"; } },
+        { "15-mods-none-github", [](App& app) { app.m_page = App::Page::Mods; app.m_modAsking = true; } },
         { "15-mods-refused", [](App& app) { SomeMods(app, 3); app.m_message = "winter.rar can't be opened here. Unpack it and drop the folder here."; } },
         { "15-mods-reading", [](App& app) { SomeMods(app, 2); app.m_modReading = true; app.m_progress = { "Unpacking the mod", "", 41000000, 102845293 }; } },
         { "16-config", [](App& app) { SomeMods(app); app.m_page = App::Page::ModConfig; app.m_modShown = "repairs"; } },

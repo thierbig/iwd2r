@@ -108,6 +108,26 @@ ModShelf::Lister Launcher::ModLister()
     };
 }
 
+Result Launcher::AddModFrom(const std::string& address, Job& job, std::vector<std::string>& added)
+{
+    added.clear();
+    const std::optional<GitHubPlace> place = ReadGitHub(address);
+    if (!place)
+        return { Code::Refused, "This isn't the address of a GitHub page, like github.com/owner/mod. Download the mod in your browser and drop it here." };
+    GitHubRelease release;
+    if (const Result result = FindOnGitHub(*place, m_github, m_system, job, release); !result.Good())
+        return result;
+    stdfs::path file;
+    if (const Result result = FetchFromGitHub(*place, release, m_root / "downloads" / "mods", m_system, job, file); !result.Good())
+        return result;
+    const Result result = m_shelf.Add(file, place->Page(), release.name, ModLister(), job, added);
+    // Unpacked it is on the shelf; stopped here it needn't come again.
+    std::error_code ec;
+    if (result.code != Code::Stopped)
+        stdfs::remove(file, ec);
+    return result;
+}
+
 GameFacts Launcher::Facts(Game game) const
 {
     GameFacts facts;

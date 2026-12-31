@@ -23,6 +23,7 @@
 
 #include "launcher/core/copy.h"
 #include "launcher/core/game_check.h"
+#include "launcher/core/github.h"
 #include "launcher/core/iwd2ee.h"
 #include "launcher/core/job.h"
 #include "launcher/core/lock.h"
@@ -231,6 +232,9 @@ public:
     const ModShelf& Mods() const { return m_shelf; }
     // Lists a mod's choices; fetches WeiDU the first time.
     ModShelf::Lister ModLister();
+    // Fetches the newest version of a mod from its GitHub page and takes it.
+    Result AddModFrom(const std::string& address, Job& job, std::vector<std::string>& added);
+    void SetGitHub(const std::string& api) { m_github = api; } // the tests have their own
     // What is known about a game without mods, for CheckFit.
     GameFacts Facts(Game game) const;
     ModPlan PlanMods(Game game) const;
@@ -334,6 +338,7 @@ private:
     Iwd2eeSources m_sources = PinnedSources();
     ReleaseSource m_releases = OurReleases();
     PackSource m_packSource = OurPack();
+    std::string m_github = kGitHub;
     HdPack m_pack;
 
     Copy m_vanilla;

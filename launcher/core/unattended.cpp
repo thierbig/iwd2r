@@ -258,7 +258,8 @@ namespace {
             if (step == "mods-add") {
                 for (const Json& path : m_answers["mods_add"].Items()) {
                     std::vector<std::string> added;
-                    const Result result = shelf.Add(FromUtf8(path.AsText()), {}, {}, m_launcher.ModLister(), m_job, added);
+                    const std::string from = path.AsText();
+                    const Result result = from.compare(0, 8, "https://") == 0 ? m_launcher.AddModFrom(from, m_job, added) : shelf.Add(FromUtf8(from), {}, {}, m_launcher.ModLister(), m_job, added);
                     if (!result.Good())
                         return result;
                     for (const std::string& id : added) {

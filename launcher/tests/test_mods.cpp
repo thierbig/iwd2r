@@ -101,6 +101,7 @@ struct World {
         REQUIRE(launcher->Open().Good());
         launcher->SetBundledProgram(program);
         launcher->SetSources(sources);
+        launcher->SetGitHub(server.Url(""));
     }
 
     Result AddFrom(const stdfs::path& path, bool enhanced = false)
@@ -816,6 +817,124 @@ TEST_CASE("Repair of a game with mods")
     CHECK(refused.code == Code::Damaged);
     CHECK(refused.message.find("Repair it") != std::string::npos);
     CHECK(world.Order() == "one 0 \n");
+}
+
+TEST_CASE("an address on GitHub is read as a browser writes it")
+{
+    const auto read = [](const std::string& text) {
+        const std::optional<GitHubPlace> place = ReadGitHub(text);
+        return place ? place->owner + " " + place->name + " " + place->release : std::string("none");
+    };
+    CHECK(read("https://github.com/Someone/a.mod-2") == "Someone a.mod-2 ");
+    CHECK(read("  github.com/Someone/mod/\r\n") == "Someone mod ");
+    CHECK(read("http://www.GitHub.com/Someone/mod.git") == "Someone mod ");
+    CHECK(read("https://github.com/Someone/mod/tree/main/lang?tab=readme#top") == "Someone mod ");
+    CHECK(read("https://github.com/Someone/mod/releases/tag/v1.2") == "Someone mod v1.2");
+    CHECK(read("https://github.com/Someone/mod/releases/download/v1.2/lin-mod.zip") == "Someone mod v1.2");
+    CHECK(read("https://github.com/Someone/mod/releases/latest") == "Someone mod ");
+    CHECK(read("https://github.com/Someone") == "none");
+    CHECK(read("https://github.com/Some one/mod") == "none");
+    CHECK(read("https://github.com/../mod") == "none");
+    CHECK(read("https://github.com/Someone/..") == "none");
+    CHECK(read("https://example.org/github.com/Someone/mod") == "none");
+    CHECK(read("https://github.com.example.org/Someone/mod") == "none");
+    CHECK(read("C:\\Mods\\mod.zip") == "none");
+}
+
+TEST_CASE("a mod comes from its page on GitHub")
+{
+    World world;
+    const std::string api = "/repos/Someone/ravens";
+    const std::string zip = MakeZip(MakeMod("ravens", "BEGIN ~Ravens~\r\n").files);
+    const auto asset = [&](const std::string& name, const std::string& data, bool digest) {
+        world.server.Serve("/files/" + name, { data });
+        return "{\"name\":\"" + name + "\",\"size\":" + std::to_string(data.size()) + ",\"browser_download_url\":\"" + world.server.Url("/files/" + name) + "\"" + (digest ? ",\"digest\":\"sha256:" + Sha256Of(data) + "\"" : std::string()) + "}";
+    };
+    const auto release = [&](const std::string& assets) { world.server.Serve(api + "/releases/latest", { "{\"tag_name\":\"v2 b\",\"assets\":[" + assets + "]}" }); };
+    Job job;
+    std::vector<std::string> added;
+    const auto asked = [&](const std::string& path) {
+        const std::vector<std::string> all = world.server.Asked();
+        return std::find(all.begin(), all.end(), path) != all.end();
+    };
+    const auto get = [&](const std::string& address = "https://github.com/Someone/ravens") { return world.launcher->AddModFrom(address, job, added); };
+
+    SECTION("the archive for every system comes first")
+    {
+        release(asset("ravens.exe", "MZ", true) + "," + asset("lin-ravens.zip", "x", true) + "," + asset("win-ravens.zip", "x", true) + "," + asset("mac-ravens.zip", "x", true) + "," + asset("ravens.iemod", zip, true));
+        REQUIRE(get().message == "");
+        CHECK(added == std::vector<std::string> { "ravens" });
+        const Mod* const mod = world.launcher->Mods().Find("ravens");
+        REQUIRE(mod != nullptr);
+        CHECK(mod->from == "https://github.com/Someone/ravens");
+        CHECK(mod->address == "https://github.com/Someone/ravens");
+        CHECK(mod->release == "v2 b");
+        CHECK(asked("/files/ravens.iemod"));
+        CHECK(!asked("/files/lin-ravens.zip"));
+        // Nothing about the player is said.
+        const std::string head = LowerAscii(world.server.LastHead());
+        CHECK(head.find("authorization") == std::string::npos);
+        CHECK(head.find("cookie") == std::string::npos);
+        CHECK(head.find("referer") == std::string::npos);
+        CHECK(!stdfs::exists(world.root / "downloads" / "mods" / "Someone-ravens.iemod"));
+    }
+    SECTION("else the one for this system, also without a checksum")
+    {
+#ifdef _WIN32
+        const std::string own = "ravens-windows.zip";
+#elif defined(__APPLE__)
+        const std::string own = "osx-ravens.zip";
+#else
+        const std::string own = "lin-ravens.zip";
+#endif
+        release(asset("ravens-extra.zip", std::string(5000, 'x'), false) + "," + asset(own, zip, false));
+        CHECK(get().message == "");
+        CHECK(asked("/files/" + own));
+        CHECK(!asked("/files/ravens-extra.zip"));
+    }
+    SECTION("else its files as they lie there")
+    {
+        release(asset("ravens.exe", "MZ", true));
+        Files source = MakeMod("ravens", "BEGIN ~Ravens~\r\n");
+        for (auto& file : source.files)
+            file.name.insert(0, "Someone-ravens-1a2b3c4/");
+        world.server.Serve(api + "/zipball/v2%20b", { MakeZip(source.files), 200, true, false });
+        CHECK(get().message == "");
+        CHECK(world.launcher->Mods().Find("ravens") != nullptr);
+    }
+    SECTION("a page without releases")
+    {
+        world.server.Serve(api + "/releases?per_page=1", { "[]" });
+        world.server.Serve(api + "/commits?per_page=1", { "[{\"sha\":\"1a2b3c4d5e6f\",\"commit\":{\"committer\":{\"date\":\"2026-03-04T10:00:00Z\"}}}]" });
+        world.server.Serve(api + "/zipball/1a2b3c4d5e6f", { zip });
+        CHECK(get().message == "");
+        REQUIRE(world.launcher->Mods().Find("ravens") != nullptr);
+        CHECK(world.launcher->Mods().Find("ravens")->release == "2026-03-04 1a2b3c4");
+    }
+    SECTION("only an early release")
+    {
+        world.server.Serve(api + "/releases?per_page=1", { "[{\"tag_name\":\"beta\",\"assets\":[" + asset("ravens.zip", zip, true) + "]}]" });
+        CHECK(get().message == "");
+        CHECK(world.launcher->Mods().Find("ravens")->release == "beta");
+    }
+    SECTION("a file from somewhere else is never fetched")
+    {
+        release("{\"name\":\"ravens.zip\",\"size\":10,\"browser_download_url\":\"http://127.0.0.2:1/ravens.zip\"}");
+        CHECK(get().code == Code::NoNetwork);
+        CHECK(world.server.Asked().back() == api + "/zipball/v2%20b");
+    }
+    SECTION("what can go wrong is said")
+    {
+        CHECK(get().message.find("There is no page github.com/Someone/ravens") == 0);
+        world.server.Serve(api + "/releases/latest", { "", 403 });
+        CHECK(get().message.find("asked too often") != std::string::npos);
+        world.server.Serve(api + "/releases/latest", { "<html>" });
+        CHECK(get().message.find("can't be read") != std::string::npos);
+        CHECK(get("https://example.org/ravens").code == Code::Refused);
+        release(asset("ravens.zip", "not an archive", true));
+        CHECK(get().code == Code::Refused);
+        CHECK(world.launcher->Mods().All().empty());
+    }
 }
 
 TEST_CASE("the game can't change while it runs")
