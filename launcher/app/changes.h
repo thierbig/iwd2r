@@ -14,7 +14,7 @@ struct ChangeGroup {
 inline const ChangeGroup kLooks {
     "How it looks",
     {
-        "With the HD pack: maps, creatures, portraits, menus, chapter screens and movies in high resolution. Insert switches to the original's look and back.",
+        "With the HD pack: maps, creatures, portraits, menus, chapter screens and movies in high resolution. Press the Insert key to switch to the original's look, and again to come back.",
         "Without the HD pack the movies are skipped.",
         "Any screen size, with menus as large as fit. The original had four sizes.",
         "The mouse wheel over the world zooms. In the original it scrolled the message window; it still does over the panels.",

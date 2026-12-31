@@ -967,7 +967,7 @@ void App::DrawWelcome()
     if (Button("Begin", ImVec2(width, U(66)), Kind::Green, 34.0f))
         Look();
     Gap(14);
-    MiddleKey("Insert", ImGui::IsKeyDown(ImGuiKey_Insert), m_classic ? "This is 2002. Press it again for HD." : "One key switches the whole game between HD and 2002. Try it here.", kText);
+    MiddleKey("Insert", ImGui::IsKeyDown(ImGuiKey_Insert), m_classic ? "This is 2002. Press the Insert key again for HD." : "The Insert key switches the whole game between HD and 2002. Try it here.", kText);
 }
 
 void App::DrawLooking()
@@ -1369,7 +1369,7 @@ void App::DrawShow()
         bool key = false; // the picture switches as the game does
     };
     static constexpr Slide kSlides[] = {
-        { "dragon", -1, "Insert switches the whole game between HD and 2002, even in the middle of a fight.", true },
+        { "dragon", -1, "Press the Insert key while you play: the whole game switches between HD and 2002, even in the middle of a fight.", true },
         { "jungle", -1, "The HD pack has the maps, creatures, portraits and films in high resolution." },
         { "camp", -1, "The mouse wheel zooms: step back to plan a fight, or move in to watch it." },
         { "kuldahar", -1, "The space bar stops the game. Give your orders in peace, then let it go on." },
