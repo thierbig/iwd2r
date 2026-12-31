@@ -334,6 +334,7 @@ int DrawPictures(const std::string& where, float scale)
         { "7-home-back", [](App& app) { app.m_page = App::Page::Home; app.m_updates = App::Updates::Current; app.m_otherVersion = "1.0.4"; } },
         { "7-home-offline", [](App& app) { app.m_page = App::Page::Home; app.m_updates = App::Updates::Trouble; app.m_updateWords = "Couldn't look for a newer version (no connection)."; } },
         { "12-updating", [](App& app) { app.m_page = App::Page::Updating; app.m_progress = { "Downloading version 1.0.4 from github.com/thierbig/iwd2r", "", 6100000, 14800000 }; } },
+        { "14-care", [](App& app) { app.m_page = App::Page::Care; } },
         { "14-uninstall", [](App& app) { app.m_page = App::Page::Uninstall; } },
         { "14-uninstall-saves", [](App& app) { app.m_page = App::Page::Uninstall; app.m_keepSaves = false; app.m_message = "The game is running. Quit it first."; } },
         { "14-uninstalled", [](App& app) { app.m_page = App::Page::Uninstalled; app.m_uninstalled.saves = "D:\\iwd2r\\iwd2r data\\Saved games"; app.m_uninstalled.left = "D:\\iwd2r\\iwd2r data\\versions"; } },
