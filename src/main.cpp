@@ -228,6 +228,12 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: Bug Report Key=" << bugReportKey << " is no key like Ctrl+Shift+B, F9 or off; using Ctrl+Shift+B" << std::endl;
     }
 
+    // Program Options/Close Question (off, the default, or on): whether closing
+    // the window asks first, as the original does.
+    char closeQuestion[16];
+    GetPrivateProfileStringA("Program Options", "Close Question", "off", closeQuestion, sizeof(closeQuestion), ".\\Icewind2.ini");
+    platform::window::g_closeQuestion = std::string(closeQuestion) == "on" || std::string(closeQuestion) == "1";
+
     // Program Options/Classic Look Key (Insert, or off): the original's picture
     // and back while playing (platform/classic_look.h).
     char classicLookKey[64];

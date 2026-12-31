@@ -17,6 +17,7 @@
 #include "platform/frame_gate.h"
 #include "platform/hang_watch.h"
 #include "platform/test_knobs.h"
+#include "platform/window.h"
 #include "render/smooth_motion.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
@@ -1514,6 +1515,18 @@ CRes* CChitin::AllocResObject(int nType)
     }
 }
 
+// DEVIATION: closing the window closes the game. 0x78EF57 and 0x78EFE1 always
+// ask first; Program Options/Close Question=on does it too. What is no
+// question, a full disk's message, is shown either way.
+static int CloseAnswer(const CString& sText, const char* sCaption, DWORD dwFlags)
+{
+    if (!platform::window::g_closeQuestion && (dwFlags & 0xF) == MB_YESNO) {
+        return IDYES;
+    }
+
+    return MessageBoxA(NULL, sText, sCaption, dwFlags);
+}
+
 // 0x78EEF0
 int CChitin::AskCloseConfirmation()
 {
@@ -1544,7 +1557,7 @@ int CChitin::AskCloseConfirmation()
 
         DestroyWindow(cWnd.Detach());
 
-        iResult = MessageBoxA(NULL, sCloseConfirmation, m_sGameName, dwFlags);
+        iResult = CloseAnswer(sCloseConfirmation, m_sGameName, dwFlags);
         if (iResult == IDNO || iResult == IDCANCEL) {
             cVideo.m_pCurrentVidMode = pVidMode;
 
@@ -1573,7 +1586,7 @@ int CChitin::AskCloseConfirmation()
         }
     } else {
         m_bReInitializing = TRUE;
-        iResult = MessageBoxA(NULL, sCloseConfirmation, m_sGameName, dwFlags);
+        iResult = CloseAnswer(sCloseConfirmation, m_sGameName, dwFlags);
         Resume();
     }
 

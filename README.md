@@ -27,7 +27,7 @@ As of 2026-12-28. What each number counts is under [Recovery status](#recovery-s
 You need your own **Icewind Dale II** (GOG v2.01), unmodded for now. From Linux or WSL, this builds iwd2r and starts it full screen at your desktop resolution, with the interface scaled to your screen, the GPU presenter's sharp filter and crisp TrueType text:
 
 ```
-IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
+IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Smooth Motion=on" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
 ```
 
 The game plays from the prologue to the ending; expect bugs, and the odd crash. Use a copy of the game folder, since the engine writes saves and INI files into it. Without Vulkan it falls back to the classic presenter by itself. More under [Playing](#playing) and [Recommended settings](#build).
@@ -186,7 +186,7 @@ Screen size and scaling are keys of `icewind2.ini`'s `[Program Options]`: `Resol
 To build and play from a checkout with the recommended settings in one command (from Linux or WSL; on WSL it builds the Windows executable and opens it on the desktop):
 
 ```
-IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
+IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Smooth Motion=on" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
 ```
 
 `play.py` allows two launches per attempt; add `--new-attempt "<any reason>"` to start a new one, and `--no-build` to skip the rebuild.

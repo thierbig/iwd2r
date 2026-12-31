@@ -86,6 +86,10 @@ unsigned ButtonPolls();
 // named by IWD2R_SCRIPT.
 void SetSmokeFrames(int n);
 
+// Whether closing the window asks "Are you sure you want to quit?", as the
+// original does. True until main() reads Program Options/Close Question.
+inline bool g_closeQuestion = true;
+
 // Routes platform::SetFatalMessageHandler messages to MessageBoxA with
 // MB_OK | MB_ICONERROR.
 void InstallFatalMessageBox();
