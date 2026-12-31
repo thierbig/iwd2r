@@ -49,7 +49,9 @@ const released = r => {
     `Released ${new Date(r.published_at).toLocaleDateString('en', {year: 'numeric', month: 'long', day: 'numeric'})}. For 64-bit systems. You need your own copy of Icewind Dale II.`);
 };
 fetch('https://api.github.com/repos/thierbig/iwd2r/releases/latest').then(async a => {
-  if (a.ok) released(await a.json());
+  // What comes before 0.1.0 is for testers: the page keeps waiting.
+  const r = a.ok && await a.json();
+  if (r) { if (!/^v?0\.0\./.test(r.tag_name)) released(r); }
   else if (a.status !== 404) show('Download iwd2r', [button('See the downloads on GitHub', PAGE)], 'For Windows and Linux. You need your own copy of Icewind Dale II.');
 }).catch(() => {});
 }
