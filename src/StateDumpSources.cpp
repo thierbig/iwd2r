@@ -40,8 +40,10 @@ using platform::state_dump::EnemyCreature;
 using platform::state_dump::EngineState;
 using platform::state_dump::Game;
 using platform::state_dump::GameMember;
+using platform::state_dump::Marker;
 using platform::state_dump::PartyMember;
 using platform::state_dump::Slot;
+using platform::state_dump::Traits;
 using platform::state_dump::World;
 
 // The active engine named by the m_pEngine* member it equals, by the
@@ -113,6 +115,20 @@ CGameSprite* SpriteById(CBaldurChitin* chitin, LONG id)
     return static_cast<CGameSprite*>(ObjectById(chitin, id));
 }
 
+Traits ReadTraits(const CGameSprite& sprite)
+{
+    Traits traits;
+    traits.gender = sprite.m_startTypeAI.m_nGender;
+    traits.alignment = sprite.m_startTypeAI.m_nAlignment;
+    std::copy_n(sprite.m_baseStats.m_classLevels, sizeof(traits.classLevels), traits.classLevels);
+    return traits;
+}
+
+Marker ReadMarker(const CGameSprite& sprite)
+{
+    return { sprite.m_talkingCounter, sprite.m_marker.m_rgbColor };
+}
+
 void ReadChargen(CBaldurChitin* chitin, CScreenCreateChar* screen, Chargen* out)
 {
     const BYTE memory[] = { screen->m_nMemorySTR, screen->m_nMemoryDEX, screen->m_nMemoryCON,
@@ -128,6 +144,7 @@ void ReadChargen(CBaldurChitin* chitin, CScreenCreateChar* screen, Chargen* out)
     out->race = sprite->m_startTypeAI.m_nRace;
     out->subrace = sprite->m_startTypeAI.m_nSubRace;
     out->klass = sprite->m_startTypeAI.m_nClass;
+    out->traits = ReadTraits(*sprite);
     const CCreatureFileHeader& stats = sprite->m_baseStats;
     const BYTE abilities[] = { stats.m_STRBase, stats.m_DEXBase, stats.m_CONBase, stats.m_INTBase, stats.m_WISBase,
         stats.m_CHRBase };
@@ -158,6 +175,7 @@ void ObjectsOn(CBaldurChitin* chitin, CTypedPtrList<CPtrList, int*>& list, BYTE 
 // The area's doors, explored tiles and sprites, the recorder's ReadArea.
 void ReadArea(CBaldurChitin* chitin, CGameArea* area, World* out)
 {
+    out->picked = area->m_iPicked;
     ObjectsOn(chitin, area->m_lVertSort, CGameObject::TYPE_DOOR, [&](CGameObject* object, LONG) {
         const CGameDoor* door = static_cast<CGameDoor*>(object);
         Door d;
@@ -189,6 +207,7 @@ void ReadArea(CBaldurChitin* chitin, CGameArea* area, World* out)
             enemy.maxHp = sprite->m_derivedStats.m_nMaxHitPoints;
             enemy.timedEffects = sprite->m_timedEffectList.GetCount();
             enemy.equipedEffects = sprite->m_equipedEffectList.GetCount();
+            enemy.marker = ReadMarker(*sprite);
             out->enemyCreatures.push_back(enemy);
         });
 }
@@ -249,6 +268,7 @@ void ReadWorld(CBaldurChitin* chitin, World* out)
             member.modal = sprite->m_nModalState;
             member.facing = sprite->m_nDirection;
             member.morale = sprite->m_baseStats.m_morale;
+            member.marker = ReadMarker(*sprite);
         }
         out->party.push_back(member);
     }
@@ -289,8 +309,7 @@ void ReadGame(CBaldurChitin* chitin, CInfGame* game, Game* out)
             member.gold = stats.m_gold;
             member.xp = stats.m_xp;
             member.level = stats.m_characterLevel;
-            for (int k = 0; k < 11; ++k)
-                member.classLevels[k] = stats.m_classLevels[k];
+            member.traits = ReadTraits(*sprite);
             for (int slot = 0; slot < 51; ++slot) {
                 const CItem* item = sprite->m_equipment.m_items[slot];
                 member.hasItem[slot] = item != nullptr;

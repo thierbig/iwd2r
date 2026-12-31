@@ -74,6 +74,7 @@
 #include "platform/input_settings.h"
 #include "platform/replay_clock.h"
 #include "platform/replay_probe.h"
+#include "platform/state_dump_fields.h"
 #include "replay_fields.h"
 #include "vanilla_config.h"
 
@@ -109,6 +110,14 @@ static_assert(kField_object_entry_size.type == ReplayType::k_size, "");
 static_assert(kField_create_char_sprite.type == ReplayType::k_i32, "");
 static_assert(kField_create_char_skill_points.type == ReplayType::k_i32, "");
 static_assert(kField_create_char_memory_extra.type == ReplayType::k_i32, "");
+static_assert(kField_sprite_gender.type == ReplayType::k_u8, "");
+static_assert(kField_sprite_alignment.type == ReplayType::k_u8, "");
+static_assert(kField_sprite_class_levels.type == ReplayType::k_u8
+        && kField_sprite_class_levels.count == sizeof(platform::state_dump::Traits::classLevels),
+    "");
+static_assert(kField_area_picked.type == ReplayType::k_i32, "");
+static_assert(kField_sprite_talking_counter.type == ReplayType::k_i32, "");
+static_assert(kField_sprite_marker_color.type == ReplayType::k_u32, "");
 static_assert(kField_sprite_feats.type == ReplayType::k_u32 && kField_sprite_feats.count == 3, "");
 static_assert(kField_sprite_portrait.type == ReplayType::k_resref, "");
 static_assert(kField_visible_area.type == ReplayType::k_u8, "");
@@ -446,6 +455,20 @@ uint32_t ObjectById(uint32_t chitin, int32_t id)
     return ok ? object : 0;
 }
 
+platform::state_dump::Traits ReadTraits(uint32_t sprite, bool* ok)
+{
+    platform::state_dump::Traits traits;
+    traits.gender = ReadU8(At(sprite, kField_sprite_gender), ok);
+    traits.alignment = ReadU8(At(sprite, kField_sprite_alignment), ok);
+    *ok = SafeRead(At(sprite, kField_sprite_class_levels), traits.classLevels, sizeof(traits.classLevels)) && *ok;
+    return traits;
+}
+
+platform::state_dump::Marker ReadMarker(uint32_t sprite, bool* ok)
+{
+    return { ReadI32(At(sprite, kField_sprite_talking_counter), ok), ReadU32(At(sprite, kField_sprite_marker_color), ok) };
+}
+
 std::string ChargenJson(uint32_t chitin, uint32_t screen)
 {
     bool ok = true;
@@ -465,12 +488,14 @@ std::string ChargenJson(uint32_t chitin, uint32_t screen)
     std::string race = "null";
     std::string subrace = "null";
     std::string klass = "null";
+    platform::state_dump::Traits traits;
     std::string abilities = "null";
     std::string feats = "null";
     std::string portrait = "null";
     const uint32_t sprite = ObjectById(chitin, spriteId);
+    bool spriteOk = sprite != 0;
     if (sprite) {
-        bool spriteOk = true;
+        traits = ReadTraits(sprite, &spriteOk);
         race = Number(ReadU8(At(sprite, kField_sprite_race), &spriteOk));
         subrace = Number(ReadU8(At(sprite, kField_sprite_subrace), &spriteOk));
         klass = Number(ReadU8(At(sprite, kField_sprite_class), &spriteOk));
@@ -493,7 +518,7 @@ std::string ChargenJson(uint32_t chitin, uint32_t screen)
             race = subrace = klass = abilities = feats = portrait = "null";
         }
     }
-    return "{\"race\": " + race + ", \"subrace\": " + subrace + ", \"class\": " + klass + ", \"abilities\": "
+    return "{\"race\": " + race + ", \"subrace\": " + subrace + ", \"class\": " + klass + traits.Json(spriteOk) + ", \"abilities\": "
         + abilities + ", \"rolls\": " + rolls + ", \"skill_points\": " + Number(skillPoints) + ", \"feats\": " + feats
         + ", \"portrait\": " + portrait + "}";
 }
@@ -502,11 +527,13 @@ std::string ChargenJson(uint32_t chitin, uint32_t screen)
 // read fails.
 std::string PartyMemberJson(uint32_t chitin, int32_t id)
 {
+    platform::state_dump::Marker marker;
     std::string values = "\"x\": null, \"y\": null, \"hp\": null, \"max_hp\": null, \"skills\": null, "
                          "\"action\": null, \"modal\": null, \"facing\": null, \"morale\": null";
     const uint32_t sprite = ObjectById(chitin, id);
+    bool ok = sprite != 0;
     if (sprite) {
-        bool ok = true;
+        marker = ReadMarker(sprite, &ok);
         const int32_t x = ReadI32(At(sprite, kField_sprite_pos), &ok);
         const int32_t y = ReadI32(At(sprite, kField_sprite_pos) + 4, &ok);
         const int16_t hp = ReadI16(At(sprite, kField_sprite_hp), &ok);
@@ -527,7 +554,7 @@ std::string PartyMemberJson(uint32_t chitin, int32_t id)
                 + ", \"morale\": " + Number(morale);
         }
     }
-    return "{\"id\": " + Number(id) + ", " + values + "}";
+    return "{\"id\": " + Number(id) + ", " + values + marker.Json(ok) + "}";
 }
 
 // CGameObject::TYPE_DOOR and TYPE_SPRITE, the m_objectType bytes the
@@ -571,7 +598,7 @@ struct AreaValues {
 // The area's doors (its front list's order), explored tiles and sprites;
 // none for no area. The sprites the three vertical lists name that are not
 // one of partyIds[0 .. partyCount - 1] land in "enemy_creatures" with their
-// hit points and effect-list counts; a failed read nulls the entry's four
+// hit points and effect-list counts; a failed read nulls the entry's
 // values (PartyMemberJson's pattern).
 AreaValues ReadArea(uint32_t chitin, uint32_t area, const int32_t* partyIds, int partyCount)
 {
@@ -615,11 +642,12 @@ AreaValues ReadArea(uint32_t chitin, uint32_t area, const int32_t* partyIds, int
                 const int16_t maxHp = ReadI16(At(sprite, kField_sprite_max_hp), &entryOk);
                 const int32_t timed = ReadI32(At(sprite, kField_sprite_timed_effects), &entryOk);
                 const int32_t equiped = ReadI32(At(sprite, kField_sprite_equiped_effects), &entryOk);
+                const auto marker = ReadMarker(sprite, &entryOk);
                 enemies += (enemies.size() > 1 ? ", " : "") + std::string("{\"id\": ") + Number(id)
                     + ", \"hp\": " + (entryOk ? Number(hp) : std::string("null"))
                     + ", \"max_hp\": " + (entryOk ? Number(maxHp) : std::string("null"))
                     + ", \"timed_effects\": " + (entryOk ? Number(timed) : std::string("null"))
-                    + ", \"equiped_effects\": " + (entryOk ? Number(equiped) : std::string("null")) + "}";
+                    + ", \"equiped_effects\": " + (entryOk ? Number(equiped) : std::string("null")) + marker.Json(entryOk) + "}";
             });
         }
     }
@@ -707,11 +735,12 @@ std::string WorldJson(uint32_t chitin, uint32_t world)
         return "null";
     }
     const AreaValues values = ReadArea(chitin, pArea, partyIds, count);
+    const int32_t picked = pArea ? ReadI32(At(pArea, kField_area_picked), &ok) : -1;
     const int32_t container = ReadI32(At(game, kField_game_container), &ok);
     if (!ok) {
         return "null";
     }
-    return "{\"area\": " + area + ", \"party\": " + party + ", \"doors\": " + values.doors
+    return "{\"area\": " + area + ", \"picked\": " + Number(picked) + ", \"party\": " + party + ", \"doors\": " + values.doors
         + ", \"container\": " + Number(container) + ", \"dialog\": "
         + DialogJson(world) + ", \"explored_count\": " + Number(values.explored)
         + ", \"creatures\": " + Number(values.creatures) + ", \"enemy_creatures\": " + values.enemies + "}";
@@ -724,7 +753,6 @@ std::string WorldJson(uint32_t chitin, uint32_t world)
 static_assert(kField_party_gold.type == ReplayType::k_u32, "");
 static_assert(kField_sprite_gold.type == ReplayType::k_u32, "");
 static_assert(kField_sprite_level.type == ReplayType::k_u8, "");
-static_assert(kField_sprite_class_levels.type == ReplayType::k_u8 && kField_sprite_class_levels.count == 11, "");
 static_assert(kField_sprite_items.type == ReplayType::k_ptr && kField_sprite_items.count == 51, "");
 static_assert(kField_item_resref.type == ReplayType::k_resref, "");
 static_assert(kField_item_use_count1.type == ReplayType::k_u16, "");
@@ -763,18 +791,15 @@ std::string ItemJson(uint32_t item)
 // read fails.
 std::string GameMemberJson(uint32_t chitin, int32_t id)
 {
-    std::string values = "\"gold\": null, \"xp\": null, \"level\": null, \"class_levels\": null, \"inventory\": null";
+    std::string values = "\"gold\": null, \"xp\": null, \"level\": null" + platform::state_dump::Traits {}.Json(false)
+        + ", \"inventory\": null";
     const uint32_t sprite = ObjectById(chitin, id);
     if (sprite) {
         bool ok = true;
         const uint32_t gold = ReadU32(At(sprite, kField_sprite_gold), &ok);
         const uint32_t xp = ReadU32(At(sprite, kField_sprite_xp), &ok);
         const uint8_t level = ReadU8(At(sprite, kField_sprite_level), &ok);
-        std::string levels = "[";
-        for (uint32_t i = 0; i < kField_sprite_class_levels.count; ++i) {
-            levels += (i ? ", " : "") + Number(ReadU8(At(sprite, kField_sprite_class_levels) + i, &ok));
-        }
-        levels += "]";
+        const auto traits = ReadTraits(sprite, &ok);
         std::string inventory = "[";
         for (uint32_t slot = 0; slot < kField_sprite_items.count; ++slot) {
             const uint32_t item = ReadU32(At(sprite, kField_sprite_items) + 4u * slot, &ok);
@@ -783,7 +808,7 @@ std::string GameMemberJson(uint32_t chitin, int32_t id)
         inventory += "]";
         if (ok) {
             values = "\"gold\": " + Number(gold) + ", \"xp\": " + Number(xp) + ", \"level\": " + Number(level)
-                + ", \"class_levels\": " + levels + ", \"inventory\": " + inventory;
+                + traits.Json(true) + ", \"inventory\": " + inventory;
         }
     }
     return "{\"id\": " + Number(id) + ", " + values + "}";

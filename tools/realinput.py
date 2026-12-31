@@ -614,9 +614,9 @@ def load_header_fixtures(path):
 # reached at each checkpoint: the fields input decides (the screen, the
 # character generation choices, the area, the dialog, the doors, the
 # container whose panel is open and the party: how many members it has, each
-# one's hp and max_hp, and the game block's gold, levels, class levels and
-# inventory, plus the save slots), not those
-# that depend on real time (frames, positions, the rand states).
+# one's hp and max_hp, and the game block's gold, gender, alignment,
+# levels and inventory, plus the save slots). Frames, positions, picks,
+# talking counters, marker colours and rand states depend on live timing.
 #
 # A name matches a field path up to its first '[' (world.doors covers
 # world.doors[2].open), or the path with each list index written '[]'
@@ -632,7 +632,8 @@ def load_header_fixtures(path):
 # and covers every enemy instead of the rows one index happened to hold.
 
 EXPECT_FIELDS = ('screen', 'chargen.race', 'chargen.subrace',
-                 'chargen.class', 'chargen.abilities', 'chargen.portrait',
+                 'chargen.class', 'chargen.gender', 'chargen.alignment',
+                 'chargen.class_levels', 'chargen.abilities', 'chargen.portrait',
                  'world.area', 'world.dialog.active', 'world.dialog.speaker',
                  'world.dialog.entry', 'world.dialog.responses',
                  'world.doors', 'world.container', 'world.party_count',
@@ -640,6 +641,7 @@ EXPECT_FIELDS = ('screen', 'chargen.race', 'chargen.subrace',
                  'world.party[].max_hp', 'world.party[].morale',
                  'game.members[].xp', 'game.party_gold', 'game.members[].gold',
                  'game.members[].level', 'game.members[].class_levels',
+                 'game.members[].gender', 'game.members[].alignment',
                  'game.members[].inventory[].resref',
                  'game.members[].inventory[].uses',
                  'game.members[].inventory[].flags', 'slots')

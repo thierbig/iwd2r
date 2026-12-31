@@ -229,6 +229,16 @@
     "offset": "0x3E3E",
     "type": "u8"
   },
+  "sprite_gender": {
+    "base": "CGameSprite",
+    "offset": "0x3E4A",
+    "type": "u8"
+  },
+  "sprite_alignment": {
+    "base": "CGameSprite",
+    "offset": "0x3E4B",
+    "type": "u8"
+  },
   "sprite_str": {
     "base": "CGameSprite",
     "offset": "0x0802",
@@ -297,6 +307,11 @@
     "offset": "0x01F0",
     "type": "resref"
   },
+  "area_picked": {
+    "base": "CGameArea",
+    "offset": "0x0246",
+    "type": "i32"
+  },
   "sprite_pos": {
     "base": "CGameSprite",
     "offset": "0x0006",
@@ -338,6 +353,16 @@
     "base": "CGameSprite",
     "offset": "0x0808",
     "type": "u8"
+  },
+  "sprite_talking_counter": {
+    "base": "CGameSprite",
+    "offset": "0x712A",
+    "type": "i32"
+  },
+  "sprite_marker_color": {
+    "base": "CGameSprite",
+    "offset": "0x564E",
+    "type": "u32"
   },
   "object_type": {
     "base": "CGameObject",
