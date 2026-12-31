@@ -47,8 +47,11 @@ void NewFrame();
 void Pump();
 
 // Tells the player about the key for ten seconds, or until it is pressed: at
-// the start of a new game, when there is an HD pack to compare with. Any thread.
+// the start of a new game, when there is an HD pack to compare with. It waits
+// until free has said yes for a second (no dialog over the world); null for no
+// waiting. Any thread; free is asked on the main thread.
 void Hint();
+void SetHintWhen(std::function<bool()> free);
 
 // "HD" or "Classic" for a second after the key, or the hint; null for none. The
 // presenter's.

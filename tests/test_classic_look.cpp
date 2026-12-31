@@ -395,8 +395,15 @@ TEST_CASE("the classic look leaves out every layer, and all are back after it", 
     Switch();
     WaitForTheNote();
     CHECK_FALSE(noted());
+    bool talking = true;
+    look::SetHintWhen([&] { return !talking; });
     look::Hint();
+    CHECK_FALSE(noted());
+    talking = false;
+    CHECK_FALSE(noted()); // the next line may follow at once
+    WaitForTheNote();
     CHECK(noted());
+    look::SetHintWhen(nullptr);
     WaitForTheNote();
     CHECK(noted()); // longer than the word
     Switch();

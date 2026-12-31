@@ -26,6 +26,7 @@ namespace {
     constexpr auto kWait = std::chrono::milliseconds(80);
     constexpr auto kNote = std::chrono::milliseconds(1000);
     constexpr auto kHint = std::chrono::seconds(10);
+    constexpr auto kFree = std::chrono::seconds(1);
 
     std::atomic<bool> g_drawn { false };
     std::atomic<bool> g_shown { false };
@@ -35,6 +36,8 @@ namespace {
     struct State {
         Hotkey key { SDLK_INSERT };
         std::function<void()> redraw;
+        std::function<bool()> free;
+        Clock::time_point busy; // when free last said no
         Clock::time_point pressed;
         bool note = false;
         bool noteDrawn = false;
@@ -132,6 +135,8 @@ void Reset()
 
 void Hint() { g_hint = true; }
 
+void SetHintWhen(std::function<bool()> free) { S().free = std::move(free); }
+
 bool Drawn() { return g_drawn; }
 
 bool Shown() { return g_shown; }
@@ -154,11 +159,14 @@ void Pump()
         NewFrame();
         present::MarkPrimaryDirty();
     }
-    if (g_hint.exchange(false) && !g_drawn && !HotkeyName(s.key).empty() && !replay::Active() && (backdrop::Available() || ui_pack::Available())) {
+    if (g_hint && s.free && !s.free())
+        s.busy = now;
+    if (g_hint && (!s.free || now - s.busy > kFree) && g_hint.exchange(false) && !g_drawn && !HotkeyName(s.key).empty() && !replay::Active() && (backdrop::Available() || ui_pack::Available())) {
         s.pressed = now;
         s.note = true;
         s.noteDrawn = false;
         s.hint = true;
+        std::fprintf(stderr, "look: the hint about the key is shown\n");
         present::MarkPrimaryDirty();
     }
     if (s.note && now - s.pressed > (s.hint ? Clock::duration(kHint) : Clock::duration(kNote))) {

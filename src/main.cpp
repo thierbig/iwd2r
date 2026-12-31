@@ -12,6 +12,8 @@
 #include <string>
 
 #include "CBaldurChitin.h"
+#include "CScreenWorld.h"
+#include "CUIPanel.h"
 #include "ScreenLayout.h"
 #include "platform/area_pack.h"
 #include "platform/backdrop.h"
@@ -248,10 +250,20 @@ int iwd2r_main(int argc, char** argv)
             g_pChitin->RedrawScreen();
         }
     });
+    // The hint about it: the world is on the screen, and no dialog over it.
+    platform::classic_look::SetHintWhen([] {
+        if (g_pBaldurChitin == NULL || g_pBaldurChitin->m_pEngineWorld == NULL
+            || g_pBaldurChitin->pActiveEngine != g_pBaldurChitin->m_pEngineWorld) {
+            return false;
+        }
+        CUIPanel* pDialog = g_pBaldurChitin->m_pEngineWorld->GetManager()->GetPanel(7);
+        return pDialog != NULL && !pDialog->m_bActive;
+    });
     struct ClassicLookGuard {
         ~ClassicLookGuard()
         {
             platform::classic_look::SetRedraw(nullptr);
+            platform::classic_look::SetHintWhen(nullptr);
             platform::classic_look::Reset();
         }
     } classicLookGuard;

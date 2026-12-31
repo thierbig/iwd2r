@@ -574,7 +574,7 @@ void CScreenChapter::OnDoneButtonClick()
 
         // iwd2r: a new game's first look at the world names the key that
         // shows the original's.
-        if (pGame->m_bFromNewGame && pGame->GetCurrentChapter() == 0) {
+        if (pGame->m_bFromNewGame && pGame->GetCurrentChapter() <= 0) {
             platform::classic_look::Hint();
         }
 
