@@ -273,6 +273,7 @@ int DrawPictures(const std::string& where, float scale)
 {
     const Picture pictures[] = {
         { "0-welcome", [](App& app) { app.m_page = App::Page::Welcome; } },
+        { "0-welcome-classic", [](App& app) { app.m_page = App::Page::Welcome; app.m_classic = true; } },
         { "1-looking", [](App& app) { app.m_page = App::Page::Looking; app.m_progress.doing = "Looking for Icewind Dale II"; } },
         { "2-game", [](App& app) { app.m_page = App::Page::Game; SomeGames(app); } },
         { "2-game-none", [](App& app) { app.m_page = App::Page::Game; } },

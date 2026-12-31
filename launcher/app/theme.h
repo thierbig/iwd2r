@@ -72,6 +72,10 @@ void Middle(const char* text, const ImVec4& color);
 ImVec2 Stage(const char* art, float height);
 // Two pictures of the same place over each other, the first one left of the
 // line at "line" (0 to 1), each with its name. strength fades the whole.
+// A key of the keyboard at this place, down or up. Its size.
+ImVec2 Key(ImDrawList* draw, const ImVec2& at, const char* name, bool down, float strength = 1);
+// A line in the middle that starts with a key.
+void MiddleKey(const char* name, bool down, const char* text, const ImVec4& color);
 void BeforeAfter(const char* before, const char* after, const char* nameBefore, const char* nameAfter, float line, float strength, float height);
 
 void Title(const char* text);

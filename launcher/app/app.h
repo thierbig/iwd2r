@@ -107,6 +107,7 @@ public:
     bool m_packAnswered = false; // the usual answer is given, or the player's
     Packs m_packs = Packs::None;
     std::string m_packWords; // the trouble with it
+    bool m_classic = false; // the game's Insert, tried on the pages with pictures
     std::string m_modRelease; // of the Enhanced Edition that comes now; empty: no copy of ours
     bool m_modOld = false; // the copy is of an older one
     std::vector<std::string> m_packNotes; // what changed

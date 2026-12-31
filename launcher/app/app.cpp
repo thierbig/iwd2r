@@ -874,9 +874,9 @@ namespace {
 namespace {
 
     // The name on the painting; what follows stands below it.
-    void DrawName()
+    void DrawName(bool classic)
     {
-        Painting("welcome");
+        Painting(classic ? "welcome-old" : "welcome");
         ImGui::SetCursorPosY(std::floor(ImGui::GetWindowHeight() * 0.50f));
         Carved("Icewind Dale II", 68.0f, kText);
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() - U(10));
@@ -888,7 +888,9 @@ namespace {
 
 void App::DrawWelcome()
 {
-    DrawName();
+    if (ImGui::IsKeyPressed(ImGuiKey_Insert, false))
+        m_classic = !m_classic;
+    DrawName(m_classic);
     Middle("The classic in high resolution, on today's computers, with the fan-made Enhanced Edition.", kText);
     Gap(12);
     const float width = U(260);
@@ -896,11 +898,13 @@ void App::DrawWelcome()
     FocusIfNew();
     if (Button("Begin", ImVec2(width, U(66)), Kind::Green, 34.0f))
         Look();
+    Gap(14);
+    MiddleKey("Insert", ImGui::IsKeyDown(ImGuiKey_Insert), m_classic ? "This is 2002. Press it again for HD." : "One key switches the whole game between HD and 2002. Try it here.", kText);
 }
 
 void App::DrawLooking()
 {
-    DrawName();
+    DrawName(m_classic);
     const std::string doing = NowDoing().doing;
     Middle((doing.empty() ? "One moment..." : doing + "...").c_str(), kText);
     Gap(12);
@@ -1294,12 +1298,14 @@ void App::DrawShow()
         const char* place;
         int part; // of the Enhanced Edition, that has to be chosen; or -1
         const char* text;
+        bool key = false; // the picture switches as the game does
     };
     static constexpr Slide kSlides[] = {
-        { "dragon", -1, "The HD pack has the maps, creatures, portraits and films in high resolution." },
+        { "dragon", -1, "Insert switches the whole game between HD and 2002, even in the middle of a fight.", true },
+        { "jungle", -1, "The HD pack has the maps, creatures, portraits and films in high resolution." },
         { "camp", -1, "The mouse wheel zooms: step back to plan a fight, or move in to watch it." },
         { "kuldahar", -1, "The space bar stops the game. Give your orders in peace, then let it go on." },
-        { "jungle", -1, "Something wrong in the game? Ctrl+Shift+B puts a bug report in one file." },
+        { "dragon", -1, "Something wrong in the game? Ctrl+Shift+B puts a bug report in one file." },
         { "dragon", 36, "In the Enhanced Edition, companions can join your party." },
         { "camp", 88, "In the Enhanced Edition, everyone can make attacks of opportunity." },
         { "kuldahar", 81, "The Enhanced Edition raises the highest level from 30 to 40." },
@@ -1315,11 +1321,20 @@ void App::DrawShow()
     const double time = m_pictures ? 3 : ImGui::GetTime() - m_showSince;
     const Slide& slide = *slides[static_cast<size_t>(time / kEach) % slides.size()];
     const double here = std::fmod(time, kEach);
+    // The key goes down every two seconds, or when it is pressed.
+    if (ImGui::IsKeyPressed(ImGuiKey_Insert, false))
+        m_classic = !m_classic;
+    const bool old = m_classic != (std::fmod(here, 4) >= 2);
+    const bool down = ImGui::IsKeyDown(ImGuiKey_Insert) || (here >= 2 && std::fmod(here, 2) < 0.25);
     // The line goes once to the right and back; the ends fade.
-    const float line = 0.5f - 0.36f * static_cast<float>(std::cos(here / kEach * 6.2832));
+    const float line = slide.key ? (old ? 1.0f : 0.0f) : 0.5f - 0.36f * static_cast<float>(std::cos(here / kEach * 6.2832));
     const float strength = static_cast<float>(std::clamp(std::min(here, kEach - here) / 0.5, 0.0, 1.0));
     const std::string place = slide.place;
     BeforeAfter((place + "-old").c_str(), (place + "-hd").c_str(), "Original", "HD pack", line, strength, U(210));
+    if (slide.key) {
+        const ImVec2 corner = ImGui::GetItemRectMin();
+        Key(ImGui::GetWindowDrawList(), ImVec2(corner.x + U(14), corner.y + U(12)), "Insert", down, strength);
+    }
     Small(slide.text, kText);
 }
 

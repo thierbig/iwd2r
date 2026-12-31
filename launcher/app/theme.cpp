@@ -508,6 +508,41 @@ void Middle(const char* text, const ImVec4& color)
     InTheMiddle(text, color, std::max(1.0f, U(1)));
 }
 
+ImVec2 Key(ImDrawList* draw, const ImVec2& at, const char* name, bool down, float strength)
+{
+    const auto faded = [&](int red, int green, int blue) { return IM_COL32(red, green, blue, static_cast<int>(255 * strength)); };
+    ImGui::PushFont(g_carved, 20.0f);
+    const ImVec2 text = ImGui::CalcTextSize(name);
+    const float deep = std::floor(U(5));
+    const ImVec2 size(std::floor(text.x + U(26)), std::floor(text.y + U(14)));
+    const float round = U(6);
+    const float y = at.y + (down ? deep - std::floor(U(1)) : 0);
+    draw->AddRectFilled(ImVec2(at.x, y), ImVec2(at.x + size.x, at.y + size.y + deep), faded(20, 21, 14), round);
+    draw->AddRect(ImVec2(at.x, y), ImVec2(at.x + size.x, at.y + size.y + deep), faded(141, 136, 105), round, std::max(1.0f, std::floor(U(1))));
+    draw->AddRectFilled(ImVec2(at.x, y), ImVec2(at.x + size.x, y + size.y), down ? faded(47, 111, 89) : faded(70, 68, 52), round);
+    draw->AddRect(ImVec2(at.x, y), ImVec2(at.x + size.x, y + size.y), down ? faded(111, 179, 154) : faded(141, 136, 105), round, std::max(1.0f, std::floor(U(1))));
+    draw->AddText(ImVec2(std::floor(at.x + (size.x - text.x) / 2), std::floor(y + (size.y - text.y) / 2)), faded(236, 206, 132), name);
+    ImGui::PopFont();
+    return ImVec2(size.x, size.y + deep);
+}
+
+void MiddleKey(const char* name, bool down, const char* text, const ImVec4& color)
+{
+    ImGui::PushFont(g_carved, 20.0f);
+    const float key = std::floor(ImGui::CalcTextSize(name).x + U(26));
+    ImGui::PopFont();
+    const ImVec2 words = ImGui::CalcTextSize(text);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float gap = U(12);
+    const float x = std::floor(at.x + (ImGui::GetContentRegionAvail().x - key - gap - words.x) / 2);
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    const ImVec2 size = Key(draw, ImVec2(x, at.y), name, down);
+    const ImVec2 from(x + key + gap, std::floor(at.y + (size.y - words.y) / 2));
+    draw->AddText(ImVec2(from.x + U(1), from.y + U(1)), IM_COL32(0, 0, 0, 170), text);
+    draw->AddText(from, ImGui::GetColorU32(color), text);
+    ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, size.y));
+}
+
 void Banner(const char* name, float height)
 {
     if (art::Get(name).texture == ImTextureID_Invalid)
@@ -550,9 +585,12 @@ void BeforeAfter(const char* before, const char* after, const char* nameBefore, 
     Fill(draw, art::Get(after), a, b, faded(255, 255, 255, 255));
     draw->PopClipRect();
     const float thick = std::max(1.0f, std::floor(U(2)));
-    draw->AddRectFilled(ImVec2(x - thick / 2, a.y), ImVec2(x + thick / 2, b.y), faded(224, 188, 104, 255));
+    if (line > 0 && line < 1)
+        draw->AddRectFilled(ImVec2(x - thick / 2, a.y), ImVec2(x + thick / 2, b.y), faded(224, 188, 104, 255));
     ImGui::PushFont(nullptr, kSmallSize);
     for (const bool left : { true, false }) {
+        if (left ? line <= 0 : line >= 1)
+            continue; // nothing of it is seen
         const char* const name = left ? nameBefore : nameAfter;
         const ImVec2 size = ImGui::CalcTextSize(name);
         const ImVec2 from(left ? a.x + U(10) : b.x - U(26) - size.x, b.y - U(18) - size.y);
