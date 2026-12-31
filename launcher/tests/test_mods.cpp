@@ -995,6 +995,12 @@ TEST_CASE("a list of mods goes from one player to another")
         REQUIRE(newer.newer.size() == 1);
         CHECK(newer.newer[0].release == "v2");
         CHECK(newer.newer[0].address == "https://github.com/Someone/ravens");
+        // A page that is gone doesn't hide what the others say.
+        REQUIRE(first.Add(MakeMod("gone", choices, "Name = Gone\r\nDownload = https://github.com/Someone/gone\r\n")).Good());
+        REQUIRE(first.launcher->LookForNewerMods(job, newer).Good());
+        CHECK(newer.newer.size() == 1);
+        REQUIRE(newer.unsure.size() == 1);
+        CHECK(newer.unsure[0].name == "Gone");
     }
     SharedList shared;
     REQUIRE(ReadShared(text, shared));
@@ -1023,10 +1029,13 @@ TEST_CASE("a list of mods goes from one player to another")
     CHECK(second.launcher->Mods().List(false)[1].choices == std::vector<int> { 1 });
     CHECK(!second.launcher->Mods().List(false)[1].on);
 
-    // A page that is gone leaves the player's list and says what is missing.
+    // When nothing of it can be had, the player's own list stays.
     World third;
-    REQUIRE(third.launcher->LoadModList(shared, job, report).message == "");
+    REQUIRE(third.Add(MakeMod("own", kOne)).Good());
+    CHECK_FALSE(third.launcher->LoadModList(shared, job, report).Good());
     CHECK(report.missing.size() == 2);
+    REQUIRE(third.launcher->Mods().List(false).size() == 1);
+    CHECK(third.launcher->Mods().List(false)[0].id == "own");
 }
 
 TEST_CASE("a file that isn't a list is no list")

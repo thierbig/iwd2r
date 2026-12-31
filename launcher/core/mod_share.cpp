@@ -163,12 +163,17 @@ Result Launcher::LoadModList(const SharedList& shared, Job& job, SharedReport& r
         }
         list.push_back(mod.listed);
     }
+    // Without a connection, say: an empty list would take the player's away.
+    if (list.empty())
+        return { Code::NoNetwork, "None of the mods of the list is here. Your own list stays as it was." };
     return m_shelf.SetList(shared.enhanced, std::move(list));
 }
 
 Result Launcher::LookForNewerMods(Job& job, NewerReport& report)
 {
     report = NewerReport();
+    Result trouble;
+    size_t answered = 0;
     for (const Mod& mod : m_shelf.All()) {
         const std::string page = PageOf(mod);
         if (page.empty()) {
@@ -176,14 +181,22 @@ Result Launcher::LookForNewerMods(Job& job, NewerReport& report)
             continue;
         }
         GitHubRelease release;
-        if (const Result result = FindOnGitHub(*ReadGitHub(page), m_github, m_system, job, release); !result.Good())
-            return result;
+        if (const Result result = FindOnGitHub(*ReadGitHub(page), m_github, m_system, job, release); !result.Good()) {
+            if (result.code == Code::Stopped)
+                return result;
+            // A page that is gone says nothing about the other mods.
+            trouble = result;
+            ++report.asked;
+            report.unsure.push_back({ mod.id, mod.name, page, {} });
+            continue;
+        }
+        ++answered;
         ++report.asked;
         const std::optional<bool> newer = IsNewer(mod, release.name);
         if (!newer || *newer)
             (newer ? report.newer : report.unsure).push_back({ mod.id, mod.name, page, release.name });
     }
-    return {};
+    return answered == 0 ? trouble : Result();
 }
 
 }

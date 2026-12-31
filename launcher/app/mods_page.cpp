@@ -1017,7 +1017,7 @@ void App::DrawModNewer()
     if (!newer.empty())
         Small("Your choices stay. The game changes with the next Apply.");
     if (!unsure.empty()) {
-        Small("Here the versions can't be compared. Look at the page:");
+        Small("Can't tell for these. Look at their pages:");
         for (size_t i = 0; i < unsure.size(); ++i) {
             ImGui::PushID(static_cast<int>(1000 + i));
             if (Link(unsure[i].name.c_str()))
