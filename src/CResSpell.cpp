@@ -134,7 +134,7 @@ BOOL CResSpell::Parse(void* pData)
         static SPELL_HEADER emptySpell;
 
         CString sResRef(reinterpret_cast<const char*>(m_pDimmKeyTableEntry->resRef.GetResRef()), RESREF_SIZE);
-        fprintf(stderr, "iwd2r: %s.SPL is not a \"SPL V2.0\" file, the spell does nothing\n", static_cast<LPCSTR>(sResRef));
+        fprintf(stderr, "iwd2r: %s.SPL is not a \"SPL V2.0\" file, the spell does nothing\n", static_cast<LPCTSTR>(sResRef));
 
         emptySpell.genericName = -1;
         emptySpell.identifiedName = -1;
