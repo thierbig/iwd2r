@@ -4,6 +4,7 @@
 #include "launcher/app/app.h"
 #include "launcher/app/page.h"
 #include "launcher/app/theme.h"
+#include "launcher/core/files.h"
 
 #include <SDL3/SDL.h>
 
@@ -235,6 +236,24 @@ void App::ChangeMods(const ModList& list)
 
 void App::AddMods(const std::vector<std::string>& paths)
 {
+    // A list of mods instead of a mod.
+    for (const std::string& path : paths) {
+        std::string text;
+        std::error_code ec;
+        SharedList list;
+        if (!(EndsWithNoCase(path, ".txt") || EndsWithNoCase(path, ".json")) || stdfs::file_size(FromUtf8(path), ec) > 1000000 || ec || !ReadWholeFile(FromUtf8(path), text) || !ReadShared(text, list))
+            continue;
+        m_page = Page::Mods;
+        m_message.clear();
+        m_notice.clear();
+        if (list.mods.empty())
+            m_message = "There is no mod in this list.";
+        else if (!m_ready[list.enhanced ? 1 : 0])
+            m_message = std::string("This list is for ") + (list.enhanced ? "the Enhanced Edition" : "the original game") + ". Add that game on the first page, then load the list again.";
+        else
+            m_modShared = list;
+        return;
+    }
     m_modWaiting = paths;
     m_modAsking = false;
     if (m_page != Page::Mods)
@@ -288,7 +307,7 @@ void App::ReadMods()
             }
             // One with something to choose shows its choices at once.
             for (const ModRow& row : m_modRows) {
-                if (added->size() == 1 && row.mod.id == added->front() && row.offered > 1) {
+                if (added->size() == 1 && row.mod.id == added->front() && row.offered > 1 && row.listed.choices.empty()) {
                     m_modShown = row.mod.id;
                     m_modFilter.clear();
                     m_page = Page::ModConfig;
@@ -296,6 +315,13 @@ void App::ReadMods()
                 }
             }
             m_notice = Together(names) + (names.size() == 1 ? " is in the list." : " are in the list.");
+            // What was new is here now.
+            if (m_modNewer) {
+                std::vector<NewerMod>& newer = m_modNewer->newer;
+                newer.erase(std::remove_if(newer.begin(), newer.end(), [&](const NewerMod& one) { return std::find(added->begin(), added->end(), one.id) != added->end(); }), newer.end());
+                if (newer.empty())
+                    m_modNewer.reset();
+            }
         });
 }
 
@@ -307,7 +333,7 @@ void App::BrowseMods(bool folder)
         return;
     }
     m_picked = then;
-    static constexpr SDL_DialogFileFilter kFilters[] = { { "Mods", "zip;iemod;tp2" }, { "All files", "*" } };
+    static constexpr SDL_DialogFileFilter kFilters[] = { { "Mods and lists", "zip;iemod;tp2;txt" }, { "All files", "*" } };
     auto* share = new std::shared_ptr<Inbox>(m_inbox);
     SDL_ShowOpenFileDialog(
         [](void* data, const char* const* files, int) {
@@ -319,6 +345,74 @@ void App::BrowseMods(bool folder)
                 (*inbox)->answers.emplace_back(*files, true);
         },
         share, m_window, kFilters, static_cast<int>(std::size(kFilters)), nullptr, true);
+}
+
+void App::SaveModList()
+{
+    m_picked = [this](const std::string& picked) {
+        std::string file = picked;
+        if (!EndsWithNoCase(file, ".txt") && !EndsWithNoCase(file, ".json"))
+            file += ".txt";
+        m_message.clear();
+        m_notice.clear();
+        if (WriteFileSafely(FromUtf8(file), WriteShared(m_launcher->Mods(), m_modsEnhanced)))
+            m_notice = "The list is in " + file + ". It names the mods, your choices and your answers to their installers.";
+        else
+            m_message = "Can't write " + file + ".";
+    };
+    static constexpr SDL_DialogFileFilter kFilters[] = { { "Text", "txt" } };
+    auto* share = new std::shared_ptr<Inbox>(m_inbox);
+    SDL_ShowSaveFileDialog(
+        [](void* data, const char* const* files, int) {
+            const std::unique_ptr<std::shared_ptr<Inbox>> inbox(static_cast<std::shared_ptr<Inbox>*>(data));
+            const std::lock_guard<std::mutex> guard((*inbox)->mutex);
+            if (files == nullptr)
+                (*inbox)->answers.emplace_back(std::string(), false);
+            else if (files[0] != nullptr)
+                (*inbox)->answers.emplace_back(files[0], true);
+        },
+        share, m_window, kFilters, static_cast<int>(std::size(kFilters)), "Icewind Dale II mods.txt");
+}
+
+void App::UseModList()
+{
+    if (m_worker.Running() || !m_modShared)
+        return;
+    const SharedList list = *m_modShared;
+    m_modShared.reset();
+    m_modSharedReport = SharedReport();
+    OpenMods(list.enhanced);
+    m_modReading = true;
+    auto report = std::make_shared<SharedReport>();
+    m_worker.Start([this, list, report](Job& job) { return m_launcher->LoadModList(list, job, *report); },
+        [this, report](const Result& result) {
+            m_modReading = false;
+            NoteMods();
+            m_modSharedReport = *report;
+            if (result.code == Code::Stopped)
+                m_notice = "Stopped. Your list is as it was.";
+            else if (!result.Good())
+                m_message = result.message;
+            else
+                m_notice = "The list is loaded.";
+        });
+}
+
+void App::LookForNewerMods()
+{
+    m_message.clear();
+    m_notice.clear();
+    m_modNewer.reset();
+    m_modReading = true;
+    auto report = std::make_shared<NewerReport>();
+    m_worker.Start([this, report](Job& job) { return m_launcher->LookForNewerMods(job, *report); },
+        [this, report](const Result& result) {
+            m_modReading = false;
+            if (result.Good())
+                m_modNewer = *report;
+            else if (result.code != Code::Stopped)
+                m_message = result.message;
+        });
 }
 
 void App::ApplyMods()
@@ -457,6 +551,11 @@ void App::DrawMods()
         ImGui::EndDisabled();
         Gap(4);
     }
+    // News stands at the top, and the links that bring it at the bottom.
+    const std::string news = m_message + "\n" + m_notice + "\n" + (m_modShared ? "s" : "") + (m_modNewer ? "n" : "") + (m_modSharedReport.missing.empty() ? "" : "m") + (m_modWaiting.empty() ? "" : "w");
+    if (news.size() > m_modNews.size())
+        ImGui::SetScrollY(0);
+    m_modNews = news;
     if (!m_message.empty()) {
         BeginPanel("trouble");
         Say(m_message, kBad);
@@ -480,6 +579,11 @@ void App::DrawMods()
         if (Button("Cancel", WideButton()))
             m_modWaiting.clear();
         EndPanel();
+    }
+
+    if (!busy) {
+        DrawModShared();
+        DrawModNewer();
     }
 
     if (!m_modTroubles.empty()) {
@@ -838,6 +942,96 @@ void App::DrawModAdd()
     ImGui::Dummy(ImVec2(width, high));
 }
 
+void App::DrawModShared()
+{
+    if (m_modShared) {
+        BeginPanel("shared");
+        Heading("A list of mods");
+        std::vector<std::string> names;
+        for (const SharedMod& mod : m_modShared->mods)
+            names.push_back(mod.name);
+        Say(std::string("For ") + (m_modShared->enhanced ? "the Enhanced Edition" : "the original game") + ": " + Together(names) + ".");
+        const size_t had = m_pictures || m_modShared->enhanced == m_modsEnhanced ? m_modRows.size() : m_launcher->Mods().List(m_modShared->enhanced).size();
+        Small((had > 0 ? "It takes the place of your own list there. " : "") + std::string("Mods that aren't here yet are fetched from their pages on GitHub. The game changes only when you press Apply."));
+        Small("Mods are programs made by other people. They can do anything on this computer. Only add mods you trust.", kGold);
+        Gap(4);
+        if (Button("Use this list", WideButton(), Kind::Green))
+            UseModList();
+        ImGui::SameLine();
+        if (Button("Cancel", WideButton()))
+            m_modShared.reset();
+        EndPanel();
+    }
+    const SharedReport& report = m_modSharedReport;
+    if (report.missing.empty() && report.others.empty())
+        return;
+    BeginPanel("missing");
+    if (!report.missing.empty()) {
+        Say(report.missing.size() == 1 ? "One mod of the list couldn't be fetched." : std::to_string(report.missing.size()) + " mods of the list couldn't be fetched.", kGold);
+        Small(report.missing.size() == 1 ? "Find it yourself and add it here. Then load the list again: it brings the choices for it." : "Find them yourself and add them here. Then load the list again: it brings the choices for them.");
+        for (size_t i = 0; i < report.missing.size(); ++i) {
+            const SharedMod& mod = report.missing[i];
+            ImGui::PushID(static_cast<int>(i));
+            Small(mod.name + (mod.version.empty() ? "" : "  " + mod.version), kText);
+            if (!mod.address.empty()) {
+                ImGui::SameLine(0, U(14));
+                if (Link("Open its page"))
+                    OpenLink(mod.address);
+            }
+            ImGui::PopID();
+        }
+    }
+    for (const std::string& other : report.others)
+        Small(other, kText);
+    if (Link("Close"))
+        m_modSharedReport = SharedReport();
+    EndPanel();
+}
+
+void App::DrawModNewer()
+{
+    if (!m_modNewer)
+        return;
+    // Copies: pressing a button changes them.
+    const std::vector<NewerMod> newer = m_modNewer->newer;
+    const std::vector<std::string> unknown = m_modNewer->unknown;
+    BeginPanel("newer");
+    const std::vector<NewerMod> unsure = m_modNewer->unsure;
+    if (m_modNewer->asked == 0)
+        Say("None of your mods names a page on GitHub.");
+    else if (newer.empty() && unsure.size() < m_modNewer->asked)
+        Say(unsure.empty() && unknown.empty() ? "Your mods are the newest there are." : "Nothing new.", kGood);
+    for (size_t i = 0; i < newer.size(); ++i) {
+        ImGui::PushID(static_cast<int>(i));
+        const float wide = U(110);
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const float room = ImGui::GetContentRegionAvail().x;
+        const float high = U(34);
+        DrawMarkAt(ImVec2(at.x + U(11), at.y + high / 2), U(9), Mark::New);
+        Line(ImVec2(at.x + U(32), at.y + (high - ImGui::GetTextLineHeight()) / 2), newer[i].name + ": " + newer[i].release + " is ready", kText, room - wide - U(50));
+        ImGui::SetCursorScreenPos(ImVec2(at.x + room - wide, at.y));
+        if (Button("Get it", ImVec2(wide, high), Kind::Green))
+            AddMods({ newer[i].address });
+        ImGui::PopID();
+    }
+    if (!newer.empty())
+        Small("Your choices stay. The game changes with the next Apply.");
+    if (!unsure.empty()) {
+        Small("Here the versions can't be compared. Look at the page:");
+        for (size_t i = 0; i < unsure.size(); ++i) {
+            ImGui::PushID(static_cast<int>(1000 + i));
+            if (Link(unsure[i].name.c_str()))
+                OpenLink(unsure[i].address);
+            ImGui::PopID();
+        }
+    }
+    if (!unknown.empty() && m_modNewer && m_modNewer->asked > 0)
+        Small("Not looked up, because they name no page on GitHub: " + Together(unknown) + ".");
+    if (Link("Close"))
+        m_modNewer.reset();
+    EndPanel();
+}
+
 void App::DrawModOthers()
 {
     if (!m_modOthers.empty() && !m_modReading) {
@@ -857,6 +1051,19 @@ void App::DrawModOthers()
             ImGui::PopID();
         }
     }
+    if (m_modReading || !m_modWaiting.empty())
+        return;
+    Gap(2);
+    if (!m_modRows.empty()) {
+        if (Link("Look for new versions"))
+            LookForNewerMods();
+        ImGui::SameLine(0, U(24));
+        if (Link("Save this list..."))
+            SaveModList();
+        ImGui::SameLine(0, U(24));
+    }
+    if (Link("Load a list..."))
+        BrowseMods(false);
 }
 
 void App::DrawModConfig()
@@ -1178,10 +1385,12 @@ void App::DrawModBuild()
     const Progress now = NowDoing();
     Say((now.doing.empty() ? "One moment" : now.doing) + "...");
     Bar(now.total == 0 || (!now.bytes && now.done == 0) ? -1.0f : static_cast<float>(static_cast<double>(now.done) / static_cast<double>(now.total)), U(26));
-    Small(now.total == 0 || !now.bytes ? now.file.empty() ? " " : now.file : SizeText(now.done) + " of " + SizeText(now.total));
+    // The longest of all steps, and nobody can say how far it is.
+    const bool fitting = now.doing.find("fit the Enhanced Edition") != std::string::npos;
+    Small(fitting ? "This can take some minutes." : now.total == 0 || !now.bytes ? now.file.empty() ? " " : now.file
+                                                                                 : SizeText(now.done) + " of " + SizeText(now.total));
     Gap(8);
-    const bool asked = m_modQuestion.has_value();
-    if (asked)
+    if (m_modQuestion)
         DrawModQuestion();
     else
         DrawShow();
@@ -1189,8 +1398,8 @@ void App::DrawModBuild()
     Small("Your game stays as it is until everything is in the new one. You can do something else meanwhile: the taskbar blinks at the end.");
     StartFooter(U(170));
     ImGui::BeginDisabled(m_worker.Stopping());
-    if (!asked)
-        FocusIfNew();
+    // Not the button for the Enter key: half of an answer typed too late would
+    // stop everything.
     if (Button(m_worker.Stopping() ? "Stopping..." : "Stop", WideButton()))
         m_worker.Stop();
     ImGui::EndDisabled();

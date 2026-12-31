@@ -172,6 +172,10 @@ public:
     std::vector<std::string> m_modWaiting; // paths to add, once the player has read the warning
     bool m_modAsking = false; // for the address of a page
     std::string m_modAddress;
+    std::optional<SharedList> m_modShared; // a loaded list, before the player says yes
+    SharedReport m_modSharedReport;
+    std::optional<NewerReport> m_modNewer;
+    std::string m_modNews; // what stood at the top of the page last
     std::string m_modShown; // the id of the one that is configured
     std::string m_modFilter;
     int m_modLeaving = -1; // the row that asks whether to remove it
@@ -220,6 +224,11 @@ private:
     void DrawModRow(size_t index);
     void DrawModAdd();
     void DrawModOthers();
+    void DrawModShared();
+    void DrawModNewer();
+    void SaveModList();
+    void UseModList();
+    void LookForNewerMods();
     void DrawModConfig();
     void DrawModChoices(ModRow& row);
     void DrawModApply();

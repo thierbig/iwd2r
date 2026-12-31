@@ -937,6 +937,110 @@ TEST_CASE("a mod comes from its page on GitHub")
     }
 }
 
+TEST_CASE("only what can be compared is a newer version")
+{
+    const auto newer = [](const std::string& version, const std::string& had, const std::string& release) {
+        Mod mod;
+        mod.version = version;
+        mod.release = had;
+        return IsNewer(mod, release);
+    };
+    CHECK(newer("v18", "", "v19") == true);
+    CHECK(newer("1.9", "", "v1.10") == true);
+    CHECK(newer("1.2", "", "Version 1.2.1") == true);
+    CHECK(newer("v18", "", "18") == false);
+    CHECK(newer("2.0", "", "v2") == false);
+    CHECK(newer("v19", "", "v18") == false);
+    CHECK(newer("beta", "", "v1").has_value() == false);
+    CHECK(newer("v1", "", "first").has_value() == false);
+    CHECK(newer("v5", "", "2026-03-04 1a2b3c4").has_value() == false);
+    CHECK(newer("v5", "", "").has_value() == false);
+    CHECK(newer("v5", "2026-03-04 1a2b3c4", "2026-04-04 9a2b3c4") == true);
+    CHECK(newer("whatever", "a", "b") == true);
+    CHECK(newer("1.0", "v2", "v2") == false);
+}
+
+TEST_CASE("a list of mods goes from one player to another")
+{
+    const std::string choices = "BEGIN ~One~ DESIGNATED 0\r\nBEGIN ~Two~ DESIGNATED 1\r\nBEGIN ~Three~ DESIGNATED 2\r\n";
+    const std::string zip = MakeZip(MakeMod("ravens", choices).files);
+    const auto publish = [&](World& world, const std::string& tag) {
+        world.server.Serve("/files/ravens.zip", { zip });
+        const std::string release = "{\"tag_name\":\"" + tag + "\",\"assets\":[{\"name\":\"ravens.zip\",\"size\":" + std::to_string(zip.size()) + ",\"browser_download_url\":\"" + world.server.Url("/files/ravens.zip") + "\"}]}";
+        world.server.Serve("/repos/Someone/ravens/releases/latest", { release });
+        world.server.Serve("/repos/Someone/ravens/releases/tags/" + tag, { release });
+    };
+    std::string text;
+    {
+        World first;
+        publish(first, "v1");
+        Job job;
+        std::vector<std::string> added;
+        REQUIRE(first.launcher->AddModFrom("github.com/Someone/ravens", job, added).message == "");
+        REQUIRE(first.Add(MakeMod("lamps", choices, "Name = Lamps\r\nHomepage = https://example.org/lamps\r\n")).Good());
+        ModList list { { "ravens", true, { 2, 0 }, { { 2, { { "Name?", "Hearth" } } } } }, { "lamps", false, { 1 }, {} } };
+        REQUIRE(first.launcher->Mods().SetList(false, list).Good());
+        text = WriteShared(first.launcher->Mods(), false);
+        // Nothing of this computer is in it.
+        CHECK(text.find(ToUtf8(first.temp.Path())) == std::string::npos);
+
+        NewerReport newer;
+        REQUIRE(first.launcher->LookForNewerMods(job, newer).Good());
+        CHECK(newer.asked == 1);
+        CHECK(newer.newer.empty());
+        CHECK(newer.unknown == std::vector<std::string> { "Lamps" });
+        publish(first, "v2");
+        REQUIRE(first.launcher->LookForNewerMods(job, newer).Good());
+        REQUIRE(newer.newer.size() == 1);
+        CHECK(newer.newer[0].release == "v2");
+        CHECK(newer.newer[0].address == "https://github.com/Someone/ravens");
+    }
+    SharedList shared;
+    REQUIRE(ReadShared(text, shared));
+    CHECK(!shared.enhanced);
+    REQUIRE(shared.mods.size() == 2);
+    CHECK(shared.mods[1].name == "Lamps");
+    CHECK(shared.mods[1].address == "https://example.org/lamps");
+
+    World second;
+    publish(second, "v1");
+    Job job;
+    SharedReport report;
+    REQUIRE(second.launcher->LoadModList(shared, job, report).message == "");
+    REQUIRE(report.missing.size() == 1);
+    CHECK(report.missing[0].listed.id == "lamps");
+    REQUIRE(second.launcher->Mods().List(false).size() == 1);
+    CHECK(second.launcher->Mods().List(false)[0].choices == std::vector<int> { 0, 2 });
+    CHECK(second.launcher->Mods().List(false)[0].answers.at(2)[0].answer == "Hearth");
+    CHECK(second.launcher->Mods().Find("ravens")->release == "v1");
+
+    // Found by hand and loaded once more it is whole.
+    REQUIRE(second.Add(MakeMod("lamps", choices)).Good());
+    REQUIRE(second.launcher->LoadModList(shared, job, report).message == "");
+    CHECK(report.missing.empty());
+    REQUIRE(second.launcher->Mods().List(false).size() == 2);
+    CHECK(second.launcher->Mods().List(false)[1].choices == std::vector<int> { 1 });
+    CHECK(!second.launcher->Mods().List(false)[1].on);
+
+    // A page that is gone leaves the player's list and says what is missing.
+    World third;
+    REQUIRE(third.launcher->LoadModList(shared, job, report).message == "");
+    CHECK(report.missing.size() == 2);
+}
+
+TEST_CASE("a file that isn't a list is no list")
+{
+    SharedList list;
+    CHECK(!ReadShared("", list));
+    CHECK(!ReadShared("a readme", list));
+    CHECK(!ReadShared("{\"mods\":[]}", list));
+    CHECK(!ReadShared("[1,2]", list));
+    CHECK(ReadShared("{\"iwd2r_mods\":1,\"mods\":[{\"id\":\"\"},{\"id\":\"a\",\"address\":\"file:///etc/passwd\",\"name\":\"A\\nB\"},7]}", list));
+    REQUIRE(list.mods.size() == 1);
+    CHECK(list.mods[0].address.empty());
+    CHECK(list.mods[0].name.find('\n') == std::string::npos);
+}
+
 TEST_CASE("the game can't change while it runs")
 {
     World world;

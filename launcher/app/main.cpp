@@ -450,6 +450,25 @@ int DrawPictures(const std::string& where, float scale)
         { "15-mods-order", [](App& app) { SomeMods(app, 3); app.m_modTroubles = { { "Small Repairs", "Ravens of the Northern Pass" } }; app.m_modLeaving = 1; } },
         { "15-mods-github", [](App& app) { SomeMods(app, 2); app.m_modAsking = true; app.m_modAddress = "https://github.com/example/ravens"; } },
         { "15-mods-none-github", [](App& app) { app.m_page = App::Page::Mods; app.m_modAsking = true; } },
+        { "15-mods-newer", [](App& app) {
+             SomeMods(app, 3);
+             app.m_modPlan.needed = false;
+             app.m_modNewer = launcher::NewerReport { { { "repairs", "Small Repairs", "", "1.15" }, { "lantern", "The Lantern Collection: everything for the inn, the road and the long winter nights in between", "", "20261101" } }, 3, { "Ravens of the Northern Pass" }, { { "shields", "Shields and Shoulders", "", "" } } };
+         } },
+        { "15-mods-list", [](App& app) {
+             SomeMods(app, 2);
+             launcher::SharedList list;
+             list.enhanced = true;
+             for (const App::ModRow& row : app.m_modRows)
+                 list.mods.push_back({ row.listed, row.mod.name, row.mod.version, row.mod.page, "", "" });
+             app.m_modShared = list;
+         } },
+        { "15-mods-list-missing", [](App& app) {
+             SomeMods(app, 2);
+             app.m_notice = "The list is loaded.";
+             app.m_modSharedReport.missing.push_back({ { "winter", true, {}, {} }, "Winter Clothes", "0.9", "https://example.org", "", "" });
+             app.m_modSharedReport.others = { "Small Repairs 1.14 instead of 1.12" };
+         } },
         { "15-mods-refused", [](App& app) { SomeMods(app, 3); app.m_message = "winter.rar can't be opened here. Unpack it and drop the folder here."; } },
         { "15-mods-reading", [](App& app) { SomeMods(app, 2); app.m_modReading = true; app.m_progress = { "Unpacking the mod", "", 41000000, 102845293 }; } },
         { "16-config", [](App& app) { SomeMods(app); app.m_page = App::Page::ModConfig; app.m_modShown = "repairs"; } },

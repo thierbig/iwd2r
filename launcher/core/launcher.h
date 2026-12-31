@@ -28,6 +28,7 @@
 #include "launcher/core/job.h"
 #include "launcher/core/lock.h"
 #include "launcher/core/mod_install.h"
+#include "launcher/core/mod_share.h"
 #include "launcher/core/mods.h"
 #include "launcher/core/pack.h"
 #include "launcher/core/release.h"
@@ -234,6 +235,11 @@ public:
     ModShelf::Lister ModLister();
     // Fetches the newest version of a mod from its GitHub page and takes it.
     Result AddModFrom(const std::string& address, Job& job, std::vector<std::string>& added);
+    // Takes over a list that another player made (mod_share.h). Mods that
+    // aren't here are fetched from their pages on GitHub.
+    Result LoadModList(const SharedList& shared, Job& job, SharedReport& report);
+    // Asks the page of every mod for its newest version. Changes nothing.
+    Result LookForNewerMods(Job& job, NewerReport& report);
     void SetGitHub(const std::string& api) { m_github = api; } // the tests have their own
     // What is known about a game without mods, for CheckFit.
     GameFacts Facts(Game game) const;
