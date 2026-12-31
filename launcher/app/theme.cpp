@@ -655,18 +655,18 @@ void Banner(const char* name, float height)
     ImGui::Dummy(ImVec2(b.x - a.x, height));
 }
 
-ImVec2 Stage(const char* name, float height)
+ImVec2 Stage(const char* name, float height, float dark)
 {
     const ImVec2 a = ImGui::GetCursorScreenPos();
     const ImVec2 b(a.x + ImGui::GetContentRegionAvail().x, a.y + height);
     ImDrawList* const draw = ImGui::GetWindowDrawList();
     Fill(draw, art::Get(name), a, b, IM_COL32_WHITE);
-    const float solid = std::floor(a.x + (b.x - a.x) * 0.26f); // whole, or a seam shows
-    const float middle = std::floor(a.x + (b.x - a.x) * 0.58f);
-    const ImU32 dark = IM_COL32(14, 14, 11, 235);
+    const float solid = std::floor(a.x + (b.x - a.x) * dark); // whole, or a seam shows
+    const float middle = std::floor(a.x + (b.x - a.x) * (dark + 0.32f));
+    const ImU32 black = IM_COL32(14, 14, 11, 235);
     const ImU32 none = IM_COL32(14, 14, 11, 0);
-    draw->AddRectFilled(a, ImVec2(solid, b.y), dark);
-    draw->AddRectFilledMultiColor(ImVec2(solid, a.y), ImVec2(middle, b.y), dark, none, none, dark);
+    draw->AddRectFilled(a, ImVec2(solid, b.y), black);
+    draw->AddRectFilledMultiColor(ImVec2(solid, a.y), ImVec2(middle, b.y), black, none, none, black);
     draw->AddRect(a, b, kLineLight, 0, std::max(1.0f, std::floor(U(1))));
     return a;
 }
@@ -731,6 +731,11 @@ void Small(const std::string& text, const ImVec4& color)
     ImGui::PushFont(nullptr, kSmallSize);
     Wrapped(text, color);
     ImGui::PopFont();
+}
+
+float SmallHeight(const std::string& text, float room)
+{
+    return TextHeight(text, U(kSmallSize), room);
 }
 
 void Bar(float part, float height)
@@ -857,20 +862,73 @@ namespace {
 
 }
 
+namespace {
+
+    // Where the pieces of a tile are, from its left upper corner.
+    struct TilePlan {
+        float pad = 0;
+        float radius = 0; // of the mark
+        float left = 0; // of the title and the line
+        float titleSize = 0;
+        float line = 0;
+        float bar = 0;
+        float more = 0;
+        bool apart = false; // the link stands above the button, not beside it
+        float height = 0;
+    };
+
+    TilePlan PlanTile(const Tile& tile, float width)
+    {
+        TilePlan plan;
+        const bool slim = width < U(215);
+        plan.pad = std::floor(U(slim ? 12.0f : 15.0f));
+        plan.radius = U(slim ? 14.0f : 17.0f);
+        plan.left = plan.pad + 2 * plan.radius + U(slim ? 9.0f : 13.0f);
+        const float room = width - plan.left - plan.pad / 2;
+        plan.titleSize = U(23);
+        const float title = g_carved->CalcTextSizeA(plan.titleSize, FLT_MAX, 0, tile.title.c_str()).x;
+        plan.titleSize *= std::min(1.0f, room / std::max(1.0f, title));
+        plan.line = plan.pad + U(20);
+        const float under = plan.line + ImGui::GetFont()->CalcTextSizeA(U(kSmallSize), FLT_MAX, room, tile.line.c_str()).y + U(6);
+        plan.bar = std::max(plan.pad + 2 * plan.radius + U(10), under);
+        plan.more = plan.bar + (tile.part > -2 ? U(21) : 0);
+        const float inner = width - 2 * plan.pad;
+        float end = plan.more + (tile.more.empty() ? 0 : ImGui::GetFont()->CalcTextSizeA(U(kSmallSize - 1), FLT_MAX, inner, tile.more.c_str()).y);
+        const float link = tile.link.empty() ? 0 : ImGui::CalcTextSize(tile.link.c_str()).x;
+        plan.apart = !tile.button.empty() && link > 0 && ButtonWidth(tile.button.c_str()) + U(14) + link > inner;
+        if (!tile.button.empty())
+            end += U(8 + 36);
+        else if (link > 0)
+            end += U(8) + ImGui::GetTextLineHeight();
+        if (plan.apart)
+            end += U(8) + ImGui::GetTextLineHeight();
+        plan.height = std::ceil(end + plan.pad);
+        return plan;
+    }
+
+}
+
+float TileHeight(const Tile& tile, float width)
+{
+    return PlanTile(tile, width).height;
+}
+
 Pressed DrawTile(const Tile& tile, const ImVec2& size, float since)
 {
     const ImVec2 a(std::floor(ImGui::GetCursorScreenPos().x), std::floor(ImGui::GetCursorScreenPos().y));
     const ImVec2 b(std::floor(a.x + size.x), std::floor(a.y + size.y));
+    const TilePlan plan = PlanTile(tile, size.x);
     ImDrawList* const draw = ImGui::GetWindowDrawList();
     const bool fresh = tile.mark == Mark::New;
-    Slab(draw, a, b, fresh ? IM_COL32(40, 60, 51, 255) : IM_COL32(43, 42, 35, 255), fresh ? IM_COL32(26, 38, 32, 255) : IM_COL32(29, 28, 24, 255), false);
+    if (tile.there)
+        Slab(draw, a, b, fresh ? IM_COL32(40, 60, 51, 255) : IM_COL32(43, 42, 35, 255), fresh ? IM_COL32(26, 38, 32, 255) : IM_COL32(29, 28, 24, 255), false);
+    else
+        Slab(draw, a, b, IM_COL32(31, 31, 27, 255), IM_COL32(25, 25, 21, 255), false);
     const float one = std::max(1.0f, std::floor(U(1)));
     if (fresh) {
         const float glow = 0.5f + 0.5f * static_cast<float>(std::sin(ImGui::GetTime() * 2.6));
         draw->AddRect(a, b, IM_COL32(126, 200, 168, static_cast<int>(70 + 130 * glow)), 0, one * 2);
     }
-    const float pad = std::floor(U(15));
-    const float r = U(17);
     // The bar's end follows softly.
     float part = tile.part;
     if (part >= 0) {
@@ -880,40 +938,43 @@ Pressed DrawTile(const Tile& tile, const ImVec2& size, float since)
             shown = part;
         part = shown;
     }
-    DrawMark(draw, ImVec2(a.x + pad + r, a.y + pad + r), r, tile.mark, part, since);
+    const float r = plan.radius;
+    DrawMark(draw, ImVec2(a.x + plan.pad + r, a.y + plan.pad + r), r, tile.mark, part, since);
 
     ImFont* const font = ImGui::GetFont();
-    const float left = a.x + pad + 2 * r + U(13);
-    draw->AddText(g_carved, U(23), ImVec2(left, a.y + pad - U(5)), ImGui::GetColorU32(kGold), tile.title.c_str());
-    const ImVec4& color = tile.mark == Mark::Trouble ? kBad : tile.mark == Mark::Off || tile.mark == Mark::Missing ? kText
-                                                                                                                   : kGood;
-    draw->AddText(font, U(kSmallSize), ImVec2(left, a.y + pad + U(20)), ImGui::GetColorU32(color), tile.line.c_str());
-    float y = a.y + pad + 2 * r + U(10);
+    const float left = a.x + plan.left;
+    const float room = b.x - left - plan.pad / 2;
+    // A smaller title stays on the same foot.
+    draw->AddText(g_carved, plan.titleSize, ImVec2(left, a.y + plan.pad - U(5) + (U(23) - plan.titleSize) * 0.8f), ImGui::GetColorU32(tile.there ? kGold : kDim), tile.title.c_str());
+    const ImVec4& color = !tile.there ? kDim : tile.mark == Mark::Trouble ? kBad
+        : tile.mark == Mark::Off || tile.mark == Mark::Missing            ? kText
+                                                                          : kGood;
+    draw->AddText(font, U(kSmallSize), ImVec2(left, a.y + plan.line), ImGui::GetColorU32(color), tile.line.c_str(), nullptr, room);
     if (tile.part > -2) {
-        ImGui::SetCursorScreenPos(ImVec2(a.x + pad, y));
+        ImGui::SetCursorScreenPos(ImVec2(a.x + plan.pad, a.y + plan.bar));
         // Bar takes all the room there is, so it gets a window of its own.
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-        ImGui::BeginChild(tile.id, ImVec2(b.x - a.x - 2 * pad, U(16)), 0, ImGuiWindowFlags_NoInputs);
+        ImGui::BeginChild(tile.id, ImVec2(b.x - a.x - 2 * plan.pad, U(16)), 0, ImGuiWindowFlags_NoInputs);
         Bar(tile.part < 0 ? -1 : std::max(part, 0.001f), U(16));
         ImGui::EndChild();
         ImGui::PopStyleVar();
-        y += U(21);
     }
     if (!tile.more.empty())
-        draw->AddText(font, U(kSmallSize - 1), ImVec2(a.x + pad, y), ImGui::GetColorU32(kDim), tile.more.c_str(), nullptr, b.x - a.x - 2 * pad);
+        draw->AddText(font, U(kSmallSize - 1), ImVec2(a.x + plan.pad, a.y + plan.more), ImGui::GetColorU32(kDim), tile.more.c_str(), nullptr, size.x - 2 * plan.pad);
 
     Pressed pressed = Pressed::Nothing;
     ImGui::PushID(tile.id);
     const float high = U(36);
-    float x = a.x + pad;
+    float x = a.x + plan.pad;
     if (!tile.button.empty()) {
-        ImGui::SetCursorScreenPos(ImVec2(x, b.y - pad - high));
+        ImGui::SetCursorScreenPos(ImVec2(x, b.y - plan.pad - high));
         if (Button(tile.button.c_str(), ImVec2(0, high), tile.green ? Kind::Green : Kind::Stone))
             pressed = Pressed::Button;
         x += ImGui::GetItemRectSize().x + U(14);
     }
     if (!tile.link.empty()) {
-        ImGui::SetCursorScreenPos(ImVec2(x, b.y - pad - (high + ImGui::GetTextLineHeight()) / 2));
+        const float line = ImGui::GetTextLineHeight();
+        ImGui::SetCursorScreenPos(plan.apart ? ImVec2(a.x + plan.pad, b.y - plan.pad - high - U(8) - line) : ImVec2(x, b.y - plan.pad - (high + line) / 2));
         if (Link(tile.link.c_str()))
             pressed = Pressed::Link;
     }

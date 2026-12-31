@@ -1345,10 +1345,19 @@ void App::DrawParts()
 
 void App::DrawPack()
 {
-    BeginPage("HD pack", "Question 3 of 3", U(kFooter));
+    BeginPage("HD pack 2D", "Question 3 of 3", U(kFooter));
     Gap(2);
-    Banner("hd", U(120));
+    // The one that is planned stands beside it.
+    const Tile later = Hd3dTile();
+    const float laterWidth = std::floor(ImGui::GetContentRegionAvail().x * 0.27f);
+    const ImVec2 top = ImGui::GetCursorPos();
+    ImGui::BeginChild("now", ImVec2(ImGui::GetContentRegionAvail().x - laterWidth - U(14), 0), ImGuiChildFlags_AutoResizeY);
+    Banner("hd", U(110));
     Small("Every map, creature, portrait and film in high resolution, made by fans: the original's art on the left, the pack's on the right.");
+    ImGui::EndChild();
+    const float nowHeight = ImGui::GetItemRectSize().y;
+    ImGui::SetCursorPos(ImVec2(top.x + ImGui::GetContentRegionAvail().x - laterWidth, top.y));
+    DrawTile(later, ImVec2(laterWidth, std::max(nowHeight, TileHeight(later, laterWidth))), 9);
     Gap(4);
     const bool known = m_packs == Packs::Known;
     if (known) {
@@ -1531,22 +1540,22 @@ void App::DrawHome()
     const bool mods = m_ready[At(WithMods(playing))];
     BeginPage(kName, m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
     if (m_crashed) {
-        BeginPanel("crash");
-        Say("The game stopped with an error.", kBad);
-        Small("A report helps to find out why. It is a text file with what the game printed and its settings. Nothing is sent by itself: you decide whether to attach it to an issue.");
-        if (Button("Save a report")) {
+        switch (DrawQuestion("crash", "The game stopped with an error.", kBad, "A report helps to find out why: a text file with what the game printed and its settings. It stays here until you send it to us.", "Save a report", "No, thanks", nullptr)) {
+        case 1: {
             std::string path;
             const Result result = m_launcher->SaveReport(path);
             m_crashed = !result.Good();
             m_report = path;
             m_message = result.message;
+            break;
         }
-        ImGui::SameLine();
-        if (Button("No, thanks")) {
+        case 2:
             m_crashed = false;
             m_launcher->CrashSeen();
+            break;
+        default:
+            break;
         }
-        EndPanel();
     }
     if (!m_report.empty()) {
         BeginPanel("report");
@@ -1568,53 +1577,107 @@ void App::DrawHome()
     if (asks)
         DrawFactsQuestion();
 
-    const bool crowded = m_crashed || !m_report.empty() || !m_message.empty() || asks;
     Gap(6);
     const bool both = m_ready[0] && m_ready[1];
+    const bool enhanced = playing == Game::Iwd2ee;
     const bool old = mods && m_modsOld[At(playing)];
-    const float high = U(crowded ? 64.0f : 84.0f);
     // Said before Play is pressed: without its art the game looks like 2002.
     const bool waiting = m_packBusy && std::none_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; });
-    const float whole = high + (both || !m_ready[0] ? U(34) : 0) + (waiting ? U(28) : 0) + (playing == Game::Iwd2ee ? U(28) : 0) + (mods ? U(old ? 68.0f : 34.0f) : 0);
-    const float tall = std::max(whole + U(26), U(crowded ? 132.0f : m_updates == Updates::Ready ? 188.0f
-                                                                                                : 246.0f));
-    const ImVec2 stage = Stage(playing == Game::Iwd2ee ? "home-enhanced" : "home-original", tall);
-    const float left = stage.x + U(26);
+
+    // The page is made to fit: first the picture gets lower, then the lines
+    // below Play stand together, and last the news of an update go.
+    HdOffer offer = HdOffer::Show;
+    const Tiles tiles = { GameTile(), Iwd2eeTile(), HdTile(offer), Hd3dTile() };
+    const float gap = std::floor(U(10));
+    const float width = std::floor((ImGui::GetContentRegionAvail().x - gap * static_cast<float>(tiles.size() - 1)) / static_cast<float>(tiles.size()));
+    float tileHeight = 0;
+    for (const Tile& tile : tiles)
+        tileHeight = std::max(tileHeight, TileHeight(tile, width));
+    const float space = ImGui::GetStyle().ItemSpacing.y;
+    const float room = ImGui::GetContentRegionAvail().y - tileHeight - U(4) - 3 * space;
+    // Few lines: the rest is on the page of the releases.
+    constexpr size_t kMostNotes = 3;
+    std::vector<std::string> notes;
+    float notesHeight = 0;
+    if (m_updates == Updates::Ready && !m_release.notes.empty()) {
+        const ImVec2 pad = ImGui::GetStyle().WindowPadding;
+        notesHeight = space + 2 * pad.y + ImGui::GetTextLineHeight();
+        for (size_t i = 0; i < std::min(kMostNotes, m_release.notes.size()); ++i) {
+            notes.push_back("- " + m_release.notes[i]);
+            notesHeight += SmallHeight(notes.back(), ImGui::GetContentRegionAvail().x - 2 * pad.x) + space;
+        }
+    }
+    const bool where = enhanced || both || !m_ready[0];
+    const float wide = U(84) + (both || !m_ready[0] ? U(34) : 0) + (waiting ? U(28) : 0) + (enhanced ? U(28) : 0) + (mods ? U(old ? 68.0f : 34.0f) : 0);
+    const bool tight = wide + U(26) + notesHeight > room;
+    const float lines = (where ? U(34) : 0) + (waiting ? U(28) : 0) + (mods ? U(34) : 0);
+    if (tight && U(64 + 18) + lines + notesHeight > room) {
+        notes.clear();
+        notesHeight = 0;
+    }
+    // With trouble in a small window even that is too much: beside Play then.
+    const bool beside = tight && U(48 + 18) + lines > room;
+    const int rows = (where ? 1 : 0) + (waiting ? 1 : 0) + (mods ? 1 : 0);
+    const float step = U(!beside ? 34.0f : rows > 2 ? 23.0f
+                                                    : 27.0f);
+    const float high = beside ? std::clamp(room - U(18), U(48), U(64)) : tight ? std::clamp(room - notesHeight - lines - U(18), U(48), U(64))
+                                                                               : U(84);
+    const float whole = beside ? std::max(high, step * static_cast<float>(rows)) : tight ? high + lines
+                                                                                         : wide;
+    const float tall = std::floor(std::clamp(room - notesHeight, whole + U(beside ? 12.0f : tight ? 18.0f
+                                                                                                  : 26.0f),
+        std::max(whole + U(26), U(246)))); // whole, or a seam shows
+    tileHeight += std::clamp(room - notesHeight - tall, 0.0f, std::max(0.0f, U(158) - tileHeight));
+
+    const ImVec2 stage = Stage(enhanced ? "home-enhanced" : "home-original", tall, beside ? 0.62f : tight ? 0.45f
+                                                                                                          : 0.26f);
+    float left = stage.x + U(26);
     float y = stage.y + (tall - whole) / 2;
-    ImGui::SetCursorScreenPos(ImVec2(left, y));
+    const auto next = [&](float down) {
+        y += down;
+        ImGui::SetCursorScreenPos(ImVec2(left, y));
+    };
+    next(beside ? (whole - high) / 2 : 0);
     FocusIfNew();
-    if (Button("Play", ImVec2(U(280), high), Kind::Green, 42.0f))
+    if (Button("Play", ImVec2(U(beside ? 215.0f : 280.0f), high), Kind::Green, tight ? 34.0f : 42.0f))
         PlayGame(mods ? WithMods(playing) : playing);
-    y += high + U(12);
+    if (beside) {
+        left += U(215 + 20);
+        y = stage.y + (tall - step * static_cast<float>(rows)) / 2;
+        next(U(2));
+    } else {
+        next(high + U(12));
+    }
     if (mods) {
         const size_t count = m_modCount[At(playing)];
-        ImGui::SetCursorScreenPos(ImVec2(left, y));
         ImGui::TextUnformatted(("With " + std::to_string(count) + (count == 1 ? " mod" : " mods") + (old ? ", out of date." : ".")).c_str());
         ImGui::SameLine(0, U(12));
         if (old) {
             if (Link("Build it again"))
-                OpenMods(playing == Game::Iwd2ee);
-            y += U(34);
-            ImGui::SetCursorScreenPos(ImVec2(left, y));
+                OpenMods(enhanced);
+            if (tight)
+                ImGui::SameLine(0, U(18));
+            else
+                next(U(34));
         }
         if (Link("Play without mods"))
             PlayGame(playing);
-        y += U(34);
+        next(step);
     }
     if (waiting) {
-        ImGui::SetCursorScreenPos(ImVec2(left, y));
         ImGui::TextUnformatted("The HD art is still downloading.");
-        y += U(28);
+        next(std::min(step, U(28)));
     }
-    ImGui::SetCursorScreenPos(ImVec2(left, y));
-    if (playing == Game::Iwd2ee) {
-        ImGui::TextUnformatted("The Enhanced Edition, recommended.");
-        y += U(28);
-        ImGui::SetCursorScreenPos(ImVec2(left, y));
+    if (enhanced) {
+        ImGui::TextUnformatted(beside ? "The Enhanced Edition." : "The Enhanced Edition, recommended.");
+        if (tight)
+            ImGui::SameLine(0, U(12));
+        else
+            next(U(28));
     }
     if (both) {
-        if (Link(playing == Game::Iwd2ee ? "Switch to the original game" : "Switch to the Enhanced Edition (recommended)"))
-            m_playing = playing == Game::Iwd2ee ? Game::Vanilla : Game::Iwd2ee;
+        if (Link(enhanced ? "Switch to the original game" : "Switch to the Enhanced Edition (recommended)"))
+            m_playing = enhanced ? Game::Vanilla : Game::Iwd2ee;
     } else if (!m_ready[0]) {
         if (Link("Add the original game"))
             AddGameCopy(Game::Vanilla, false);
@@ -1623,7 +1686,15 @@ void App::DrawHome()
     ImGui::Dummy(ImVec2(0, 0));
     Gap(4);
 
-    DrawTiles();
+    DrawTiles(tiles, offer, ImVec2(width, tileHeight), gap);
+    if (!notes.empty()) {
+        BeginPanel("notes");
+        for (const std::string& note : notes)
+            Small(note, kText);
+        if (Link("Everything that changed"))
+            OpenLink("https://" + (m_pictures ? OurReleases() : m_launcher->Releases()).page + "/releases");
+        EndPanel();
+    }
     // Narrower where a small window has no room for them and the links.
     const float widest = U(770);
     const float squeeze = std::min(1.0f, (ImGui::GetContentRegionAvail().x - U(165)) / widest);
@@ -1662,34 +1733,55 @@ void App::DrawHome()
         m_quit = true;
 }
 
-void App::DrawFactsQuestion()
+int App::DrawQuestion(const char* id, const std::string& title, const ImVec4& color, const std::string& text, const char* first, const char* second, const char* link)
 {
-    BeginPanel("facts");
-    // The words at the left, the answers at the right: the page is short of
-    // height.
-    const float buttons = ButtonWidth("Yes, share it") + ButtonWidth("No, thanks") + U(10);
+    int pressed = 0;
+    BeginPanel(id);
+    const float buttons = ButtonWidth(first) + ButtonWidth(second) + U(10);
     const float words = ImGui::GetContentRegionAvail().x - buttons - U(24);
     const ImVec2 top = ImGui::GetCursorPos();
     ImGui::BeginChild("words", ImVec2(words, 0), ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_NavFlattened);
-    Say("May iwd2r tell us what you play with?");
-    Small("It shows us what to fix and test first. Once a day at most: versions, parts, mods and how far your newest save is. Never your name, your files or where they are.");
+    Say(title, color);
+    Small(text);
     ImGui::EndChild();
     const float bottom = ImGui::GetCursorPosY();
     // The same buttons for both: it is a question.
     ImGui::SetCursorPos(ImVec2(top.x + words + U(24), top.y));
-    if (Button("Yes, share it")) {
+    if (Button(first))
+        pressed = 1;
+    ImGui::SameLine(0, U(10));
+    if (Button(second))
+        pressed = 2;
+    if (link != nullptr) {
+        ImGui::SetCursorPosX(top.x + words + U(24));
+        if (Link(link))
+            pressed = 3;
+    }
+    if (ImGui::GetCursorPosY() < bottom) {
+        ImGui::SetCursorPosY(bottom - ImGui::GetStyle().ItemSpacing.y);
+        ImGui::Dummy(ImVec2(0, 0));
+    }
+    EndPanel();
+    return pressed;
+}
+
+void App::DrawFactsQuestion()
+{
+    switch (DrawQuestion("facts", "May iwd2r tell us what you play with?", kText, "It shows us what to fix and test first. Once a day at most: versions, parts, mods and how far your newest save is. Never your name, your files or where they are.", "Yes, share it", "No, thanks", "See what is sent")) {
+    case 1:
         AnswerFacts(true);
         if (m_factsAnswer == FactsAnswer::Yes)
             m_notice = "Thank you. Settings can switch it off at any time.";
-    }
-    ImGui::SameLine(0, U(10));
-    if (Button("No, thanks"))
+        break;
+    case 2:
         AnswerFacts(false);
-    ImGui::SetCursorPosX(top.x + words + U(24));
-    if (Link("See what is sent"))
+        break;
+    case 3:
         OpenFacts();
-    ImGui::SetCursorPosY(std::max(bottom, ImGui::GetCursorPosY()));
-    EndPanel();
+        break;
+    default:
+        break;
+    }
 }
 
 Tile App::GameTile() const
@@ -1774,41 +1866,37 @@ Tile App::Iwd2eeTile() const
     return tile;
 }
 
-void App::DrawTiles()
+void App::DrawTiles(const Tiles& tiles, HdOffer offer, const ImVec2& size, float gap)
 {
-    const float gap = std::floor(U(12));
-    const ImVec2 size(std::floor((ImGui::GetContentRegionAvail().x - 2 * gap) / 3), U(158));
     // The marks draw themselves when the page opens, not in a picture of it.
     if (m_newPage || m_homeSince < 0)
         m_homeSince = ImGui::GetTime();
     const float since = m_pictures ? 9.0f : static_cast<float>(ImGui::GetTime() - m_homeSince);
-    m_lively = since < 1.5f || m_updates == Updates::Looking || m_updates == Updates::Ready || m_modOld;
+    m_lively = since < 1.5f || std::any_of(tiles.begin(), tiles.end(), [](const Tile& tile) { return tile.mark == Mark::Busy || tile.mark == Mark::New; });
     const ImVec2 start = ImGui::GetCursorPos();
-    switch (DrawTile(GameTile(), size, since)) {
-    case Pressed::Button:
-        Update();
-        break;
-    case Pressed::Link:
-        m_page = Page::Switching;
-        break;
-    case Pressed::Nothing:
-        break;
+    std::array<Pressed, 4> pressed {};
+    for (size_t i = 0; i < tiles.size(); ++i) {
+        const float at = static_cast<float>(i);
+        ImGui::SetCursorPos(ImVec2(start.x + at * (size.x + gap), start.y));
+        pressed[i] = DrawTile(tiles[i], size, since - 0.12f * at);
     }
-    ImGui::SetCursorPos(ImVec2(start.x + size.x + gap, start.y));
-    if (DrawTile(Iwd2eeTile(), size, since - 0.12f) == Pressed::Button)
+    if (pressed[0] == Pressed::Button)
+        Update();
+    else if (pressed[0] == Pressed::Link)
+        m_page = Page::Switching;
+    if (pressed[1] == Pressed::Button)
         AddGameCopy(Game::Iwd2ee, m_ready[1]);
-    ImGui::SetCursorPos(ImVec2(start.x + 2 * (size.x + gap), start.y));
-    DrawHdTile(size, since - 0.24f);
-    if (m_updates == Updates::Ready && !m_release.notes.empty()) {
-        // Few lines: the page has no more room. The rest is on the page of
-        // the releases.
-        constexpr size_t kMost = 3;
-        BeginPanel("notes");
-        for (size_t i = 0; i < std::min(kMost, m_release.notes.size()); ++i)
-            Small("- " + m_release.notes[i], kText);
-        if (Link("Everything that changed"))
-            OpenLink("https://" + (m_pictures ? OurReleases() : m_launcher->Releases()).page + "/releases");
-        EndPanel();
+    if (pressed[2] == Pressed::Link || (pressed[2] == Pressed::Button && offer == HdOffer::Show)) {
+        OpenHd(false);
+    } else if (pressed[2] == Pressed::Button && offer == HdOffer::GoOn) {
+        FetchPack(m_launcher->Pack().Unfinished());
+    } else if (pressed[2] == Pressed::Button) {
+        std::vector<std::string> parts;
+        for (const PackRow& row : m_packRows) {
+            if (row.here && row.bytes > 0)
+                parts.push_back(row.part.id);
+        }
+        FetchPack(parts);
     }
 }
 
@@ -1973,11 +2061,11 @@ std::string App::PackPace() const
 }
 
 // One line on the first page.
-void App::DrawHdTile(const ImVec2& size, float since)
+Tile App::HdTile(HdOffer& offer) const
 {
     Tile tile;
     tile.id = "hd";
-    tile.title = "HD pack";
+    tile.title = "HD pack 2D";
     uint64_t update = 0;
     size_t here = 0;
     std::string names;
@@ -1988,10 +2076,7 @@ void App::DrawHdTile(const ImVec2& size, float since)
         update += row.bytes;
         names += (names.empty() ? "" : ", ") + row.part.name;
     }
-    enum { Show,
-        GoOn,
-        Fetch } what
-        = Show;
+    offer = HdOffer::Show;
     if (m_packBusy) {
         const Progress& now = m_packProgress;
         const double part = now.total == 0 ? 0 : static_cast<double>(now.done) / static_cast<double>(now.total);
@@ -2020,14 +2105,14 @@ void App::DrawHdTile(const ImVec2& size, float since)
         tile.line = "Not checked";
         tile.more = m_packWords;
     } else if (m_packLeft > 0 && !m_offer.index.parts.empty()) {
-        what = GoOn;
+        offer = HdOffer::GoOn;
         tile.mark = Mark::Trouble;
         tile.line = "The download was stopped";
         tile.more = "It goes on where it was.";
         tile.button = "Go on";
         tile.green = true;
     } else if (update > 0) {
-        what = Fetch;
+        offer = HdOffer::Fetch;
         tile.mark = Mark::New;
         tile.line = "New art is out";
         tile.more = SizeText(update) + " to download.";
@@ -2049,27 +2134,24 @@ void App::DrawHdTile(const ImVec2& size, float since)
     // when there is nothing more pressing to press.
     if (m_packs != Packs::None)
         (tile.button.empty() && !m_packBusy ? tile.button : tile.link) = "Config";
-    m_lively = m_lively || tile.mark == Mark::Busy || tile.mark == Mark::New;
-    const Pressed pressed = DrawTile(tile, size, since);
-    if (pressed == Pressed::Nothing)
-        return;
-    if (what == Show || pressed == Pressed::Link) {
-        OpenHd(false);
-    } else if (what == GoOn) {
-        FetchPack(m_launcher->Pack().Unfinished());
-    } else {
-        std::vector<std::string> parts;
-        for (const PackRow& row : m_packRows) {
-            if (row.here && row.bytes > 0)
-                parts.push_back(row.part.id);
-        }
-        FetchPack(parts);
-    }
+    return tile;
+}
+
+// Only a promise: there is nothing to press yet.
+Tile App::Hd3dTile() const
+{
+    Tile tile;
+    tile.id = "hd3d";
+    tile.title = "HD pack 3D";
+    tile.line = "Planned";
+    tile.more = "Characters and monsters as 3D models. When it's ready, you choose between 2D and 3D.";
+    tile.there = false;
+    return tile;
 }
 
 void App::DrawHd()
 {
-    BeginPage("HD pack", m_choosingPack ? "Question 3 of 3" : nullptr, U(kFooter));
+    BeginPage("HD pack 2D", m_choosingPack ? "Question 3 of 3" : nullptr, U(kFooter));
     Small("New pictures for the old game, made by fans. What you leave out stays as it was in the original.");
     if (m_packs == Packs::Looking && m_packRows.empty()) {
         Gap(20);
@@ -2191,7 +2273,7 @@ void App::DrawHdState()
 
 void App::DrawChanging()
 {
-    BeginPage("HD pack", nullptr, 0);
+    BeginPage("HD pack 2D", nullptr, 0);
     Gap(100);
     const std::string doing = NowDoing().doing;
     Say(doing.empty() ? "One moment..." : doing + "...");
@@ -2254,14 +2336,16 @@ void App::DrawSettings()
     BeginPanel("pictures", column);
     Heading("Pictures");
     ImGui::Checkbox("Smooth creatures", &m_settings.smoothCreatures);
-    ImGui::SameLine(column * 0.5f);
+    // Below it where a narrow window has no room for both.
+    if (ImGui::GetItemRectSize().x + ImGui::GetStyle().WindowPadding.x < column * 0.5f)
+        ImGui::SameLine(column * 0.5f);
     ImGui::Checkbox("Smooth motion", &m_settings.smoothMotion);
     ImGui::Checkbox("Zoom with the mouse wheel", &m_settings.zoom);
     const bool fetched = std::any_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; });
     std::vector<std::string> packs { "Off", "On" };
     if (!fetched)
         packs[1] = "On, once it is downloaded";
-    Row("HD pack", at);
+    Row("HD pack 2D", at);
     int pack = m_packOn ? 1 : 0;
     if (Combo("##pack", packs, pack))
         m_packOn = pack == 1;
@@ -2461,7 +2545,7 @@ void App::DrawRepaired()
         ImGui::SameLine();
     }
     if (m_brokenPack) {
-        if (Button("HD pack", WideButton()))
+        if (Button("HD pack 2D", WideButton()))
             OpenHd(false);
         ImGui::SameLine();
     }

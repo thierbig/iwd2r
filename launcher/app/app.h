@@ -6,6 +6,7 @@
 #include "launcher/app/worker.h"
 #include "launcher/core/launcher.h"
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -205,7 +206,14 @@ private:
     void DrawPack();
     void DrawHd();
     void DrawHdState();
-    void DrawHdTile(const ImVec2& size, float since);
+    // What the pack's tile offers.
+    enum class HdOffer { Show,
+        GoOn,
+        Fetch };
+    theme::Tile HdTile(HdOffer& offer) const;
+    theme::Tile Hd3dTile() const;
+    using Tiles = std::array<theme::Tile, 4>;
+    void DrawTiles(const Tiles& tiles, HdOffer offer, const ImVec2& size, float gap);
     void DrawChanging();
     void DrawCredit(bool sizes);
     void DrawShow();
@@ -218,9 +226,11 @@ private:
     void DrawChanges();
     void DrawFacts();
     void DrawFactsQuestion();
+    // A panel with a question: words at the left, two buttons and a link at the
+    // right. Which was pressed, from 1; 0 for none.
+    int DrawQuestion(const char* id, const std::string& title, const ImVec4& color, const std::string& text, const char* first, const char* second, const char* link);
     void DrawRepairing();
     void DrawRepaired();
-    void DrawTiles();
     theme::Tile GameTile() const;
     theme::Tile Iwd2eeTile() const;
     void DrawUpdating();

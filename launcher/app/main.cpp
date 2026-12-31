@@ -3,7 +3,8 @@
 // iwd2r-launcher --unattended FILE     no window; launcher/README.md
 // iwd2r-launcher --pictures DIR [N]    draws every page with made-up content
 //                                      into DIR, at N times the size, without
-//                                      a window; for looking at the design
+//                                      a window; for looking at the design.
+//                                      "least" after N: the smallest page
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -379,7 +380,7 @@ void UseConsole()
 #endif
 }
 
-int DrawPictures(const std::string& where, float scale)
+int DrawPictures(const std::string& where, float scale, const launcher::ScreenSize& page)
 {
     const Picture pictures[] = {
         { "0-welcome", [](App& app) { app.m_page = App::Page::Welcome; } },
@@ -522,12 +523,13 @@ int DrawPictures(const std::string& where, float scale)
          } },
         { "7-home-mods", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = app.m_ready[3] = true; app.m_modCount[1] = 3; app.m_updates = App::Updates::Current; } },
         { "7-home-mods-crash", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = app.m_ready[3] = true; app.m_modCount[1] = 3; app.m_modsOld[1] = true; app.m_crashed = true; NewVersion(app); } },
+        { "7-home-everything", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = app.m_ready[3] = true; app.m_modCount[1] = 3; app.m_modsOld[1] = true; app.m_crashed = true; Downloading(app); NewVersion(app); app.m_otherVersion = "1.0.2"; app.m_otherOlder = true; } },
         { "7-home-mods-old", [](App& app) { app.m_page = App::Page::Home; app.m_ready[2] = true; app.m_modCount[0] = 1; app.m_modsOld[0] = true; app.m_updates = App::Updates::Current; } },
         { "10-running", [](App& app) { app.m_page = App::Page::Running; } },
         { "11-closed", [](App& app) { app.m_page = App::Page::Closed; app.m_message = "The launcher is already open."; } },
     };
-    const int width = static_cast<int>(1040 * scale);
-    const int height = static_cast<int>(720 * scale);
+    const int width = static_cast<int>(static_cast<float>(page.width) * scale);
+    const int height = static_cast<int>(static_cast<float>(page.height) * scale);
     // A relative folder counts from the folder this program was started in,
     // which on Windows is often not the one the caller has in mind. So the
     // whole path is used and printed.
@@ -594,12 +596,15 @@ int main(int argc, char** argv)
         UseConsole();
     if (argc == 3 && std::strcmp(argv[1], "--unattended") == 0)
         return launcher::RunUnattended(argv[2], *launcher::RealSystem());
-    if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "--pictures") == 0)
-        return DrawPictures(argv[2], argc == 4 ? std::clamp(static_cast<float>(std::atof(argv[3])), 0.5f, 4.0f) : 1.0f);
+    if (argc >= 3 && argc <= 5 && std::strcmp(argv[1], "--pictures") == 0) {
+        const launcher::ScreenSize usual = { 1040, 720 };
+        const launcher::ScreenSize least = { static_cast<int>(kLeastWidth), static_cast<int>(kLeastHeight) };
+        return DrawPictures(argv[2], argc >= 4 ? std::clamp(static_cast<float>(std::atof(argv[3])), 0.5f, 4.0f) : 1.0f, argc == 5 && std::strcmp(argv[4], "least") == 0 ? least : usual);
+    }
     if (argc == 3 && std::strcmp(argv[1], "--folder") == 0)
         return RunWindow(argv[2]);
     if (argc > 1) {
-        std::fprintf(stderr, "usage: iwd2r-launcher [--folder DIR | --unattended FILE | --pictures DIR [SCALE]]\n");
+        std::fprintf(stderr, "usage: iwd2r-launcher [--folder DIR | --unattended FILE | --pictures DIR [SCALE [least]]]\n");
         return 2;
     }
     return RunWindow({});

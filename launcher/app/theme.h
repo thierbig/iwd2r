@@ -85,7 +85,7 @@ void Carved(const char* text, float size, const ImVec4& color);
 void Middle(const char* text, const ImVec4& color);
 // The same, dark at the left where buttons stand on it. What follows is drawn
 // from the picture's left upper corner, which is returned.
-ImVec2 Stage(const char* art, float height);
+ImVec2 Stage(const char* art, float height, float dark = 0.26f); // dark: the part of its width
 // Two pictures of the same place over each other, the first one left of the
 // line at "line" (0 to 1), each with its name. strength fades the whole.
 // A key of the keyboard at this place, down or up. Its size.
@@ -112,7 +112,10 @@ struct Tile {
     std::string button;
     bool green = false;
     std::string link;
+    bool there = true; // false: it doesn't exist yet, and is drawn dark
 };
+// What it needs at this width. Tiles in a row get the highest one's.
+float TileHeight(const Tile& tile, float width);
 // Such a mark by itself, for a line of a list.
 void DrawMarkAt(const ImVec2& center, float radius, Mark mark);
 enum class Pressed { Nothing,
@@ -125,6 +128,7 @@ void Title(const char* text);
 void Heading(const char* text);
 void Say(const std::string& text, const ImVec4& color = kText); // wraps
 void Small(const std::string& text, const ImVec4& color = kDim); // wraps
+float SmallHeight(const std::string& text, float room);
 
 void Bar(float part, float height);
 
