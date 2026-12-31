@@ -1945,6 +1945,8 @@ void App::DrawSettings()
     BeginPanel("pictures", column);
     Heading("Pictures");
     ImGui::Checkbox("Smooth creatures", &m_settings.smoothCreatures);
+    ImGui::SameLine(column * 0.5f);
+    ImGui::Checkbox("Smooth motion", &m_settings.smoothMotion);
     ImGui::Checkbox("Zoom with the mouse wheel", &m_settings.zoom);
     const bool fetched = std::any_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; });
     std::vector<std::string> packs { "Off", "On" };

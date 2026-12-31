@@ -42,6 +42,7 @@ struct Settings {
     std::string hdPack;
     std::string creaturePack;
     bool smoothCreatures = true;
+    bool smoothMotion = false; // more pictures than the game's 30 a second
     bool zoom = true; // with the mouse wheel over the world
     bool sound = true;
     // Music, voices, ambients, effects, movies; kept while the sound is off.

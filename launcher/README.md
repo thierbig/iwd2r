@@ -99,7 +99,7 @@ The answers file is a JSON object. `do` lists the steps in order; the other answ
 | `parts` | IWD2EE's parts by number; the recommended ones without it |
 | `again` | `true` makes a finished IWD2EE copy anew, with these parts |
 | `bring_saves`, `allow_mods` | `true` for yes |
-| `settings` | `resolution` (`desktop` or `1920x1080`), `full_screen`, `ui_size`, `world_size`, `use_pack`, `hd_pack`, `creature_pack` (folders of your own instead of the fetched ones), `smooth_creatures`, `zoom`, `sound`, `volumes`, `auto_pause`, `look_for_updates`; the same names as in `settings.json` |
+| `settings` | `resolution` (`desktop` or `1920x1080`), `full_screen`, `ui_size`, `world_size`, `use_pack`, `hd_pack`, `creature_pack` (folders of your own instead of the fetched ones), `smooth_creatures`, `smooth_motion`, `zoom`, `sound`, `volumes`, `auto_pause`, `look_for_updates`; the same names as in `settings.json` |
 | `program` | the game program, when it isn't beside the launcher |
 | `screen` | the desktop's size, `1920x1080`, when nothing can be asked |
 | `save_report` | saves a report when `play` ends in a crash |
