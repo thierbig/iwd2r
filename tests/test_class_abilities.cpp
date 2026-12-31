@@ -10,6 +10,7 @@
 #include "CDerivedStats.h"
 #include "CGameEffect.h"
 #include "CGameSprite.h"
+#include "CItem.h"
 #include "CSpell.h"
 #include "IcewindMisc.h"
 #include "engine_world.h"
@@ -291,4 +292,48 @@ TEST_CASE("class abilities: a spell file of an older version does nothing", "[sp
         delete pEffect;
     }
     spell.pRes->Release();
+}
+
+// CResItem::Parse (0x4016F0): the same for an item file.
+TEST_CASE("items: an item file of an older version does nothing", "[sprite][item]")
+{
+    CGameSprite* pSprite = ProbeOrSkip();
+
+    // A shield with equipped effects, a price and a weight.
+    CItem item(CResRef("00SHLD87"), 0, 0, 0, 0, 0x1);
+    REQUIRE(item.pRes != NULL);
+    BYTE* pData = reinterpret_cast<BYTE*>(item.pRes->Demand());
+    REQUIRE(pData != NULL);
+    REQUIRE(item.pRes->GetEquipedEffectNo() > 0);
+
+    pData[5] = '1';
+    pData[6] = ' ';
+    pData[7] = ' ';
+    item.pRes->m_bParsed = FALSE;
+
+    CItem copy(item);
+    CHECK(copy.GetAbilityCount() == 0);
+    CHECK(copy.GetAbility(0) == NULL);
+    CHECK(copy.GetMaxStackable() == 1);
+    CHECK(copy.GetMaxUsageCount(0) == 0);
+    CHECK(copy.GetUsageCount(0) == 0);
+    CHECK(copy.GetBaseValue() == 0);
+    CHECK(copy.GetWeight() == 0);
+    CHECK(copy.GetItemType() == 0);
+    CHECK(copy.GetItemIcon() == "");
+    CHECK(copy.GetGenericName() == static_cast<STRREF>(-1));
+    CHECK(copy.GetDescription() == static_cast<STRREF>(-1));
+
+    // In the pack of someone who puts it on and off.
+    const INT nEffects = pSprite->m_equipedEffectList.GetCount();
+    copy.Equip(pSprite, 0, FALSE);
+    CHECK(pSprite->m_equipedEffectList.GetCount() == nEffects);
+    copy.Unequip(pSprite, 0, FALSE, FALSE);
+
+    pData[5] = '2';
+    pData[6] = '.';
+    pData[7] = '0';
+    item.pRes->m_bParsed = FALSE;
+    CHECK(item.GetBaseValue() > 0);
+    item.pRes->Release();
 }

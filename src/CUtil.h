@@ -17,6 +17,8 @@ public:
     // is not part of the function type, so an indirect call keeps its
     // continuation.
     __declspec(noreturn) static void UtilAssert(int nLineNumber, const char* szFileName, const char* pExp, const char* pText);
+    // iwd2r: writes a line to the log, once however often it is asked for.
+    static void LogOnce(const CString& sLine);
     static LONG UtilRandInt(LONG nRange, LONG nWeight);
     static int GetCurrentBitsPerPixels();
     static BYTE SplitString(CVidFont* pTextFont, const CString& sSource, WORD nLineLength, BYTE nMaxStrings, CString* pStringsOut, BOOL bDivideWords, BOOL bDemanded, BOOL bCheckRemainderForNewLine, WORD nSuggestedSplitLength);

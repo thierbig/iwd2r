@@ -1,5 +1,9 @@
 #include "CUtil.h"
 
+#include <mutex>
+#include <set>
+#include <string>
+
 #include <zlib.h>
 
 #include "CChitin.h"
@@ -98,6 +102,17 @@ void CUtil::UtilAssert(int nLineNumber, const char* szFileName, const char* pExp
     g_pChitin->ShutDown(nLineNumber, fileName, pText);
 
     abort();
+}
+
+void CUtil::LogOnce(const CString& sLine)
+{
+    static std::mutex mutex;
+    static std::set<std::string> written;
+
+    std::lock_guard<std::mutex> lock(mutex);
+    if (written.insert(static_cast<LPCTSTR>(sLine)).second) {
+        fprintf(stderr, "iwd2r: %s\n", static_cast<LPCTSTR>(sLine));
+    }
 }
 
 // 0x780C80

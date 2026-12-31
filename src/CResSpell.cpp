@@ -1,6 +1,5 @@
 #include "CResSpell.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include "CUtil.h"
@@ -134,7 +133,9 @@ BOOL CResSpell::Parse(void* pData)
         static SPELL_HEADER emptySpell;
 
         CString sResRef(reinterpret_cast<const char*>(m_pDimmKeyTableEntry->resRef.GetResRef()), RESREF_SIZE);
-        fprintf(stderr, "iwd2r: %s.SPL is not a \"SPL V2.0\" file, the spell does nothing\n", static_cast<LPCTSTR>(sResRef));
+        CString sLine;
+        sLine.Format("%s.SPL is no \"SPL V2.0\" file, the spell does nothing", static_cast<LPCTSTR>(sResRef));
+        CUtil::LogOnce(sLine);
 
         emptySpell.genericName = -1;
         emptySpell.identifiedName = -1;
