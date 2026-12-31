@@ -179,6 +179,16 @@ TEST_CASE("the unattended run")
     CHECK(Snapshot(game) == before);
 }
 
+TEST_CASE("the game program lies in a folder beside the launcher, or beside it")
+{
+    TempFolder temp;
+    CHECK(BundledProgram(temp.Path()).empty());
+    Write(temp.Path() / kProgramName, "a build");
+    CHECK(BundledProgram(temp.Path()) == temp.Path() / kProgramName);
+    Write(temp.Path() / "program" / kProgramName, "unpacked");
+    CHECK(BundledProgram(temp.Path()) == temp.Path() / "program" / kProgramName);
+}
+
 TEST_CASE("the launcher's folder lies beside it, or where it was before")
 {
     // The tests' folders are temporary ones, which never count as a place to

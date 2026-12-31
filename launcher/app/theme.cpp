@@ -503,6 +503,19 @@ void Carved(const char* text, float size, const ImVec4& color)
     ImGui::PopFont();
 }
 
+void Badge(const char* text, const ImVec2& at)
+{
+    ImGui::PushFont(g_carved, 18.0f);
+    const ImVec2 size = ImGui::CalcTextSize(text);
+    const ImVec2 a(std::floor(at.x), std::floor(at.y - size.y / 2 - U(3)));
+    const ImVec2 b(std::floor(a.x + size.x + U(20)), std::floor(a.y + size.y + U(6)));
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(a, b, IM_COL32(47, 111, 89, 255), U(4));
+    draw->AddRect(a, b, IM_COL32(111, 179, 154, 255), U(4), std::max(1.0f, std::floor(U(1))));
+    draw->AddText(ImVec2(std::floor(a.x + U(10)), std::floor(a.y + U(3))), ImGui::GetColorU32(kText), text);
+    ImGui::PopFont();
+}
+
 void Middle(const char* text, const ImVec4& color)
 {
     InTheMiddle(text, color, std::max(1.0f, U(1)));

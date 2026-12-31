@@ -277,7 +277,9 @@ stdfs::path ChooseRoot(const stdfs::path& own, const stdfs::path& usual);
 stdfs::path ChosenRoot();
 Result RememberRoot(const stdfs::path& root);
 
-// The iwd2r program beside the launcher, or empty.
+// The iwd2r program that came with the launcher in this folder: in "program",
+// or beside it as in a build. Empty when there is none.
+stdfs::path BundledProgram(const stdfs::path& folder);
 stdfs::path BundledProgram();
 
 }

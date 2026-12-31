@@ -20,6 +20,8 @@ namespace {
     // What a copy takes, for the page that says where it goes.
     constexpr uint64_t kVanillaSize = 1400000000;
     constexpr uint64_t kIwd2eeSize = 2100000000;
+    // Where testers say what is wrong.
+    constexpr const char* kDiscord = "https://discord.gg/Mx89wss4ZY";
     // Where the game is sold, in the version iwd2r needs.
     constexpr const char* kShop = "https://www.gog.com/en/game/icewind_dale_2";
 
@@ -831,6 +833,13 @@ namespace {
 
     // The page's title with a small line at the right, then the part that
     // scrolls when it is too long; footer is kept free below it.
+    // The versions before the first release are for testers.
+    bool IsBeta()
+    {
+        static const bool beta = OwnVersion() < *Version::Parse("0.1.0");
+        return beta;
+    }
+
     void BeginPage(const char* title, const char* corner, float footer)
     {
         const float top = ImGui::GetCursorPosY();
@@ -845,6 +854,11 @@ namespace {
             ImGui::SetCursorPosY(top);
         }
         Title(title);
+        if (IsBeta()) {
+            const ImVec2 a = ImGui::GetItemRectMin();
+            const ImVec2 b = ImGui::GetItemRectMax();
+            Badge("Beta", ImVec2(b.x + U(16), (a.y + b.y) / 2));
+        }
         const ImVec2 at = ImGui::GetCursorScreenPos();
         const float end = at.x + ImGui::GetContentRegionAvail().x;
         ImGui::GetWindowDrawList()->AddLine(ImVec2(at.x, at.y), ImVec2(end, at.y), IM_COL32(104, 98, 76, 255), U(1));
@@ -885,6 +899,12 @@ namespace {
         Carved("Icewind Dale II", 68.0f, kText);
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() - U(10));
         Carved("Resurrected", 40.0f, kGold);
+        if (IsBeta()) {
+            // The word is in the middle; the item it leaves is at the left.
+            const ImVec2 a = ImGui::GetItemRectMin();
+            const ImVec2 b = ImGui::GetItemRectMax();
+            Badge("Beta", ImVec2(ImGui::GetWindowPos().x + (ImGui::GetWindowWidth() + b.x - a.x) / 2 + U(16), (a.y + b.y) / 2));
+        }
         Gap(4);
     }
 
@@ -1407,20 +1427,12 @@ void App::DrawPaused()
         Install();
 }
 
-// The versions before the first release are for testers.
-static bool IsBeta(const std::string& text)
-{
-    const std::optional<Version> version = Version::Parse(text);
-    const std::optional<Version> first = Version::Parse("0.1.0");
-    return version && first && *version < *first;
-}
-
 void App::DrawHome()
 {
     // What the player switched to, or the game played last.
     const Game usual = m_pictures ? (m_ready[1] ? Game::Iwd2ee : Game::Vanilla) : m_launcher->Played();
     const Game playing = m_playing && m_ready[At(*m_playing)] ? *m_playing : usual;
-    BeginPage(playing == Game::Iwd2ee ? "Icewind Dale II: Enhanced Edition" : "Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version + (IsBeta(m_version) ? " beta" : "")).c_str(), U(kFooter));
+    BeginPage(playing == Game::Iwd2ee ? "Icewind Dale II: Enhanced Edition" : "Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
     if (m_crashed) {
         BeginPanel("crash");
         Say("The game stopped with an error.", kBad);
@@ -1511,9 +1523,16 @@ void App::DrawHome()
     DrawUpdates();
     StartFooter(U(710));
     const ImVec2 back = ImGui::GetCursorPos();
-    ImGui::SetCursorPos(ImVec2(0, back.y + (U(44) - ImGui::GetTextLineHeight()) / 2));
+    const float line = ImGui::GetTextLineHeight();
+    const float first = back.y + (U(44) - line) / 2 - (IsBeta() ? U(14) : 0);
+    ImGui::SetCursorPos(ImVec2(0, first));
     if (Link("What we changed"))
         m_page = Page::Changes;
+    if (IsBeta()) {
+        ImGui::SetCursorPos(ImVec2(0, first + U(28)));
+        if (Link("Tell us what breaks"))
+            OpenLink(kDiscord);
+    }
     ImGui::SetCursorPos(back);
     ImGui::BeginDisabled(m_packs == Packs::None);
     if (Button("HD pack", WideButton()))

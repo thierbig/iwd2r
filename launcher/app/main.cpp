@@ -87,7 +87,7 @@ int RunWindow(const std::string& folder)
         width = std::min(width, room.w * 19 / 20);
         height = std::min(height, room.h * 9 / 10);
     }
-    SDL_Window* window = SDL_CreateWindow("Icewind Dale II Resurrected", width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    SDL_Window* window = SDL_CreateWindow(launcher::OwnVersion() < *launcher::Version::Parse("0.1.0") ? "Icewind Dale II Resurrected (beta)" : "Icewind Dale II Resurrected", width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (window == nullptr)
         return Fail("No window can be opened");
     SDL_SetWindowMinimumSize(window, 640, 420);

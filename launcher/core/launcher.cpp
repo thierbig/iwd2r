@@ -1006,10 +1006,15 @@ Result RememberRoot(const stdfs::path& root)
     return {};
 }
 
-stdfs::path BundledProgram()
+stdfs::path BundledProgram(const stdfs::path& folder)
 {
-    const stdfs::path program = OwnProgram().parent_path() / kProgramName;
-    return IsFile(program) ? program : stdfs::path();
+    for (const stdfs::path& program : { folder / kProgramFolder / kProgramName, folder / kProgramName }) {
+        if (IsFile(program))
+            return program;
+    }
+    return {};
 }
+
+stdfs::path BundledProgram() { return BundledProgram(OwnProgram().parent_path()); }
 
 }

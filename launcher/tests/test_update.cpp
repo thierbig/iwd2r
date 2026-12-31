@@ -62,12 +62,15 @@ struct FakeRelease {
         listed = files;
     }
 
+    // Only the launcher lies at the top of the archive.
+    static std::string InArchive(const std::string& name) { return name == kLauncherName ? name : "program/" + name; }
+
     std::string Name() const { return "iwd2r-" + version + "-test.zip"; }
     std::string Archive() const
     {
         std::vector<ZipFile> list;
         for (const auto& file : files)
-            list.push_back({ file.first, file.second });
+            list.push_back({ InArchive(file.first), file.second });
         return MakeZip(list);
     }
     std::string List() const
@@ -77,7 +80,7 @@ struct FakeRelease {
         };
         Json names = Json::List();
         for (const auto& file : listed)
-            names.Append(entry(file.first, file.second));
+            names.Append(entry(InArchive(file.first), file.second));
         Json notes = Json::List();
         notes.Append("Something is better in " + version);
         Json json = Json::Object();

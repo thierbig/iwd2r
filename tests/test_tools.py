@@ -29633,8 +29633,9 @@ class ReleasePackTest(unittest.TestCase):
         item = release['systems']['windows-x64']
         self.assertEqual(item['archive'], {'name': os.path.basename(self.archive), 'size': len(first), 'sha256': hashlib.sha256(first).hexdigest()})
         names = [file['name'] for file in item['files']]
-        for name in ('iwd2r.exe', 'Icewind Dale II Resurrected.exe', 'iwd2ee/iwd2r/iwd2r_Boot.lua', 'LICENSE.md', 'THIRD_PARTY.md', 'licences/monocypher-LICENCE.md'):
-            self.assertIn(name, names)
+        for name in ('iwd2r.exe', 'iwd2ee/iwd2r/iwd2r_Boot.lua', 'LICENSE.md', 'THIRD_PARTY.md', 'licences/monocypher-LICENCE.md'):
+            self.assertIn('program/' + name, names)
+        self.assertEqual([name for name in names if '/' not in name], ['Icewind Dale II Resurrected.exe'])
         check = ('check', '--out', self.out, '--public')
         self.assertEqual(self.run_tool(*check, self.public).returncode, 0)
         self.assertNotEqual(self.run_tool(*check, self.public[:-1] + ('0' if self.public[-1] != '0' else '1')).returncode, 0)

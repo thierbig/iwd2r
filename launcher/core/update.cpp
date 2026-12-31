@@ -207,8 +207,9 @@ Result Launcher::Update(const Release& release, Job& job)
     unpack.folder = fresh;
     bool more = false;
     unpack.choose = [&](const std::string& entry) {
-        more = more || sure.Find(entry) == nullptr;
-        return entry;
+        const std::string name = NameInVersion(entry);
+        more = more || sure.Find(name) == nullptr;
+        return name;
     };
     if (const Result result = Unpack(unpack, "Unpacking " + name, job); !result.Good())
         return giveUp(result);

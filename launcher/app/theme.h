@@ -63,6 +63,8 @@ void Banner(const char* art, float height);
 // A picture that fills the whole window inside the carved frame, darker
 // towards the bottom, where the words are.
 void Painting(const char* art);
+// A small framed word; at is the middle of its left edge on the screen.
+void Badge(const char* text, const ImVec2& at);
 // Carved letters in the middle of the line, with a shadow.
 void Carved(const char* text, float size, const ImVec4& color);
 // The same with the letters of the text.

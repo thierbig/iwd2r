@@ -106,8 +106,11 @@ Result ReadRelease(const std::string& text, const ReleaseSource& source, Release
     std::set<std::string> names;
     for (const Json& item : (*system)["files"].Items()) {
         ReleaseFile file;
+        if (!ReadFile(item, file))
+            return unclear;
+        file.name = NameInVersion(file.name);
         // On Windows two names that differ only in case are one file.
-        if (!ReadFile(item, file) || !names.insert(LowerAscii(file.name)).second || EqualsNoCase(file.name, kReleaseList))
+        if (file.name.empty() || !names.insert(LowerAscii(file.name)).second || EqualsNoCase(file.name, kReleaseList))
             return unclear;
         release.files.push_back(std::move(file));
     }

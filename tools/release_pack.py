@@ -40,7 +40,7 @@ SYSTEMS = {"windows-x64": b"MZ", "windows-x86": b"MZ", "linux-x64": b"\x7fELF"}
 DER = bytes.fromhex("302a300506032b6570032100")
 # The oldest launcher that can install a release of this kind. Raise it when
 # the list or the way of installing changes.
-OLDEST_LAUNCHER = "0.0.20"
+OLDEST_LAUNCHER = "0.0.21"
 # core/unzip.cpp reads no larger file.
 LARGEST = 256 * 1024 * 1024
 
@@ -87,6 +87,11 @@ def program(path, system):
         return read(smaller)
 
 
+def placed(files, system):
+    """Only the launcher at the top, the rest in a folder (core/version.h, kProgramFolder)."""
+    return {name if name == programs(system)[1] else "program/" + name: data for name, data in files.items()}
+
+
 def contents(system, build):
     """{name in the archive: bytes}"""
     files = {}
@@ -113,7 +118,7 @@ def contents(system, build):
         for name in sorted(os.listdir(os.path.join(third, folder))) if os.path.isdir(os.path.join(third, folder)) else []:
             if re.match(r"(LICEN[CS]E|COPYING|COPYRIGHT|OFL)", name, re.I) and os.path.isfile(os.path.join(third, folder, name)):
                 files["licences/%s-%s" % (folder, name)] = read(os.path.join(third, folder, name))
-    return files
+    return placed(files, system)
 
 
 def pack(args):
@@ -127,7 +132,7 @@ def pack(args):
             # The same files always make the same archive.
             entry = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
             entry.create_system = 3
-            entry.external_attr = (0o100755 if name in programs(args.system) else 0o100644) << 16
+            entry.external_attr = (0o100755 if name.rpartition("/")[2] in programs(args.system) else 0o100644) << 16
             entry.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(entry, files[name])
     print("%s: %d files, %.1f MB" % (path, len(files), os.path.getsize(path) / 1e6))
@@ -169,7 +174,7 @@ def sign(args):
             continue
         with zipfile.ZipFile(path) as archive:
             files = {item.filename: archive.read(item) for item in archive.infolist()}
-        for wanted in programs(system):
+        for wanted in placed(dict.fromkeys(programs(system)), system):
             if wanted not in files:
                 fail("%s has no %s" % (path, wanted))
         if public.encode() not in files[programs(system)[1]]:
