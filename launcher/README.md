@@ -34,6 +34,9 @@ A download shows only the launcher; the game program and everything else lie in 
 | `games/vanilla/` | the copy of the game |
 | `games/vanilla.files` | the size, time and SHA-256 of every copied file, written as the copy goes; it is how a copy goes on after a stop and how Repair knows what is damaged |
 | `games/iwd2ee/`, `games/iwd2ee.files` | the same for IWD2EE |
+| `games/vanilla-mods/`, `games/iwd2ee-mods/` | the same again with the player's mods in it, built by Apply; the ones without mods stay clean. `.new` beside it while it is made, `.old` while they change places |
+| `mods/<name>/` | the mods that were added: `files/` as unpacked, `mod.json` with what was read from them |
+| `mods.json` | the list of mods of each game: order, on or off, choices, answers to installers' questions |
 | `games/iwd2ee.new/` | IWD2EE's copy while it is made; it gets its name when everything in it is right |
 | `downloads/` | IWD2EE and WeiDU as they were fetched, and the list of IWD2EE's parts |
 | `packs/hd/`, `packs/creatures/` | the HD pack's parts, as the game reads them; `packs/<part>.json` lists what is in one |
@@ -55,6 +58,17 @@ It is installed on a clean copy of the game, with `iwd2.exe` in it because the i
 - WeiDU installs the parts of `kIwd2eeParts` that are recommended or that the player picked, 5 to 20 minutes. It has no keyboard, so it can't wait for one, and it ends when the launcher stops or ends. Its `WeiDU.log` must then hold exactly the asked parts, in order. Not on Windows: line ends without `\r` in the mod's texts, `Override` renamed to `override`, and the `Shaders` folder copied, which the mod does with a Windows command.
 - Stopped or failed halfway, `iwd2ee.new` is thrown away at the next start of the installation; the downloads stay. Installing it again makes a new copy first, brings the saves, characters and settings over and then takes the old one's place.
 - Repair fetches what IWD2EE left alone from the player's game. For the rest it offers to install IWD2EE again.
+
+## Mods
+
+Any WeiDU mod for Icewind Dale II can be added: a `.zip`, an `.iemod`, its folder, its `.tp2`, or its page on GitHub. None is shipped. The design is in [docs/superpowers/specs/2026-12-30-launcher-mods-design.md](../docs/superpowers/specs/2026-12-30-launcher-mods-design.md).
+
+- `core/mod_info` reads the script, WeiDU's list of the choices and the `.ini` that authors write for Project Infinity (name, author, order). `core/mods` keeps the mods and the lists, `core/github` finds a mod's newest release without a key, `core/mod_share` writes and reads a list for other players.
+- Nothing changes until Apply (`core/modded`). It copies the game without mods to `.new`, installs the mods there one after the other (`core/mod_install`), brings the saves and then lets the new game take the old one's place. A stop, a failure or a power cut leaves the game that was there. New mods at the end of the list go on top of a copy of the game with mods, except on IWD2EE, whose patch for other mods has to come last.
+- Each mod runs alone, with WeiDU's language and choices given on its command line. An installer that prints nothing, runs nothing and reads or writes nothing for a second waits for an answer: the window shows its text with a field, and the answer is kept in the list.
+- A mod counts as installed only when WeiDU's own `WeiDU.log` says so. What a mod left out by itself is told with its reason.
+- Not on Windows: the mods' Windows helpers don't run, so a part that needs one may fail. `oggdec`, which most of them use for sounds, is the launcher itself under another name (`core/oggdec`); the rest of the changes are those for IWD2EE.
+- Mods are programs of strangers. The window says so before the first one; archives with links or names that lead out of the folder are refused, and only `http` and `https` addresses are opened.
 
 ## Updates
 
@@ -91,11 +105,14 @@ The answers file is a JSON object. `do` lists the steps in order; the other answ
 
 | Answer | |
 |---|---|
-| `do` | any of `find`, `check`, `parts` (lists IWD2EE's), `install`, `settings`, `repair`, `play`, `report`, `look` (for a newer version), `update` (fetches it, if there is one), `switch` (to the other version that is kept), `pack-look` (what the HD pack has), `pack` (fetches its parts or brings them up to date), `pack-remove`, `pack-check` |
+| `do` | any of `find`, `check`, `parts` (lists IWD2EE's), `install`, `settings`, `repair`, `play`, `report`, `look` (for a newer version), `update` (fetches it, if there is one), `switch` (to the other version that is kept), `pack-look` (what the HD pack has), `pack` (fetches its parts or brings them up to date), `pack-remove`, `pack-check`, `mods-add`, `mods-set`, `mods-sort`, `mods-list`, `mods-remove`, `mods-apply`, `mods-take-away` (removes the game with mods) |
+| `mods_add`, `mods_remove` | files, folders or GitHub addresses to add; names of mods to remove |
+| `mods` | the list for `mods-set`, in order: `[{ "id": "merchant", "on": true, "choices": [0] }]` |
+| `answers` | what to answer when installers ask, in order |
 | `pack` | the HD pack's parts for these steps, `["maps", "creatures"]`; those that are there without it |
 | `folder` | iwd2r's folder |
 | `game` | the player's game, or `auto` (the default) to look for it |
-| `play` | what to install, repair or start: `vanilla` (the default), `iwd2ee` or `both`, one after the other |
+| `play` | what to install, repair or start: `vanilla` (the default), `iwd2ee` or `both`, one after the other; `vanilla-mods` and `iwd2ee-mods` for the games with mods |
 | `parts` | IWD2EE's parts by number; the recommended ones without it |
 | `again` | `true` makes a finished IWD2EE copy anew, with these parts |
 | `bring_saves`, `allow_mods` | `true` for yes |

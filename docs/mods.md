@@ -133,3 +133,7 @@ The checks below matched the original game wherever the component applied. Both 
 - **Companions.** All nine NPC cases kept five companions, one sword and one ring from Sir Nord, and one Sir Roederic journal entry. Nikosh and Jaemal spoke at the inn with the party together. The exchange didn't immediately repeat after quickload.
 
 On Windows and Linux, iwd2r also completed 21 follow-ups and three stack limit checks per platform. Console commands supplied gold and arrows and moved the party. Timed combat ran only in iwd2r, and kill counts varied even in the controls. These results cover only the listed choices and orders.
+
+## Installed by the launcher
+
+On Linux x86-64 (WSL2) the launcher's Mods page built the 16 orders above, twelve pairs, two with four mods and two that overlap, on the original game. WeiDU listed every part that was asked for, in order, with one exception: Tweaks `#3083` after Ease `#1` was left out by the mod, as above. With the first four-mod order on the Enhanced Edition, Ease `#6` left itself out because of the chosen parts of the Enhanced Edition; the other three were installed. This checked the installation. Of the game itself, only the first fight ran, with four mods on the original game.
