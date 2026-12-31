@@ -2,6 +2,7 @@
 #include "platform/present.h"
 #include "platform/backdrop.h"
 #include "platform/bug_report.h"
+#include "platform/classic_look.h"
 #include "platform/frame_times.h"
 #include "platform/gamepad_overlay.h"
 #include "platform/movie.h"
@@ -19,6 +20,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -248,39 +250,49 @@ namespace {
     // without a world view (platform/portraits.h).
     void DrawTextOverlay(Backend& b, const uint32_t* xrgb, int width, int height, int pitchBytes)
     {
+        // In the classic look (platform/classic_look.h) nothing lies over the
+        // engine's frame.
+        const bool fine = !classic_look::Shown();
+        const bool texts = fine && text::Enabled();
+        const bool chapter = fine && backdrop::Shown();
+        const bool faces = fine && portraits::Available();
+        const bool ui = fine && ui_pack::Available();
         // The sprite layer also draws the HD map under its creatures.
-        const bool sprites = sprites::Enabled() || map_layer::Enabled();
+        const bool sprites = fine && (sprites::Enabled() || map_layer::Enabled());
         // The world under the camera zoom is drawn on its own, layers and all.
         const std::shared_ptr<const world_view::View> world = world_view::Shown();
-        if (!text::Enabled() && !sprites && !backdrop::Shown() && !portraits::Available() && !world && !ui_pack::Available() && !gamepad_overlay::Active())
-            return;
         int ow = 0;
         int oh = 0;
         if (!b.OutputSize(&ow, &oh))
             return;
+        const text::Overlay* const note = classic_look::Note(ow, oh);
+        if (!texts && !sprites && !chapter && !faces && !world && !ui && !gamepad_overlay::Active() && !note)
+            return;
         auto drawControllerOverlay = [&]() {
             if (const text::Overlay* const pad = gamepad_overlay::Compose(b.placed, ow, oh))
                 b.DrawOverlay(*pad);
+            else if (note)
+                b.DrawOverlay(*note);
         };
         std::optional<frame_times::Scope> timed;
         timed.emplace(frame_times::Part::Compose);
-        if (ui_pack::Available()) {
-            if (const text::Overlay* const ui = ui_layer::Frame().Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh))
-                b.DrawUi(*ui);
+        if (ui) {
+            if (const text::Overlay* const art = ui_layer::Frame().Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh))
+                b.DrawUi(*art);
         }
         text::Composer& composer = text::PresentComposer();
-        if (text::Enabled())
+        if (texts)
             composer.Compose(text::BackLayer(), xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::FontScale());
-        if (backdrop::Shown()) {
+        if (chapter) {
             static const RECT kNone = {};
-            b.DrawText(backdrop::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, text::Enabled() ? composer.Drawn() : kNone));
+            b.DrawText(backdrop::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, texts ? &composer.Result() : nullptr, texts ? composer.Drawn() : kNone));
             drawControllerOverlay();
             return;
         }
         // From the top: the text, the portraits, the creatures and the map.
-        const text::Overlay* over = text::Enabled() ? &composer.Result() : nullptr;
-        RECT overDrawn = composer.Drawn();
-        if (const text::Overlay* const shown = portraits::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn, &overDrawn))
+        const text::Overlay* over = texts ? &composer.Result() : nullptr;
+        RECT overDrawn = texts ? composer.Drawn() : RECT {};
+        if (const text::Overlay* const shown = !faces ? nullptr : portraits::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn, &overDrawn))
             over = shown;
         timed.reset();
         if (world) {
@@ -302,6 +314,14 @@ namespace {
         drawControllerOverlay();
     }
 
+    // The original's hard pixels at any scale: between whole ones nearest makes
+    // some wider than others.
+    Filter HardFilter(float scale)
+    {
+        const bool whole = std::fabs(scale - std::round(scale)) < 1e-3f;
+        return whole || S().filter == Filter::Nearest ? Filter::Nearest : Filter::Sharp;
+    }
+
     // One frame through the backend; false when it was skipped.
     bool DrawFrame(const uint32_t* xrgb, int width, int height, int pitchBytes, bool offscreen)
     {
@@ -310,7 +330,8 @@ namespace {
         b.letterbox = s.fullscreen;
         b.windowScale = s.scale;
         b.sharpness = s.sharpness;
-        b.chosen = s.filter;
+        const bool classic = classic_look::Shown();
+        b.chosen = classic ? Filter::Nearest : s.filter;
         b.offscreen = offscreen;
         b.lost = false;
         bool drawn = false;
@@ -340,11 +361,16 @@ namespace {
         } else if (begun) {
             b.Upload(xrgb, width, height, pitchBytes);
             const auto regions = RegionsSnapshot();
+            const auto filter = [&](float scale) { return classic ? HardFilter(scale) : s.filter; };
             if (regions->empty()) {
-                b.DrawRegion(WholeFrameRegion(width, height), s.filter);
+                int ow = 0;
+                int oh = 0;
+                b.OutputSize(&ow, &oh);
+                const SDL_FRect whole = WholeFrameRect(width, height, ow, oh, b.letterbox);
+                b.DrawRegion(WholeFrameRegion(width, height), filter(whole.w / static_cast<float>(width)));
             } else {
                 for (const compose::Region& r : *regions)
-                    b.DrawRegion(r, s.filter);
+                    b.DrawRegion(r, filter(r.scale));
             }
             for (const text::Placement& p : b.placed) {
                 if (!p.ui)

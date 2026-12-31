@@ -14,6 +14,7 @@
 #include "CVidFont.h"
 #include "CVidInf.h"
 #include "CVidPalette.h"
+#include "platform/classic_look.h"
 #include "platform/text_fonts.h"
 #include "platform/text_layer.h"
 
@@ -351,7 +352,7 @@ std::vector<Cell> Cells(CVidFont& font, const char* text, POINT pos)
 bool Backend::DrawText(const CVidFont& constFont, const char* text, POINT pos, DWORD flags)
 {
     const int target = std::exchange(m_surface, CVIDINF_SURFACE_BACK);
-    if (g_pChitin == nullptr || text == nullptr)
+    if (g_pChitin == nullptr || text == nullptr || platform::classic_look::Drawn())
         return false;
     // The original's own TrueType path and the inert 3d path draw as before.
     if (g_pChitin->cVideo.m_bIs3dAccelerated || g_pChitin->m_sFontName.Compare("") != 0 || g_pChitin->field_1A0)

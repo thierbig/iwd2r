@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "platform/sprite_layer.h"
 
+#include "platform/classic_look.h"
 #include "platform/pixel_rows.h"
 
 #include <algorithm>
@@ -718,7 +719,7 @@ void SetEnabled(bool enabled)
 
 bool Enabled() { return g_enabled; }
 
-bool Drawing() { return g_enabled && g_thread.load() == std::this_thread::get_id() && !Paused(); }
+bool Drawing() { return g_enabled && !classic_look::Drawn() && g_thread.load() == std::this_thread::get_id() && !Paused(); }
 
 bool Paused() { return g_pauses != 0; }
 

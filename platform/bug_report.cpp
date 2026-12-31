@@ -3,8 +3,10 @@
 
 #include "platform/bug_report_file.h"
 #include "platform/bug_report_panel.h"
+#include "platform/classic_look.h"
 #include "platform/frame_gate.h"
 #include "platform/fs.h"
+#include "platform/hotkey.h"
 #include "platform/log_tail.h"
 #include "platform/png.h"
 #include "platform/present.h"
@@ -43,14 +45,6 @@ namespace {
     // GitHub takes 25 MB for a file; a larger picture is halved.
     constexpr size_t kPictureMost = 12u << 20;
 
-    struct Key {
-        SDL_Keycode code = SDLK_B;
-        bool ctrl = true;
-        bool shift = true;
-        bool alt = false;
-        bool on = true;
-    };
-
     enum class Step {
         Closed,
         Asking, // the text field
@@ -80,7 +74,7 @@ namespace {
     };
 
     struct State {
-        Key key;
+        Hotkey key { SDLK_B, true, true };
         About about;
         Clock::time_point started = Clock::now();
 
@@ -231,7 +225,7 @@ namespace {
         const std::string cards = system_facts::GraphicsCards();
         facts[2].push_back("System: " + system_facts::System() + ", " + std::to_string(SDL_GetNumLogicalCPUCores()) + " processors, " + std::to_string(SDL_GetSystemRAM() / 1024) + " GB");
         facts[2].push_back("Graphics card: " + (cards.empty() ? present::Device() : cards));
-        facts[2].push_back(std::string("Presenter: ") + present::BackendKindName(present::ActiveBackend()) + ", " + present::Device());
+        facts[2].push_back(std::string("Presenter: ") + present::BackendKindName(present::ActiveBackend()) + ", " + present::Device() + (classic_look::Shown() ? ", classic look" : ""));
         const char* const driver = SDL_GetCurrentVideoDriver();
         const SIZE desktop = present::DesktopSize();
         const SIZE screen = present::ScreenSize();
@@ -685,16 +679,7 @@ namespace {
         }
     }
 
-    bool IsKey(const SDL_KeyboardEvent& event)
-    {
-        const Key& key = S().key;
-        if (!key.on)
-            return false;
-        const auto held = [&](SDL_Keymod mod) { return (event.mod & mod) != 0; };
-        // AltGr types: on Windows it is Ctrl and the right Alt.
-        return held(SDL_KMOD_CTRL) == key.ctrl && held(SDL_KMOD_SHIFT) == key.shift && held(SDL_KMOD_ALT) == key.alt && !held(SDL_KMOD_GUI)
-            && (event.key == key.code || SDL_GetKeyFromScancode(event.scancode, SDL_KMOD_NONE, false) == key.code);
-    }
+    bool IsKey(const SDL_KeyboardEvent& event) { return IsHotkey(S().key, event); }
 
 }
 
@@ -706,42 +691,7 @@ void SetEngine(Engine* engine) { g_engine = engine; }
 
 void SetAbout(const About& about) { S().about = about; }
 
-bool SetKey(const char* text)
-{
-    std::string rest = text ? text : "";
-    const auto trim = [](std::string part) {
-        const size_t first = part.find_first_not_of(" \t");
-        return first == std::string::npos ? std::string() : part.substr(first, part.find_last_not_of(" \t") - first + 1);
-    };
-    const auto same = [](const std::string& a, const char* b) { return SDL_strcasecmp(a.c_str(), b) == 0; };
-    rest = trim(rest);
-    Key key;
-    key.ctrl = false;
-    key.shift = false;
-    if (rest.empty() || same(rest, "off") || same(rest, "none")) {
-        S().key.on = false;
-        return true;
-    }
-    for (size_t plus = rest.find('+'); plus != std::string::npos && plus + 1 < rest.size(); plus = rest.find('+')) {
-        const std::string part = trim(rest.substr(0, plus));
-        if (same(part, "ctrl") || same(part, "control"))
-            key.ctrl = true;
-        else if (same(part, "shift"))
-            key.shift = true;
-        else if (same(part, "alt"))
-            key.alt = true;
-        else
-            return false;
-        rest = trim(rest.substr(plus + 1));
-    }
-    key.code = SDL_GetKeyFromName(rest.c_str());
-    // Letters, digits and the like are typed; the others have no character.
-    const bool types = (key.code & SDLK_SCANCODE_MASK) == 0;
-    if (key.code == SDLK_UNKNOWN || (types && !key.ctrl && !key.alt))
-        return false;
-    S().key = key;
-    return true;
-}
+bool SetKey(const char* text) { return ParseHotkey(text, &S().key); }
 
 bool HandleEvent(const SDL_Event& event, SDL_Window* window)
 {

@@ -7,6 +7,7 @@
 #include <mutex>
 #include <utility>
 
+#include "platform/classic_look.h"
 #include "platform/frame_times.h"
 #include "platform/map_layer.h"
 #include "platform/pixel_rows.h"
@@ -195,7 +196,7 @@ namespace {
                         Grow(&drawn, box);
                     }
                 }
-                if (ui_pack::Available())
+                if (ui_pack::Available() && !classic_look::Shown())
                     ui_layer::Frame().DrawOver(frame, width, height, pitch, kept.copy, view.frame, part, p, hidden, g_over, &drawn);
             }
         }
@@ -222,7 +223,7 @@ namespace {
 
 bool Coarse(double zoom)
 {
-    return LayersOn() && Detail(sprites::WorldLayer().Factor(), zoom * OutputScale()) == 1;
+    return !classic_look::Drawn() && LayersOn() && Detail(sprites::WorldLayer().Factor(), zoom * OutputScale()) == 1;
 }
 
 double Snapped(double left, double zoom, double s)
@@ -302,7 +303,7 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
     const double sx = view.zoom * world->sx;
     const double sy = view.zoom * world->sy;
     const bool even = Whole(sx) && Whole(sy);
-    const bool layers = !view.direct && LayersOn();
+    const bool layers = !view.direct && !classic_look::Shown() && LayersOn();
     // The classic presenter has no sharp filter: twice as large and then
     // smoothed looks the same.
     const bool classic = !b.Filters();

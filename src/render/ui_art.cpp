@@ -22,6 +22,7 @@
 #include "CVidMode.h"
 #include "CVidMosaic.h"
 #include "CVidPalette.h"
+#include "platform/classic_look.h"
 #include "platform/ddraw_shim.h"
 #include "platform/portraits.h"
 #include "platform/text_layer.h"
@@ -608,7 +609,7 @@ void FxDrawn(const RECT& rSrc, const POINT& pt, DWORD dwFlags)
 
 bool Shade(const RECT& rClip)
 {
-    if (!Usable())
+    if (!Usable() || platform::classic_look::Drawn())
         return false;
     IDirectDrawSurface* const pBack = g_pChitin->GetCurrentVideoMode()->pSurfaces[CVIDINF_SURFACE_BACK];
     DDSURFACEDESC desc = {};

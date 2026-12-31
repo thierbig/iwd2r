@@ -507,6 +507,7 @@ bool Player::Begin(const Step& step, Effects& effects)
     case Action::Press:
         down_.insert(step.vk);
         fresh_.insert(step.vk);
+        effects.Pressed(step.vk, down_);
         break;
     case Action::Release:
         down_.erase(step.vk);
