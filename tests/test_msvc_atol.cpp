@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "mfc.h"
 #include "msvc_atol.h"
 
 TEST_CASE("VC6 atol reads signs, spaces and stops at junk", "[atol]")
@@ -34,4 +35,11 @@ TEST_CASE("VC6 atol wraps modulo 2^32 instead of saturating", "[atol]")
     REQUIRE(iwd2r_atol("99999999999") == 1215752191);
     REQUIRE(iwd2r_atol("4294967296") == 0);
     REQUIRE(iwd2r_atol("4294967295") == -1);
+}
+
+TEST_CASE("mfc.h routes plain atol calls through the VC6 conversion", "[atol]")
+{
+    // The default in LOADHINT.2DA. Check the result before any narrowing.
+    REQUIRE(atol(CString("4294967296")) == 0);
+    REQUIRE(atol("-2147483649") == 2147483647);
 }
