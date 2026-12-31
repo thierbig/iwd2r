@@ -541,6 +541,6 @@ SETS = {
     'dir-dirty-high-word': dict(x=3, y=4, dir=0x12340005, res=1),
     'deny-failed': dict(x=3, y=4, dir=5, res=1, deny=1),                 # body skipped
     'deny-low-byte-zero': dict(x=3, y=4, dir=5, res=1, deny=0x100),      # body runs
-    'deny-high-statuses': dict(x=0x10000, y=0x10000, dir=0xFFFF, res=0,
+    'deny-high-statuses': dict(x=0x10000, y=0x10000, dir=0xFFFF, res=1,
                                deny=0x23),                                # body skipped
 }
