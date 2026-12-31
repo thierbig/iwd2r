@@ -3356,6 +3356,14 @@ void CScreenStore::BuyStoreItems()
         }
 
         DWORD dwFlags = cItem.m_flags;
+        if (m_pStore->GetType() != 4) {
+            // DEVIATION: the exe asks for the line with the flags it had
+            // (0x67848F). A shop marks a line identified before it compares
+            // them (0x54C29D), so an unidentified item of limited stock is
+            // never found and the game stops. The buyer still gets it
+            // unidentified.
+            dwFlags |= 0x1;
+        }
 
         DWORD nAmount;
         if (cItem.GetMaxStackable() > 1) {
@@ -3544,6 +3552,10 @@ void CScreenStore::BuyBagItems()
         }
 
         DWORD dwFlags = cItem.m_flags;
+        if (m_pStore->GetType() != 4) {
+            // DEVIATION: as in BuyStoreItems (0x678D26).
+            dwFlags |= 0x1;
+        }
 
         DWORD nAmount;
         if (cItem.GetMaxStackable() > 1) {

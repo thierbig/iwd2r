@@ -1230,6 +1230,82 @@ TEST_CASE("store: the store screen's moves from a bag to the store remove the it
     pScreen->m_pButtonBar = pOldBar;
 }
 
+// CScreenStore::BuyStoreItems (0x678110). The exe asserts here: a shop marks
+// the line identified before it looks for the unidentified item bought
+// (0x54C29D). The game's own shops only have identified items; those that mods
+// add need not be.
+TEST_CASE("store: an unidentified item of limited stock can be bought", "[store][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> bytes = engine_world::FinishedCharacter();
+    if (bytes.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CGameSprite* pBuyer = engine_world::NewGameInStartArea(bytes);
+    REQUIRE(pBuyer != NULL);
+
+    CScreenStore* pScreen = g_pBaldurChitin->m_pEngineStore;
+    REQUIRE(pScreen != NULL);
+    if (pScreen->m_cUIManager.GetPanel(2) == NULL) {
+        pScreen->EngineGameInit();
+    }
+    CUIPanel* pOldMain = pScreen->m_pMainPanel;
+    CUIPanel* pOldBar = pScreen->m_pButtonBar;
+    pScreen->m_pMainPanel = pScreen->m_cUIManager.GetPanel(2);
+    pScreen->m_pButtonBar = pScreen->m_cUIManager.GetPanel(3);
+    REQUIRE(pScreen->m_pMainPanel != NULL);
+    REQUIRE(pScreen->m_pButtonBar != NULL);
+
+    // Three Tower Shields of Spell Resistance, not identified.
+    const CResRef shield("00SHLD87");
+    CStore* pStore = new CStore(CResRef("11OSWALD"));
+    while (pStore->m_lInventory.GetCount() > 0) {
+        delete pStore->m_lInventory.RemoveHead();
+    }
+    CStoreFileItem* pLine = new CStoreFileItem();
+    shield.GetResRef(pLine->m_itemId);
+    pLine->m_nInStock = 3;
+    pStore->m_lInventory.AddTail(pLine);
+
+    CStore* pOldStore = pScreen->m_pStore;
+    CStore* pOldBag = pScreen->m_pBag;
+    pScreen->m_pStore = pStore;
+    pScreen->m_pBag = NULL;
+    pScreen->m_nSelectedCharacter = 0;
+    pScreen->DestroyStoreItems(FALSE);
+    CScreenStoreItem* pEntry = new CScreenStoreItem();
+    pEntry->m_bSelected = TRUE;
+    pEntry->m_nCount = 2;
+    pEntry->m_nStoreCount = 3;
+    pScreen->m_lStoreItems.AddTail(pEntry);
+
+    pScreen->BuyStoreItems();
+
+    CHECK(StockOf(*pStore, shield) == 1);
+    int bought = 0;
+    for (CItem* pItem : pBuyer->m_equipment.m_items) {
+        if (pItem != NULL && pItem->cResRef == shield) {
+            bought++;
+            CHECK((pItem->m_flags & 0x1) == 0);
+        }
+    }
+    CHECK(bought == 2);
+
+    pScreen->DestroyStoreItems(FALSE);
+    pScreen->DestroyGroupItems(FALSE);
+    pScreen->m_pStore = pOldStore;
+    pScreen->m_pBag = pOldBag;
+    delete pStore;
+    pScreen->m_pMainPanel = pOldMain;
+    pScreen->m_pButtonBar = pOldBar;
+}
+
 TEST_CASE("store: InvalidateStore cuts the temp copy of a store to an empty STOO header", "[store][data]")
 {
     if (DataDir() == nullptr) {
