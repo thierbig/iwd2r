@@ -1,4 +1,5 @@
 #include "hang_watch.h"
+#include "platform/affinity.h"
 
 #include <atomic>
 #include <cerrno>
@@ -463,7 +464,10 @@ void Start()
     sa.sa_flags = SA_RESTART;
     sigaction(SIGUSR2, &sa, nullptr);
 #endif
-    std::thread(Watch).detach();
+    std::thread([] {
+        RunAnywhere();
+        Watch();
+    }).detach();
 }
 
 namespace {

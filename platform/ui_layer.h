@@ -134,7 +134,8 @@ private:
     void PutOpaque(Plane& plane, const Draw& draw, const RECT& part, const uint32_t* frame, int pitch);
     void PutOver(Plane& plane, const Draw& draw, const RECT& part, const uint32_t* frame, int pitch);
     void CopyPixel(const Plane& from, size_t fromBlock, size_t fromPixel, Plane& to, LONG x, LONG y);
-    void Render(const RECT& part, size_t placement, const uint32_t* frame, int pitch);
+    // The output lines top to bottom - 1 of it; what it drew.
+    RECT Render(const RECT& part, size_t placement, const uint32_t* frame, int pitch, LONG top, LONG bottom);
 
     mutable std::mutex m_mutex; // the loading screen draws on its own thread
     int m_w = 0;
@@ -149,9 +150,6 @@ private:
     std::vector<text::Placement> m_placements;
     text::Overlay m_overlay;
     RECT m_changed = {}; // of the overlay, in this Compose
-    // Render's own.
-    std::vector<uint32_t> m_local;
-    std::vector<uint32_t> m_across4;
 };
 
 // The engine frame's layer, and that of the surface it puts small pictures

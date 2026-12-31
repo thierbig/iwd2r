@@ -6,12 +6,14 @@
 #include <zlib.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
 
+#include "platform/parallel.h"
 #include "platform/ui_layer.h"
 #include "platform/ui_pack.h"
 
@@ -349,6 +351,47 @@ TEST_CASE("the world's place does not draw over panels shown larger", "[ui_layer
     CHECK(Of(*o, 4, 60) == 0xFF204060u);
 }
 
+TEST_CASE("a large change is drawn by several threads as by one", "[ui_layer]")
+{
+    const int w = 640;
+    const int h = 400;
+    std::vector<uint32_t> fine(static_cast<size_t>(w) * h * 16);
+    for (size_t i = 0; i < fine.size(); i++)
+        fine[i] = 0xFF000000u | static_cast<uint32_t>(i * 2654435761u >> 8);
+    const std::vector<uint32_t> frame(static_cast<size_t>(w) * h, 0x336699u);
+    text::Placement at;
+    at.frame = { 0, 0, w, h };
+    at.x = 3.0f;
+    at.sx = at.sy = 2.4f;
+    at.clip = { 0, 0, 1540, 960 };
+    // All at once, and forty lines at a time.
+    std::vector<uint32_t> seen[2];
+    for (int way = 0; way < 2; way++) {
+        ui_layer::Layer layer;
+        const text::Overlay* o = nullptr;
+        for (int top = 0; top < h; top += way == 0 ? h : 20) {
+            ui_layer::Draw draw;
+            draw.pixels = fine.data();
+            draw.width = w;
+            draw.height = h;
+            draw.opaque = true;
+            draw.clip = { 0, top, w, way == 0 ? h : top + 20 };
+            layer.Put(draw, frame.data(), w, h, w);
+            o = layer.Compose(frame.data(), w, h, w, { at }, 1540, 960);
+            REQUIRE(o != nullptr);
+        }
+        seen[way] = o->pixels;
+    }
+    CHECK(seen[0] == seen[1]);
+}
+
+TEST_CASE("work on several threads is done once each, also inside other work", "[parallel]")
+{
+    std::vector<std::atomic<int>> done(300);
+    parallel::For(30, [&](int i) { parallel::For(10, [&](int k) { done[static_cast<size_t>(i * 10 + k)]++; }); });
+    CHECK(std::all_of(done.begin(), done.end(), [](const std::atomic<int>& n) { return n == 1; }));
+}
+
 TEST_CASE("an interface pack gives the pieces it has", "[ui_pack]")
 {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / ("iwd2r_ui_pack_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -397,6 +440,16 @@ TEST_CASE("an interface pack gives the pieces it has", "[ui_pack]")
     CHECK(ui_pack::Load(ui_pack::Kind::Cell, "BUTTON", 2) == picture);
     CHECK(ui_pack::Reads() == 1);
     CHECK(ui_pack::Load(ui_pack::Kind::Cell, "BUTTON", 3) == nullptr);
+
+    // Read ahead, each once, the damaged one too.
+    REQUIRE(ui_pack::SetFolder(folder.string()));
+    ui_pack::Prepare(ui_pack::Kind::Cell, "BUTTON", { 0, 1, 2, 3, 4 });
+    CHECK(ui_pack::Reads() == 2);
+    const auto ahead = ui_pack::Load(ui_pack::Kind::Cell, "BUTTON", 2);
+    REQUIRE(ahead != nullptr);
+    CHECK(ahead->pixels == picture->pixels);
+    CHECK(ui_pack::Load(ui_pack::Kind::Cell, "BUTTON", 3) == nullptr);
+    CHECK(ui_pack::Reads() == 2);
 
     // As pack_ui.py's check of the same two pixels.
     CHECK(ui_pack::Check({ 0u, 0xFF030201u }) == 0xD835D02Cu);

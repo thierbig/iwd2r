@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "platform/affinity.h"
 #include "platform/present_backend.h"
 
 #include <algorithm>
@@ -307,6 +308,7 @@ namespace {
         bool EnsureTexture(int width, int height)
         {
             if (!renderer_) {
+                const LooseThreads loose; // the driver's
                 renderer_ = SDL_CreateRenderer(window_, nullptr);
                 if (!renderer_)
                     renderer_ = SDL_CreateRenderer(window_, "software");

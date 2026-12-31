@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/backdrop.h"
+#include "platform/parallel.h"
 
 #include "platform/png.h"
 #include "platform/present.h"
@@ -13,7 +14,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <thread>
 
 namespace platform::backdrop {
 
@@ -180,13 +180,8 @@ namespace {
             }
         };
         // A film needs this 30 times a second.
-        const int parts = (right - left) * static_cast<int64_t>(bottom - top) > 500000 ? 4 : 1;
-        std::vector<std::thread> others;
-        for (int i = 1; i < parts; i++)
-            others.emplace_back(band, top + (bottom - top) * i / parts, top + (bottom - top) * (i + 1) / parts);
-        band(top, top + (bottom - top) / parts);
-        for (std::thread& other : others)
-            other.join();
+        const int parts = (right - left) * static_cast<int64_t>(bottom - top) > 500000 ? parallel::Width() : 1;
+        parallel::For(parts, [&](int i) { band(top + (bottom - top) * i / parts, top + (bottom - top) * (i + 1) / parts); });
     }
 
     bool Inside(const RECT& r, LONG x, LONG y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }

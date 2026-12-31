@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/ui_pack.h"
+#include "platform/parallel.h"
 
 #include <zlib.h>
 
@@ -13,6 +14,8 @@
 #include <list>
 #include <map>
 #include <mutex>
+#include <new>
+#include <set>
 #include <tuple>
 #include <utility>
 
@@ -23,8 +26,8 @@ namespace {
     constexpr size_t kHeader = 12;
     constexpr size_t kRecord = 16;
     constexpr uint32_t kMaxPicture = 64u << 20;
-    // Four 800x600 screens.
-    constexpr size_t kCacheBytes = 128u << 20;
+    // A full screen of it is about 50 MB; a 32-bit game has less room.
+    constexpr size_t kCacheBytes = sizeof(void*) >= 8 ? 256u << 20 : 128u << 20;
 
     using File = std::pair<Kind, std::string>;
     using Key = std::tuple<Kind, std::string, uint32_t>; // file and offset
@@ -111,18 +114,22 @@ namespace {
 
     std::shared_ptr<const Picture> Read(const std::filesystem::path& path, const Record& r)
     {
-        std::vector<unsigned char> packed(r.size);
+        // Kept from one piece to the next: getting this much memory anew takes
+        // about as long as the reading, and holds up the other threads.
+        thread_local std::vector<unsigned char> packed;
+        thread_local std::vector<unsigned char> raw;
+        packed.resize(std::max<size_t>(packed.size(), r.size));
         std::ifstream in(path, std::ios::binary);
         in.seekg(static_cast<std::streamoff>(r.offset));
-        if (!in.read(reinterpret_cast<char*>(packed.data()), static_cast<std::streamsize>(packed.size())))
+        if (!in.read(reinterpret_cast<char*>(packed.data()), static_cast<std::streamsize>(r.size)))
             return nullptr;
         const size_t w = static_cast<size_t>(r.piece.width) * kScale;
         const size_t h = static_cast<size_t>(r.piece.height) * kScale;
         if (w * h > kMaxPicture)
             return nullptr;
-        std::vector<unsigned char> raw(1 + w * h * 4);
-        uLongf size = static_cast<uLongf>(raw.size());
-        if (uncompress(raw.data(), &size, packed.data(), static_cast<uLong>(packed.size())) != Z_OK || size < 1)
+        raw.resize(std::max(raw.size(), 1 + w * h * 4));
+        uLongf size = static_cast<uLongf>(1 + w * h * 4);
+        if (uncompress(raw.data(), &size, packed.data(), static_cast<uLong>(r.size)) != Z_OK || size < 1)
             return nullptr;
         const size_t each = raw[0];
         if ((each != 3 && each != 4) || size != 1 + w * h * each)
@@ -147,6 +154,25 @@ namespace {
                 for (size_t x = 0; x < w; x++)
                     out[x] = U32(bytes + x * 4);
             }
+        }
+        return picture;
+    }
+
+    // Among the pictures held; the ones not used for longest go.
+    std::shared_ptr<const Picture> Keep(State& s, const Key& key, std::shared_ptr<const Picture> picture, int index)
+    {
+        s.reads++;
+        if (picture == nullptr)
+            std::fprintf(stderr, "iwd2r: HD Pack: piece %d of %s is damaged\n", index, s.files[{ std::get<0>(key), std::get<1>(key) }].string().c_str());
+        s.order.push_front(key);
+        Kept& kept = s.kept[key];
+        kept = { picture, picture ? picture->pixels.size() * 4 : 0, s.order.begin() };
+        s.bytes += kept.bytes;
+        while (s.bytes > kCacheBytes && s.order.size() > 1) {
+            const auto last = s.kept.find(s.order.back());
+            s.bytes -= last->second.bytes;
+            s.kept.erase(last);
+            s.order.pop_back();
         }
         return picture;
     }
@@ -226,21 +252,43 @@ std::shared_ptr<const Picture> Load(Kind kind, const std::string& name, int inde
         s.order.splice(s.order.begin(), s.order, known->second.used);
         return known->second.picture;
     }
-    std::shared_ptr<const Picture> picture = Read(s.files[file], *r);
-    s.reads++;
-    if (picture == nullptr)
-        std::fprintf(stderr, "iwd2r: HD Pack: piece %d of %s is damaged\n", index, s.files[file].string().c_str());
-    s.order.push_front(key);
-    Kept& kept = s.kept[key];
-    kept = { picture, picture ? picture->pixels.size() * 4 : 0, s.order.begin() };
-    s.bytes += kept.bytes;
-    while (s.bytes > kCacheBytes && s.order.size() > 1) {
-        const auto last = s.kept.find(s.order.back());
-        s.bytes -= last->second.bytes;
-        s.kept.erase(last);
-        s.order.pop_back();
+    return Keep(s, key, Read(s.files[file], *r), index);
+}
+
+void Prepare(Kind kind, const std::string& name, const std::vector<int>& indices)
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    const File file { kind, Upper(name) };
+    struct Missing {
+        Key key;
+        Record record;
+        int index = 0;
+        std::shared_ptr<const Picture> picture;
+    };
+    std::vector<Missing> missing;
+    std::set<Key> asked;
+    for (const int index : indices) {
+        const Record* const r = RecordOf(s, file, index);
+        if (r == nullptr)
+            continue;
+        const Key key { kind, file.second, r->offset };
+        if (s.kept.count(key) == 0 && asked.insert(key).second)
+            missing.push_back({ key, *r, index, nullptr });
     }
-    return picture;
+    if (missing.size() < 2)
+        return;
+    const std::filesystem::path path = s.files[file];
+    parallel::For(static_cast<int>(missing.size()), [&](int i) {
+        Missing& m = missing[static_cast<size_t>(i)];
+        try {
+            m.picture = Read(path, m.record);
+        } catch (const std::bad_alloc&) {
+            // As a damaged one: the game's own is shown.
+        }
+    });
+    for (Missing& m : missing)
+        Keep(s, m.key, std::move(m.picture), m.index);
 }
 
 size_t HeldBytes()

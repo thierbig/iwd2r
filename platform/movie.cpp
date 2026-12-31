@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/movie.h"
+#include "platform/affinity.h"
 
 #include "platform/bink_audio.h"
 #include "platform/bink_file.h"
@@ -266,7 +267,10 @@ namespace {
             bink.frames = INT_MAX;
             bink.frame_num = 0;
             OpenSound();
-            m_worker = std::thread([this] { Work(); });
+            m_worker = std::thread([this] {
+                RunAnywhere();
+                Work();
+            });
             return true;
         }
 

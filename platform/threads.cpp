@@ -151,6 +151,7 @@ uintptr_t _beginthread(void (*start)(void*), unsigned, void* arg)
         object->threadState = std::make_shared<ThreadState>();
         std::shared_ptr<ThreadState> state = object->threadState;
         object->thread = std::thread([state, start, arg] {
+            const platform::EngineThread engine;
             t_threadState = state;
             start(arg);
             {
@@ -326,7 +327,7 @@ BOOL SetProcessAffinityMask(HANDLE process, DWORD_PTR mask)
         SetLastError(ERROR_INVALID_HANDLE);
         return FALSE;
     }
-    if (!platform::SetNativeProcessAffinity(static_cast<uint64_t>(mask))) {
+    if (!platform::SetEngineAffinity(static_cast<uint64_t>(mask))) {
         SetLastError(ERROR_INVALID_PARAMETER);
         return FALSE;
     }

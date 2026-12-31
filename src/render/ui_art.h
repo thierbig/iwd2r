@@ -12,6 +12,7 @@
 #define IWD2R_RENDER_UI_ART_H_
 
 #include "compat/win_types.h"
+#include "platform/ui_layer.h"
 #include "platform/ui_pack.h"
 
 #include <cstdint>
@@ -61,6 +62,15 @@ public:
     ~Pointer();
     Pointer(const Pointer&) = delete;
     Pointer& operator=(const Pointer&) = delete;
+};
+
+// While it lives the pieces go to a layer of another picture than the frame's.
+class Elsewhere {
+public:
+    explicit Elsewhere(platform::ui_layer::Layer& layer);
+    ~Elsewhere();
+    Elsewhere(const Elsewhere&) = delete;
+    Elsewhere& operator=(const Elsewhere&) = delete;
 };
 
 // Tooltips, the spells of the book and the fog of the map are put together on

@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/bug_report.h"
+#include "platform/affinity.h"
 
 #include "platform/bug_report_file.h"
 #include "platform/bug_report_panel.h"
@@ -127,7 +128,10 @@ namespace {
     {
         std::packaged_task<decltype(work())()> task(std::move(work));
         auto result = task.get_future();
-        std::thread(std::move(task)).detach();
+        std::thread([task = std::move(task)]() mutable {
+            const EngineThread engine; // it may read the engine's state
+            task();
+        }).detach();
         return result;
     }
 

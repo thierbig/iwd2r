@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/area_pack.h"
+#include "platform/affinity.h"
 
 #include "platform/png.h"
 
@@ -91,7 +92,10 @@ namespace {
         {
             m_folder = folder;
             m_stop = false;
-            m_thread = std::thread([this] { Run(); });
+            m_thread = std::thread([this] {
+                RunAnywhere();
+                Run();
+            });
         }
 
         void Stop()

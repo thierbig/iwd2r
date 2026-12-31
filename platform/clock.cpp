@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/clock.h"
+#include "platform/affinity.h"
 #include "platform/replay.h"
 #include "platform/win32_api.h"
 
@@ -91,7 +92,10 @@ public:
             timer->user = user;
             finished.swap(m_retired);
             m_timers[timer->id] = timer;
-            timer->thread = std::thread([this, timer] { Run(timer); });
+            timer->thread = std::thread([this, timer] {
+                const platform::EngineThread engine;
+                Run(timer);
+            });
         }
         Join(finished);
         return timer->id;

@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "platform/affinity.h"
 #include "platform/present_backend.h"
 
 #include <algorithm>
@@ -149,6 +150,7 @@ namespace {
                 error = "no device (test hook)";
                 return false;
             }
+            const LooseThreads loose; // the driver's
             device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, nullptr);
             if (!device_) {
                 error = std::string("no Vulkan device: ") + SDL_GetError();

@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/dsound_shim.h"
+#include "platform/affinity.h"
 
 // miniaudio's implementation is compiled in miniaudio_impl.cpp.
 #include <miniaudio.h>
@@ -151,6 +152,7 @@ class DirectSound final : public IDirectSound {
 public:
     HRESULT Init()
     {
+        const platform::LooseThreads loose; // the sound's
         ma_engine_config config = ma_engine_config_init();
         // IWD2R_AUDIO=null keeps automated runs silent: no audio hardware
         // is opened, and buffers are still consumed in real time.

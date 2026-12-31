@@ -207,6 +207,7 @@ namespace {
     thread_local bool t_area = false;
     thread_local bool t_pointer = false;
     thread_local bool t_aside = false;
+    thread_local platform::ui_layer::Layer* t_elsewhere = nullptr;
 
     // A surface, locked for reading while this lives.
     class Pixels {
@@ -249,7 +250,8 @@ namespace {
 
     platform::ui_layer::Layer& LayerOf(INT nSurface)
     {
-        return nSurface == CVIDINF_SURFACE_2 ? platform::ui_layer::Fx() : platform::ui_layer::Frame();
+        return nSurface == CVIDINF_SURFACE_2 ? platform::ui_layer::Fx() : t_elsewhere != nullptr ? *t_elsewhere
+                                                                                                 : platform::ui_layer::Frame();
     }
 
     const BAMHEADER* Header(const CResCell& res) { return res.m_bCacheHeader ? res.m_pBamHeaderCopy : res.m_pBamHeader; }
@@ -351,6 +353,16 @@ void Drawn(CVidMosaic& mosaic, INT nSurface, INT x, INT y, const RECT& rMosaic, 
     // What was there before is not known any more. It is only asked for at the
     // rim of a hole, where the engine's own colour does.
     layer.Before({}, back.Data(), back.Width(), back.Height(), back.Pitch());
+    std::vector<int> shown;
+    for (int nRow = std::max(static_cast<int>(rMosaic.top), 0) / nSize; nRow < nDown && nRow * nSize < rMosaic.bottom; nRow++) {
+        for (int nColumn = std::max(static_cast<int>(rMosaic.left), 0) / nSize; nColumn < nAcross && nColumn * nSize < rMosaic.right; nColumn++) {
+            const CRect rTile(CPoint(x + nColumn * nSize, y + nRow * nSize), TileSize(res, nRow * nAcross + nColumn));
+            CRect rShown;
+            if (rShown.IntersectRect(rTile, CRect(rClip)))
+                shown.push_back(nRow * nAcross + nColumn);
+        }
+    }
+    platform::ui_pack::Prepare(Kind::Mosaic, name, shown);
     for (int nRow = std::max(static_cast<int>(rMosaic.top), 0) / nSize; nRow < nDown && nRow * nSize < rMosaic.bottom; nRow++) {
         for (int nColumn = std::max(static_cast<int>(rMosaic.left), 0) / nSize; nColumn < nAcross && nColumn * nSize < rMosaic.right; nColumn++) {
             const int nTile = nRow * nAcross + nColumn;
@@ -575,6 +587,10 @@ Pointer::~Pointer()
     if (platform::ui_pack::Available())
         t_pointer = false;
 }
+
+Elsewhere::Elsewhere(platform::ui_layer::Layer& layer) { t_elsewhere = &layer; }
+
+Elsewhere::~Elsewhere() { t_elsewhere = nullptr; }
 
 void FxPrepared(const RECT& rFx, const POINT& pt, const RECT& rClip, DWORD dwFlags)
 {

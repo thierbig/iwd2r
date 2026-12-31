@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/ui_layer.h"
+#include "platform/parallel.h"
 #include "platform/pixel_rows.h"
 
 #include <algorithm>
@@ -13,6 +14,8 @@ namespace platform::ui_layer {
 namespace {
 
     const uint32_t kRgb = 0xFFFFFFu;
+    // Changed frame pixels that are not worth waking the other threads for.
+    constexpr LONG kAlone = 20000;
 
     bool Empty(const RECT& r) { return r.left >= r.right || r.top >= r.bottom; }
 
@@ -444,14 +447,14 @@ void Layer::Put(const Draw& draw, const uint32_t* frame, int frameW, int frameH,
         PutOver(plane, draw, part, frame, pitch);
 }
 
-void Layer::Render(const RECT& part, size_t placement, const uint32_t* frame, int pitch)
+RECT Layer::Render(const RECT& part, size_t placement, const uint32_t* frame, int pitch, LONG top, LONG bottom)
 {
     const text::Placement& at = m_placements[placement];
     const RECT view = Meet(at.frame, { 0, 0, m_w, m_h });
     // An output pixel at the edge of a changed one reaches into its neighbour.
     const RECT r = Meet({ part.left - 1, part.top - 1, part.right + 1, part.bottom + 1 }, view);
     if (Empty(r))
-        return;
+        return {};
     const double sx = at.sx;
     const double sy = at.sy;
     const double originX = at.x - at.frame.left * sx;
@@ -459,17 +462,24 @@ void Layer::Render(const RECT& part, size_t placement, const uint32_t* frame, in
     const RECT out = Meet(Meet({ static_cast<LONG>(std::ceil(originX + r.left * sx - 0.5)), static_cast<LONG>(std::ceil(originY + r.top * sy - 0.5)),
                                    static_cast<LONG>(std::ceil(originX + r.right * sx - 0.5)), static_cast<LONG>(std::ceil(originY + r.bottom * sy - 0.5)) },
                               at.clip),
-        { 0, 0, m_overlay.width, m_overlay.height });
+        { 0, top, m_overlay.width, bottom });
     if (Empty(out))
-        return;
+        return {};
 
-    // The finer pixels of r and one frame pixel round it.
-    const RECT l = Meet({ r.left - 1, r.top - 1, r.right + 1, r.bottom + 1 }, view);
+    // The finer pixels of r and one frame pixel round it, as far as these
+    // lines need them.
+    const RECT l = Meet({ r.left - 1, std::max(r.top - 1, static_cast<LONG>(std::floor((out.top - originY) / sy)) - 1), r.right + 1,
+                            std::min(r.bottom + 1, static_cast<LONG>(std::ceil((out.bottom - originY) / sy)) + 1) },
+        view);
+    if (Empty(l))
+        return {};
     const int w = (l.right - l.left) * kFine;
     const int h = (l.bottom - l.top) * kFine;
-    m_local.resize(static_cast<size_t>(w) * static_cast<size_t>(h));
+    thread_local std::vector<uint32_t> local;
+    thread_local std::vector<uint32_t> across4;
+    local.resize(static_cast<size_t>(w) * static_cast<size_t>(h));
     for (LONG y = l.top; y < l.bottom; y++) {
-        uint32_t* const rows = m_local.data() + static_cast<size_t>((y - l.top) * kFine) * static_cast<size_t>(w);
+        uint32_t* const rows = local.data() + static_cast<size_t>((y - l.top) * kFine) * static_cast<size_t>(w);
         const uint32_t* const now = frame + static_cast<ptrdiff_t>(y) * pitch;
         const int row = y % kBlock;
         for (LONG x = l.left; x < l.right;) {
@@ -505,10 +515,10 @@ void Layer::Render(const RECT& part, size_t placement, const uint32_t* frame, in
     const size_t ow = columns.size();
     const int firstLine = lines.front().first;
     const int lastLine = lines.back().first + lines.back().count;
-    m_across4.resize(static_cast<size_t>(lastLine - firstLine) * ow);
+    across4.resize(static_cast<size_t>(lastLine - firstLine) * ow);
     for (int y = firstLine; y < lastLine; y++) {
-        const uint32_t* const from = m_local.data() + static_cast<size_t>(y) * static_cast<size_t>(w);
-        uint32_t* const to = m_across4.data() + static_cast<size_t>(y - firstLine) * ow;
+        const uint32_t* const from = local.data() + static_cast<size_t>(y) * static_cast<size_t>(w);
+        uint32_t* const to = across4.data() + static_cast<size_t>(y - firstLine) * ow;
         for (size_t x = 0; x < ow; x++) {
             const Cover& c = columns[x];
             uint32_t rb = 0x800080;
@@ -531,7 +541,7 @@ void Layer::Render(const RECT& part, size_t placement, const uint32_t* frame, in
         std::fill(rb.begin(), rb.end(), 0x800080u);
         std::fill(g.begin(), g.end(), 0x80u);
         for (int i = 0; i < c.count; i++) {
-            const uint32_t* const from = m_across4.data() + static_cast<size_t>(c.first + i - firstLine) * ow;
+            const uint32_t* const from = across4.data() + static_cast<size_t>(c.first + i - firstLine) * ow;
             const uint32_t share = c.share[static_cast<size_t>(i)];
             for (size_t x = 0; x < ow; x++) {
                 rb[x] += (from[x] & 0xFF00FF) * share;
@@ -558,7 +568,7 @@ void Layer::Render(const RECT& part, size_t placement, const uint32_t* frame, in
             to[x] = shown ? line[x] : 0u;
         }
     }
-    m_changed = Join(m_changed, out);
+    return out;
 }
 
 const text::Overlay* Layer::Compose(const uint32_t* frame, int frameW, int frameH, int pitch, const std::vector<text::Placement>& placements, int outW, int outH)
@@ -626,13 +636,26 @@ const text::Overlay* Layer::Compose(const uint32_t* frame, int frameW, int frame
                 parts.push_back(part);
         }
     }
-    for (const RECT& part : parts) {
-        for (size_t i = 0; i < m_placements.size(); i++) {
-            // At one output pixel a frame pixel there is nothing finer to show.
-            if (m_placements[i].sx > 1.001f && m_placements[i].sy > 1.001f)
-                Render(part, i, frame, pitch);
+    // Each of the bands has whole lines of the output, so nobody writes where
+    // another does.
+    LONG area = 0;
+    for (const RECT& part : parts)
+        area += (part.right - part.left) * (part.bottom - part.top);
+    const int bands = area < kAlone ? 1 : parallel::Width() * 2;
+    std::vector<RECT> changed(static_cast<size_t>(bands));
+    parallel::For(bands, [&](int band) {
+        const LONG top = static_cast<LONG>(static_cast<int64_t>(outH) * band / bands);
+        const LONG bottom = static_cast<LONG>(static_cast<int64_t>(outH) * (band + 1) / bands);
+        for (const RECT& part : parts) {
+            for (size_t i = 0; i < m_placements.size(); i++) {
+                // At one output pixel a frame pixel there is nothing finer to show.
+                if (m_placements[i].sx > 1.001f && m_placements[i].sy > 1.001f)
+                    changed[static_cast<size_t>(band)] = Join(changed[static_cast<size_t>(band)], Render(part, i, frame, pitch, top, bottom));
+            }
         }
-    }
+    });
+    for (const RECT& r : changed)
+        m_changed = Join(m_changed, r);
 
     if (!Empty(m_changed)) {
         m_overlay.dirty = m_changed;

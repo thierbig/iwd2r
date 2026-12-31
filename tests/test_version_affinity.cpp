@@ -4,9 +4,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "CChitin.h"
+#include "platform/affinity.h"
 #include "platform/win32_api.h"
 
 #include <cstdio>
+#include <future>
 #include <string>
 #include <vector>
 
@@ -92,46 +94,66 @@ TEST_CASE("SetProcessAffinityMask rejects other processes and empty masks", "[st
 }
 
 #ifdef __linux__
-TEST_CASE("SetProcessAffinityMask through GetProcAddress pins to one CPU", "[stubs]")
+namespace {
+
+cpu_set_t Here()
 {
-    cpu_set_t original;
-    CPU_ZERO(&original);
-    REQUIRE(sched_getaffinity(0, sizeof(original), &original) == 0);
-    // As if the scheduler had it there: the last CPU of the ones it may use.
-    int own = -1;
-    for (int cpu = 0; cpu < 64; cpu++) {
-        if (CPU_ISSET(cpu, &original))
-            own = cpu;
-    }
-    REQUIRE(own >= 0);
-    cpu_set_t one;
-    CPU_ZERO(&one);
-    CPU_SET(own, &one);
-    REQUIRE(sched_setaffinity(0, sizeof(one), &one) == 0);
+    cpu_set_t now;
+    CPU_ZERO(&now);
+    sched_getaffinity(0, sizeof(now), &now);
+    return now;
+}
+
+}
+
+TEST_CASE("SetProcessAffinityMask through GetProcAddress pins the engine's threads to one CPU", "[stubs]")
+{
+    const cpu_set_t original = Here();
+    std::promise<void> begun;
+    std::promise<void> pinned;
+    cpu_set_t before {};
+    std::thread running([&] {
+        const platform::EngineThread mark;
+        begun.set_value();
+        pinned.get_future().wait();
+        before = Here();
+    });
+    begun.get_future().wait();
 
     // The engine's call: the pointer type it declares, NULL from OpenProcess.
     typedef BOOL(__stdcall SetProcessAffinityMaskFunc)(HANDLE, DWORD);
     SetProcessAffinityMaskFunc* pfn = reinterpret_cast<SetProcessAffinityMaskFunc*>(
         reinterpret_cast<void (*)()>(GetProcAddress(GetModuleHandleA("Kernel32"), "SetProcessAffinityMask")));
-    REQUIRE(pfn != nullptr);
-    REQUIRE(pfn(NULL, 1));
+    const bool done = pfn != nullptr && pfn(NULL, 1);
+    pinned.set_value();
+    running.join();
+    REQUIRE(done);
 
-    cpu_set_t now;
-    CPU_ZERO(&now);
-    REQUIRE(sched_getaffinity(0, sizeof(now), &now) == 0);
+    const cpu_set_t now = Here();
     CHECK(CPU_COUNT(&now) == 1);
-    CHECK(CPU_ISSET(own, &now));
+    CHECK(CPU_EQUAL(&before, &now)); // one that ran already
 
-    // Restore every thread's original mask.
-    DWORD_PTR mask = 0;
-    for (int cpu = 0; cpu < 64; cpu++) {
-        if (CPU_ISSET(cpu, &original))
-            mask |= DWORD_PTR(1) << cpu;
+    cpu_set_t engine {};
+    cpu_set_t ours {};
+    cpu_set_t library {};
+    std::thread([&] {
+        const platform::EngineThread mark;
+        engine = Here();
+    }).join();
+    std::thread([&] {
+        platform::RunAnywhere();
+        ours = Here();
+    }).join();
+    {
+        const platform::LooseThreads loose;
+        std::thread([&] { library = Here(); }).join();
     }
-    CHECK(SetProcessAffinityMask(GetCurrentProcess(), mask));
+    const cpu_set_t after = Here();
+    CHECK(CPU_EQUAL(&engine, &now));
+    CHECK(CPU_EQUAL(&ours, &original));
+    CHECK(CPU_EQUAL(&library, &original));
+    CHECK(CPU_EQUAL(&after, &now));
+
     REQUIRE(sched_setaffinity(0, sizeof(original), &original) == 0);
-    CPU_ZERO(&now);
-    REQUIRE(sched_getaffinity(0, sizeof(now), &now) == 0);
-    CHECK(CPU_EQUAL(&now, &original));
 }
 #endif

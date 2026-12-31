@@ -130,6 +130,17 @@ TEST_CASE("ini write replaces, appends and deletes", "[ini]")
     CHECK(t.contents() == "[Program Options]\nWidth = 1024\nName = \"Icewind Dale II\" \nFlag=1 ; note\n; comment\nHeight=768\n[alias]\nHD0:=C:\\Games\\IWD2\\\n\n[New]\nk=v\n");
 }
 
+TEST_CASE("ini write leaves the file alone when the value is there already", "[ini]")
+{
+    TempIni t(kSample);
+    CHECK(GetStr("Program Options", "Width", "", t) == "800");
+    std::ofstream(t.f(), std::ios::binary | std::ios::trunc) << "someone else's";
+    CHECK(WritePrivateProfileStringA("Program Options", "Flag", "1 ; note", t.f()));
+    CHECK(t.contents() == "someone else's");
+    CHECK(WritePrivateProfileStringA("Program Options", "Flag", "2", t.f()));
+    CHECK(t.contents() != "someone else's");
+}
+
 TEST_CASE("ini write new section, delete key and section", "[ini]")
 {
     TempIni t("[a]\nx=1\n\n[b]\ny=2\n");

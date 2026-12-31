@@ -57,6 +57,10 @@ bool Find(Kind kind, const std::string& name, int index, Piece* piece);
 // damaged. Any thread, as all of these.
 std::shared_ptr<const Picture> Load(Kind kind, const std::string& name, int index);
 
+// Reads those of them that are not kept yet on several cores, for the Loads
+// that follow.
+void Prepare(Kind kind, const std::string& name, const std::vector<int>& indices);
+
 // What the kept pictures take, and how many were read (tests, the debug line).
 size_t HeldBytes();
 int Reads();

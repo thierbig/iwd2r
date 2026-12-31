@@ -384,8 +384,11 @@ BOOL WritePrivateProfileStringA(LPCSTR lpAppName, LPCSTR lpKeyName, LPCSTR lpStr
             size_t cut = p.valueStart;
             while (cut < line.size() && (line[cut] == ' ' || line[cut] == '\t'))
                 ++cut;
-            line = line.substr(0, cut) + lpString;
-            changed = true;
+            // The game writes all its options at once; the file is only written
+            // for those that are new.
+            const std::string now = line.substr(0, cut) + lpString;
+            changed = now != line;
+            line = now;
         } else if (haveSection) {
             size_t at = end;
             while (at > header + 1 && Trim(doc.lines[at - 1]).empty())

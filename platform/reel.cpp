@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "platform/reel.h"
+#include "platform/affinity.h"
 
 #include "third_party/pl_mpeg/pl_mpeg.h"
 
@@ -76,7 +77,10 @@ struct Reel::State {
 Reel::Reel(std::unique_ptr<State> state)
     : m_state(std::move(state))
 {
-    m_state->worker = std::thread([s = m_state.get()] { s->Work(); });
+    m_state->worker = std::thread([s = m_state.get()] {
+        RunAnywhere();
+        s->Work();
+    });
 }
 
 Reel::~Reel()
