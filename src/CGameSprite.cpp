@@ -35812,9 +35812,15 @@ INT CGameSprite::GetRacialFavoredClass(DWORD& nSpecialization)
 #ifdef IWD2R_IWD2EE
     IWD2EE_SEAM(0x7645A9, "IEex_Core_Patch.lua:883", iwd2ee::GetOtherRace(m_typeAI.m_nRace, NULL, &iClass));
 #endif
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
-    // __LINE__: 30733
-    UTIL_ASSERT_MSG(iClass != 0, "GetRacialFavoredClass() returned 0!");
+    // DEVIATION: the exe stops the game at a race or subrace it does not know
+    // (0x764611, 0x76469B), as an added race without the rules that come with
+    // it. Ours takes the class with the most levels, as for a human.
+    if (iClass == 0) {
+        CString sLine;
+        sLine.Format("race %d, subrace %d has no favored class", m_typeAI.m_nRace, m_typeAI.m_nSubRace);
+        CUtil::LogOnce(sLine);
+        iClass = m_derivedStats.m_nLevel == 0 ? CAIOBJECTTYPE_C_FIGHTER : m_derivedStats.GetBestClass();
+    }
 
     return iClass;
 }

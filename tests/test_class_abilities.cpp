@@ -379,3 +379,27 @@ TEST_CASE("items: fists of an older version give no weapon button", "[sprite][it
     pSprite->m_equipment.m_items[44] = pOld;
     pFists->pRes->Release();
 }
+
+// CGameSprite::GetRacialFavoredClass (0x764590): the exe stops at a race it
+// does not know, on the first award of experience to a member of that race.
+TEST_CASE("sprite: a race the game does not know has its highest class as the favored one", "[sprite][rules]")
+{
+    CGameSprite* pSprite = ProbeOrSkip();
+    BYTE nRace = pSprite->m_typeAI.m_nRace;
+    BYTE nSubRace = pSprite->m_typeAI.m_nSubRace;
+    pSprite->m_typeAI.m_nSubRace = 0;
+
+    pSprite->m_typeAI.m_nRace = CAIOBJECTTYPE_R_HUMAN;
+    INT nPenalty = pSprite->GetMulticlassingPenalty();
+
+    pSprite->m_typeAI.m_nRace = 60;
+    DWORD nSpecialization = 1;
+    INT nClass = pSprite->GetRacialFavoredClass(nSpecialization);
+    CHECK(nClass >= CAIOBJECTTYPE_C_BARBARIAN);
+    CHECK(nClass <= CAIOBJECT_CLASS_MAX);
+    CHECK(nSpecialization == 0);
+    CHECK(pSprite->GetMulticlassingPenalty() == nPenalty);
+
+    pSprite->m_typeAI.m_nRace = nRace;
+    pSprite->m_typeAI.m_nSubRace = nSubRace;
+}
