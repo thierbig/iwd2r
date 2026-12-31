@@ -4,6 +4,7 @@
 // window procedure.
 #define NOMINMAX
 #include "platform/window.h"
+#include "platform/backdrop.h"
 #include "platform/bug_report.h"
 #include "platform/crash.h"
 
@@ -480,7 +481,8 @@ void PumpEvents()
     RefreshRegions();
     platform::bug_report::Pump(S().current ? S().current->window : nullptr);
     platform::classic_look::Pump();
-    if (platform::movie::TakeDue())
+    const bool chapterDue = platform::backdrop::TakeDue();
+    if (platform::movie::TakeDue() || chapterDue)
         platform::present::MarkPrimaryDirty();
     platform::present::PresentIfDirty();
     CheckSmoke();

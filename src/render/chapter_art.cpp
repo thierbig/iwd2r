@@ -54,6 +54,8 @@ void Draw(CUIPanel* pPanel, const RECT& rDirty)
     pBack->Unlock(surfaceDesc.lpSurface);
 }
 
+void VoiceStarts() { platform::backdrop::VoiceStarts(); }
+
 void Hide() { platform::backdrop::Hide(); }
 
 }

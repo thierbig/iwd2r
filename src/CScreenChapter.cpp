@@ -332,6 +332,10 @@ void CScreenChapter::TimerAsynchronousUpdate()
                 m_cVoiceSound.SetResRef(strRes.cSound.GetResRef(), TRUE, TRUE);
                 m_cVoiceSound.SetChannel(0, 0);
                 m_cVoiceSound.Play(FALSE);
+                // iwd2r: the HD pack's film of the chapter begins with it.
+                if (m_nParagraph == 1) {
+                    render::chapter_art::VoiceStarts();
+                }
                 m_nParagraph++;
             } else {
                 m_nParagraph = -1;

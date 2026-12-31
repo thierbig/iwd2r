@@ -13,6 +13,9 @@ namespace render::chapter_art {
 // nothing without a pack or on another screen.
 void Draw(CUIPanel* pPanel, const RECT& rDirty);
 
+// The narrator's voice begins, for the pack's film.
+void VoiceStarts();
+
 // The chapter screen is left.
 void Hide();
 
