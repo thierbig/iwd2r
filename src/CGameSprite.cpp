@@ -36788,7 +36788,7 @@ BOOL CGameSprite::CheckAranceFailure(INT nRoll)
 {
     INT nFailureChance = sub_724430();
 
-    if (nRoll >= nFailureChance) {
+    if (static_cast<SHORT>(nRoll) >= static_cast<SHORT>(nFailureChance)) {
         return FALSE;
     }
 
