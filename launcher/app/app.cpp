@@ -1519,7 +1519,7 @@ void App::DrawHome()
     const float high = U(crowded ? 64.0f : 84.0f);
     // Said before Play is pressed: without its art the game looks like 2002.
     const bool waiting = m_packBusy && std::none_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; });
-    const float whole = high + (both || !m_ready[0] ? U(34) : 0) + (waiting ? U(28) : 0) + (mods ? U(old ? 68.0f : 34.0f) : 0);
+    const float whole = high + (both || !m_ready[0] ? U(34) : 0) + (waiting ? U(28) : 0) + (playing == Game::Iwd2ee ? U(28) : 0) + (mods ? U(old ? 68.0f : 34.0f) : 0);
     const float tall = std::max(whole + U(26), U(crowded ? 132.0f : m_updates == Updates::Ready ? 188.0f
                                                                                                 : 246.0f));
     const ImVec2 stage = Stage(playing == Game::Iwd2ee ? "home-enhanced" : "home-original", tall);
@@ -1552,8 +1552,9 @@ void App::DrawHome()
     }
     ImGui::SetCursorScreenPos(ImVec2(left, y));
     if (playing == Game::Iwd2ee) {
-        ImGui::TextUnformatted("Enhanced Edition (recommended).");
-        ImGui::SameLine(0, U(12));
+        ImGui::TextUnformatted("The Enhanced Edition, recommended.");
+        y += U(28);
+        ImGui::SetCursorScreenPos(ImVec2(left, y));
     }
     if (both) {
         if (Link(playing == Game::Iwd2ee ? "Switch to the original game" : "Switch to the Enhanced Edition (recommended)"))
