@@ -881,6 +881,8 @@ void App::Draw(float width, float height)
 
 namespace {
 
+    constexpr const char* kName = "Icewind Dale II Resurrected";
+
     // The versions before the first release are for testers.
     bool IsBeta()
     {
@@ -904,7 +906,8 @@ void BeginPage(const char* title, const char* corner, float footer)
         ImGui::SetCursorPosY(top);
     }
     Title(title);
-    if (IsBeta()) {
+    // The beta is iwd2r's, not the game's or the mod's a page is about.
+    if (IsBeta() && std::string_view(title) == kName) {
         const ImVec2 a = ImGui::GetItemRectMin();
         const ImVec2 b = ImGui::GetItemRectMax();
         Badge("Beta", ImVec2(b.x + U(16), (a.y + b.y) / 2));
@@ -1477,7 +1480,7 @@ void App::DrawHome()
     const Game usual = m_pictures ? (m_ready[1] ? Game::Iwd2ee : Game::Vanilla) : WithoutMods(m_launcher->Played());
     const Game playing = m_playing && m_ready[At(*m_playing)] ? *m_playing : usual;
     const bool mods = m_ready[At(WithMods(playing))];
-    BeginPage(playing == Game::Iwd2ee ? "Icewind Dale II: Enhanced Edition" : "Icewind Dale II", m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
+    BeginPage(kName, m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
     if (m_crashed) {
         BeginPanel("crash");
         Say("The game stopped with an error.", kBad);
@@ -2351,7 +2354,7 @@ void App::DrawRepaired()
 
 void App::DrawRunning()
 {
-    BeginPage(IsIwd2ee(m_running) ? "Icewind Dale II: Enhanced Edition" : "Icewind Dale II", nullptr, 0);
+    BeginPage(kName, nullptr, 0);
     Gap(100);
     Say(std::string(IsIwd2ee(m_running) ? "The Enhanced Edition is running" : "The game is running") + (HasMods(m_running) ? ", with your mods." : "."));
     Small("The launcher comes back when you quit the game.");
@@ -2360,7 +2363,7 @@ void App::DrawRunning()
 
 void App::DrawClosed()
 {
-    BeginPage("Icewind Dale II", nullptr, U(kFooter));
+    BeginPage(kName, nullptr, U(kFooter));
     Gap(40);
     Say(m_message, kBad);
     StartFooter(U(170));
