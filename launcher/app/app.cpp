@@ -812,6 +812,9 @@ void App::Draw(float width, float height)
     case Page::Switching:
         DrawSwitching();
         break;
+    case Page::Care:
+        DrawCare();
+        break;
     case Page::Uninstall:
         DrawUninstall();
         break;
@@ -1503,7 +1506,7 @@ void App::DrawHome()
     Gap(4);
 
     DrawTiles();
-    StartFooter(U(710));
+    StartFooter(U(590));
     const ImVec2 back = ImGui::GetCursorPos();
     const float line = ImGui::GetTextLineHeight();
     const float first = back.y + (U(44) - line) / 2 - (IsBeta() ? U(14) : 0);
@@ -1516,11 +1519,6 @@ void App::DrawHome()
             OpenLink(kDiscord);
     }
     ImGui::SetCursorPos(back);
-    ImGui::BeginDisabled(m_packs == Packs::None);
-    if (Button("HD pack", WideButton()))
-        OpenHd(false);
-    ImGui::EndDisabled();
-    ImGui::SameLine();
     if (Button("Settings", WideButton())) {
         m_message.clear();
         m_notice.clear();
@@ -1529,8 +1527,10 @@ void App::DrawHome()
         m_page = Page::Settings;
     }
     ImGui::SameLine();
-    if (Button("Repair", WideButton()))
-        Repair();
+    if (Button("Uninstall or Repair", ImVec2(U(230), U(44)))) {
+        m_message.clear();
+        m_page = Page::Care;
+    }
     ImGui::SameLine();
     if (Button("Quit", WideButton()))
         m_quit = true;
@@ -1699,6 +1699,36 @@ void App::DrawSwitching()
     ImGui::EndDisabled();
 }
 
+void App::DrawCare()
+{
+    BeginPage("Uninstall or Repair", nullptr, U(kFooter));
+    Gap(20);
+    const float gap = std::floor(U(16));
+    const float wide = std::floor((ImGui::GetContentRegionAvail().x - gap) / 2);
+    const float high = U(250);
+    const auto card = [&](const char* id, const char* title, const char* words, const char* more, const char* button, Kind kind) {
+        BeginPanel(id, wide, high);
+        Heading(title);
+        Gap(4);
+        Say(words);
+        Gap(4);
+        Small(more);
+        ImGui::SetCursorPosY(high - U(44) - U(18));
+        const bool pressed = Button(button, WideButton(), kind);
+        EndPanel();
+        return pressed;
+    };
+    if (card("repair", "Repair", "Checks every file, and copies the damaged and missing ones again.", "Your saved games, characters and settings stay as they are. It can take some minutes with the HD pack.", "Repair", Kind::Green))
+        Repair();
+    ImGui::SameLine(0, gap);
+    if (card("uninstall", "Uninstall", "Removes iwd2r, its copies of the game and the HD pack.", "It asks first, and you can keep your saved games. The game you installed yourself stays as it is.", "Uninstall...", Kind::Stone))
+        m_page = Page::Uninstall;
+    StartFooter(U(170));
+    FocusIfNew();
+    if (Button("Back", WideButton()))
+        GoHome();
+}
+
 void App::DrawUninstall()
 {
     BeginPage("Uninstall", nullptr, U(kFooter));
@@ -1815,7 +1845,6 @@ void App::DrawHdTile(const ImVec2& size, float since)
         tile.more = m_packSpeed >= 1 && now.done < now.total ? TimeText(static_cast<double>(now.total - now.done) / m_packSpeed) + " left" : "";
         if (!tile.more.empty())
             tile.more[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(tile.more[0])));
-        tile.link = "Show";
     } else if (!m_settings.hdPack.empty()) {
         // What was downloaded isn't used then.
         tile.mark = Mark::Done;
@@ -1859,12 +1888,16 @@ void App::DrawHdTile(const ImVec2& size, float since)
         tile.mark = Mark::Done;
         tile.line = "Up to date";
         tile.more = here == m_packRows.size() ? "All " + std::to_string(here) + " parts." : names + ".";
-        tile.button = here == m_packRows.size() ? "Show" : "Get the rest";
     }
+    // The pack's own page, always: its parts, and switching it off. As a button
+    // when there is nothing more pressing to press.
+    if (m_packs != Packs::None)
+        (tile.button.empty() && !m_packBusy ? tile.button : tile.link) = "Config";
     m_lively = m_lively || tile.mark == Mark::Busy || tile.mark == Mark::New;
-    if (DrawTile(tile, size, since) == Pressed::Nothing)
+    const Pressed pressed = DrawTile(tile, size, since);
+    if (pressed == Pressed::Nothing)
         return;
-    if (what == Show) {
+    if (what == Show || pressed == Pressed::Link) {
         OpenHd(false);
     } else if (what == GoOn) {
         FetchPack(m_launcher->Pack().Unfinished());
@@ -2119,12 +2152,6 @@ void App::DrawSettings()
         ImGui::TextColored(kBad, "%s", m_message.c_str());
         ImGui::PopFont();
         ImGui::PopTextWrapPos();
-        ImGui::SetCursorPos(back);
-    } else {
-        const ImVec2 back = ImGui::GetCursorPos();
-        ImGui::SetCursorPos(ImVec2(0, back.y + (U(44) - ImGui::GetTextLineHeight()) / 2));
-        if (Link("Uninstall iwd2r"))
-            m_page = Page::Uninstall;
         ImGui::SetCursorPos(back);
     }
     if (Button("Cancel", WideButton())) {

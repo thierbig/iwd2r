@@ -40,6 +40,7 @@ public:
         Repaired,
         Updating,
         Switching, // to the other version: asks first
+        Care, // repair or uninstall
         Uninstall, // asks first
         Uninstalled,
         Running, // the game
@@ -168,6 +169,7 @@ private:
     theme::Tile Iwd2eeTile() const;
     void DrawUpdating();
     void DrawSwitching();
+    void DrawCare();
     void DrawUninstall();
     void DrawUninstalled();
     void DrawRunning();

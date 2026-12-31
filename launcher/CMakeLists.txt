@@ -9,9 +9,8 @@ set(IWD2R_RELEASE_PAGE "github.com/thierbig/iwd2r" CACHE STRING "The page with o
 set(IWD2R_RELEASE_URL "https://${IWD2R_RELEASE_PAGE}/releases" CACHE STRING "Their address; another one only for a try with a server of your own")
 set(IWD2R_RELEASE_KEY "49cbc02b348687221d1e8dfc7346c5bc684bd09635fcc7e02096112dbdd2acdc" CACHE STRING "The public key of our releases")
 
-# The HD pack's own page and key, in the same way (core/pack.h). The address is
-# a placeholder until the pack is out; pipeline/pack_release.py in
-# thierbig/iwd2r-hd-pack writes what has to lie there. Without a key of its own
+# The HD pack's own page and key, in the same way (core/pack.h). What
+# lies there is written by pipeline/pack_release.py in thierbig/iwd2r-hd-pack. Without a key of its own
 # the pack is signed with the releases' key; without either the launcher
 # doesn't look for it.
 set(IWD2R_PACK_PAGE "github.com/thierbig/iwd2r-hd-pack" CACHE STRING "The page with the HD pack")
