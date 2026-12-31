@@ -8,6 +8,12 @@ iwd2r (Icewind Dale 2 Resurrected) is a source recovery of the Icewind Dale II e
 
 *Both sides are iwd2r: the original look on the left of the line, the [HD pack](https://github.com/thierbig/iwd2r-hd-pack) (in the making) on the right. [Download the one-minute video](https://github.com/thierbig/iwd2r-hd-pack/blob/main/pack/review/readme/original-vs-hd.mp4?raw=true) (9 MB), or see [more pictures](#how-it-looks).*
 
+## One key between 2002 and today
+
+[![A key goes down and the whole picture switches between the original's look and HD](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/one-key.webp)](docs/running.md)
+
+Press **Insert** while you play, and the whole game switches back to how it looked in 2002: maps, creatures, portraits, menus and text, on every screen, even in the middle of a fight. Press it again and you are back in HD. Nothing else changes, and the key can be set to another one (`Classic Look Key` in `icewind2.ini`).
+
 <!-- The three percentages below repeat the generated Recovery status block further down; update them when `tools/re_status.py compute` changes that block. -->
 
 | Code recovered | Functions recovered | Verified against the original | Scenarios matched |
