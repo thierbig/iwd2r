@@ -261,6 +261,46 @@ CGameEffectBase::CGameEffectBase()
     memset(m_pad, 0, sizeof(m_pad));
 }
 
+// DEVIATION: the exe stops the game at an effect that Icewind Dale II does not
+// have: with "... game effect not supported in Icewind II (-rjf)" at 24 numbers
+// in DecodeEffect (0x48DD22 is the first) and in the ApplyEffect of 22 classes
+// (0x4B7970 is the first), with "Unknown effect id" (0x492C86) at the numbers no
+// class has. Neither place does anything else. Files of mods made for the older
+// games have such effects. Ours names the number once in the log and the effect
+// ends without doing anything.
+static BOOL EndUnsupportedEffect(CGameEffect* pEffect, const char* szName)
+{
+    CString sLine;
+    sLine.Format("effect %u (%s) is not in Icewind Dale II, it does nothing",
+        static_cast<unsigned int>(pEffect->m_effectID),
+        szName);
+    CUtil::LogOnce(sLine);
+
+    pEffect->m_done = TRUE;
+    return TRUE;
+}
+
+CGameEffectUnsupported::CGameEffectUnsupported(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target, const char* szName)
+    : CGameEffect(effect, source, sourceID, target, FALSE)
+    , m_szName(szName)
+{
+}
+
+CGameEffect* CGameEffectUnsupported::Copy()
+{
+    ITEM_EFFECT* effect = GetItemEffect();
+    CGameEffectUnsupported* copy = new CGameEffectUnsupported(effect, m_source, m_sourceID, m_target, m_szName);
+    delete effect;
+    copy->CopyFromBase(this);
+    return copy;
+}
+
+BOOL CGameEffectUnsupported::ApplyEffect(CGameSprite* pSprite)
+{
+    (void)pSprite;
+    return EndUnsupportedEffect(this, m_szName);
+}
+
 // 0x48C800
 CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, const CPoint& target)
 {
@@ -442,15 +482,9 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case CGAMEEFFECT_IMMUNITYTOPROJECTILE:
         return new CGameEffectImmunityToProjectile(effect, source, sourceID, target);
     case 84:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 890
-        UTIL_ASSERT_MSG(FALSE, "CGameEffectResistMagicFire game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "CGameEffectResistMagicFire");
     case 85:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 894
-        UTIL_ASSERT_MSG(FALSE, "CGameEffectResistMagicCold game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "CGameEffectResistMagicCold");
     case CGAMEEFFECT_RESISTSLASHING:
         return new CGameEffectResistSlashing(effect, source, sourceID, target);
     case CGAMEEFFECT_RESISTCRUSHING:
@@ -510,10 +544,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case CGAMEEFFECT_DITHER:
         return new CGameEffectDither(effect, source, sourceID, target);
     case 115:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 988
-        UTIL_ASSERT_MSG(FALSE, "CGameEffectDetectAlignment game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "CGameEffectDetectAlignment");
     case CGAMEEFFECT_DISPELINVISIBLE:
         return new CGameEffectDispelInvisible(effect, source, sourceID, target);
     case CGAMEEFFECT_SHOWAREA:
@@ -537,10 +568,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case CGAMEEFFECT_MOVEMENTRATE_126:
         return new CGameEffectMovementRate(effect, source, sourceID, target);
     case 127:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1025
-        UTIL_ASSERT_MSG(FALSE, "CGameEffectSummon game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "CGameEffectSummon");
     case CGAMEEFFECT_CONFUSION:
         return new CGameEffectConfusion(effect, source, sourceID, target);
     case CGAMEEFFECT_NON_CUMULATIVEAID:
@@ -560,10 +588,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case CGAMEEFFECT_FORCEVISIBLE:
         return new CGameEffectForceVisible(effect, source, sourceID, target);
     case 137:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1056
-        UTIL_ASSERT_MSG(FALSE, "CGameEffectNon_CumulativeChantBad game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "CGameEffectNon_CumulativeChantBad");
     case CGAMEEFFECT_SETSEQUENCE:
         return new CGameEffectSetSequence(effect, source, sourceID, target);
     case CGAMEEFFECT_DISPLAYSTRING:
@@ -599,15 +624,9 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case CGAMEEFFECT_ENTANGLE:
         return new CGameEffectEntangle(effect, source, sourceID, target);
     case 155:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 818
-        UTIL_ASSERT_MSG(FALSE, "CGameEffectMinorGlobe game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "CGameEffectMinorGlobe");
     case 156:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 822
-        UTIL_ASSERT_MSG(FALSE, "CGameEffectShieldGlobe game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "CGameEffectShieldGlobe");
     case CGAMEEFFECT_WEBHOLD:
         return new CGameEffectWebHold(effect, source, sourceID, target);
     case CGAMEEFFECT_GREASEPOOL:
@@ -763,81 +782,45 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case ICEWIND_CGAMEEFFECT_VISUALSPELLHIT:
         return new IcewindCGameEffectVisualSpellHit(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SNILLOCSSNOWBALLSWARMDAMAGE:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1329
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSnillocsSnowballSwarmDamage game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectSnillocsSnowballSwarmDamage");
     case ICEWIND_CGAMEEFFECT_CASTINGGLOW:
         return new IcewindCGameEffectCastingGlow(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_PANIC:
         return new CGameEffectPanic(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_MAGICALSTONEDAMAGE:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1340
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectMagicalStoneDamage game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectMagicalStoneDamage");
     case ICEWIND_CGAMEEFFECT_SAVINGTHROWCHANGE:
         return new IcewindCGameEffectSavingThrowChange(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SLOWPOISON:
         return new IcewindCGameEffectSlowPoison(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SUMMONINGSPELL:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1350
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSummoningSpell game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectSummoningSpell");
     case ICEWIND_CGAMEEFFECT_VAMPIRICTOUCH:
         return new IcewindCGameEffectVampiricTouch(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_CREATUREAFFECTEDANIMATION:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1357
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectCreatureAffectedAnimation game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectCreatureAffectedAnimation");
     case ICEWIND_CGAMEEFFECT_ANIMATEDEAD:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1361
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectAnimateDead game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectAnimateDead");
     case ICEWIND_CGAMEEFFECT_PRAYER:
         return new IcewindCGameEffectPrayer(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_PRAYERBAD:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1368
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectPrayerBad game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectPrayerBad");
     case ICEWIND_CGAMEEFFECT_SUMMONINGSPELLMIXED:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1372
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSummoningSpellMixed game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectSummoningSpellMixed");
     case ICEWIND_CGAMEEFFECT_BELTYNSBURNINGBLOOD:
         return new IcewindCGameEffectBeltynsBurningBlood(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SHADOWMONSTERS:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1379
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectShadowMonsters game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectShadowMonsters");
     case ICEWIND_CGAMEEFFECT_RECITATION:
         return new IcewindCGameEffectRecitation(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_RECITATIONBAD:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1386
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectRecitationBad game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectRecitationBad");
     case ICEWIND_CGAMEEFFECT_LICHTOUCH:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1390
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectLichTouch game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectLichTouch");
     case ICEWIND_CGAMEEFFECT_SOLSSEARINGORB:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1394
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSolsSearingOrb game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectSolsSearingOrb");
     case ICEWIND_CGAMEEFFECT_OILOFSERPENTSSCALES:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1398
-        UTIL_ASSERT_MSG(FALSE, "Oil of the Serpent's Scales game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "Oil of the Serpent's Scales");
     case ICEWIND_CGAMEEFFECT_REMOVEEFFECTOFRESOURCE:
         return new IcewindCGameEffectRemoveEffectOfResource(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SALAMANDERAURA:
@@ -845,26 +828,17 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case ICEWIND_CGAMEEFFECT_UMBERHULKGAZE:
         return new IcewindCGameEffectUmberHulkGaze(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_ZOMBIELORDAURA:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1411
-        UTIL_ASSERT_MSG(FALSE, "Zombie Lord Aura game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "Zombie Lord Aura");
     case ICEWIND_CGAMEEFFECT_IMMUNITYTORESOURCE:
         return new IcewindCGameEffectImmunityToResource(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SUMMONCREATURE:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1418
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSummonCreature game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectSummonCreature");
     case ICEWIND_CGAMEEFFECT_ANIMATIONREMOVE:
         return new IcewindCGameEffectAnimationRemove(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_IMMUNITYTOEFFECTRESOURCE:
         return new IcewindCGameEffectImmunityToEffectAndResource(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SUMMONPOMABS:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1428
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSummonPomabs game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectSummonPomabs");
     case ICEWIND_CGAMEEFFECT_DOMINATE:
         return new IcewindCGameEffectDominate(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_STATICCHARGE:
@@ -898,10 +872,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case ICEWIND_CGAMEEFFECT_REMOVEALLOFTYPE:
         return new IcewindCGameEffectRemoveAllOfType(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_SOULEATER:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1477
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectSoulEater game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectSoulEater");
     case ICEWIND_CGAMEEFFECT_SHROUDOFFLAME:
         return new IcewindCGameEffectShroudOfFlame(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_ANIMALRAGE:
@@ -929,10 +900,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
     case ICEWIND_CGAMEEFFECT_SETSPELLSTATE:
         return new IcewindCGameEffectSetSpellState(effect, source, sourceID, target);
     case ICEWIND_CGAMEEFFECT_DRAGONGEMCUTSCENE:
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-        // __LINE__: 1515
-        UTIL_ASSERT_MSG(FALSE, "IcewindCGameEffectDragonGemCutscene game effect not supported in Icewind II (-rjf)");
-        return NULL;
+        return new CGameEffectUnsupported(effect, source, sourceID, target, "IcewindCGameEffectDragonGemCutscene");
     case ICEWIND_CGAMEEFFECT_IMMUNITYSPELL:
         if (1) {
             CGameEffectImmunitySpell* pEffect = new CGameEffectImmunitySpell(effect, source, sourceID, target);
@@ -1119,13 +1087,7 @@ CGameEffect* CGameEffect::DecodeEffect(ITEM_EFFECT* effect, const CPoint& source
 #endif
     }
 
-    CString sError;
-    sError.Format("Unknown effect id:  %d", effect->effectID);
-
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 1744
-    UTIL_ASSERT_MSG(FALSE, (LPCSTR)sError);
-    return NULL;
+    return new CGameEffectUnsupported(effect, source, sourceID, target, "an unknown effect");
 }
 
 // 0x452C80
@@ -12315,10 +12277,7 @@ CGameEffect* CGameEffectProtectionFromCreature::Copy()
 // 0x4B7970
 BOOL CGameEffectProtectionFromCreature::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 16143
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectProtectionCircle game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectProtectionCircle");
 }
 
 // -----------------------------------------------------------------------------
@@ -12800,10 +12759,7 @@ CGameEffect* CGameEffectRetreatFrom::Copy()
 // 0x4B8180
 BOOL CGameEffectRetreatFrom::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 16918
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectRetreatFrom game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectRetreatFrom");
 }
 
 // -----------------------------------------------------------------------------
@@ -16088,10 +16044,7 @@ CGameEffect* CGameEffectHoldCreatureSpell::Copy()
 // 0x4BE270
 BOOL CGameEffectHoldCreatureSpell::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 21645
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectHoldCreatureSpell game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectHoldCreatureSpell");
 }
 
 // -----------------------------------------------------------------------------
@@ -17005,10 +16958,7 @@ CGameEffect* CGameEffectIgnoreDialogPause::Copy()
 // 0x4BF080
 BOOL CGameEffectIgnoreDialogPause::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 22409
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectIgnoreDialogPause game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectIgnoreDialogPause");
 }
 
 // -----------------------------------------------------------------------------
@@ -17288,10 +17238,7 @@ CGameEffect* CGameEffectImmunityLevelDecrement::Copy()
 // 0x4BF0B0
 BOOL CGameEffectImmunityLevelDecrement::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 22530
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectImmunityLevelDecrement game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectImmunityLevelDecrement");
 }
 
 // -----------------------------------------------------------------------------
@@ -17369,10 +17316,7 @@ CGameEffect* CGameEffectImmunitySchool::Copy()
 // 0x4BF0E0
 BOOL CGameEffectImmunitySchool::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 22603
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectImmunitySchool game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectImmunitySchool");
 }
 
 // -----------------------------------------------------------------------------
@@ -17396,10 +17340,7 @@ CGameEffect* CGameEffectImmunitySecondaryType::Copy()
 // 0x4BF110
 BOOL CGameEffectImmunitySecondaryType::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 22629
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectImmunitySecondaryType game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectImmunitySecondaryType");
 }
 
 // -----------------------------------------------------------------------------
@@ -17822,10 +17763,7 @@ CGameEffect* CGameEffectPowerWordKill::Copy()
 // 0x4C0130
 BOOL CGameEffectPowerWordKill::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24032
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectPowerWordKill game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectPowerWordKill");
 }
 
 // -----------------------------------------------------------------------------
@@ -17849,10 +17787,7 @@ CGameEffect* CGameEffectPowerWordStun::Copy()
 // 0x4C0160
 BOOL CGameEffectPowerWordStun::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24057
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectPowerWordStun game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectPowerWordStun");
 }
 
 // -----------------------------------------------------------------------------
@@ -17876,10 +17811,7 @@ CGameEffect* CGameEffectImprisonment::Copy()
 // 0x4C0190
 BOOL CGameEffectImprisonment::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24141
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectImprisonment game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectImprisonment");
 }
 
 // -----------------------------------------------------------------------------
@@ -17903,10 +17835,7 @@ CGameEffect* CGameEffectFreedom::Copy()
 // 0x4C01C0
 BOOL CGameEffectFreedom::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24166
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectFreedom game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectFreedom");
 }
 
 // -----------------------------------------------------------------------------
@@ -17930,10 +17859,7 @@ CGameEffect* CGameEffectMaze::Copy()
 // 0x4C01F0
 BOOL CGameEffectMaze::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24214
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectMaze game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectMaze");
 }
 
 // -----------------------------------------------------------------------------
@@ -18038,10 +17964,7 @@ CGameEffect* CGameEffectPowerWordSleep::Copy()
 // 0x4C0220
 BOOL CGameEffectPowerWordSleep::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24337
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectPowerWordSleep game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectPowerWordSleep");
 }
 
 // -----------------------------------------------------------------------------
@@ -18154,10 +18077,7 @@ CGameEffect* CGameEffectProtectionCircle::Copy()
 // 0x4C0650
 BOOL CGameEffectProtectionCircle::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24445
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectProtectionCircle game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectProtectionCircle");
 }
 
 // -----------------------------------------------------------------------------
@@ -18262,10 +18182,7 @@ CGameEffect* CGameEffectImmunitySchoolDecrement::Copy()
 // 0x4C0680
 BOOL CGameEffectImmunitySchoolDecrement::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24543
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectImmunitySchoolDecrement game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectImmunitySchoolDecrement");
 }
 
 // -----------------------------------------------------------------------------
@@ -18316,10 +18233,7 @@ CGameEffect* CGameEffectRevealMagic::Copy()
 // 0x4C06B0
 BOOL CGameEffectRevealMagic::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24592
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectRevealMagic game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectRevealMagic");
 }
 
 // -----------------------------------------------------------------------------
@@ -18343,10 +18257,7 @@ CGameEffect* CGameEffectSecondaryTypeDecrement::Copy()
 // 0x4C06E0
 BOOL CGameEffectSecondaryTypeDecrement::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24620
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectSecondaryTypeDecrement game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectSecondaryTypeDecrement");
 }
 
 // -----------------------------------------------------------------------------
@@ -18370,10 +18281,7 @@ CGameEffect* CGameEffectBounceSchoolDecrement::Copy()
 // 0x4C0710
 BOOL CGameEffectBounceSchoolDecrement::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24645
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectBounceSchoolDecrement game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectBounceSchoolDecrement");
 }
 
 // -----------------------------------------------------------------------------
@@ -18397,10 +18305,7 @@ CGameEffect* CGameEffectBounceSecondaryTypeDecrement::Copy()
 // 0x4C0740
 BOOL CGameEffectBounceSecondaryTypeDecrement::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24671
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectBounceSecondaryTypeDecrement game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectBounceSecondaryTypeDecrement");
 }
 
 // -----------------------------------------------------------------------------
@@ -18424,10 +18329,7 @@ CGameEffect* CGameEffectDispelSchoolOne::Copy()
 // 0x4C0770
 BOOL CGameEffectDispelSchoolOne::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24696
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectDispelSchoolOne game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectDispelSchoolOne");
 }
 
 // -----------------------------------------------------------------------------
@@ -18451,10 +18353,7 @@ CGameEffect* CGameEffectDispelSecondaryTypeOne::Copy()
 // 0x4C07A0
 BOOL CGameEffectDispelSecondaryTypeOne::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24721
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectDispelSecondaryTypeOne game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectDispelSecondaryTypeOne");
 }
 
 // -----------------------------------------------------------------------------
@@ -18478,10 +18377,7 @@ CGameEffect* CGameEffectTimeStop::Copy()
 // 0x4C07D0
 BOOL CGameEffectTimeStop::ApplyEffect(CGameSprite* pSprite)
 {
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameEffect.cpp
-    // __LINE__: 24747
-    UTIL_ASSERT_MSG(FALSE, "CGameEffectTimeStop game effect not supported in Icewind II (-rjf)");
-    return TRUE;
+    return EndUnsupportedEffect(this, "CGameEffectTimeStop");
 }
 
 // -----------------------------------------------------------------------------

@@ -2586,3 +2586,43 @@ TEST_CASE("Polymorph (0x4BB110) gives a goblin a wolf's shape", "[effects][check
     CHECK(pEnd->m_forceRepass == TRUE);
     ClearMessages();
 }
+
+// CGameEffect::DecodeEffect (0x48C800) and ApplyEffect of 22 classes. The exe
+// ends the game at each of these numbers.
+TEST_CASE("Effects that Icewind Dale II does not have do nothing", "[effects][data]")
+{
+    PROBE_OR_SKIP(pProbe);
+    CGameSprite* pGoblin = MakeGoblin();
+
+    const WORD ids[] = {
+        // refused by DecodeEffect
+        84, 85, 115, 127, 137, 155, 156, 234, 237, 240, 242, 243, 245, 246, 248,
+        250, 251, 252, 253, 257, 259, 262, 277, 289,
+        // refused by ApplyEffect
+        100, 110, 175, 194, 201, 204, 205, 209, 210, 211, 212, 213, 217, 219,
+        223, 225, 226, 227, 228, 229, 230, 231,
+        // no such number
+        299, 398, 458, 20000
+    };
+    for (WORD id : ids) {
+        INFO("effect " << id);
+        std::unique_ptr<CGameEffect> pEffect = Decode(id, 1, 7, pProbe->GetId());
+        REQUIRE(pEffect != NULL);
+        CHECK(pEffect->m_effectID == id);
+        std::unique_ptr<CGameEffect> pCopy(pEffect->Copy());
+        REQUIRE(pCopy != NULL);
+        CHECK(pCopy->m_effectID == id);
+        CHECK(pCopy->m_effectAmount == 7);
+        CHECK(pCopy->ApplyEffect(pGoblin) == TRUE);
+        CHECK(pCopy->m_done == TRUE);
+
+        // A creature with the effect loses it and is as it was.
+        const INT nHitPoints = pGoblin->m_baseStats.m_hitPoints;
+        const INT nEffects = pGoblin->m_timedEffectList.GetCount();
+        pGoblin->AddEffect(pEffect.release(), CGameAIBase::EFFECT_LIST_TIMED, FALSE, TRUE);
+        pGoblin->ProcessEffectList();
+        CHECK(pGoblin->m_timedEffectList.GetCount() == nEffects);
+        CHECK(pGoblin->m_baseStats.m_hitPoints == nHitPoints);
+    }
+    ClearMessages();
+}
