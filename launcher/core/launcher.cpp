@@ -601,7 +601,7 @@ Result Launcher::InstallIwd2ee(const GameReport& report, const InstallRequest& r
     m_staging = next;
     if (!SaveState())
         return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };
-    if (const Result result = FillStaging(request, lock, job); !result.Good())
+    if (const Result result = FillStaging(report, request, lock, job); !result.Good())
         return result;
     if (const Result result = PutInPlace(); !result.Good())
         return result;
@@ -610,7 +610,7 @@ Result Launcher::InstallIwd2ee(const GameReport& report, const InstallRequest& r
     return SaveSettings(CurrentSettings());
 }
 
-Result Launcher::FillStaging(const InstallRequest& request, const FileLock& lock, Job& job)
+Result Launcher::FillStaging(const GameReport& report, const InstallRequest& request, const FileLock& lock, Job& job)
 {
     const bool asItIs = m_staging.parts.empty();
     const stdfs::path folder = StagingFolder();
@@ -650,6 +650,9 @@ Result Launcher::FillStaging(const InstallRequest& request, const FileLock& lock
         install.downloads = m_root / "downloads";
         install.game = folder;
         install.parts = m_staging.parts;
+        // French is 1 in dialog.tlk and 3 in the pinned iwd2ee.tp2. On a
+        // French game the core needs typo.tra (@57000 onwards) to install.
+        install.language = report.tlkLanguage == 1 ? 3 : 0;
         install.log = m_root / "logs" / ("iwd2ee-" + TimeStamp() + ".log");
         install.lock = &lock;
         if (const Result result = launcher::InstallIwd2ee(install, job); !result.Good()) {

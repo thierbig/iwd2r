@@ -111,9 +111,14 @@ std::string Read(const stdfs::path& path)
     return data;
 }
 
+void WriteKey(const stdfs::path& folder, const std::vector<std::pair<std::string, uint32_t>>& archives)
+{
+    Write(folder / "CHITIN.KEY", Key(archives));
+}
+
 void MakeGame(const stdfs::path& folder)
 {
-    Write(folder / "CHITIN.KEY", Key({ { "data\\2DA.bif", 3000 }, { "data\\GUIbam.bif", 2500000 }, { "data\\AR1000.bif", 9000 } }));
+    WriteKey(folder, { { "data\\2DA.bif", 3000 }, { "data\\GUIbam.bif", 2500000 }, { "data\\AR1000.bif", 9000 } });
     Write(folder / "Data" / "2DA.bif", Archive('a', 3000));
     Write(folder / "Data" / "GUIbam.bif", Archive('b', 2500000));
     Write(folder / "Data" / "Credits.mve", "movie");

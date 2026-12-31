@@ -220,6 +220,13 @@ int main(int argc, char** argv)
     };
     if (words.empty() || words[0] != "--force-install-list" || has("--yes") || !has("--no-exit-pause") || !has("--skip-at-view") || !has("--noautoupdate") || words.back() != "iwd2ee/iwd2ee.tp2")
         return Wrong("other arguments than expected");
+    std::string language;
+    for (size_t i = 0; i + 1 < words.size(); ++i) {
+        if (words[i] == "--language")
+            language = words[i + 1];
+    }
+    if (language.empty())
+        return Wrong("missing --language");
     bool lower = false;
     for (const fs::directory_entry& entry : fs::directory_iterator("."))
         lower = lower || entry.path().filename() == "override";
@@ -237,7 +244,10 @@ int main(int argc, char** argv)
         parts.push_back(words[i]);
     size_t done = 0;
     for (const std::string& part : parts) {
-        std::printf("\nInstalling [Part %s]\n", part.c_str());
+        if (language == "3")
+            std::printf("\nInstallation en cours [Partie num\xE9ro %s]\n", part.c_str());
+        else
+            std::printf("\nInstalling [Part %s]\n", part.c_str());
         std::fflush(stdout);
         if (done == 2 && how == "hang") {
             // A program WeiDU started must end with it.
@@ -263,7 +273,7 @@ int main(int argc, char** argv)
 #else
         const std::string mod = "~IWD2EE/IWD2EE.TP2~";
 #endif
-        Append("WeiDU.log", mod + " #0 #" + part + " // Part " + part + "\n");
+        Append("WeiDU.log", mod + " #" + language + " #" + part + " // Part " + part + "\n");
         std::printf("SUCCESSFULLY INSTALLED      Part %s\n", part.c_str());
         ++done;
     }

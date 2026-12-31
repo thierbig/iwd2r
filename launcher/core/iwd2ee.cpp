@@ -1,6 +1,7 @@
 #include "launcher/core/iwd2ee.h"
 
 #include "launcher/core/json.h"
+#include "launcher/core/mod_info.h"
 #include "launcher/core/process.h"
 #include "launcher/core/sha256.h"
 #include "launcher/core/unzip.h"
@@ -153,8 +154,9 @@ namespace {
 
         void Line(const std::string& line)
         {
-            if (StartsWithNoCase(line, "Installing [")) {
-                m_name = line.substr(12, line.rfind(']') == std::string::npos ? std::string::npos : line.rfind(']') - 12);
+            if (StartsWithNoCase(line, "Installing [") || StartsWithNoCase(line, "Installation en cours [")) {
+                const size_t start = line.find('[') + 1;
+                m_name = ShownLine(line.substr(start, line.rfind(']') - start));
                 if (m_begun < m_parts)
                     m_clock.Begin(m_begun++, Now());
             }
@@ -433,7 +435,7 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
         request.arguments.push_back(std::to_string(part));
     stdfs::path details = install.log;
     details.replace_extension(".debug");
-    for (const std::string& word : WeiduWords(install.game, details, 0, kInstaller))
+    for (const std::string& word : WeiduWords(install.game, details, install.language, kInstaller))
         request.arguments.push_back(word);
     request.folder = install.game;
     request.log = install.log;

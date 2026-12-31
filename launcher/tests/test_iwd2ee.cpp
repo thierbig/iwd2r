@@ -7,6 +7,7 @@
 #include "launcher/tests/fake_zip.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -377,6 +378,11 @@ TEST_CASE("the installer's bar goes evenly and knows the time")
 TEST_CASE("the player sees what the installer does")
 {
     World world;
+    const int language = GENERATE(0, 1, 2);
+    std::string text = Read(world.game / "dialog.tlk");
+    text[8] = static_cast<char>(language);
+    Write(world.game / "dialog.tlk", text);
+    world.before = Snapshot(world.game);
     SetVariable("FAKE_WEIDU", "slow");
     Job job;
     std::string seen;
@@ -393,7 +399,14 @@ TEST_CASE("the player sees what the installer does")
     ended = true;
     watcher.join();
     REQUIRE(result.Good());
-    CHECK(seen == "Part 3 of 43: Part 1");
+    const std::string log = Read(world.Copy() / "WeiDU.log");
+    if (language == 1) {
+        CHECK(log.find(" #3 #1000 ") != std::string::npos);
+        CHECK(seen == "Part 3 of 43: Partie num\xC3\xA9ro 1");
+    } else {
+        CHECK(log.find(" #0 #1000 ") != std::string::npos);
+        CHECK(seen == "Part 3 of 43: Part 1");
+    }
 }
 
 TEST_CASE("no network, and later without it")
