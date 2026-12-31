@@ -103,6 +103,9 @@ struct Iwd2eeInstall {
 // game where this failed is good for nothing.
 Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job);
 
+// A WeiDU.log without the lines of DDrawFix, however its file is named there.
+std::string WithoutDdrawFix(const std::string& log);
+
 // The numbers of IWD2EE's parts in a WeiDU.log, in order.
 std::vector<int> PartsInWeiduLog(const std::string& log);
 

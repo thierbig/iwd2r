@@ -1,5 +1,6 @@
 #include "launcher/core/iwd2ee.h"
 
+#include "launcher/core/game_check.h"
 #include "launcher/core/json.h"
 #include "launcher/core/mod_info.h"
 #include "launcher/core/process.h"
@@ -299,6 +300,20 @@ Result ModContent(const stdfs::path& archive, Job& job, std::string& hash)
     return {};
 }
 
+std::string WithoutDdrawFix(const std::string& log)
+{
+    std::string kept;
+    for (size_t pos = 0; pos < log.size();) {
+        const size_t end = std::min(log.find('\n', pos), log.size() - 1) + 1;
+        const std::string line = log.substr(pos, end - pos);
+        pos = end;
+        const std::vector<std::string> mods = ModsInWeiduLog(line);
+        if (mods.empty() || !StartsWithNoCase(mods.front(), "ddrawfix"))
+            kept += line;
+    }
+    return kept;
+}
+
 std::vector<int> PartsInWeiduLog(const std::string& log)
 {
     std::vector<int> parts;
@@ -415,12 +430,31 @@ double PartClock::Left(double now) const
     return m_since < 0 ? m_whole : (m_whole - m_before - m_seconds[m_part] * Share(now)) * Pace(now);
 }
 
+// The mod's first part uninstalls DDrawFix, which only helps the original
+// iwd2.exe to show its picture. The copy has none of its files, so WeiDU could
+// not, and nothing would be installed: the copy's list goes without it.
+static Result ForgetDdrawFix(const stdfs::path& game)
+{
+    const std::optional<stdfs::path> path = FindChild(game, "WeiDU.log");
+    std::string log;
+    if (!path || !ReadWholeFile(*path, log))
+        return {};
+    const std::string kept = WithoutDdrawFix(log);
+    if (kept == log)
+        return {};
+    if (!WriteFileSafely(*path, kept))
+        return { Code::WriteFailed, "Can't write " + ToUtf8(*path) + "." };
+    return {};
+}
+
 Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
 {
     std::error_code ec;
     if (!FindChild(install.game, "iwd2.exe"))
         return { Code::Incomplete, "Your game has no iwd2.exe, which the Enhanced Edition's installer needs. Install the game again." };
     if (const Result result = PlainOverride(install.game); !result.Good())
+        return result;
+    if (const Result result = ForgetDdrawFix(install.game); !result.Good())
         return result;
     if (const Result result = UnpackMod(install.sources, install.downloads, install.game, job); !result.Good())
         return result;

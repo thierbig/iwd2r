@@ -165,6 +165,23 @@ TEST_CASE("the pinned downloads are complete")
     }
 }
 
+TEST_CASE("DDrawFix leaves the copy's WeiDU.log, or WeiDU would fail to uninstall it")
+{
+    const std::string others = "// Log of Currently Installed WeiDU Mods\r\n~TWEAKS/TWEAKS.TP2~ #0 #2 // Two\r\n";
+    World world;
+    for (const char* name : { "DDRAWFIX.TP2", "SETUP-DDRAWFIX.TP2", "ddrawfix/ddrawfix.tp2" })
+        CHECK(WithoutDdrawFix(others + "~" + name + "~ #0 #2 // DDrawFix") == others);
+    Write(world.game / "WeiDU.log", "~DDRAWFIX.TP2~ #0 #2 // DDrawFix\r\n" + others);
+    InstallRequest request = world.Request();
+    request.allowMods = true;
+    world.before = Snapshot(world.game);
+    REQUIRE(world.Install(request).Good());
+    const std::string log = Read(world.Copy() / "WeiDU.log");
+    CHECK(log.compare(0, others.size(), others) == 0);
+    CHECK(log.find("DDRAWFIX") == std::string::npos);
+    CHECK(Snapshot(world.game) == world.before); // the player's own keeps it
+}
+
 TEST_CASE("the parts in a WeiDU.log")
 {
     CHECK(PartsInWeiduLog("// Log\r\n~IWD2EE/IWD2EE.TP2~ #0 #1000 // Core\r\n~OTHER/OTHER.TP2~ #0 #5 // x\n// ~IWD2EE/IWD2EE.TP2~ #0 #7 // gone\n~iwd2ee/iwd2ee.tp2~ #0 #3") == std::vector<int> { 1000, 3 });
