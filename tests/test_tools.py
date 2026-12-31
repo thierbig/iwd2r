@@ -1572,6 +1572,21 @@ class CheckpointExpectationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'checkpoint-w.json'):
             realinput.make_expectations(self.actions, original, 'test')
 
+    def test_expected_fields_pin_character_choices_but_skip_markers(self):
+        # The mouse and speech timing can change the marker on live runs.
+        choices = {'gender': 2, 'alignment': 17, 'class_levels': [1] * 11}
+        marker = {'talking_counter': 1, 'marker_color': 0xFFFFFF}
+        fields = realinput.expected_fields({
+            'chargen': choices, 'game': {'members': [choices]},
+            'world': {'picked': 7, 'party': [marker],
+                      'enemy_creatures': [dict(marker, id=7)]}})
+        for prefix in ('chargen', 'game.members[0]'):
+            self.assertEqual(fields[prefix + '.gender'], 2)
+            self.assertEqual(fields[prefix + '.alignment'], 17)
+            self.assertEqual(fields[prefix + '.class_levels[10]'], 1)
+        self.assertEqual([k for k in fields if k.startswith('world.')],
+                         ['world.party_count'])
+
     def test_expected_fields_pin_inventory_item_arrays(self):
         slot = {'resref': '00SWDT97', 'uses': [2, 1, 0], 'flags': 8}
         dump = {'screen': 'character', 'game': {
@@ -5632,6 +5647,14 @@ public:
         self.assertEqual(fields['sprite_items']['offset'], '0x4AD8')
         self.assertEqual(fields['sprite_level']['offset'], '0x0626')
         self.assertEqual(fields['sprite_class_levels']['offset'], '0x0627')
+        # CGameSprite::Marshal reads the gender and alignment bytes at
+        # 0x70B637/0x70B640. RenderPortrait reads these three dwords at
+        # 0x704F64 (area), 0x704F6F and 0x704F79 (sprite).
+        self.assertEqual(fields['sprite_gender']['offset'], '0x3E4A')
+        self.assertEqual(fields['sprite_alignment']['offset'], '0x3E4B')
+        self.assertEqual(fields['area_picked']['offset'], '0x0246')
+        self.assertEqual(fields['sprite_talking_counter']['offset'], '0x712A')
+        self.assertEqual(fields['sprite_marker_color']['offset'], '0x564E')
         self.assertEqual(fields['item_resref']['offset'], '0x000C')
         self.assertEqual(fields['item_use_count1']['offset'], '0x0018')
         self.assertEqual(fields['item_flags']['offset'], '0x0020')
@@ -5764,6 +5787,7 @@ class MiniSchemaTest(unittest.TestCase):
                 'game': {'party_gold': 0, 'members': []}, 'slots': None}
         self.assertEqual(minischema.validate(dump, schema), [])
         dump['chargen'] = {'race': 1, 'subrace': 0, 'class': 5,
+                           'gender': 1, 'alignment': 17, 'class_levels': [0] * 11,
                            'abilities': [10, 11, 12, 13, 14, 15],
                            'rolls': [0, 0, 0, 0, 0, 0, 0], 'skill_points': 4,
                            'feats': [0, 1, 4294967295], 'portrait': 'MAN1L'}
@@ -5780,9 +5804,9 @@ class MiniSchemaTest(unittest.TestCase):
             schema = json.load(f)
         member = {'id': 65536, 'x': 1046, 'y': 1258, 'hp': 9, 'max_hp': 12,
                   'skills': [0] * 64, 'action': 0, 'modal': 0, 'facing': 4,
-                  'morale': 10}
+                  'morale': 10, 'talking_counter': 7, 'marker_color': 0xFFFFFF}
         enemy = {'id': 196613, 'hp': 4, 'max_hp': 7, 'timed_effects': 2,
-                 'equiped_effects': 1}
+                 'equiped_effects': 1, 'talking_counter': 0, 'marker_color': 0xFA00}
         dump = {'frame': 1500, 'checkpoint': 'world', 'screen': 'world',
                 'rng_state': 1,
                 'globals': {'au_counter': 1498, 'fullscreen': 0,
@@ -5791,7 +5815,7 @@ class MiniSchemaTest(unittest.TestCase):
                             'reinitializing': 0, 'loading': 0, 'loads': 1,
                             'held_frames': 13, 'ai_rng_state': 7},
                 'chargen': None,
-                'world': {'area': 'AR1000', 'party': [member],
+                'world': {'area': 'AR1000', 'party': [member], 'picked': 196613,
                           'doors': [{'name': 'DOOR01', 'open': 0,
                                      'locked': 1}],
                           'container': 0x40003,
@@ -5804,8 +5828,11 @@ class MiniSchemaTest(unittest.TestCase):
         dump['world']['party'].append(
             {'id': 131073, 'x': None, 'y': None, 'hp': None, 'max_hp': None,
              'skills': None, 'action': None, 'modal': None, 'facing': None,
-             'morale': None})
+             'morale': None, 'talking_counter': None, 'marker_color': None})
         self.assertEqual(minischema.validate(dump, schema), [])
+        dump['world']['party'][0] = dict(member, marker_color=-1)
+        self.assertEqual(minischema.validate(dump, schema), [
+            '$.world.party[0].marker_color: -1 is below the minimum 0'])
         dump['world']['party'][0] = dict(member, hp='9')
         self.assertEqual(minischema.validate(dump, schema), [
             "$.world.party[0].hp: '9' is not of type integer or null"])
@@ -5851,9 +5878,11 @@ class MiniSchemaTest(unittest.TestCase):
         inventory[16] = {'resref': '00ARRO01', 'uses': [40, 0, 0],
                          'flags': 0}
         member = {'id': 65536, 'gold': 0, 'xp': 300, 'level': 1,
+                  'gender': 2, 'alignment': 51,
                   'class_levels': [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
                   'inventory': inventory}
         gone = {'id': 131073, 'gold': None, 'xp': None, 'level': None,
+                'gender': None, 'alignment': None,
                 'class_levels': None, 'inventory': None}
         dump = {'frame': 1500, 'checkpoint': 'loaded', 'screen': 'inventory',
                 'rng_state': 1,
@@ -5886,6 +5915,24 @@ class MiniSchemaTest(unittest.TestCase):
         self.assertEqual(minischema.validate(dump, schema), [
             "$.game: missing required property 'party_gold'",
             "$.slots[1]: missing required property 'time'"])
+
+    def test_portrait_and_ground_ring_fields_are_compared(self):
+        original = {'world': {
+            'picked': 7,
+            'party': [{'talking_counter': 1, 'marker_color': 0xFFFFFF}],
+            'enemy_creatures': [{'id': 7, 'talking_counter': 0,
+                                 'marker_color': 0xFA00}]}}
+        ours = json.loads(json.dumps(original))
+        ours['world']['picked'] = -1
+        ours['world']['party'][0].update(talking_counter=0, marker_color=0xFA00)
+        ours['world']['enemy_creatures'][0].update(talking_counter=2,
+                                                   marker_color=0xFFFFFF)
+        self.assertEqual(oracle.field_differences(original, ours), [
+            ('world.enemy_creatures[0].marker_color', 0xFA00, 0xFFFFFF),
+            ('world.enemy_creatures[0].talking_counter', 0, 2),
+            ('world.party[0].marker_color', 0xFFFFFF, 0xFA00),
+            ('world.party[0].talking_counter', 1, 0),
+            ('world.picked', 7, -1)])
 
     def test_game_fields_are_compared(self):
         """The game block's fields are compared, an item's by slot."""

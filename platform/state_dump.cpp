@@ -54,7 +54,7 @@ namespace {
         const std::string null = "null";
         return "{\"race\": " + (c.sprite ? Number(c.race) : null)
             + ", \"subrace\": " + (c.sprite ? Number(c.subrace) : null)
-            + ", \"class\": " + (c.sprite ? Number(c.klass) : null)
+            + ", \"class\": " + (c.sprite ? Number(c.klass) : null) + c.traits.Json(c.sprite)
             + ", \"abilities\": " + (c.sprite ? List(c.abilities) : null)
             + ", \"rolls\": " + List(c.rolls)
             + ", \"skill_points\": " + Number(c.skillPoints)
@@ -76,7 +76,7 @@ namespace {
                 + ", \"action\": " + (m.sprite ? Number(m.action) : null)
                 + ", \"modal\": " + (m.sprite ? Number(m.modal) : null)
                 + ", \"facing\": " + (m.sprite ? Number(m.facing) : null)
-                + ", \"morale\": " + (m.sprite ? Number(m.morale) : null) + "}";
+                + ", \"morale\": " + (m.sprite ? Number(m.morale) : null) + m.marker.Json(m.sprite) + "}";
         }
         party += "]";
         std::string enemies = "[";
@@ -85,7 +85,7 @@ namespace {
             enemies += std::string(i ? ", " : "") + "{\"id\": " + Number(e.id)
                 + ", \"hp\": " + Number(e.hp) + ", \"max_hp\": " + Number(e.maxHp)
                 + ", \"timed_effects\": " + Number(e.timedEffects)
-                + ", \"equiped_effects\": " + Number(e.equipedEffects) + "}";
+                + ", \"equiped_effects\": " + Number(e.equipedEffects) + e.marker.Json(true) + "}";
         }
         enemies += "]";
         std::string doors = "[";
@@ -98,7 +98,7 @@ namespace {
         const Dialog& g = w.dialog;
         const std::string dialog = "{\"active\": " + Number(g.active) + ", \"speaker\": " + Number(g.speaker)
             + ", \"entry\": " + Number(g.entry) + ", \"responses\": " + Number(g.responses) + "}";
-        return "{\"area\": " + JsonString(w.area) + ", \"party\": " + party + ", \"doors\": " + doors
+        return "{\"area\": " + JsonString(w.area) + ", \"picked\": " + Number(w.picked) + ", \"party\": " + party + ", \"doors\": " + doors
             + ", \"container\": " + Number(w.container) + ", \"dialog\": " + dialog
             + ", \"explored_count\": " + Number(w.exploredCount)
             + ", \"creatures\": " + Number(w.creatures)
@@ -111,7 +111,7 @@ namespace {
     {
         if (!m.sprite) {
             return "{\"id\": " + Number(m.id)
-                + ", \"gold\": null, \"xp\": null, \"level\": null, \"class_levels\": null, \"inventory\": null}";
+                + ", \"gold\": null, \"xp\": null, \"level\": null" + m.traits.Json(false) + ", \"inventory\": null}";
         }
         std::string inventory = "[";
         for (size_t i = 0; i < 51; ++i) {
@@ -126,7 +126,7 @@ namespace {
         }
         inventory += "]";
         return "{\"id\": " + Number(m.id) + ", \"gold\": " + Number(m.gold) + ", \"xp\": " + Number(m.xp)
-            + ", \"level\": " + Number(m.level) + ", \"class_levels\": " + List(m.classLevels)
+            + ", \"level\": " + Number(m.level) + m.traits.Json(true)
             + ", \"inventory\": " + inventory + "}";
     }
 

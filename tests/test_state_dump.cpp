@@ -113,6 +113,9 @@ TEST_CASE("state dump JSON matches the golden dumps", "[dump]")
     c.race = 2;
     c.subrace = 0;
     c.klass = 5;
+    c.traits.gender = 1;
+    c.traits.alignment = 0x11;
+    c.traits.classLevels[4] = 1;
     const int abilities[6] = { 11, 12, 8, 10, 10, 10 };
     for (int i = 0; i < 6; ++i)
         c.abilities[i] = abilities[i];
@@ -170,6 +173,7 @@ TEST_CASE("state dump JSON matches the golden dumps", "[dump]")
     member.modal = 1;
     member.facing = 12;
     member.morale = 10;
+    member.marker = { 7, 0x00FFFFFFu };
     world.engine.world.party.push_back(member);
     platform::state_dump::PartyMember missing;
     missing.id = 0x20001;
@@ -185,6 +189,8 @@ TEST_CASE("state dump JSON matches the golden dumps", "[dump]")
     // The area's sprites that are not party members, the lists' order.
     platform::state_dump::EnemyCreature goblin;
     goblin.id = 0x30005;
+    world.engine.world.picked = goblin.id;
+    goblin.marker = { 0, 0x0000FA00u };
     goblin.hp = 4;
     goblin.maxHp = 7;
     goblin.timedEffects = 2;
@@ -205,7 +211,9 @@ TEST_CASE("state dump JSON matches the golden dumps", "[dump]")
     carried.gold = 12;
     carried.xp = 300;
     carried.level = 1;
-    carried.classLevels[4] = 1;
+    carried.traits.gender = 2;
+    carried.traits.alignment = 0x33;
+    carried.traits.classLevels[4] = 1;
     carried.hasItem[0] = true;
     carried.items[0] = { "00HELM01", { 0, 0, 0 }, 1 };
     carried.hasItem[16] = true;
@@ -239,7 +247,7 @@ TEST_CASE("state dump writes the doors, the dialog, the explored tiles and the c
     const fs::path dir = TempDir("iwd2r-dump-");
     const fs::path path = dir / "checkpoint-world.json";
     REQUIRE(platform::state_dump::Write(path.string().c_str(), s));
-    REQUIRE(ReadFile(path).find("\"world\": {\"area\": \"AR1000\", \"party\": [], "
+    REQUIRE(ReadFile(path).find("\"world\": {\"area\": \"AR1000\", \"picked\": -1, \"party\": [], "
                                 "\"doors\": [{\"name\": \"DOOR01\", \"open\": 0, \"locked\": 1}], "
                                 "\"container\": 262147, "
                                 "\"dialog\": {\"active\": 1, \"speaker\": 3, \"entry\": 0, \"responses\": 2}, "
@@ -255,7 +263,7 @@ TEST_CASE("state dump world block with no area and no party", "[dump]")
     s.engine.screen = "world";
     s.engine.hasWorld = true;
     REQUIRE(platform::state_dump::ToJson(s).find(
-                "\"world\": {\"area\": \"\", \"party\": [], \"doors\": [], "
+                "\"world\": {\"area\": \"\", \"picked\": -1, \"party\": [], \"doors\": [], "
                 "\"container\": -1, "
                 "\"dialog\": {\"active\": 0, \"speaker\": -1, \"entry\": -1, \"responses\": 0}, "
                 "\"explored_count\": 0, \"creatures\": 0, \"enemy_creatures\": []},\n  \"game\": null,\n  \"slots\": null\n}\n")

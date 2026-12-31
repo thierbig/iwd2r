@@ -10,6 +10,8 @@
 // the stall count and the frame gate's counts).
 #pragma once
 
+#include "platform/state_dump_fields.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -19,11 +21,12 @@ namespace platform::state_dump {
 // schema.json "chargen".
 struct Chargen {
     // False while the screen's m_nGameSprite does not resolve: race,
-    // subrace, class, abilities, feats and portrait are then null.
+    // subrace, class, traits, abilities, feats and portrait are then null.
     bool sprite = false;
     int race = 0;
     int subrace = 0;
     int klass = 0;
+    Traits traits;
     int abilities[6] = {};
     int rolls[7] = {};
     int skillPoints = 0;
@@ -35,7 +38,7 @@ struct Chargen {
 struct PartyMember {
     int32_t id = 0;
     // False while the id does not resolve in the object array: x, y, hp,
-    // max_hp, skills, action, modal, facing and morale are then null.
+    // max_hp, skills, action, modal, facing, morale and marker are then null.
     bool sprite = false;
     int32_t x = 0;
     int32_t y = 0;
@@ -46,6 +49,7 @@ struct PartyMember {
     int modal = 0;
     int facing = 0;
     int morale = 0;
+    Marker marker;
 };
 
 // One schema.json "world.enemy_creatures" entry: a sprite in the area that
@@ -56,6 +60,7 @@ struct EnemyCreature {
     int maxHp = 0;
     int timedEffects = 0;
     int equipedEffects = 0;
+    Marker marker;
 };
 
 // One schema.json "world.doors" entry.
@@ -78,6 +83,8 @@ struct Dialog {
 struct World {
     // "" when there is no area on view.
     std::string area;
+    // CGameArea::m_iPicked, -1 if nothing is picked or there is no area.
+    int32_t picked = -1;
     // At most 6, in portrait order.
     std::vector<PartyMember> party;
     // The area's doors in its front list's order.
@@ -106,12 +113,12 @@ struct Item {
 struct GameMember {
     int32_t id = 0;
     // False while the id does not resolve in the object array: gold, xp,
-    // level, class_levels and inventory are then null.
+    // level, traits and inventory are then null.
     bool sprite = false;
     uint32_t gold = 0;
     uint32_t xp = 0;
     int level = 0;
-    int classLevels[11] = {};
+    Traits traits;
     // The 51 slots in order; false where a slot is empty (null).
     bool hasItem[51] = {};
     Item items[51];

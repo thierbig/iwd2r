@@ -147,6 +147,9 @@
         "race",
         "subrace",
         "class",
+        "gender",
+        "alignment",
+        "class_levels",
         "abilities",
         "rolls",
         "skill_points",
@@ -181,6 +184,38 @@
           "minimum": 0,
           "maximum": 255,
           "description": "m_startTypeAI.m_nClass."
+        },
+        "gender": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 255,
+          "description": "m_startTypeAI.m_nGender."
+        },
+        "alignment": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 255,
+          "description": "m_startTypeAI.m_nAlignment."
+        },
+        "class_levels": {
+          "description": "m_baseStats.m_classLevels: the levels in barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer and wizard (CDerivedStats::Reload copies the 11 bytes, 0x4443D0).",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "minItems": 11,
+          "maxItems": 11
         },
         "abilities": {
           "description": "m_baseStats.m_STRBase, DEX, CON, INT, WIS, CHR; null without a sprite.",
@@ -233,13 +268,14 @@
       }
     },
     "world": {
-      "description": "The world screen, null unless the screen is world: the area on view, the party (with morale), the area's doors, the container whose panel is open, the world screen's dialog, the area's explored tiles and creatures, and its non-party sprites with their hit points and effect lists. A party member's values are null while its id does not resolve in the object array. With no area on view, doors and enemy_creatures are empty and explored_count and creatures are 0.",
+      "description": "The world screen, null unless the screen is world: the area on view, the party (with morale and markers), the area's doors, the container whose panel is open, the world screen's dialog, the area's explored tiles and creatures, and its non-party sprites with their hit points, effect lists and markers. A party member's values are null while its id does not resolve in the object array. With no area on view, doors and enemy_creatures are empty and explored_count and creatures are 0.",
       "type": [
         "object",
         "null"
       ],
       "required": [
         "area",
+        "picked",
         "party",
         "doors",
         "container",
@@ -253,6 +289,10 @@
         "area": {
           "description": "The resref of CInfGame::m_gameAreas[m_visibleArea] (CInfGame::GetVisibleArea), its CGameArea::m_resRef; \"\" when there is no area on view.",
           "type": "string"
+        },
+        "picked": {
+          "description": "The visible area's m_iPicked object id, or -1 with no pick or no area.",
+          "type": "integer"
         },
         "party": {
           "description": "The party in portrait order: CInfGame::m_characterPortraits[0 .. m_nCharacters - 1] (CInfGame::GetCharacterId).",
@@ -270,7 +310,9 @@
               "action",
               "modal",
               "facing",
-              "morale"
+              "morale",
+              "talking_counter",
+              "marker_color"
             ],
             "additionalProperties": false,
             "properties": {
@@ -349,6 +391,22 @@
                 ],
                 "minimum": 0,
                 "maximum": 255
+              },
+              "talking_counter": {
+                "description": "CGameSprite::m_talkingCounter, checked by RenderPortrait at 0x704F6F.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "marker_color": {
+                "description": "CGameSprite::m_marker.m_rgbColor, the raw unsigned COLORREF (0x00BBGGRR) read at 0x704F79.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 4294967295
               }
             }
           }
@@ -431,7 +489,7 @@
           "minimum": 0
         },
         "enemy_creatures": {
-          "description": "The area's sprites that are not party members, one entry per sprite: the same walk as creatures counts them (the objects on the front list CGameArea::m_lVertSort first, then the back list m_lVertSortBack, then the flight list m_lVertSortFlight, each head to tail) that are TYPE_SPRITE (0x31), leaving out every id in m_characterPortraits[0 .. m_nCharacters - 1]. Corpses stay listed, so a death shows as hit points at 0 or below. hp is m_baseStats.m_hitPoints, max_hp is m_derivedStats.m_nMaxHitPoints, timed_effects is the count of m_timedEffectList's nodes and equiped_effects the count of m_equipedEffectList's; the four are null when the recorder cannot read them (the id always resolves, the entry exists because the list named it).",
+          "description": "The area's sprites that are not party members, one entry per sprite: the same walk as creatures counts them (the objects on the front list CGameArea::m_lVertSort first, then the back list m_lVertSortBack, then the flight list m_lVertSortFlight, each head to tail) that are TYPE_SPRITE (0x31), leaving out every id in m_characterPortraits[0 .. m_nCharacters - 1]. Corpses stay listed, so a death shows as hit points at 0 or below. hp is m_baseStats.m_hitPoints, max_hp is m_derivedStats.m_nMaxHitPoints, timed_effects is the count of m_timedEffectList's nodes and equiped_effects the count of m_equipedEffectList's; all sprite values are null when the recorder cannot read them (the id always resolves, the entry exists because the list named it).",
           "type": "array",
           "items": {
             "type": "object",
@@ -440,7 +498,9 @@
               "hp",
               "max_hp",
               "timed_effects",
-              "equiped_effects"
+              "equiped_effects",
+              "talking_counter",
+              "marker_color"
             ],
             "additionalProperties": false,
             "properties": {
@@ -477,6 +537,22 @@
                   "null"
                 ],
                 "minimum": 0
+              },
+              "talking_counter": {
+                "description": "CGameSprite::m_talkingCounter, checked by RenderPortrait at 0x704F6F.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "marker_color": {
+                "description": "CGameSprite::m_marker.m_rgbColor, the raw unsigned COLORREF (0x00BBGGRR) read at 0x704F79.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 4294967295
               }
             }
           }
@@ -484,7 +560,7 @@
       }
     },
     "game": {
-      "description": "The game in progress, on every screen (CBaldurChitin::m_pObjectGame, a CInfGame): the party's purse and, for each party member, what a save carries: gold, experience, levels and the inventory. null when there is no CInfGame (or the recorder cannot read it). A member's values are null while its id does not resolve in the object array.",
+      "description": "The game in progress, on every screen (CBaldurChitin::m_pObjectGame, a CInfGame): the party's purse and, for each party member, what a save carries: gold, experience, gender, alignment, levels and the inventory. null when there is no CInfGame (or the recorder cannot read it). A member's values are null while its id does not resolve in the object array.",
       "type": [
         "object",
         "null"
@@ -512,6 +588,8 @@
               "gold",
               "xp",
               "level",
+              "gender",
+              "alignment",
               "class_levels",
               "inventory"
             ],
@@ -547,6 +625,24 @@
                 ],
                 "minimum": 0,
                 "maximum": 255
+              },
+              "gender": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 255,
+                "description": "m_startTypeAI.m_nGender."
+              },
+              "alignment": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 255,
+                "description": "m_startTypeAI.m_nAlignment."
               },
               "class_levels": {
                 "description": "m_baseStats.m_classLevels: the levels in barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer and wizard (CDerivedStats::Reload copies the 11 bytes, 0x4443D0).",
@@ -857,6 +953,14 @@
       "class": "CGameSprite",
       "member": "m_startTypeAI.m_nClass"
     },
+    "sprite_gender": {
+      "class": "CGameSprite",
+      "member": "m_startTypeAI.m_nGender"
+    },
+    "sprite_alignment": {
+      "class": "CGameSprite",
+      "member": "m_startTypeAI.m_nAlignment"
+    },
     "sprite_str": {
       "class": "CGameSprite",
       "member": "m_baseStats.m_STRBase"
@@ -909,6 +1013,10 @@
       "class": "CGameArea",
       "member": "m_resRef"
     },
+    "area_picked": {
+      "class": "CGameArea",
+      "member": "m_iPicked"
+    },
     "sprite_pos": {
       "class": "CGameSprite",
       "member": "m_pos"
@@ -940,6 +1048,14 @@
     "sprite_morale": {
       "class": "CGameSprite",
       "member": "m_baseStats.m_morale"
+    },
+    "sprite_talking_counter": {
+      "class": "CGameSprite",
+      "member": "m_talkingCounter"
+    },
+    "sprite_marker_color": {
+      "class": "CGameSprite",
+      "member": "m_marker.m_rgbColor"
     },
     "object_type": {
       "class": "CGameObject",
