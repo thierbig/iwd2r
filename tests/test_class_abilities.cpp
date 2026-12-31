@@ -337,3 +337,41 @@ TEST_CASE("items: an item file of an older version does nothing", "[sprite][item
     CHECK(item.GetBaseValue() > 0);
     item.pRes->Release();
 }
+
+// CGameSprite::GetQuickWeapon (0x71D4B0): the exe takes the first of the fists'
+// buttons without asking whether there is one (0x71D78C, 0x71D927).
+TEST_CASE("items: fists of an older version give no weapon button", "[sprite][item]")
+{
+    CGameSprite* pSprite = ProbeOrSkip();
+    CItem* pFists = pSprite->m_equipment.m_items[10];
+    REQUIRE(pFists != NULL);
+    REQUIRE(pFists->pRes != NULL);
+    BYTE* pData = reinterpret_cast<BYTE*>(pFists->pRes->Demand());
+    REQUIRE(pData != NULL);
+    pData[5] = '1';
+    pFists->pRes->m_bParsed = FALSE;
+
+    for (int nShield = 0; nShield < 2; nShield++) {
+        INFO("with a shield " << nShield);
+        CItem shield(CResRef("00SHLD87"), 0, 0, 0, 0, 0x1);
+        CItem* pOld = pSprite->m_equipment.m_items[44];
+        pSprite->m_equipment.m_items[44] = nShield ? &shield : NULL;
+        pSprite->m_quickWeapons[0].m_abilityId.m_itemNum = -1;
+
+        CButtonData button;
+        pSprite->GetQuickWeapon(0, button);
+        CHECK(button.m_abilityId.m_itemNum == -1);
+
+        pSprite->m_equipment.m_items[44] = pOld;
+    }
+
+    pData[5] = '2';
+    pFists->pRes->m_bParsed = FALSE;
+    CButtonData button;
+    CItem* pOld = pSprite->m_equipment.m_items[44];
+    pSprite->m_equipment.m_items[44] = NULL;
+    pSprite->GetQuickWeapon(0, button);
+    CHECK(button.m_abilityId.m_itemNum == 10);
+    pSprite->m_equipment.m_items[44] = pOld;
+    pFists->pRes->Release();
+}

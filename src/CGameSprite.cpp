@@ -12342,7 +12342,10 @@ void CGameSprite::GetQuickWeapon(BYTE buttonNum, CButtonData& buttonData)
                 if (buttonData.m_abilityId.m_itemNum == -1
                     || buttonData.m_abilityId.m_itemNum == 10) {
                     CGameButtonList* buttons = GetItemUsages(10, 1, 0);
-                    CButtonData* node = buttons->RemoveHead();
+                    // DEVIATION: the exe takes the first of no buttons
+                    // (0x71D78C) when the fists have no ability, as an item
+                    // file of an older version (see CResItem::Parse).
+                    CButtonData* node = buttons->IsEmpty() ? NULL : buttons->RemoveHead();
                     if (node != NULL) {
                         buttonData = *node;
                         m_quickWeapons[buttonNum] = *node;
@@ -12358,7 +12361,8 @@ void CGameSprite::GetQuickWeapon(BYTE buttonNum, CButtonData& buttonData)
             if (buttonData.m_abilityId.m_itemNum == -1
                 || buttonData.m_abilityId.m_itemNum == 10) {
                 CGameButtonList* buttons = GetItemUsages(10, 1, 0);
-                CButtonData* node = buttons->RemoveHead();
+                // DEVIATION: as above (0x71D927).
+                CButtonData* node = buttons->IsEmpty() ? NULL : buttons->RemoveHead();
                 if (node != NULL) {
                     buttonData = *node;
                     m_quickWeapons[buttonNum] = *node;
