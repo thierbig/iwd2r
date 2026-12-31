@@ -52,6 +52,9 @@
 #include "msvc_rand.h"
 #define rand() iwd2r_rand()
 #define srand(seed) iwd2r_srand(seed)
+// VC6's atol wraps at 32 bits, even where the host's long is wider.
+#include "msvc_atol.h"
+#define atol(text) iwd2r_atol(text)
 // And time() through iwd2r_time (compat/msvc_time.h), which the replay mode
 // makes virtual; <ctime> is already included above.
 #include "msvc_time.h"
