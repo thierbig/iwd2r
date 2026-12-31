@@ -285,6 +285,94 @@ bool Link(const char* label)
     return pressed;
 }
 
+bool IconButton(const char* id, Icon icon, float size)
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + size, a.y + size);
+    const bool pressed = ImGui::InvisibleButton(id, ImVec2(size, size), ImGuiButtonFlags_EnableNav);
+    const bool enabled = (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled) == 0;
+    const bool down = ImGui::IsItemActive();
+    const bool hot = enabled && (ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible));
+    ImU32 top = !enabled ? IM_COL32(44, 43, 37, 255) : hot ? IM_COL32(106, 101, 81, 255)
+                                                           : IM_COL32(84, 80, 63, 255);
+    ImU32 bottom = !enabled ? IM_COL32(37, 36, 31, 255) : hot ? IM_COL32(66, 63, 52, 255)
+                                                              : IM_COL32(48, 46, 37, 255);
+    if (down)
+        std::swap(top, bottom);
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    Slab(draw, a, b, top, bottom, down);
+    const ImVec2 center((a.x + b.x) / 2, (a.y + b.y) / 2 + (down ? U(1) : 0));
+    const float r = size * 0.18f;
+    const ImU32 color = enabled ? ImGui::GetColorU32(kText) : IM_COL32(84, 80, 66, 255);
+    const float thick = std::max(1.5f, U(2.2f));
+    if (icon == Icon::Cross) {
+        draw->AddLine(ImVec2(center.x - r, center.y - r), ImVec2(center.x + r, center.y + r), color, thick);
+        draw->AddLine(ImVec2(center.x - r, center.y + r), ImVec2(center.x + r, center.y - r), color, thick);
+    } else {
+        const float to = icon == Icon::Up ? -r : r;
+        const ImVec2 points[] = { ImVec2(center.x - r * 1.3f, center.y - to * 0.6f), ImVec2(center.x, center.y + to * 0.7f), ImVec2(center.x + r * 1.3f, center.y - to * 0.6f) };
+        draw->AddPolyline(points, 3, color, thick);
+    }
+    Focus(draw, a, b);
+    return pressed;
+}
+
+void Plate(const ImVec2& a, const ImVec2& b, bool held)
+{
+    Slab(ImGui::GetWindowDrawList(), a, b, held ? IM_COL32(64, 61, 49, 255) : IM_COL32(46, 45, 38, 255), held ? IM_COL32(52, 50, 40, 255) : IM_COL32(36, 35, 30, 255), false);
+}
+
+bool Fold(const char* id, const std::string& title, const std::string& word, bool open)
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 size(ImGui::GetContentRegionAvail().x, ImGui::GetTextLineHeight() + U(14));
+    const ImVec2 b(a.x + size.x, a.y + size.y);
+    const bool pressed = ImGui::InvisibleButton(id, size, ImGuiButtonFlags_EnableNav);
+    const bool hot = ImGui::IsItemHovered();
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    Slab(draw, a, b, hot ? IM_COL32(60, 58, 47, 255) : IM_COL32(46, 45, 38, 255), hot ? IM_COL32(48, 47, 38, 255) : IM_COL32(36, 35, 30, 255), false);
+    const ImVec2 center(a.x + U(21), a.y + size.y / 2);
+    const float r = U(6);
+    const ImU32 gold = ImGui::GetColorU32(kGold);
+    if (open)
+        draw->AddTriangleFilled(ImVec2(center.x - r, center.y - r * 0.6f), ImVec2(center.x + r, center.y - r * 0.6f), ImVec2(center.x, center.y + r * 0.8f), gold);
+    else
+        draw->AddTriangleFilled(ImVec2(center.x - r * 0.6f, center.y - r), ImVec2(center.x + r * 0.8f, center.y), ImVec2(center.x - r * 0.6f, center.y + r), gold);
+    ImFont* const font = ImGui::GetFont();
+    const float wide = font->CalcTextSizeA(U(kSmallSize), FLT_MAX, 0, word.c_str()).x;
+    draw->AddText(ImVec2(a.x + U(40), a.y + U(7)), gold, Cut(title, size.x - wide - U(80)).c_str());
+    draw->AddText(font, U(kSmallSize), ImVec2(b.x - wide - U(16), a.y + (size.y - U(kSmallSize)) / 2), ImGui::GetColorU32(kDim), word.c_str());
+    Focus(draw, a, b);
+    return pressed;
+}
+
+std::string Cut(const std::string& text, float room)
+{
+    if (ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size()).x <= room)
+        return text;
+    size_t least = 0;
+    size_t most = text.size();
+    const auto whole = [&](size_t length) {
+        while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80)
+            --length;
+        return length;
+    };
+    while (least + 1 < most) {
+        const size_t middle = (least + most) / 2;
+        const std::string shorter = text.substr(0, whole(middle)) + "...";
+        (ImGui::CalcTextSize(shorter.c_str()).x <= room ? least : most) = middle;
+    }
+    return text.substr(0, whole(least)) + "...";
+}
+
+std::string CutTitle(const std::string& text, float room)
+{
+    ImGui::PushFont(g_carved, 36.0f);
+    std::string cut = Cut(text, room);
+    ImGui::PopFont();
+    return cut;
+}
+
 void BeginPanel(const char* id, float width, float height)
 {
     // The panel's back is drawn first, at the size the child will have.
@@ -833,6 +921,11 @@ Pressed DrawTile(const Tile& tile, const ImVec2& size, float since)
     ImGui::SetCursorScreenPos(a);
     ImGui::Dummy(ImVec2(b.x - a.x, b.y - a.y));
     return pressed;
+}
+
+void DrawMarkAt(const ImVec2& center, float radius, Mark mark)
+{
+    DrawMark(ImGui::GetWindowDrawList(), center, radius, mark, -1, 9);
 }
 
 void AlignRight(float width)

@@ -35,6 +35,20 @@ bool Button(const char* label, const ImVec2& size = ImVec2(0, 0), Kind kind = Ki
 // Text that opens something.
 bool Link(const char* label);
 
+// A small square button with a drawing on it.
+enum class Icon { Up,
+    Down,
+    Cross };
+bool IconButton(const char* id, Icon icon, float size);
+// The back of a row in a list. held: the player moves it.
+void Plate(const ImVec2& a, const ImVec2& b, bool held);
+// A line that opens and closes what stands below it.
+bool Fold(const char* id, const std::string& title, const std::string& word, bool open);
+// A text in one line that ends in dots where the room does.
+std::string Cut(const std::string& text, float room);
+// The same for a Title.
+std::string CutTitle(const std::string& text, float room);
+
 // A sunken panel around the widgets until EndPanel. Height 0 fits them.
 void BeginPanel(const char* id, float width = 0, float height = 0);
 void EndPanel();
@@ -99,6 +113,8 @@ struct Tile {
     bool green = false;
     std::string link;
 };
+// Such a mark by itself, for a line of a list.
+void DrawMarkAt(const ImVec2& center, float radius, Mark mark);
 enum class Pressed { Nothing,
     Button,
     Link };

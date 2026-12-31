@@ -130,6 +130,8 @@ int RunWindow(const std::string& folder)
             while (got) {
                 ImGui_ImplSDL3_ProcessEvent(&event);
                 frames = 3;
+                if (event.type == SDL_EVENT_DROP_FILE && event.drop.data != nullptr)
+                    app.Drop(event.drop.data);
                 if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(window))) {
                     if (app.Close())
                         open = false;
@@ -247,6 +249,87 @@ void Downloading(App& app)
     app.m_packSpeed = 21000000;
 }
 
+// Mods that don't exist, on the Enhanced Edition.
+launcher::Mod SomeMod(const char* id, const char* name, const char* author, const char* version, const char* about)
+{
+    launcher::Mod mod;
+    mod.id = id;
+    mod.name = name;
+    mod.author = author;
+    mod.version = version;
+    mod.about = about;
+    mod.readme = "readme.html";
+    mod.page = "https://example.org/" + mod.id;
+    return mod;
+}
+
+void SomeMods(App& app, size_t most = 99)
+{
+    using launcher::ModChoice;
+    app.m_page = App::Page::Mods;
+    app.m_ready[1] = app.m_ready[3] = true;
+    app.m_modsEnhanced = true;
+    app.m_modCount[1] = 3;
+    app.m_modFacts.parts = { { "iwd2ee", 1000 }, { "iwd2ee", 39 } };
+    app.m_modPlan.added = { "Ravens of the Northern Pass" };
+    app.m_modPlan.changed = { "Small Repairs" };
+    app.m_modPlan.removed = { "Louder Goblins" };
+    app.m_modPlan.empty = { "The Lantern Collection: everything for the inn, the road and the long winter nights in between" };
+    app.m_modPlan.mods = 5;
+    app.m_modPlan.needed = true;
+    app.m_modPlan.seconds = 190;
+    std::vector<launcher::Mod> mods;
+    mods.push_back(SomeMod("ravens", "Ravens of the Northern Pass", "Mira Holt", "v2.1", "A small quest for the third chapter: two brothers, an old debt and a pass that nobody has crossed since the snow came."));
+    mods.back().choices = { ModChoice { 0, "Ravens of the Northern Pass", "", "", {} } };
+    mods.push_back(SomeMod("repairs", "Small Repairs", "The Workshop", "1.14", "Puts right what the makers of the game didn't get to: words, items, doors and a few quests. Every repair can be left out."));
+    mods.back().languages = { { "English", "english" }, { "Deutsch", "german" }, { "Polski", "polish" } };
+    mods.back().changesProgram = true;
+    mods.back().choices = {
+        ModChoice { 10, "Doors that stay open", "Places", "", {} },
+        ModChoice { 11, "The bridge in Targos can be crossed from both sides", "Places", "", {} },
+        ModChoice { 20, "Armour turns aside a part of each blow", "Items", "", { "!mod_is_installed ~iwd2ee.tp2~ ~39~" } },
+        ModChoice { 21, "Half the price", "Items", "What do potions cost?", {} },
+        ModChoice { 22, "A third of the price", "Items", "What do potions cost?", {} },
+        ModChoice { 23, "Nothing, but only one can be bought a day", "Items", "What do potions cost?", {} },
+        ModChoice { 24, "Names of magic items say what the item does, also in the shops and in the bags of holding, where the original shows only the kind of item", "Items", "", {} },
+        ModChoice { 30, "Goblins speak", "People", "", {} },
+        ModChoice { 31, "Everyone in Kuldahar has something to say after the third chapter", "People", "", {} },
+    };
+    mods.push_back(SomeMod("lantern", "The Lantern Collection: everything for the inn, the road and the long winter nights in between", "", "20260914-beta-with-a-long-name", ""));
+    mods.back().choices = { ModChoice { 0, "Songs", "", "", {} }, ModChoice { 1, "Lamps", "", "", {} } };
+    mods.push_back(SomeMod("shields", "Shields and Shoulders", "Tomas", "4", "Shields for all."));
+    mods.back().choices = { ModChoice { 0, "Shields with crests", "", "", {} }, ModChoice { 1, "Armour lowers damage", "", "", { "!mod_is_installed ~iwd2ee.tp2~ ~39~" } } };
+    mods.push_back(SomeMod("bard", "The Bard's Second Book", "Anders Lund", "1.0.3", "New songs."));
+    mods.back().choices = { ModChoice { 0, "New songs for bards", "", "", {} } };
+    mods.push_back(SomeMod("winter", "Winter Clothes", "Ola", "0.9", "Coats."));
+    mods.back().choices = { ModChoice { 0, "Coats", "", "", {} }, ModChoice { 1, "Hats", "", "", {} }, ModChoice { 2, "Gloves", "", "", {} } };
+    mods.push_back(SomeMod("coast", "Tales of the Coast", "M. Ferro", "3.2", "For the first game."));
+    launcher::ModList list = { { "ravens", true, { 0 }, {} }, { "repairs", true, { 11, 22, 24 }, {} }, { "lantern", true, {}, {} }, { "shields", true, { 0, 1 }, {} }, { "bard", false, { 0 }, {} }, { "winter", true, { 0, 1, 2 }, {} }, { "coast", true, {}, {} } };
+    if (list.size() > most)
+        list.erase(list.begin() + static_cast<std::ptrdiff_t>(most), list.end());
+    app.SetModRows(mods, list);
+}
+
+void SomeResults(App& app)
+{
+    using Kind = launcher::ChoiceResult::Kind;
+    SomeMods(app);
+    app.m_page = App::Page::ModResults;
+    launcher::ModResult one;
+    one.id = "ravens";
+    one.name = "Ravens of the Northern Pass";
+    one.version = "v2.1";
+    one.choices = { { Kind::Installed, 0, "Ravens of the Northern Pass", "" } };
+    launcher::ModResult two;
+    two.id = "repairs";
+    two.name = "Small Repairs";
+    two.version = "1.14";
+    two.changedProgram = true;
+    two.libraries = { "repairs.dll" };
+    two.choices = { { Kind::Installed, 11, "The bridge in Targos can be crossed from both sides", "" }, { Kind::Warned, 22, "A third of the price", "WARNING: the potion in Conlan's shop is not there." }, { Kind::LeftOut, 24, "Names of magic items", "This is not compatible with your selection of parts (check the readme)." } };
+    app.m_modReport.mods = { one, two };
+}
+
 // Without a window nobody answers a message box.
 int FailQuietly(const std::string& what)
 {
@@ -356,6 +439,35 @@ int DrawPictures(const std::string& where, float scale)
              app.m_repair.lost = { "Enhanced Edition: override/SPWI112.SPL" };
              app.m_repairResult = { launcher::Code::Damaged, "Damaged: override/SPWI112.SPL. Install the Enhanced Edition again to put it right; your saves stay." };
          } },
+        { "15-mods-none", [](App& app) { app.m_page = App::Page::Mods; } },
+        { "15-mods-none-both", [](App& app) { SomeMods(app, 0); app.m_modCount[1] = 0; app.m_modPlan = launcher::ModPlan(); app.m_modOthers = { { "ravens", "Ravens of the Northern Pass" } }; } },
+        { "15-mods-first", [](App& app) { app.m_page = App::Page::Mods; app.m_modWaiting = { "ravens.zip" }; } },
+        { "15-mods-one", [](App& app) { SomeMods(app, 1); app.m_ready[1] = false; app.m_notice = "Ravens of the Northern Pass is in the list."; app.m_modCount[1] = 0; app.m_modPlan.first = true; } },
+        { "15-mods", [](App& app) { SomeMods(app); } },
+        { "15-mods-order", [](App& app) { SomeMods(app, 3); app.m_modTroubles = { { "Small Repairs", "Ravens of the Northern Pass" } }; app.m_modLeaving = 1; } },
+        { "15-mods-refused", [](App& app) { SomeMods(app, 3); app.m_message = "winter.rar can't be opened here. Unpack it and drop the folder here."; } },
+        { "15-mods-reading", [](App& app) { SomeMods(app, 2); app.m_modReading = true; app.m_progress = { "Unpacking the mod", "", 41000000, 102845293 }; } },
+        { "16-config", [](App& app) { SomeMods(app); app.m_page = App::Page::ModConfig; app.m_modShown = "repairs"; } },
+        { "16-config-plain", [](App& app) { SomeMods(app); app.m_page = App::Page::ModConfig; app.m_modShown = "lantern"; } },
+        { "16-config-other", [](App& app) { SomeMods(app); app.m_page = App::Page::ModConfig; app.m_modShown = "coast"; } },
+        { "17-apply", [](App& app) { SomeMods(app); app.m_page = App::Page::ModApply; } },
+        { "17-apply-first", [](App& app) { SomeMods(app); app.m_page = App::Page::ModApply; app.m_modPlan.first = true; app.m_modPlan.removed.clear(); app.m_modPlan.empty.clear(); app.m_modPlan.seconds = -1; } },
+        { "17-apply-away", [](App& app) { SomeMods(app); app.m_page = App::Page::ModApply; app.m_modPlan = launcher::ModPlan(); app.m_modPlan.removed = { "Small Repairs" }; app.m_modPlan.needed = true; } },
+        { "18-build", [](App& app) { SomeMods(app); app.m_page = App::Page::ModBuild; app.m_progress = { "Installing Small Repairs (2 of 5)", "The bridge in Targos can be crossed from both sides", 1, 3, false }; } },
+        { "19-results", [](App& app) { SomeResults(app); } },
+        { "19-results-failed", [](App& app) {
+             SomeResults(app);
+             app.m_modReport.failed = "repairs";
+             app.m_modReport.mods.back() = launcher::ModResult();
+             app.m_modReport.mods.back().id = "repairs";
+             app.m_modReport.mods.back().name = "Small Repairs";
+             app.m_modReport.mods.back().version = "1.14";
+             app.m_modReport.mods.back().log = "C:\\iwd2r\\logs\\mods.log";
+             app.m_modReport.words = "[repairs/items/potion01.itm] loaded, 114 bytes\nCopying and patching 1 file ...\nERROR: Not_found\nERROR locating resource for 'COPY'\nResource [potion17.itm] not found in KEY file:\n    [./chitin.key]\nStopping installation because of error.\n\nERROR Installing [A third of the price], rolling back to previous state\nWill uninstall 0 files for [SETUP-REPAIRS.TP2] component 22.\nUninstalled 0 files for [SETUP-REPAIRS.TP2] component 22.\nERROR: Not_found\nPLEASE email the file SETUP-REPAIRS.DEBUG to the makers\nUsing Language [English]\nInstall Component [A third of the price]?";
+         } },
+        { "7-home-mods", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = app.m_ready[3] = true; app.m_modCount[1] = 3; app.m_updates = App::Updates::Current; } },
+        { "7-home-mods-crash", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = app.m_ready[3] = true; app.m_modCount[1] = 3; app.m_modsOld[1] = true; app.m_crashed = true; NewVersion(app); } },
+        { "7-home-mods-old", [](App& app) { app.m_page = App::Page::Home; app.m_ready[2] = true; app.m_modCount[0] = 1; app.m_modsOld[0] = true; app.m_updates = App::Updates::Current; } },
         { "10-running", [](App& app) { app.m_page = App::Page::Running; } },
         { "11-closed", [](App& app) { app.m_page = App::Page::Closed; app.m_message = "The launcher is already open."; } },
     };

@@ -87,7 +87,7 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp.in"
     "namespace launcher::art {\n\nnamespace {\n\n${art_arrays}\nconst File kFiles[] = {\n${art_table}};\n\n}\n\n"
     "const File* Files(int* count)\n{\n    *count = ${art_count};\n    return kFiles;\n}\n\n}\n")
 configure_file("${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp.in" "${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp" COPYONLY)
-add_executable(iwd2r-launcher WIN32 app/app.cpp app/art.cpp app/main.cpp app/theme.cpp "${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp" "${faces}")
+add_executable(iwd2r-launcher WIN32 app/app.cpp app/art.cpp app/main.cpp app/mods_page.cpp app/theme.cpp "${CMAKE_CURRENT_BINARY_DIR}/art_files.cpp" "${faces}")
 target_link_libraries(iwd2r-launcher PRIVATE iwd2r_launcher_core iwd2r_imgui)
 # Beside iwd2r, where the launcher looks for the game program.
 set_target_properties(iwd2r-launcher PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}" OUTPUT_NAME "Icewind Dale II Resurrected")

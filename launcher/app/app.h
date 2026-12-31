@@ -43,6 +43,11 @@ public:
         Care, // repair or uninstall
         Uninstall, // asks first
         Uninstalled,
+        Mods, // the list of a game's mods
+        ModConfig, // one mod's choices
+        ModApply, // says what it will do
+        ModBuild,
+        ModResults,
         Running, // the game
         Closed }; // nothing works, only Quit
 
@@ -60,7 +65,10 @@ public:
     // Something moves on the page, so it needs new frames without input.
     bool Moving() const { return m_worker.Running() || m_packer.Running(); }
     // Something moves on the page itself.
-    bool Showing() const { return m_page == Page::Copying || (m_page == Page::Home && m_lively); }
+    bool Showing() const { return m_page == Page::Copying || m_page == Page::ModBuild || (m_page == Page::Home && m_lively); }
+
+    // Files or folders were dropped on the window.
+    void Drop(const std::string& path) { m_dropped.push_back(path); }
 
     // What is known about newer versions.
     enum class Updates { None, // there is no release yet
@@ -84,6 +92,15 @@ public:
         uint64_t bytes = 0; // to download, for it to be complete and new
     };
 
+    // A mod in the list that is shown.
+    struct ModRow {
+        ListedMod listed;
+        Mod mod;
+        std::vector<Fit> fits; // of each of its choices, in this place of the list
+        size_t offered = 0; // choices that aren't for other games
+        std::string word; // "New"
+    };
+
     struct Found {
         std::string folder;
         GameReport report;
@@ -91,12 +108,12 @@ public:
 
     // What the pages show.
     Page m_page = Page::Looking;
-    bool m_ready[2] = { false, false }; // by Game: installed
+    bool m_ready[4] = { false, false, false, false }; // by Game: installed
     bool m_unfinished = false; // IWD2EE's copy
     bool m_canIwd2ee = false; // this iwd2r plays IWD2EE
     bool m_keepSaves = true;
     UninstallReport m_uninstalled;
-    std::optional<Game> m_playing; // what Home's Play button starts, when the player switched
+    std::optional<Game> m_playing; // the game without its mods that Home shows, when the player switched
     bool m_want[2] = { true, true }; // by Game: to install; the original always, unless the install has IWD2EE
     bool m_adding = false; // from Home: only what is wanted, no other question
     bool m_again = false; // IWD2EE anew, over a finished one
@@ -141,6 +158,29 @@ public:
     bool m_brokenIwd2ee = false; // only its installer can mend it
     bool m_brokenProgram = false; // an update can
     bool m_brokenPack = false; // a download can
+    std::optional<Game> m_brokenMods; // the mods applied again can
+
+    // The mods' pages (mods_page.cpp), for one of the two games at a time.
+    bool m_modsEnhanced = false;
+    std::vector<ModRow> m_modRows;
+    std::vector<std::pair<std::string, std::string>> m_modOthers; // ids and names of mods that only the other game has
+    std::vector<std::pair<std::string, std::string>> m_modTroubles; // names: the first should come before the second
+    GameFacts m_modFacts; // of the game without mods
+    ModPlan m_modPlan;
+    size_t m_modCount[2] = { 0, 0 }; // in the games with mods that are there
+    bool m_modsOld[2] = { false, false }; // they have to be applied again
+    std::vector<std::string> m_modWaiting; // paths to add, once the player has read the warning
+    std::string m_modShown; // the id of the one that is configured
+    std::string m_modFilter;
+    int m_modLeaving = -1; // the row that asks whether to remove it
+    bool m_bringSaves = true;
+    ApplyReport m_modReport;
+    Result m_modResult;
+    bool m_modPast = false; // the results are of an earlier time
+    bool m_modReading = false; // one is being added
+
+    // Works out the rows of a list; for the pictures too.
+    void SetModRows(const std::vector<Mod>& mods, const ModList& list);
 
 private:
     void DrawWelcome();
@@ -172,9 +212,24 @@ private:
     void DrawCare();
     void DrawUninstall();
     void DrawUninstalled();
+    void DrawMods();
+    void DrawModRow(size_t index);
+    void DrawModAdd();
+    void DrawModOthers();
+    void DrawModConfig();
+    void DrawModChoices(ModRow& row);
+    void DrawModApply();
+    void DrawModBuild();
+    void DrawModResults();
     void DrawRunning();
     void DrawClosed();
 
+    void OpenMods(bool enhanced);
+    void NoteMods();
+    void AddMods(const std::vector<std::string>& paths);
+    void ReadMods();
+    void ChangeMods(const ModList& list);
+    void ApplyMods();
     void Look();
     void AddGame(const std::string& folder);
     void Install();
@@ -202,6 +257,7 @@ private:
     // A folder in a text field with a Browse button; true when it changed.
     bool FolderField(const char* id, std::string& folder);
     void Browse(std::function<void(const std::string&)> then);
+    void BrowseMods(bool folder);
     void FocusIfNew() const;
     Progress NowDoing() const { return m_pictures ? m_progress : m_worker.Now(); }
 
@@ -228,6 +284,7 @@ private:
     bool m_quitAfter = false; // when the game or the copy has ended
     Page m_shown = Page::Closed; // in the last frame
     bool m_newPage = false;
+    bool m_modHeld = false; // a row of the mods' list is pulled
     std::string m_other; // the folder typed on the game page
     std::string m_newRoot;
     bool m_changingRoot = false;
@@ -241,6 +298,7 @@ private:
     };
     std::shared_ptr<Inbox> m_inbox = std::make_shared<Inbox>();
     std::function<void(const std::string&)> m_picked;
+    std::vector<std::string> m_dropped;
 };
 
 }

@@ -195,8 +195,11 @@ bool Launcher::Iwd2eeIsOld() const
 
 Game Launcher::Played() const
 {
-    if (!m_last.started.empty() && Ready(m_last.game))
-        return m_last.game;
+    // The game with mods may have been taken away since.
+    for (const Game game : { m_last.game, WithoutMods(m_last.game) }) {
+        if (!m_last.started.empty() && Ready(game))
+            return game;
+    }
     return Ready(Game::Iwd2ee) && (CanPlayIwd2ee() || !Ready(Game::Vanilla)) ? Game::Iwd2ee : Game::Vanilla;
 }
 
