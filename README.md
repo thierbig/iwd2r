@@ -10,7 +10,7 @@ The 2002 classic, at home on today's computers. Icewind Dale II Resurrected, iwd
 
 ## Play it
 
-**Version 0.1.0 is a beta.** The game plays from the prologue to the ending; expect some bugs, and tell us about them.
+**Version 0.1.1 is a beta.** The game plays from the prologue to the ending; expect some bugs, and tell us about them.
 
 You need Windows or Linux (64-bit) and your own **Icewind Dale II**, version 2.01, for example [from GOG](https://www.gog.com/en/game/icewind_dale_2).
 
