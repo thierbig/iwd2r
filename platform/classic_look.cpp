@@ -1,11 +1,13 @@
 #define NOMINMAX
 #include "platform/classic_look.h"
 
+#include "platform/backdrop.h"
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/text_atlas.h"
 #include "platform/text_fonts.h"
 #include "platform/text_layer.h"
+#include "platform/ui_pack.h"
 
 #include <algorithm>
 #include <atomic>
@@ -23,9 +25,11 @@ namespace {
 
     constexpr auto kWait = std::chrono::milliseconds(80);
     constexpr auto kNote = std::chrono::milliseconds(1000);
+    constexpr auto kHint = std::chrono::seconds(10);
 
     std::atomic<bool> g_drawn { false };
     std::atomic<bool> g_shown { false };
+    std::atomic<bool> g_hint { false }; // asked for, not on the screen yet
 
     // The main thread's.
     struct State {
@@ -34,6 +38,7 @@ namespace {
         Clock::time_point pressed;
         bool note = false;
         bool noteDrawn = false;
+        bool hint = false; // the note is the hint
         text::Overlay overlay;
         uint64_t version = 1ull << 46; // far from the other overlays'
     };
@@ -59,7 +64,8 @@ namespace {
         text::Atlas atlas(text::FallbackFace(), cap);
         if (!atlas.Ok())
             return;
-        const std::string word = g_drawn ? "Classic" : "HD";
+        const std::string word = s.hint ? "Press the " + HotkeyName(s.key) + " key to see the original look, and again for HD" : g_drawn ? "Classic"
+                                                                                                                                         : "HD";
         float wide = 0;
         for (const char c : word)
             wide += atlas.Advance(static_cast<uint16_t>(c));
@@ -109,6 +115,8 @@ void Toggle()
     s.pressed = Clock::now();
     s.note = !replay::Active(); // whose pictures are compared
     s.noteDrawn = false;
+    s.hint = false;
+    g_hint = false;
     Redraw();
     std::fprintf(stderr, "look: %s\n", g_drawn ? "classic" : "HD");
 }
@@ -117,8 +125,12 @@ void Reset()
 {
     g_drawn = false;
     g_shown = false;
+    g_hint = false;
     S().note = false;
+    S().hint = false;
 }
+
+void Hint() { g_hint = true; }
 
 bool Drawn() { return g_drawn; }
 
@@ -142,8 +154,16 @@ void Pump()
         NewFrame();
         present::MarkPrimaryDirty();
     }
-    if (s.note && now - s.pressed > kNote) {
+    if (g_hint.exchange(false) && !g_drawn && !HotkeyName(s.key).empty() && !replay::Active() && (backdrop::Available() || ui_pack::Available())) {
+        s.pressed = now;
+        s.note = true;
+        s.noteDrawn = false;
+        s.hint = true;
+        present::MarkPrimaryDirty();
+    }
+    if (s.note && now - s.pressed > (s.hint ? Clock::duration(kHint) : Clock::duration(kNote))) {
         s.note = false;
+        s.hint = false;
         s.overlay = {};
         present::MarkPrimaryDirty();
     }

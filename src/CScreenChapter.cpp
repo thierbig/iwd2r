@@ -11,6 +11,7 @@
 #include "CScreenWorld.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#include "platform/classic_look.h"
 #include "render/chapter_art.h"
 
 // 0x5D2ED0
@@ -570,6 +571,12 @@ void CScreenChapter::OnDoneButtonClick()
         StopText(TRUE);
 
         SelectEngine(g_pBaldurChitin->m_pEngineWorld);
+
+        // iwd2r: a new game's first look at the world names the key that
+        // shows the original's.
+        if (pGame->m_bFromNewGame && pGame->GetCurrentChapter() == 0) {
+            platform::classic_look::Hint();
+        }
 
         if (g_pBaldurChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL
             && g_pBaldurChitin->cNetwork.GetSessionHosting() == TRUE) {

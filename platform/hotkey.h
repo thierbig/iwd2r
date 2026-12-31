@@ -4,6 +4,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <string>
+
 namespace platform {
 
 struct Hotkey {
@@ -16,6 +18,8 @@ struct Hotkey {
 // False, and no change, for anything that is no key, and for a key that types
 // without Ctrl or Alt. "off", "none" and nothing are off.
 bool ParseHotkey(const char* text, Hotkey* key);
+// As a player reads it: "Insert", "Ctrl+Shift+H"; "" when it is off.
+std::string HotkeyName(const Hotkey& key);
 // Whether the event is that key with those modifiers and no other.
 bool IsHotkey(const Hotkey& key, const SDL_KeyboardEvent& event);
 

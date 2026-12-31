@@ -46,7 +46,12 @@ void NewFrame();
 // and the note goes.
 void Pump();
 
-// "HD" or "Classic" for a second after the key; null for none. The presenter's.
+// Tells the player about the key for ten seconds, or until it is pressed: at
+// the start of a new game, when there is an HD pack to compare with. Any thread.
+void Hint();
+
+// "HD" or "Classic" for a second after the key, or the hint; null for none. The
+// presenter's.
 const text::Overlay* Note(int width, int height);
 
 }

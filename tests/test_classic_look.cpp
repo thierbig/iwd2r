@@ -385,9 +385,32 @@ TEST_CASE("the classic look leaves out every layer, and all are back after it", 
     WaitForTheNote();
     CHECK(NotTheEngines(frame, below) == 0);
 
+    // The hint: with a pack, in HD, once, and gone with the key.
+    const auto noted = [] {
+        look::Pump();
+        return look::Note(1280, 720) != nullptr;
+    };
+    look::Hint();
+    CHECK_FALSE(noted()); // the original's look is on
+    Switch();
+    WaitForTheNote();
+    CHECK_FALSE(noted());
+    look::Hint();
+    CHECK(noted());
+    WaitForTheNote();
+    CHECK(noted()); // longer than the word
+    Switch();
+    WaitForTheNote();
+    CHECK_FALSE(noted());
+    Switch();
+    WaitForTheNote();
+
     platform::backdrop::SetFolder("");
     portraits::SetFolder("");
     platform::ui_pack::SetFolder("");
+    look::Hint();
+    look::Pump();
+    CHECK(look::Note(1280, 720) == nullptr); // nothing to compare with
     platform::ui_layer::Frame().Clear();
     text::SetEnabled(false);
     text::BackLayer().Clear();

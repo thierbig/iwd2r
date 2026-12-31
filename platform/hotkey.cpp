@@ -39,6 +39,13 @@ bool ParseHotkey(const char* text, Hotkey* out)
     return true;
 }
 
+std::string HotkeyName(const Hotkey& key)
+{
+    if (key.code == SDLK_UNKNOWN)
+        return {};
+    return std::string(key.ctrl ? "Ctrl+" : "") + (key.shift ? "Shift+" : "") + (key.alt ? "Alt+" : "") + SDL_GetKeyName(key.code);
+}
+
 bool IsHotkey(const Hotkey& key, const SDL_KeyboardEvent& event)
 {
     if (key.code == SDLK_UNKNOWN)
