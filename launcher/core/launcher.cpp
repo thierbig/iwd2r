@@ -167,6 +167,11 @@ const std::vector<int>& Launcher::Parts() const
     return m_stage == Stage::None ? m_iwd2ee.parts : m_staging.parts;
 }
 
+bool Launcher::Iwd2eeIsOld() const
+{
+    return Ready(Game::Iwd2ee) && !m_iwd2ee.parts.empty() && m_iwd2ee.revision != m_sources.revision;
+}
+
 Game Launcher::Played() const
 {
     if (!m_last.started.empty() && Ready(m_last.game))
@@ -196,6 +201,8 @@ Launcher::Copy Launcher::CopyFromJson(const Json& json)
     copy.modded = json["modded"].AsBool();
     for (const Json& part : json["parts"].Items())
         copy.parts.push_back(static_cast<int>(part.AsInt()));
+    if (!copy.parts.empty())
+        copy.revision = json["revision"].AsText(kFirstRevision);
     return copy;
 }
 
@@ -240,7 +247,7 @@ bool Launcher::SaveState() const
         Json parts = Json::List();
         for (const int part : copy.parts)
             parts.Append(part);
-        return CopyToJson(copy).Set("parts", parts);
+        return CopyToJson(copy).Set("parts", parts).Set("revision", copy.revision);
     };
     Json games = Json::Object();
     games.Set("vanilla", CopyToJson(m_vanilla));
@@ -490,6 +497,7 @@ Result Launcher::InstallIwd2ee(const GameReport& report, const InstallRequest& r
         next.parts = request.parts.empty() ? RecommendedParts() : request.parts;
         if (const std::string wrong = PutInOrder(next.parts); !wrong.empty())
             return { Code::BadAnswers, wrong };
+        next.revision = m_sources.revision;
     }
     if (m_stage == Stage::Finished) {
         if (const Result result = PutInPlace(); !result.Good())

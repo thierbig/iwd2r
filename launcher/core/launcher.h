@@ -102,6 +102,9 @@ public:
     // The parts asked for: of the unfinished IWD2EE copy, or of the finished
     // one. Empty for a copy that had IWD2EE already.
     const std::vector<int>& Parts() const;
+    // The finished IWD2EE copy is of another revision than the one that comes
+    // now. False for a copy that had IWD2EE already: that one is the player's.
+    bool Iwd2eeIsOld() const;
     // IWD2EE's new copy was begun and isn't in its place yet.
     bool Unfinished() const { return m_stage != Stage::None; }
     // The game played last, if it is ready; else IWD2EE before the original.
@@ -192,6 +195,7 @@ private:
         bool withSaves = false;
         bool modded = false;
         std::vector<int> parts; // of IWD2EE
+        std::string revision; // of IWD2EE, when the launcher installed it
     };
     // How far the folder iwd2ee.new is.
     enum class Stage { None,

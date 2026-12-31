@@ -17,6 +17,8 @@ namespace launcher {
 
 struct Iwd2eeSources {
     Download mod;
+    std::string release; // the version as its players know it
+    std::string revision; // which one exactly; a copy remembers it
     // GitHub packs this archive itself and may do it differently one day. The
     // files in it are pinned as well: ModContent of the known archive. Empty
     // for "only the exact archive".
@@ -24,6 +26,9 @@ struct Iwd2eeSources {
     Download weidu;
     std::string weiduProgram; // the program's name in its archive
 };
+
+// The revision of every copy made before copies remembered it. Stays as it is.
+constexpr char kFirstRevision[] = "60de546";
 
 // IWD2EE's final release and the WeiDU for this system.
 Iwd2eeSources PinnedSources();

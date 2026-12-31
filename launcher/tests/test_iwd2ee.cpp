@@ -578,6 +578,32 @@ TEST_CASE("installing again keeps saves, characters and settings")
     CHECK(world.server.Asked().size() == 2);
 }
 
+TEST_CASE("a newer Enhanced Edition is noticed and replaces the old one")
+{
+    World world;
+    InstallRequest request = world.Request();
+    request.parts = { 1000, 36 };
+    world.sources.revision = kFirstRevision;
+    REQUIRE(world.Install(request).Good());
+    CHECK_FALSE(world.Open()->Iwd2eeIsOld());
+    // Copies made before they remembered it are of the first one.
+    std::string state = Read(world.root / "state.json");
+    const size_t at = state.find("\"revision\"");
+    REQUIRE(at != std::string::npos);
+    state.replace(at, 10, "\"unknown\"");
+    Write(world.root / "state.json", state);
+    CHECK_FALSE(world.Open()->Iwd2eeIsOld());
+
+    world.sources.revision = "newer";
+    CHECK(world.Open()->Iwd2eeIsOld());
+    Write(world.Copy() / "mpsave" / "000000005-Later" / "ICEWIND2.GAM", "later");
+    request.again = true;
+    REQUIRE(world.Install(request).Good());
+    CHECK_FALSE(world.Open()->Iwd2eeIsOld());
+    CHECK(world.Open()->Parts() == request.parts);
+    CHECK(Read(world.Copy() / "mpsave" / "000000005-Later" / "ICEWIND2.GAM") == "later");
+}
+
 TEST_CASE("an end in the middle of the last step is made up for")
 {
     World world;

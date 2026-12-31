@@ -243,7 +243,11 @@ namespace {
 Iwd2eeSources PinnedSources()
 {
     Iwd2eeSources sources;
-    // The final release: version 3.4.2 and one more translation.
+    // The final release: version 3.4.2 and one more translation. The engine is
+    // made for this one. When a later one replaces it, everyone with a copy is
+    // told and can update it.
+    sources.release = "3.4.2";
+    sources.revision = "60de546";
     sources.mod.name = "the Enhanced Edition";
     sources.mod.page = "github.com/RedChimera/IWD2EE";
     sources.mod.url = "https://github.com/RedChimera/IWD2EE/archive/60de54611b249d3bcca3f6522ef9db5e7ec27339.zip";

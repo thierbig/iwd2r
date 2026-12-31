@@ -107,6 +107,8 @@ public:
     bool m_packAnswered = false; // the usual answer is given, or the player's
     Packs m_packs = Packs::None;
     std::string m_packWords; // the trouble with it
+    std::string m_modRelease; // of the Enhanced Edition that comes now; empty: no copy of ours
+    bool m_modOld = false; // the copy is of an older one
     std::vector<std::string> m_packNotes; // what changed
     std::vector<PackRow> m_packRows;
     uint64_t m_packLeft = 0; // bytes of a download that isn't finished

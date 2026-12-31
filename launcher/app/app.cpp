@@ -367,6 +367,8 @@ void App::NoteState()
     // Also a new one beside a finished one.
     m_unfinished = m_launcher->Unfinished();
     m_canIwd2ee = m_launcher->CanPlayIwd2ee();
+    m_modOld = m_canIwd2ee && m_launcher->Iwd2eeIsOld();
+    m_modRelease = m_ready[1] && m_canIwd2ee && !m_launcher->Parts().empty() ? m_launcher->Sources().release : std::string();
     if (m_unfinished && !m_launcher->Parts().empty())
         m_parts = m_launcher->Parts();
 }
@@ -1504,7 +1506,7 @@ void App::DrawHome()
 void App::DrawUpdates()
 {
     BeginPanel("updates");
-    const char* const words[] = { m_packs == Packs::None ? "Updates and the HD pack as a download come with the first release." : "Updates come with the first release.", "The look for updates is switched off in Settings.", "Looking for updates...", "Up to date.", "", "" };
+    const char* const words[] = { m_packs == Packs::None ? "Updates and the HD pack as a download come with the first release." : "Updates come with the first release.", "The look for updates is switched off in Settings.", "Looking for updates...", "iwd2r is up to date.", "", "" };
     ImGui::AlignTextToFramePadding();
     if (m_updates == Updates::Trouble) {
         Small(m_updateWords);
@@ -1530,6 +1532,18 @@ void App::DrawUpdates()
             Small("- " + m_release.notes[i], kText);
         if (Link("Everything that changed"))
             OpenLink("https://" + (m_pictures ? OurReleases() : m_launcher->Releases()).page + "/releases");
+    }
+    if (m_modOld) {
+        // It came with this version of iwd2r, so there is nothing to look for.
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(kGood, "Version %s of the Enhanced Edition is ready.", m_modRelease.c_str());
+        ImGui::SameLine();
+        ImGui::PushID("mod");
+        if (Button("Update", ImVec2(0, 0), Kind::Green))
+            AddGameCopy(Game::Iwd2ee, true);
+        ImGui::PopID();
+    } else if (!m_modRelease.empty() && m_updates == Updates::Current) {
+        ImGui::TextUnformatted(("The Enhanced Edition is up to date (" + m_modRelease + ").").c_str());
     }
     DrawHdHome();
     EndPanel();
