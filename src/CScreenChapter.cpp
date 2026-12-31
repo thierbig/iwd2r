@@ -572,9 +572,9 @@ void CScreenChapter::OnDoneButtonClick()
 
         SelectEngine(g_pBaldurChitin->m_pEngineWorld);
 
-        // iwd2r: a new game's first look at the world names the key that
+        // iwd2r: after the prologue the first look at the world names the key that
         // shows the original's.
-        if (pGame->m_bFromNewGame && pGame->GetCurrentChapter() <= 0) {
+        if (m_nChapter == 0) {
             platform::classic_look::Hint();
         }
 
