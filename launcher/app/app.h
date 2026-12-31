@@ -2,6 +2,7 @@
 // members, so that --pictures can fill them in without a game.
 #pragma once
 
+#include "launcher/app/theme.h"
 #include "launcher/app/worker.h"
 #include "launcher/core/launcher.h"
 
@@ -58,7 +59,7 @@ public:
     // Something moves on the page, so it needs new frames without input.
     bool Moving() const { return m_worker.Running() || m_packer.Running(); }
     // Something moves on the page itself.
-    bool Showing() const { return m_page == Page::Copying; }
+    bool Showing() const { return m_page == Page::Copying || (m_page == Page::Home && m_lively); }
 
     // What is known about newer versions.
     enum class Updates { None, // there is no release yet
@@ -149,7 +150,7 @@ private:
     void DrawPack();
     void DrawHd();
     void DrawHdState();
-    void DrawHdHome();
+    void DrawHdTile(const ImVec2& size, float since);
     void DrawChanging();
     void DrawCredit(bool sizes);
     void DrawShow();
@@ -162,7 +163,9 @@ private:
     void DrawChanges();
     void DrawRepairing();
     void DrawRepaired();
-    void DrawUpdates();
+    void DrawTiles();
+    theme::Tile GameTile() const;
+    theme::Tile Iwd2eeTile() const;
     void DrawUpdating();
     void DrawSwitching();
     void DrawUninstall();
@@ -217,6 +220,8 @@ private:
     Worker m_worker;
     bool m_quit = false;
     int m_taskbar = -1; // percent shown there, or -1
+    double m_homeSince = -1; // when the start page opened
+    bool m_lively = false; // something moves on it
     double m_showSince = -1; // when the pictures of the installation began
     bool m_quitAfter = false; // when the game or the copy has ended
     Page m_shown = Page::Closed; // in the last frame

@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 
@@ -1471,56 +1472,37 @@ void App::DrawHome()
     Gap(6);
     const bool both = m_ready[0] && m_ready[1];
     const float tall = U(crowded ? 132.0f : m_updates == Updates::Ready ? 188.0f
-                                                                        : 214.0f);
+                                                                        : 246.0f);
     const ImVec2 stage = Stage(playing == Game::Iwd2ee ? "home-enhanced" : "home-original", tall);
     const float left = stage.x + U(26);
     const float high = U(crowded ? 64.0f : 84.0f);
-    const float whole = high + (both ? U(34) : 0);
+    // Said before Play is pressed: without its art the game looks like 2002.
+    const bool waiting = m_packBusy && std::none_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; });
+    const float whole = high + (both || !m_ready[0] ? U(34) : 0) + (waiting ? U(28) : 0);
     float y = stage.y + (tall - whole) / 2;
     ImGui::SetCursorScreenPos(ImVec2(left, y));
     FocusIfNew();
     if (Button("Play", ImVec2(U(280), high), Kind::Green, 42.0f))
         PlayGame(playing);
-    if (both) {
-        y += high + U(12);
+    y += high + U(12);
+    if (waiting) {
         ImGui::SetCursorScreenPos(ImVec2(left, y));
+        ImGui::TextUnformatted("The HD art is still downloading.");
+        y += U(28);
+    }
+    ImGui::SetCursorScreenPos(ImVec2(left, y));
+    if (both) {
         if (Link(playing == Game::Iwd2ee ? "Switch to the original game" : "Switch to the Enhanced Edition"))
             m_playing = playing == Game::Iwd2ee ? Game::Vanilla : Game::Iwd2ee;
+    } else if (!m_ready[0]) {
+        if (Link("Add the original game"))
+            AddGameCopy(Game::Vanilla, false);
     }
     ImGui::SetCursorScreenPos(ImVec2(stage.x, stage.y + tall));
     ImGui::Dummy(ImVec2(0, 0));
     Gap(4);
 
-    BeginPanel("iwd2ee");
-    const auto words = [](const char* text) {
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(text);
-        ImGui::SameLine();
-    };
-    const bool has = m_ready[1];
-    if (!m_canIwd2ee) {
-        Say(has ? "This iwd2r was built without the Enhanced Edition, so it can't start your copy of it." : "The Enhanced Edition can be added with an iwd2r that was built with it.");
-    } else if (m_unfinished) {
-        words(has ? "The new Enhanced Edition isn't finished; the old one works until then." : "The Enhanced Edition isn't finished yet.");
-        if (Button("Go on"))
-            AddGameCopy(Game::Iwd2ee, has);
-    } else if (!has) {
-        words("The Enhanced Edition, the large overhaul, can be installed beside it.");
-        if (Button("Add the Enhanced Edition"))
-            AddGameCopy(Game::Iwd2ee, false);
-    } else {
-        if (both)
-            words("Each game has its own saves.");
-        if (Button("Change the Enhanced Edition's parts"))
-            AddGameCopy(Game::Iwd2ee, true);
-        if (!both) {
-            ImGui::SameLine();
-            if (Button("Add the original game"))
-                AddGameCopy(Game::Vanilla, false);
-        }
-    }
-    EndPanel();
-    DrawUpdates();
+    DrawTiles();
     StartFooter(U(710));
     const ImVec2 back = ImGui::GetCursorPos();
     const float line = ImGui::GetTextLineHeight();
@@ -1554,50 +1536,124 @@ void App::DrawHome()
         m_quit = true;
 }
 
-void App::DrawUpdates()
+Tile App::GameTile() const
 {
-    BeginPanel("updates");
-    const char* const words[] = { m_packs == Packs::None ? "Updates and the HD pack as a download come with the first release." : "Updates come with the first release.", "The look for updates is switched off in Settings.", "Looking for updates...", "iwd2r is up to date.", "", "" };
-    ImGui::AlignTextToFramePadding();
-    if (m_updates == Updates::Trouble) {
-        Small(m_updateWords);
-    } else if (m_updates == Updates::Ready) {
-        ImGui::TextColored(kGood, "Version %s is ready.", m_release.version.Text().c_str());
-        ImGui::SameLine();
-        if (Button("Update", ImVec2(0, 0), Kind::Green))
-            Update();
+    Tile tile;
+    tile.id = "iwd2r";
+    tile.title = "The game";
+    tile.more = m_version.empty() ? "" : "Version " + m_version + ".";
+    switch (m_updates) {
+    case Updates::None:
+        tile.line = "Installed";
+        tile.mark = Mark::Done;
+        tile.more += " Updates come with the first release.";
+        break;
+    case Updates::Off:
+        tile.line = "Not looking for updates";
+        tile.more += " Settings can switch it on.";
+        break;
+    case Updates::Looking:
+        tile.line = "Looking for updates...";
+        tile.mark = Mark::Busy;
+        break;
+    case Updates::Current:
+        tile.line = "Up to date";
+        tile.mark = Mark::Done;
+        break;
+    case Updates::Ready:
+        tile.line = "Version " + m_release.version.Text() + " is ready";
+        tile.mark = Mark::New;
+        tile.more = "You have " + m_version + ". Your saves stay.";
+        tile.button = "Update";
+        tile.green = true;
+        break;
+    case Updates::Trouble:
+        tile.line = "Not checked";
+        tile.mark = Mark::Trouble;
+        tile.more = m_updateWords;
+        break;
+    }
+    if (!m_otherVersion.empty())
+        tile.link = m_otherOlder ? "Go back to " + m_otherVersion : "Use " + m_otherVersion;
+    return tile;
+}
+
+Tile App::Iwd2eeTile() const
+{
+    Tile tile;
+    tile.id = "iwd2ee";
+    tile.title = "Enhanced Edition";
+    const bool has = m_ready[1];
+    if (!m_canIwd2ee) {
+        tile.line = has ? "Can't be played now" : "Not in this iwd2r";
+        tile.mark = has ? Mark::Trouble : Mark::Off;
+        tile.more = "It needs an iwd2r that was built with it.";
+    } else if (m_unfinished) {
+        tile.line = "Isn't finished yet";
+        tile.mark = Mark::Trouble;
+        tile.more = has ? "The one you have works until then." : "It goes on where it stopped.";
+        tile.button = "Go on";
+        tile.green = true;
+    } else if (!has) {
+        tile.line = "Not installed";
+        tile.mark = Mark::Missing;
+        tile.more = "The large overhaul by fans. The original stays beside it.";
+        tile.button = "Add it";
+    } else if (m_modOld) {
+        // It came with this version of iwd2r, so there is nothing to look for.
+        tile.line = "Version " + m_modRelease + " is ready";
+        tile.mark = Mark::New;
+        tile.more = "Your saves stay.";
+        tile.button = "Update";
+        tile.green = true;
     } else {
-        ImGui::TextUnformatted(words[static_cast<size_t>(m_updates)]);
+        const bool known = !m_modRelease.empty() && m_updates == Updates::Current;
+        tile.line = known ? "Up to date" : "Installed";
+        tile.mark = Mark::Done;
+        tile.more = known ? "Version " + m_modRelease + "." : "";
+        if (m_ready[0])
+            tile.more += (tile.more.empty() ? "" : " ") + std::string("It has its own saves.");
+        tile.button = "Change its parts";
     }
-    if (!m_otherVersion.empty()) {
-        if (m_updates != Updates::Trouble)
-            ImGui::SameLine();
-        if (Button((m_otherOlder ? "Go back to " + m_otherVersion : "Use " + m_otherVersion).c_str()))
-            m_page = Page::Switching;
+    return tile;
+}
+
+void App::DrawTiles()
+{
+    const float gap = std::floor(U(12));
+    const ImVec2 size(std::floor((ImGui::GetContentRegionAvail().x - 2 * gap) / 3), U(158));
+    // The marks draw themselves when the page opens, not in a picture of it.
+    if (m_newPage || m_homeSince < 0)
+        m_homeSince = ImGui::GetTime();
+    const float since = m_pictures ? 9.0f : static_cast<float>(ImGui::GetTime() - m_homeSince);
+    m_lively = since < 1.5f || m_updates == Updates::Looking || m_updates == Updates::Ready || m_modOld;
+    const ImVec2 start = ImGui::GetCursorPos();
+    switch (DrawTile(GameTile(), size, since)) {
+    case Pressed::Button:
+        Update();
+        break;
+    case Pressed::Link:
+        m_page = Page::Switching;
+        break;
+    case Pressed::Nothing:
+        break;
     }
-    if (m_updates == Updates::Ready) {
+    ImGui::SetCursorPos(ImVec2(start.x + size.x + gap, start.y));
+    if (DrawTile(Iwd2eeTile(), size, since - 0.12f) == Pressed::Button)
+        AddGameCopy(Game::Iwd2ee, m_ready[1]);
+    ImGui::SetCursorPos(ImVec2(start.x + 2 * (size.x + gap), start.y));
+    DrawHdTile(size, since - 0.24f);
+    if (m_updates == Updates::Ready && !m_release.notes.empty()) {
         // Few lines: the page has no more room. The rest is on the page of
         // the releases.
         constexpr size_t kMost = 3;
+        BeginPanel("notes");
         for (size_t i = 0; i < std::min(kMost, m_release.notes.size()); ++i)
             Small("- " + m_release.notes[i], kText);
         if (Link("Everything that changed"))
             OpenLink("https://" + (m_pictures ? OurReleases() : m_launcher->Releases()).page + "/releases");
+        EndPanel();
     }
-    if (m_modOld) {
-        // It came with this version of iwd2r, so there is nothing to look for.
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(kGood, "Version %s of the Enhanced Edition is ready.", m_modRelease.c_str());
-        ImGui::SameLine();
-        ImGui::PushID("mod");
-        if (Button("Update", ImVec2(0, 0), Kind::Green))
-            AddGameCopy(Game::Iwd2ee, true);
-        ImGui::PopID();
-    } else if (!m_modRelease.empty() && m_updates == Updates::Current) {
-        ImGui::TextUnformatted(("The Enhanced Edition is up to date (" + m_modRelease + ").").c_str());
-    }
-    DrawHdHome();
-    EndPanel();
 }
 
 void App::DrawUpdating()
@@ -1731,66 +1787,94 @@ std::string App::PackPace() const
 }
 
 // One line on the first page.
-void App::DrawHdHome()
+void App::DrawHdTile(const ImVec2& size, float since)
 {
-    if (!m_settings.hdPack.empty() && !m_packBusy) {
-        // What was downloaded isn't used then.
-        ImGui::TextUnformatted("The HD pack comes from your own folder.");
-        return;
-    }
-    if (m_packs == Packs::None)
-        return;
-    const auto line = [](const std::string& text, const char* button, Kind kind = Kind::Stone) {
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(text.c_str());
-        ImGui::SameLine();
-        ImGui::PushID("hd");
-        const bool pressed = Button(button, ImVec2(0, 0), kind);
-        ImGui::PopID();
-        return pressed;
-    };
+    Tile tile;
+    tile.id = "hd";
+    tile.title = "HD pack";
     uint64_t update = 0;
-    bool here = false;
+    size_t here = 0;
+    std::string names;
     for (const PackRow& row : m_packRows) {
-        here = here || row.here;
-        update += row.here ? row.bytes : 0;
+        if (!row.here)
+            continue;
+        ++here;
+        update += row.bytes;
+        names += (names.empty() ? "" : ", ") + row.part.name;
     }
+    enum { Show,
+        GoOn,
+        Fetch } what
+        = Show;
     if (m_packBusy) {
         const Progress& now = m_packProgress;
-        const int percent = now.total == 0 ? 0 : static_cast<int>(static_cast<double>(now.done) * 100 / static_cast<double>(now.total));
-        const std::string left = m_packSpeed >= 1 && now.done < now.total ? ", " + TimeText(static_cast<double>(now.total - now.done) / m_packSpeed) + " left" : "";
-        if (line("The HD pack is coming: " + std::to_string(percent) + "%" + left + ".", "Show"))
-            OpenHd(false);
-    } else if (m_packs == Packs::Known && m_packLeft > 0 && !m_offer.index.parts.empty()) {
-        if (line("The HD pack's download was stopped.", "Go on"))
-            FetchPack(m_launcher->Pack().Unfinished());
-    } else if (m_packs == Packs::Known && update > 0) {
-        if (line("New HD pictures are out: " + SizeText(update) + ".", "Download", Kind::Green)) {
-            std::vector<std::string> parts;
-            for (const PackRow& row : m_packRows) {
-                if (row.here && row.bytes > 0)
-                    parts.push_back(row.part.id);
-            }
-            FetchPack(parts);
-        }
-    } else if (m_packs == Packs::Known && !here) {
-        if (line("Maps, creatures and more in high resolution:", "Get the HD pack"))
-            OpenHd(false);
-    } else if (m_packs == Packs::Known) {
-        // Which parts: a pack without its maps looks like none.
-        std::string names;
-        size_t count = 0;
-        for (const PackRow& row : m_packRows) {
-            if (row.here) {
-                names += (names.empty() ? "" : ", ") + row.part.name;
-                ++count;
-            }
-        }
-        if (count == m_packRows.size() || names.size() > 60)
-            names = std::to_string(count) + " of " + std::to_string(m_packRows.size()) + " parts";
-        ImGui::TextUnformatted(("The HD pack is up to date (" + names + ").").c_str());
+        const double part = now.total == 0 ? 0 : static_cast<double>(now.done) / static_cast<double>(now.total);
+        tile.mark = Mark::Busy;
+        tile.part = now.total == 0 ? -1.0f : static_cast<float>(part);
+        tile.line = now.total == 0 ? "Getting ready..." : "Downloading, " + std::to_string(static_cast<int>(part * 100)) + "%";
+        tile.more = m_packSpeed >= 1 && now.done < now.total ? TimeText(static_cast<double>(now.total - now.done) / m_packSpeed) + " left" : "";
+        if (!tile.more.empty())
+            tile.more[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(tile.more[0])));
+        tile.link = "Show";
+    } else if (!m_settings.hdPack.empty()) {
+        // What was downloaded isn't used then.
+        tile.mark = Mark::Done;
+        tile.line = "In use";
+        tile.more = "From your own folder.";
+    } else if (m_packs == Packs::None) {
+        tile.line = "Not out yet";
+        tile.more = "It comes with the first release.";
+    } else if (m_packs == Packs::Off) {
+        tile.line = "Not looking for updates";
+        tile.more = "Settings can switch it on.";
+    } else if (m_packs == Packs::Looking) {
+        tile.mark = Mark::Busy;
+        tile.line = "Looking for new art...";
     } else if (m_packs == Packs::Trouble) {
-        Small(m_packWords);
+        tile.mark = Mark::Trouble;
+        tile.line = "Not checked";
+        tile.more = m_packWords;
+    } else if (m_packLeft > 0 && !m_offer.index.parts.empty()) {
+        what = GoOn;
+        tile.mark = Mark::Trouble;
+        tile.line = "The download was stopped";
+        tile.more = "It goes on where it was.";
+        tile.button = "Go on";
+        tile.green = true;
+    } else if (update > 0) {
+        what = Fetch;
+        tile.mark = Mark::New;
+        tile.line = "New art is out";
+        tile.more = SizeText(update) + " to download.";
+        tile.button = "Download";
+        tile.green = true;
+    } else if (here == 0) {
+        tile.mark = Mark::Missing;
+        tile.line = "Not installed";
+        tile.more = "Without it the game looks as it did in 2002.";
+        tile.button = "Get it";
+        tile.green = true;
+    } else {
+        // Which parts: a pack without its maps looks like none.
+        tile.mark = Mark::Done;
+        tile.line = "Up to date";
+        tile.more = here == m_packRows.size() ? "All " + std::to_string(here) + " parts." : names + ".";
+        tile.button = here == m_packRows.size() ? "Show" : "Get the rest";
+    }
+    m_lively = m_lively || tile.mark == Mark::Busy || tile.mark == Mark::New;
+    if (DrawTile(tile, size, since) == Pressed::Nothing)
+        return;
+    if (what == Show) {
+        OpenHd(false);
+    } else if (what == GoOn) {
+        FetchPack(m_launcher->Pack().Unfinished());
+    } else {
+        std::vector<std::string> parts;
+        for (const PackRow& row : m_packRows) {
+            if (row.here && row.bytes > 0)
+                parts.push_back(row.part.id);
+        }
+        FetchPack(parts);
     }
 }
 

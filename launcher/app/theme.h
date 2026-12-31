@@ -80,6 +80,31 @@ ImVec2 Key(ImDrawList* draw, const ImVec2& at, const char* name, bool down, floa
 void MiddleKey(const char* name, bool down, const char* text, const ImVec4& color);
 void BeforeAfter(const char* before, const char* after, const char* nameBefore, const char* nameAfter, float line, float strength, float height);
 
+// One thing that can be up to date, new, on its way or missing: a mark that
+// draws itself, what it is and what can be done with it.
+enum class Mark { Done,
+    New,
+    Busy,
+    Missing,
+    Trouble,
+    Off };
+struct Tile {
+    const char* id = "";
+    std::string title;
+    Mark mark = Mark::Off;
+    std::string line; // how it stands
+    std::string more; // about it, wraps
+    float part = -2; // a bar: 0 to 1, -1 while the length isn't known, -2 for none
+    std::string button;
+    bool green = false;
+    std::string link;
+};
+enum class Pressed { Nothing,
+    Button,
+    Link };
+// since: the seconds the page has been there, for the mark.
+Pressed DrawTile(const Tile& tile, const ImVec2& size, float since);
+
 void Title(const char* text);
 void Heading(const char* text);
 void Say(const std::string& text, const ImVec4& color = kText); // wraps

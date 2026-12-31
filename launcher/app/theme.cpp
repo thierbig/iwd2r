@@ -652,18 +652,187 @@ void Bar(float part, float height)
     ImDrawList* draw = ImGui::GetWindowDrawList();
     draw->AddRectFilled(a, b, IM_COL32(8, 9, 7, 255));
     const float inset = std::floor(U(3));
+    const float room = b.x - a.x - 2 * inset;
     if (part < 0) {
         // The length isn't known: a slab that wanders.
         const float t = static_cast<float>(std::fmod(ImGui::GetTime() * 0.45, 1.0));
-        const float width = (b.x - a.x - 2 * inset) * 0.22f;
-        const float x = a.x + inset + (b.x - a.x - 2 * inset - width) * (0.5f - 0.5f * std::cos(t * 6.2832f));
+        const float width = room * 0.22f;
+        const float x = a.x + inset + (room - width) * (0.5f - 0.5f * std::cos(t * 6.2832f));
         Slab(draw, ImVec2(x, a.y + inset), ImVec2(x + width, b.y - inset), IM_COL32(94, 146, 124, 255), IM_COL32(46, 86, 71, 255), false);
     } else if (part > 0) {
-        const float x = a.x + inset + (b.x - a.x - 2 * inset) * std::min(1.0f, part);
-        Slab(draw, ImVec2(a.x + inset, a.y + inset), ImVec2(std::max(x, a.x + inset + U(4)), b.y - inset), IM_COL32(94, 146, 124, 255), IM_COL32(46, 86, 71, 255), false);
+        const float x = std::max(a.x + inset + room * std::min(1.0f, part), a.x + inset + U(4));
+        const ImVec2 from(a.x + inset, a.y + inset);
+        const ImVec2 to(x, b.y - inset);
+        Slab(draw, from, to, IM_COL32(94, 146, 124, 255), IM_COL32(46, 86, 71, 255), false);
+        // A light that runs over what is done.
+        const float wide = U(70);
+        const float t = static_cast<float>(std::fmod(ImGui::GetTime() * 0.55, 1.0));
+        const float at = a.x + inset - wide + (room + 2 * wide) * t;
+        const ImU32 none = IM_COL32(214, 255, 236, 0);
+        const ImU32 light = IM_COL32(214, 255, 236, 80);
+        draw->PushClipRect(from, to, true);
+        draw->AddRectFilledMultiColor(ImVec2(at, from.y), ImVec2(at + wide / 2, to.y), none, light, light, none);
+        draw->AddRectFilledMultiColor(ImVec2(at + wide / 2, from.y), ImVec2(at + wide, to.y), light, none, none, light);
+        draw->PopClipRect();
     }
     draw->AddRect(a, b, kLine, 0, std::max(1.0f, std::floor(U(1))));
     ImGui::Dummy(ImVec2(b.x - a.x, height));
+}
+
+namespace {
+
+    constexpr float kTurn = 6.2831853f;
+
+    // From 0 to 1, fast first.
+    float Eased(float t)
+    {
+        const float rest = 1 - std::clamp(t, 0.0f, 1.0f);
+        return 1 - rest * rest * rest;
+    }
+
+    // The first part of a line of three points.
+    void Stroke(ImDrawList* draw, const ImVec2& a, const ImVec2& b, const ImVec2& c, float part, ImU32 color, float thick)
+    {
+        const auto between = [](const ImVec2& from, const ImVec2& to, float t) { return ImVec2(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t); };
+        if (part <= 0)
+            return;
+        draw->PathLineTo(a);
+        draw->PathLineTo(between(a, b, std::min(1.0f, part * 3)));
+        if (part > 1 / 3.0f)
+            draw->PathLineTo(between(b, c, (part - 1 / 3.0f) * 1.5f));
+        draw->PathStroke(color, thick);
+    }
+
+    void DrawMark(ImDrawList* draw, const ImVec2& at, float r, Mark mark, float part, float since)
+    {
+        const float thick = std::max(1.5f, U(2.4f));
+        const float time = static_cast<float>(std::fmod(ImGui::GetTime(), 1000.0));
+        const ImU32 good = ImGui::GetColorU32(kGood);
+        const ImU32 gold = ImGui::GetColorU32(kGold);
+        const ImU32 bad = ImGui::GetColorU32(kBad);
+        const ImU32 dim = IM_COL32(104, 98, 76, 255);
+        constexpr ImU32 inside = IM_COL32(19, 19, 16, 255);
+        const auto ring = [&](ImU32 color, float from, float length) {
+            // A whole one from two discs: a line's joints show.
+            if (length >= kTurn) {
+                draw->AddCircleFilled(at, r + thick / 2, color, 64);
+                draw->AddCircleFilled(at, r - thick / 2, inside, 64);
+                return;
+            }
+            draw->PathArcTo(at, r, from, from + length, 40);
+            draw->PathStroke(color, thick);
+        };
+        draw->AddCircleFilled(at, r, inside, 64);
+        const float top = -kTurn / 4;
+        switch (mark) {
+        case Mark::Done:
+            ring(good, top, kTurn * Eased(since / 0.5f));
+            Stroke(draw, ImVec2(at.x - r * 0.44f, at.y + r * 0.04f), ImVec2(at.x - r * 0.10f, at.y + r * 0.38f), ImVec2(at.x + r * 0.46f, at.y - r * 0.34f), Eased((since - 0.35f) / 0.4f), good, thick);
+            break;
+        case Mark::New: {
+            // An arrow that comes down, in a ring that spreads.
+            const float wave = std::fmod(time * 0.7f, 1.0f);
+            draw->AddCircle(at, r * (1 + 0.45f * wave), IM_COL32(126, 200, 168, static_cast<int>(120 * (1 - wave))), 40, thick);
+            ring(good, top, kTurn);
+            const float y = at.y + r * 0.07f * std::sin(time * 4.4f);
+            draw->AddLine(ImVec2(at.x, y - r * 0.46f), ImVec2(at.x, y + r * 0.36f), good, thick);
+            Stroke(draw, ImVec2(at.x - r * 0.34f, y + r * 0.06f), ImVec2(at.x, y + r * 0.42f), ImVec2(at.x + r * 0.34f, y + r * 0.06f), 1, good, thick);
+            break;
+        }
+        case Mark::Busy:
+            ring(dim, 0, kTurn);
+            if (part > 0)
+                ring(good, top, kTurn * std::min(1.0f, part));
+            else
+                ring(good, time * 4, kTurn * 0.28f);
+            for (int i = 0; i < 3; ++i) {
+                const float light = 0.35f + 0.65f * std::max(0.0f, std::sin(time * 4 - static_cast<float>(i) * 0.9f));
+                draw->AddCircleFilled(ImVec2(at.x + static_cast<float>(i - 1) * r * 0.40f, at.y), r * 0.12f, IM_COL32(126, 200, 168, static_cast<int>(255 * light)), 12);
+            }
+            break;
+        case Mark::Missing:
+            ring(gold, top, kTurn);
+            draw->AddLine(ImVec2(at.x - r * 0.42f, at.y), ImVec2(at.x + r * 0.42f, at.y), gold, thick);
+            draw->AddLine(ImVec2(at.x, at.y - r * 0.42f), ImVec2(at.x, at.y + r * 0.42f), gold, thick);
+            break;
+        case Mark::Trouble:
+            ring(bad, top, kTurn);
+            draw->AddLine(ImVec2(at.x, at.y - r * 0.50f), ImVec2(at.x, at.y + r * 0.14f), bad, thick);
+            draw->AddCircleFilled(ImVec2(at.x, at.y + r * 0.44f), thick * 0.62f, bad, 12);
+            break;
+        case Mark::Off:
+            ring(dim, top, kTurn);
+            draw->AddLine(ImVec2(at.x - r * 0.34f, at.y), ImVec2(at.x + r * 0.34f, at.y), dim, thick);
+            break;
+        }
+    }
+
+}
+
+Pressed DrawTile(const Tile& tile, const ImVec2& size, float since)
+{
+    const ImVec2 a(std::floor(ImGui::GetCursorScreenPos().x), std::floor(ImGui::GetCursorScreenPos().y));
+    const ImVec2 b(std::floor(a.x + size.x), std::floor(a.y + size.y));
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    const bool fresh = tile.mark == Mark::New;
+    Slab(draw, a, b, fresh ? IM_COL32(40, 60, 51, 255) : IM_COL32(43, 42, 35, 255), fresh ? IM_COL32(26, 38, 32, 255) : IM_COL32(29, 28, 24, 255), false);
+    const float one = std::max(1.0f, std::floor(U(1)));
+    if (fresh) {
+        const float glow = 0.5f + 0.5f * static_cast<float>(std::sin(ImGui::GetTime() * 2.6));
+        draw->AddRect(a, b, IM_COL32(126, 200, 168, static_cast<int>(70 + 130 * glow)), 0, one * 2);
+    }
+    const float pad = std::floor(U(15));
+    const float r = U(17);
+    // The bar's end follows softly.
+    float part = tile.part;
+    if (part >= 0) {
+        float& shown = *ImGui::GetStateStorage()->GetFloatRef(ImGui::GetID(tile.id), part);
+        shown += (part - shown) * std::min(1.0f, ImGui::GetIO().DeltaTime * 5);
+        if (part < shown || part - shown > 0.2f)
+            shown = part;
+        part = shown;
+    }
+    DrawMark(draw, ImVec2(a.x + pad + r, a.y + pad + r), r, tile.mark, part, since);
+
+    ImFont* const font = ImGui::GetFont();
+    const float left = a.x + pad + 2 * r + U(13);
+    draw->AddText(g_carved, U(23), ImVec2(left, a.y + pad - U(5)), ImGui::GetColorU32(kGold), tile.title.c_str());
+    const ImVec4& color = tile.mark == Mark::Trouble ? kBad : tile.mark == Mark::Off || tile.mark == Mark::Missing ? kText
+                                                                                                                   : kGood;
+    draw->AddText(font, U(kSmallSize), ImVec2(left, a.y + pad + U(20)), ImGui::GetColorU32(color), tile.line.c_str());
+    float y = a.y + pad + 2 * r + U(10);
+    if (tile.part > -2) {
+        ImGui::SetCursorScreenPos(ImVec2(a.x + pad, y));
+        // Bar takes all the room there is, so it gets a window of its own.
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+        ImGui::BeginChild(tile.id, ImVec2(b.x - a.x - 2 * pad, U(16)), 0, ImGuiWindowFlags_NoInputs);
+        Bar(tile.part < 0 ? -1 : std::max(part, 0.001f), U(16));
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+        y += U(21);
+    }
+    if (!tile.more.empty())
+        draw->AddText(font, U(kSmallSize - 1), ImVec2(a.x + pad, y), ImGui::GetColorU32(kDim), tile.more.c_str(), nullptr, b.x - a.x - 2 * pad);
+
+    Pressed pressed = Pressed::Nothing;
+    ImGui::PushID(tile.id);
+    const float high = U(36);
+    float x = a.x + pad;
+    if (!tile.button.empty()) {
+        ImGui::SetCursorScreenPos(ImVec2(x, b.y - pad - high));
+        if (Button(tile.button.c_str(), ImVec2(0, high), tile.green ? Kind::Green : Kind::Stone))
+            pressed = Pressed::Button;
+        x += ImGui::GetItemRectSize().x + U(14);
+    }
+    if (!tile.link.empty()) {
+        ImGui::SetCursorScreenPos(ImVec2(x, b.y - pad - (high + ImGui::GetTextLineHeight()) / 2));
+        if (Link(tile.link.c_str()))
+            pressed = Pressed::Link;
+    }
+    ImGui::PopID();
+    ImGui::SetCursorScreenPos(a);
+    ImGui::Dummy(ImVec2(b.x - a.x, b.y - a.y));
+    return pressed;
 }
 
 void AlignRight(float width)
