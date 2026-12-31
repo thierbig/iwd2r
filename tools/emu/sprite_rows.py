@@ -360,6 +360,15 @@ ROWS.update({
                  for w in range(5) for t in range(58, 71)},
               'negative': {'worn': '&item', 'weight': 0xFFFF, 'ret': 67},
               'high-word': {'worn': '&item', 'weight': 0x10000, 'ret': 67}}),
+    0x7243F0: dict(
+        name='CheckAranceFailure', sym='QAEHH@Z', ret='u32', args=[('roll', 'val')], libs=(),
+        note='Compare the signed low words of roll and chance, but pass both full values to FeedBack.',
+        callees={**FEEDBACK, 'sub_724430': (0x724430, '?sub_724430@CGameSprite@@QAEHXZ', T, [])},
+        sets={name: {'roll': roll, 'ret': {'sub_724430': chance}} for name, roll, chance in (
+            ('below', 49, 50), ('equal', 50, 50), ('above', 51, 50),
+            ('signed-roll', 0x8000, 0), ('signed-chance', 0, 0x8000),
+            ('high-roll', 0x10001, 2), ('high-chance', 2, 0x10001),
+            ('feedback', 0x10001, 0x20002))}),
     0x724540: dict(
         name='CheckDivineFailure', sym='QAEHH@Z', ret='u32', args=[('roll', 'val')],
         note='A divine spell fails when the roll is below the failure chance: the stat, +100 for mental '
