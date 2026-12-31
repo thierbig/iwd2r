@@ -141,6 +141,9 @@ CASE = {
         'slclock': 0x7E6CE2,
         'slcunlock': 0x7E6CF7,
         'secchk_ours': ('map', '@__security_check_cookie@4'),
+        # DEVIATION in ours: the system draws the pointer when it can.
+        'system_ours': ('map', '?Draw@mouse_pointer@render@@YA_NAAVCVidInf@@PAVCVidCell@@H@Z'),
+        'over_ours': ('map', '?OwnPointer@window@platform@@YA_NXZ'),
     },
 }
 
@@ -331,6 +334,16 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['secchk_ours'], 'conv': 'cdecl',
                 'nargs': 0, 'pop': 0, 'inline_ok': True,
                 'keep_eax': True, 'default': {'ret': 0}})
+    # Ours asks first whether the system draws the pointer (docs/
+    # deviations.md); here it can't, and the original's way follows.
+    m.add_stub({'name': 'render::mouse_pointer::Draw',
+                'addr': addrs['system_ours'], 'conv': 'cdecl',
+                'nargs': 3, 'pop': 0, 'inline_ok': True,
+                'default': {'ret': 0}})
+    m.add_stub({'name': 'platform::window::OwnPointer',
+                'addr': addrs['over_ours'], 'conv': 'cdecl',
+                'nargs': 0, 'pop': 0, 'inline_ok': True,
+                'default': {'ret': 0}})
     if side == 'orig':
         # exe out-of-line CSingleLock wrappers (ctor 0x7e6cbb, Lock
         # 0x7e6ce2, Unlock/dtor-fold 0x7e6cf7); ours inlines these into
