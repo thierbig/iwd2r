@@ -127,8 +127,10 @@ bool Shown() { return g_shown; }
 void NewFrame()
 {
     const bool classic = g_drawn;
-    // The glyphs of the frames before: their places hold bitmap ones now.
-    if (g_shown.exchange(classic) != classic && classic)
+    // The glyphs of the frames before: their places hold bitmap ones now. A
+    // film's frames come from the engine's other thread; the screen after it is
+    // drawn anew.
+    if (g_shown.exchange(classic) != classic && classic && present::OnPresentThread())
         text::BackLayer().Clear();
 }
 

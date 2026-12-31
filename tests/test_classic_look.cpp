@@ -4,6 +4,7 @@
 #include "data_view.h"
 #include "platform/backdrop.h"
 #include "platform/classic_look.h"
+#include "platform/ddraw_shim.h"
 #include "platform/hotkey.h"
 #include "platform/map_layer.h"
 #include "platform/png.h"
@@ -140,6 +141,41 @@ TEST_CASE("the screen follows the key with the first frame drawn after it, or a 
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     look::Pump();
     CHECK(look::Shown());
+}
+
+TEST_CASE("the pointer drawn on the screen between two frames is no new frame", "[look][ddraw]")
+{
+    const Hd hd;
+    IDirectDraw* dd = nullptr;
+    REQUIRE(DirectDrawCreate(nullptr, &dd, nullptr) == DD_OK);
+    REQUIRE(dd->SetCooperativeLevel(nullptr, DDSCL_FULLSCREEN | DDSCL_EXCLUSIVE) == DD_OK);
+    REQUIRE(dd->SetDisplayMode(640, 480, 32, 60, 0) == DD_OK);
+    DDSURFACEDESC ddsd = {};
+    ddsd.dwSize = sizeof(ddsd);
+    ddsd.dwFlags = DDSD_CAPS | DDSD_BACKBUFFERCOUNT;
+    ddsd.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE | DDSCAPS_FLIP | DDSCAPS_COMPLEX;
+    ddsd.dwBackBufferCount = 1;
+    IDirectDrawSurface* front = nullptr;
+    REQUIRE(dd->CreateSurface(&ddsd, &front, nullptr) == DD_OK);
+    DDSCAPS caps = { DDSCAPS_BACKBUFFER };
+    IDirectDrawSurface* back = nullptr;
+    REQUIRE(front->GetAttachedSurface(&caps, &back) == DD_OK);
+
+    look::Toggle();
+    RECT pointer = { 0, 0, 32, 32 };
+    REQUIRE(front->BltFast(100, 100, back, &pointer, DDBLTFAST_WAIT) == DD_OK);
+    REQUIRE(front->Blt(&pointer, back, &pointer, DDBLT_WAIT, nullptr) == DD_OK);
+    CHECK_FALSE(look::Shown());
+    REQUIRE(front->Flip(nullptr, DDFLIP_WAIT) == DD_OK);
+    CHECK(look::Shown());
+    // In a window the whole frame is copied instead.
+    look::Toggle();
+    RECT whole = { 0, 0, 640, 480 };
+    REQUIRE(front->Blt(&whole, back, &whole, DDBLT_WAIT, nullptr) == DD_OK);
+    CHECK_FALSE(look::Shown());
+    back->Release();
+    front->Release();
+    dd->Release();
 }
 
 TEST_CASE("in the classic look the engine's frame gets no map or creature of the pack", "[look]")

@@ -135,6 +135,10 @@ public:
         const DWORD ddfx = (dwFlags & DDBLT_DDFX) && lpDDBltFx ? lpDDBltFx->dwDDFX : 0;
         Copy(dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top, *src, srcRect, (dwFlags & DDBLT_KEYSRC) != 0,
             (ddfx & DDBLTFX_MIRRORLEFTRIGHT) != 0, (ddfx & DDBLTFX_MIRRORUPDOWN) != 0);
+        // A window's flip (CVidInf::WindowedFlip). The pointer alone is no new
+        // frame.
+        if (IsPrimary() && dst.left <= 0 && dst.top <= 0 && dst.right >= m_width && dst.bottom >= m_height)
+            platform::classic_look::NewFrame();
         MarkDirtyIfPrimary();
         return DD_OK;
     }
@@ -272,7 +276,6 @@ private:
     {
         if (IsPrimary()) {
             platform::world_view::NewFrame();
-            platform::classic_look::NewFrame();
             platform::present::MarkPrimaryDirty();
         }
     }
