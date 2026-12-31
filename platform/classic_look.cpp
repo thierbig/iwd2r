@@ -1,0 +1,162 @@
+#define NOMINMAX
+#include "platform/classic_look.h"
+
+#include "platform/present.h"
+#include "platform/replay.h"
+#include "platform/text_atlas.h"
+#include "platform/text_fonts.h"
+#include "platform/text_layer.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <utility>
+
+namespace platform::classic_look {
+
+namespace {
+
+    using Clock = std::chrono::steady_clock;
+
+    constexpr auto kWait = std::chrono::milliseconds(80);
+    constexpr auto kNote = std::chrono::milliseconds(1000);
+
+    std::atomic<bool> g_drawn { false };
+    std::atomic<bool> g_shown { false };
+
+    // The main thread's.
+    struct State {
+        Hotkey key { SDLK_INSERT };
+        std::function<void()> redraw;
+        Clock::time_point pressed;
+        bool note = false;
+        bool noteDrawn = false;
+        text::Overlay overlay;
+        uint64_t version = 1ull << 46; // far from the other overlays'
+    };
+
+    State& S()
+    {
+        static State state;
+        return state;
+    }
+
+    uint32_t White(uint32_t alpha) { return alpha * 0x01010101u; }
+
+    void DrawNote(State& s, int width, int height)
+    {
+        text::Overlay& o = s.overlay;
+        o.width = width;
+        o.height = height;
+        o.pixels.assign(static_cast<size_t>(width) * static_cast<size_t>(height), 0u);
+        o.dirty = { 0, 0, width, height };
+        o.version = ++s.version;
+        o.empty = true;
+        const float cap = std::max(8.0f, static_cast<float>(height) / 50.0f);
+        text::Atlas atlas(text::FallbackFace(), cap);
+        if (!atlas.Ok())
+            return;
+        const std::string word = g_drawn ? "Classic" : "HD";
+        float wide = 0;
+        for (const char c : word)
+            wide += atlas.Advance(static_cast<uint16_t>(c));
+        const int pad = static_cast<int>(cap * 0.8f);
+        const int left = std::max(0, (width - static_cast<int>(wide)) / 2);
+        const int top = 2 * pad;
+        const int base = top + pad + static_cast<int>(cap);
+        for (int y = top; y < std::min(height, base + pad); y++)
+            std::fill(o.pixels.begin() + static_cast<ptrdiff_t>(y) * width + std::max(0, left - pad),
+                o.pixels.begin() + static_cast<ptrdiff_t>(y) * width + std::min(width, left + static_cast<int>(wide) + pad), 0xA0000000u);
+        float x = static_cast<float>(left);
+        for (const char c : word) {
+            const text::GlyphBitmap& glyph = atlas.Glyph(static_cast<uint16_t>(c), 1.0f);
+            for (int gy = 0; gy < glyph.h; gy++) {
+                for (int gx = 0; gx < glyph.w; gx++) {
+                    const int px = static_cast<int>(std::lround(x)) + glyph.x0 + gx;
+                    const int py = base + glyph.y0 + gy;
+                    if (px < 0 || py < 0 || px >= width || py >= height)
+                        continue;
+                    uint32_t& to = o.pixels[static_cast<size_t>(py) * static_cast<size_t>(width) + static_cast<size_t>(px)];
+                    to = text::Over(White(glyph.coverage[static_cast<size_t>(gy) * static_cast<size_t>(glyph.w) + static_cast<size_t>(gx)]), to);
+                }
+            }
+            x += atlas.Advance(static_cast<uint16_t>(c));
+        }
+        o.empty = false;
+    }
+
+}
+
+bool SetKey(const char* text) { return ParseHotkey(text, &S().key); }
+
+bool IsKey(const SDL_KeyboardEvent& event) { return IsHotkey(S().key, event); }
+
+void SetRedraw(std::function<void()> redraw) { S().redraw = std::move(redraw); }
+
+void Redraw()
+{
+    if (S().redraw)
+        S().redraw();
+}
+
+void Toggle()
+{
+    State& s = S();
+    g_drawn = !g_drawn;
+    s.pressed = Clock::now();
+    s.note = !replay::Active(); // whose pictures are compared
+    s.noteDrawn = false;
+    Redraw();
+    std::fprintf(stderr, "look: %s\n", g_drawn ? "classic" : "HD");
+}
+
+void Reset()
+{
+    g_drawn = false;
+    g_shown = false;
+    S().note = false;
+}
+
+bool Drawn() { return g_drawn; }
+
+bool Shown() { return g_shown; }
+
+void NewFrame()
+{
+    const bool classic = g_drawn;
+    // The glyphs of the frames before: their places hold bitmap ones now.
+    if (g_shown.exchange(classic) != classic && classic)
+        text::BackLayer().Clear();
+}
+
+void Pump()
+{
+    State& s = S();
+    const Clock::time_point now = Clock::now();
+    if (g_shown != g_drawn && now - s.pressed > kWait) {
+        NewFrame();
+        present::MarkPrimaryDirty();
+    }
+    if (s.note && now - s.pressed > kNote) {
+        s.note = false;
+        s.overlay = {};
+        present::MarkPrimaryDirty();
+    }
+}
+
+const text::Overlay* Note(int width, int height)
+{
+    State& s = S();
+    if (!s.note || g_shown != g_drawn || width <= 0 || height <= 0)
+        return nullptr;
+    if (!s.noteDrawn || s.overlay.width != width || s.overlay.height != height) {
+        DrawNote(s, width, height);
+        s.noteDrawn = true;
+    }
+    return &s.overlay;
+}
+
+}

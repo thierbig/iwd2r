@@ -23,6 +23,10 @@ int VKForScancode(int sc);
 // input script (platform/script.h) once per presented frame.
 void PumpEvents();
 
+// The input script pressed a key with those held: one that changes the look
+// (Ctrl+Shift+T, the Classic Look Key) does it in the next PumpEvents.
+void ScriptKey(int vk, bool ctrl, bool shift, bool alt);
+
 // Posts a message addressed to the main window.
 void EnqueueMessage(UINT message, WPARAM wParam, LPARAM lParam);
 

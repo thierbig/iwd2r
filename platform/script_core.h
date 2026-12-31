@@ -66,6 +66,8 @@ public:
     virtual void Checkpoint(const std::string& name, int line) = 0;
     // The replay recorder has none: a scenario that turns the wheel is ours.
     virtual void Wheel(int /*notches*/, int /*line*/) { }
+    // A key went down with the others of down held; the engine polls it as well.
+    virtual void Pressed(int /*vk*/, const std::set<int>& /*down*/) { }
 };
 
 // Runs parsed commands, one Advance per frame. Not thread-safe: a driver

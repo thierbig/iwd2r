@@ -12,13 +12,14 @@
 #include "CVidInf.h"
 #include "CVidMode.h"
 #include "platform/backdrop.h"
+#include "platform/classic_look.h"
 #include "platform/ddraw_shim.h"
 
 namespace render::chapter_art {
 
 void Draw(CUIPanel* pPanel, const RECT& rDirty)
 {
-    if (!platform::backdrop::Available() || g_pBaldurChitin == NULL || g_pChitin->cVideo.m_nBpp != 32) {
+    if (!platform::backdrop::Available() || platform::classic_look::Drawn() || g_pBaldurChitin == NULL || g_pChitin->cVideo.m_nBpp != 32) {
         return;
     }
 

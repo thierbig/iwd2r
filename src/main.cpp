@@ -16,6 +16,7 @@
 #include "platform/area_pack.h"
 #include "platform/backdrop.h"
 #include "platform/bug_report.h"
+#include "platform/classic_look.h"
 #include "platform/creature_pack.h"
 #include "platform/gamepad.h"
 #include "platform/map_layer.h"
@@ -226,6 +227,28 @@ int iwd2r_main(int argc, char** argv)
     if (!platform::bug_report::SetKey(bugReportKey)) {
         std::cerr << "iwd2r: Bug Report Key=" << bugReportKey << " is no key like Ctrl+Shift+B, F9 or off; using Ctrl+Shift+B" << std::endl;
     }
+
+    // Program Options/Classic Look Key (Insert, or off): the original's picture
+    // and back while playing (platform/classic_look.h).
+    char classicLookKey[64];
+    GetPrivateProfileStringA("Program Options", "Classic Look Key", platform::classic_look::kDefaultKey, classicLookKey, sizeof(classicLookKey), ".\\Icewind2.ini");
+    if (!platform::classic_look::SetKey(classicLookKey)) {
+        std::cerr << "iwd2r: Classic Look Key=" << classicLookKey << " is no key like Insert, Ctrl+Shift+H or off; using " << platform::classic_look::kDefaultKey << std::endl;
+        platform::classic_look::SetKey(platform::classic_look::kDefaultKey);
+    }
+    platform::classic_look::Reset();
+    platform::classic_look::SetRedraw([] {
+        if (g_pChitin != NULL) {
+            g_pChitin->RedrawScreen();
+        }
+    });
+    struct ClassicLookGuard {
+        ~ClassicLookGuard()
+        {
+            platform::classic_look::SetRedraw(nullptr);
+            platform::classic_look::Reset();
+        }
+    } classicLookGuard;
 
     platform::bug_report::About about;
 #ifdef IWD2R_IWD2EE

@@ -26,6 +26,7 @@
 #include "CVidMode.h"
 #include "CVideo.h"
 #include "ScreenLayout.h"
+#include "platform/classic_look.h"
 #include "platform/ddraw_shim.h"
 #include "platform/present.h"
 #include "platform/sprite_layer.h"
@@ -692,7 +693,7 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     : m_pArea(pArea)
     , m_pVidMode(pVidMode)
 {
-    platform::sprites::SetDirect(g_directAtOne);
+    platform::sprites::SetDirect(g_directAtOne && !platform::classic_look::Drawn());
     if (!g_on) {
         return;
     }

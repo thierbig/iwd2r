@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "platform/ddraw_shim.h"
 
+#include "platform/classic_look.h"
 #include "platform/present.h"
 #include "platform/world_view.h"
 
@@ -159,6 +160,7 @@ public:
             return DDERR_UNSUPPORTED;
         platform::present::SwapPrimary(m_pixels, m_back->m_pixels);
         platform::world_view::NewFrame();
+        platform::classic_look::NewFrame();
         if (!platform::present::OnPresentThread()) {
             platform::present::MarkPrimaryDirty();
             return DD_OK;
@@ -270,6 +272,7 @@ private:
     {
         if (IsPrimary()) {
             platform::world_view::NewFrame();
+            platform::classic_look::NewFrame();
             platform::present::MarkPrimaryDirty();
         }
     }

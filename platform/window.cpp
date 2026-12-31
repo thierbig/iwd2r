@@ -7,6 +7,7 @@
 #include "platform/bug_report.h"
 #include "platform/crash.h"
 
+#include "platform/classic_look.h"
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/gamepad.h"
@@ -50,6 +51,7 @@ struct State {
     // main thread, which is also the only writer of current.
     std::mutex mutex;
     std::deque<MSG> queue;
+    std::vector<SDL_KeyboardEvent> scripted; // LookKey's, from the input script
     WindowRecord* current = nullptr;
     bool quitting = false;
     std::map<std::string, WNDPROC> classes;
@@ -282,6 +284,51 @@ bool ReplayDrops(const SDL_Event& e)
     }
 }
 
+// The keys that change only the picture; none is a key press for the engine.
+bool LookKey(const SDL_KeyboardEvent& key)
+{
+    const bool pressed = !key.repeat;
+    // The original's picture and back (platform/classic_look.h).
+    if (platform::classic_look::IsKey(key)) {
+        if (pressed)
+            platform::classic_look::Toggle();
+        return true;
+    }
+    if ((key.mod & SDL_KMOD_CTRL) == 0 || (key.mod & SDL_KMOD_SHIFT) == 0)
+        return false;
+    switch (key.scancode) {
+    case SDL_SCANCODE_R:
+        // The presenter, gpu or classic. The menus may fill another part of
+        // the frame then (Fit Menus), which needs its stone.
+        if (pressed) {
+            std::fprintf(stderr, "presenter: %s\n", platform::present::BackendKindName(platform::present::ToggleBackend()));
+            platform::window::RefreshRegions();
+            platform::classic_look::Redraw();
+        }
+        return true;
+    case SDL_SCANCODE_T:
+        // The text: the bitmap fonts or the scalable faces (platform/text_layer.h).
+        if (pressed)
+            std::fprintf(stderr, "text: %s\n", platform::text::Toggle() ? "scalable" : "classic");
+        return true;
+    case SDL_SCANCODE_C:
+        // The smooth creatures (platform/sprite_layer.h).
+        if (pressed) {
+            std::fprintf(stderr, "creatures: %s\n", platform::sprites::Toggle() ? "smooth" : "classic");
+            if (platform::creature_pack::HasFolder())
+                std::fprintf(stderr, "%s\n", platform::creature_pack::Report().c_str());
+        }
+        return true;
+    case SDL_SCANCODE_M:
+        // The HD pack's maps (platform/map_layer.h).
+        if (pressed)
+            std::fprintf(stderr, "maps: %s\n", platform::map_layer::Toggle() ? "HD" : "original");
+        return true;
+    default:
+        return false;
+    }
+}
+
 void Translate(const SDL_Event& e, bool& displayChanged)
 {
     using platform::window::EnqueueMessage;
@@ -373,36 +420,8 @@ void Translate(const SDL_Event& e, bool& displayChanged)
         return;
     }
     if (e.type == SDL_EVENT_KEY_DOWN) {
-        // Ctrl+Shift+R flips the presenter between gpu and classic; not a
-        // key press for the engine.
-        if (e.key.scancode == SDL_SCANCODE_R && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
-            if (!e.key.repeat)
-                std::fprintf(stderr, "presenter: %s\n", platform::present::BackendKindName(platform::present::ToggleBackend()));
+        if (LookKey(e.key))
             return;
-        }
-        // Ctrl+Shift+T switches the text between the bitmap fonts and the
-        // scalable faces (platform/text_layer.h); not a key press either.
-        if (e.key.scancode == SDL_SCANCODE_T && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
-            if (!e.key.repeat)
-                std::fprintf(stderr, "text: %s\n", platform::text::Toggle() ? "scalable" : "classic");
-            return;
-        }
-        // Ctrl+Shift+C switches the smooth creatures (platform/sprite_layer.h);
-        // not a key press either.
-        if (e.key.scancode == SDL_SCANCODE_C && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
-            if (!e.key.repeat) {
-                std::fprintf(stderr, "creatures: %s\n", platform::sprites::Toggle() ? "smooth" : "classic");
-                if (platform::creature_pack::HasFolder())
-                    std::fprintf(stderr, "%s\n", platform::creature_pack::Report().c_str());
-            }
-            return;
-        }
-        // Ctrl+Shift+M switches the HD pack's maps (platform/map_layer.h).
-        if (e.key.scancode == SDL_SCANCODE_M && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
-            if (!e.key.repeat)
-                std::fprintf(stderr, "maps: %s\n", platform::map_layer::Toggle() ? "HD" : "original");
-            return;
-        }
         // Auto-repeat is not a new press: the engine times its own repeat.
         if (!e.key.repeat)
             MarkKeyPressed(e.key.scancode);
@@ -447,10 +466,18 @@ void PumpEvents()
             EnqueueMessage(WM_DISPLAYCHANGE, 32, MAKELONG(ToEngine(desktop.cx), ToEngine(desktop.cy)));
         }
     }
+    std::vector<SDL_KeyboardEvent> scripted;
+    {
+        std::lock_guard<std::mutex> lock(S().mutex);
+        scripted.swap(S().scripted);
+    }
+    for (const SDL_KeyboardEvent& key : scripted)
+        LookKey(key);
     // The engine switches screens (world, full UI) and the world screen its
     // view size between pumps; the regions follow before the next present.
     RefreshRegions();
     platform::bug_report::Pump(S().current ? S().current->window : nullptr);
+    platform::classic_look::Pump();
     if (platform::movie::TakeDue())
         platform::present::MarkPrimaryDirty();
     platform::present::PresentIfDirty();
@@ -476,6 +503,16 @@ void PumpEvents()
     // bug report's panel is open: the game would find its keys pressed.
     if (!platform::bug_report::IsOpen())
         platform::gamepad::Pump();
+}
+
+void ScriptKey(int vk, bool ctrl, bool shift, bool alt)
+{
+    SDL_KeyboardEvent key = {};
+    key.scancode = static_cast<SDL_Scancode>(ScancodeForVK(vk));
+    key.mod = static_cast<SDL_Keymod>((ctrl ? SDL_KMOD_LCTRL : 0) | (shift ? SDL_KMOD_LSHIFT : 0) | (alt ? SDL_KMOD_LALT : 0));
+    key.key = SDL_GetKeyFromScancode(key.scancode, SDL_KMOD_NONE, false);
+    std::lock_guard<std::mutex> lock(S().mutex);
+    S().scripted.push_back(key);
 }
 
 void EnqueueMessage(UINT message, WPARAM wParam, LPARAM lParam)
