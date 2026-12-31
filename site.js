@@ -42,14 +42,14 @@ const released = r => {
   const find = system => r.assets.find(a => a.name.endsWith(`-${system}.zip`));
   const files = [['Windows', find('windows-x64')], ['Linux', find('linux-x64')]].filter(f => f[1]);
   if (!files.length) return show('Download iwd2r', [button('See the downloads on GitHub', PAGE)], '');
-  // 0.0.x are betas; 0.1.0 is the first official version.
-  const version = r.tag_name.replace(/^v/, ''), beta = /^0\.0\./.test(version);
+  // Everything before 1.0 is a beta.
+  const version = r.tag_name.replace(/^v/, ''), beta = /^0\./.test(version);
   if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) files.reverse();
   const mb = f => Math.max(1, Math.round(f[1].size / 1e6)) + ' MB';
   show(beta ? 'Try the beta, ' + version : 'Download iwd2r ' + version,
     files.map((f, i) => button(`${i ? 'For' : 'Download for'} ${f[0]} (${mb(f)})`, f[1].browser_download_url, i)),
     `Released ${new Date(r.published_at).toLocaleDateString('en', {year: 'numeric', month: 'long', day: 'numeric'})}. For 64-bit systems. You need your own copy of Icewind Dale II.`
-      + (beta ? ' A beta still has bugs, so save often and tell us what breaks. The first official version, 0.1.0, is planned for January 2027.' : ''));
+      + (beta ? ' A beta still has bugs, so save often and tell us what breaks.' : ''));
 };
 fetch('https://api.github.com/repos/thierbig/iwd2r/releases/latest').then(async a => {
   const r = a.ok && await a.json();
