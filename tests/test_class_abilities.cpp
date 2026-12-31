@@ -8,7 +8,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "CDerivedStats.h"
+#include "CGameEffect.h"
 #include "CGameSprite.h"
+#include "CSpell.h"
+#include "IcewindMisc.h"
 #include "engine_world.h"
 
 namespace {
@@ -249,4 +252,43 @@ TEST_CASE("class abilities: cleric of Mask gains blind fight at level 1", "[spri
     ClassAbilitiesProbe probe = ProbeClassAbilities(CAIOBJECTTYPE_C_CLERIC, 1, 1, SPECMASK_CLERIC_MASK);
     REQUIRE((probe.before.m_feats[0] & (1 << CGAMESPRITE_FEAT_BLIND_FIGHT)) == 0);
     REQUIRE((probe.after.m_feats[0] & (1 << CGAMESPRITE_FEAT_BLIND_FIGHT)) != 0);
+}
+
+// CResSpell::Parse (0x401BD0). The exe stops the game at a spell file that is
+// no "SPL V2.0". Mods made for the older games name such files in the tables
+// that ApplyClassAbilities reads ("AP_CDTAPALS").
+TEST_CASE("class abilities: a spell file of an older version does nothing", "[sprite][spell]")
+{
+    CGameSprite* pSprite = ProbeOrSkip();
+
+    // A power of the game, with an ability and effects.
+    const BYTE resRef[] = "SPIN152";
+    CSpell spell((CResRef("SPIN152")));
+    REQUIRE(spell.pRes != NULL);
+    BYTE* pData = reinterpret_cast<BYTE*>(spell.pRes->Demand());
+    REQUIRE(pData != NULL);
+    REQUIRE(spell.GetAbilityCount() > 0);
+
+    pData[5] = '1';
+    pData[6] = ' ';
+    pData[7] = ' ';
+    spell.pRes->m_bParsed = FALSE;
+
+    CHECK(IcewindMisc::GetSpellResrefEffects(pSprite, resRef, 1).empty());
+    CHECK(spell.GetAbilityCount() == 0);
+    CHECK(spell.GetAbility(0) == NULL);
+    CHECK(spell.GetAbilityEffect(0, 0, pSprite, 0, 0, 0) == NULL);
+    CHECK(spell.GetCastingEffectNo() == 0);
+    CHECK(spell.GetGenericName() == static_cast<STRREF>(-1));
+
+    pData[5] = '2';
+    pData[6] = '.';
+    pData[7] = '0';
+    spell.pRes->m_bParsed = FALSE;
+    std::list<CGameEffect*> effects = IcewindMisc::GetSpellResrefEffects(pSprite, resRef, 1);
+    CHECK(!effects.empty());
+    for (CGameEffect* pEffect : effects) {
+        delete pEffect;
+    }
+    spell.pRes->Release();
 }
