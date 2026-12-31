@@ -2365,8 +2365,11 @@ void App::DrawSettings()
         ImGui::Checkbox("Tell us once a day what you play with", &m_factsOn);
         if (Link("See what is sent"))
             OpenFacts();
-        if (!m_factsNumber.empty())
+        if (!m_factsNumber.empty()) {
             Small("What came from here is kept under the number " + m_factsNumber + ". It is gone when you switch this off, so note it first if you want us to delete what we have.");
+            if (Link("Copy the number"))
+                ImGui::SetClipboardText(m_factsNumber.c_str());
+        }
         EndPanel();
         if (m_pictures)
             ImGui::SetScrollHereY(1);

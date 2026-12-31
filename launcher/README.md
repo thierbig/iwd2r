@@ -17,7 +17,7 @@ On Windows: `cmake --preset windows-msvc-x64 -DIWD2R_LAUNCHER=ON`, then the same
 | `Icewind Dale II Resurrected` | opens the window |
 | `--folder DIR` | uses DIR as iwd2r's folder this time |
 | `--unattended FILE` | does the same work without a window, see below |
-| `--pictures DIR [SCALE]` | draws every page with made-up content to DIR as PNG files, without a window. The pictures on the pages are screenshots of iwd2r in `app/art`, built into the program |
+| `--pictures DIR [SCALE [least]]` | draws every page with made-up content to DIR as PNG files, without a window; `least` takes the smallest window. The pictures on the pages are screenshots of iwd2r in `app/art`, built into the program |
 
 ## Where things are
 
@@ -45,6 +45,7 @@ A download shows only the launcher; the game program and everything else lie in 
 | `versions/0.2.0.new/` | the next version until every file in it is checked |
 | `launcher-try.json` | there while a newer launcher takes over, see Updates |
 | `state.json`, `settings.json` | what is installed and how the last run ended; the player's settings |
+| `facts.json` | the answer to "May iwd2r tell us what you play with?", the random number and the last day something was sent, see Facts |
 | `logs/`, `reports/` | what the game and IWD2EE's installer printed; saved crash reports |
 
 The settings are written into the copy's `icewind2.ini` before each start. Options the launcher doesn't know are left alone.
@@ -98,6 +99,16 @@ Why it is done this way is on one page, [docs/launcher-hd-pack.md](../docs/launc
 - Repair reads every file of the pack, takes damaged ones away and leaves it to the download to bring them again.
 
 `pipeline/pack_release.py` in [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack) makes the files. For a try, let it pack and sign with a key of your own, start `pack_release.py serve`, and build with `-DIWD2R_PACK_KEY=<public key> -DIWD2R_PACK_URL=http://127.0.0.1:8000/releases`.
+
+## Facts
+
+A player can let us know once a day what he plays with: versions, parts, mods, and how far the newest saves are. [docs/telemetry.md](../docs/telemetry.md) says it for players, [server/facts](../server/facts) takes it in.
+
+- `IWD2R_FACTS_URL` is the address, https only. It is empty by default, and then there is no question, no switch and no sending. `http://127.0.0.1:<port>/facts` works too, for a try with `npx wrangler dev` or a server of your own.
+- `Launcher::BeginFacts` sends once a day at most and only after a yes, from the start after it on. The day is noted before the sending, so a failure waits for the next day too. It runs on a thread of its own, gives up after 10 seconds and says nothing. `--unattended` never asks and never sends.
+- `core/facts` makes the text, and the window shows the same one. It reads chapter, hours, classes and levels from a save's `ICEWIND2.GAM` with every offset checked, and never the names. The difficulty isn't in a save; it comes from that copy's `icewind2.ini`.
+- A mod is named only when the launcher fetched it from its page on GitHub itself. All others are counted.
+- `tests/test_facts.cpp` lists every field: a new one fails there until it is added, and the server refuses fields it doesn't know.
 
 ## Unattended
 
