@@ -250,14 +250,18 @@ int iwd2r_main(int argc, char** argv)
             g_pChitin->RedrawScreen();
         }
     });
-    // The hint about it: the world is on the screen, and no dialog over it.
-    platform::classic_look::SetHintWhen([] {
+    // The hint about it: the world is on the screen, and the talk that opens
+    // the story is over.
+    platform::classic_look::SetHintWhen([talked = false]() mutable {
         if (g_pBaldurChitin == NULL || g_pBaldurChitin->m_pEngineWorld == NULL
             || g_pBaldurChitin->pActiveEngine != g_pBaldurChitin->m_pEngineWorld) {
+            talked = false;
             return false;
         }
         CUIPanel* pDialog = g_pBaldurChitin->m_pEngineWorld->GetManager()->GetPanel(7);
-        return pDialog != NULL && !pDialog->m_bActive;
+        const bool talking = pDialog != NULL && pDialog->m_bActive;
+        talked = talked || talking;
+        return talked && !talking;
     });
     struct ClassicLookGuard {
         ~ClassicLookGuard()

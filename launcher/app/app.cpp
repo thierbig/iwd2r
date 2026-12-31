@@ -883,10 +883,10 @@ namespace {
 
     constexpr const char* kName = "Icewind Dale II Resurrected";
 
-    // The versions before the first release are for testers.
+    // The versions before 1.0 are for testers.
     bool IsBeta()
     {
-        static const bool beta = OwnVersion() < *Version::Parse("0.1.0");
+        static const bool beta = OwnVersion() < *Version::Parse("1.0.0");
         return beta;
     }
 
