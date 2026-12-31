@@ -9,4 +9,4 @@ enabled = false
 [[d1_databases]]
 binding = "DB"
 database_name = "iwd2r-facts"
-database_id = "PUT-THE-ID-HERE"
+database_id = "5c80c7f0-3629-4051-b70a-cf27384e5808"

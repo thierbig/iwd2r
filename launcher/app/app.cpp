@@ -1532,6 +1532,13 @@ void App::DrawPaused()
         Install();
 }
 
+// The first download is on its way. An update of art that is there, a stopped
+// download or none at all keep nobody from playing.
+bool App::WaitsForPack() const
+{
+    return m_packBusy && std::any_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.want && !row.here; });
+}
+
 void App::DrawHome()
 {
     // What the player switched to, or the game played last.
@@ -1581,8 +1588,8 @@ void App::DrawHome()
     const bool both = m_ready[0] && m_ready[1];
     const bool enhanced = playing == Game::Iwd2ee;
     const bool old = mods && m_modsOld[At(playing)];
-    // Said before Play is pressed: without its art the game looks like 2002.
-    const bool waiting = m_packBusy && std::none_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; });
+    // Without its art the game looks like 2002, so Play waits for it.
+    const bool waiting = WaitsForPack();
 
     // The page is made to fit: first the picture gets lower, then the lines
     // below Play stand together, and last the news of an update go.
@@ -1638,9 +1645,12 @@ void App::DrawHome()
         ImGui::SetCursorScreenPos(ImVec2(left, y));
     };
     next(beside ? (whole - high) / 2 : 0);
-    FocusIfNew();
+    if (!waiting)
+        FocusIfNew();
+    ImGui::BeginDisabled(waiting);
     if (Button("Play", ImVec2(U(beside ? 215.0f : 280.0f), high), Kind::Green, tight ? 34.0f : 42.0f))
         PlayGame(mods ? WithMods(playing) : playing);
+    ImGui::EndDisabled();
     if (beside) {
         left += U(215 + 20);
         y = stage.y + (tall - step * static_cast<float>(rows)) / 2;
@@ -1665,7 +1675,12 @@ void App::DrawHome()
         next(step);
     }
     if (waiting) {
-        ImGui::TextUnformatted("The HD art is still downloading.");
+        const Progress& now = m_packProgress;
+        ImGui::TextUnformatted(now.total == 0 ? "Waiting for HD." : ("Waiting for HD, " + std::to_string(now.done * 100 / now.total) + "%.").c_str());
+        ImGui::SameLine(0, U(12));
+        FocusIfNew();
+        if (Link("Play without it"))
+            PlayGame(mods ? WithMods(playing) : playing);
         next(std::min(step, U(28)));
     }
     if (enhanced) {

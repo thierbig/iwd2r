@@ -222,6 +222,7 @@ private:
     void ShowInTaskbar();
     void DrawPaused();
     void DrawHome();
+    bool WaitsForPack() const;
     void DrawSettings();
     void DrawChanges();
     void DrawFacts();

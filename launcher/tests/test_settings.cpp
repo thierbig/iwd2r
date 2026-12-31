@@ -72,6 +72,7 @@ TEST_CASE("settings go to the ini and back")
     IniFile ini;
     settings.ToIni(ini, {});
     CHECK(ini.Get("Program Options", "Smooth Motion") == std::string("off"));
+    CHECK(ini.Get("Movies", "INTRO") == std::string("1")); // may be skipped
     Settings read;
     read.FromIni(ini);
     Json a;

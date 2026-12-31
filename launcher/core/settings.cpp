@@ -244,6 +244,9 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     ini.Set(kProgram, "Zoom", zoom ? "on" : "off");
     SetFolder(ini, "HD Pack", hdPack);
     SetFolder(ini, "Creature Pack", creaturePack);
+    // The game lets a film be skipped once it has been seen; this one counts as
+    // seen, so that nobody has to sit through three minutes to get in.
+    ini.Set("Movies", "INTRO", "1");
 
     for (size_t i = 0; i < volumes.size(); ++i)
         ini.Set(kProgram, kVolumeKeys[i], std::to_string(sound ? volumes[i] : 0));

@@ -36,7 +36,7 @@ About half an hour, once. You need a browser and a terminal (on Windows: PowerSh
    npx wrangler d1 create iwd2r-facts
    ```
 
-   If it asks whether it should add the database to the configuration for you, say **no**. It prints a line like `"database_id": "1a2b3c4d-..."`. Open `wrangler.toml` and put that id in the place of `PUT-THE-ID-HERE`. The id isn't a secret and can be committed.
+   If it asks whether it should add the database to the configuration for you, say **no**. It prints a line like `"database_id": "1a2b3c4d-..."`. Open `wrangler.toml` and put that id in the place of the one there, which is our own. The id isn't a secret and can be committed.
 
 6. **Make the table in it.** Answer `y` if it asks.
 

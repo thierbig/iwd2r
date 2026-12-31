@@ -1468,8 +1468,13 @@ void App::DrawModResults()
     ImGui::SameLine();
     FocusIfNew();
     if (failed.empty()) {
-        if (Button("Play", WideButton(), Kind::Green))
+        // The first page says what Play waits for.
+        if (WaitsForPack()) {
+            if (Button("Done", WideButton(), Kind::Green))
+                GoHome();
+        } else if (Button("Play", WideButton(), Kind::Green)) {
             PlayGame(WithMods(GameOf(m_modsEnhanced)));
+        }
         return;
     }
     if (Button("Go on without it", ImVec2(U(220), U(44)), Kind::Green)) {

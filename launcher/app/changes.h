@@ -15,7 +15,7 @@ inline const ChangeGroup kLooks {
     "How it looks",
     {
         "With the HD pack: maps, creatures, portraits, menus, chapter screens and movies in high resolution. Press the Insert key to switch to the original's look, and again to come back.",
-        "Without the HD pack the movies are skipped.",
+        "Without the HD pack you see the original's movies, but for the three logos at the start.",
         "Any screen size, with menus as large as fit. The original had four sizes.",
         "The mouse wheel over the world zooms. In the original it scrolled the message window; it still does over the panels.",
         "Walking, projectiles and the camera glide instead of moving 30 times a second. The game itself is not faster.",
@@ -26,6 +26,7 @@ inline const ChangeGroup kLooks {
 inline const ChangeGroup kPlays {
     "How it plays",
     {
+        "Escape or a click skips the intro, also the first time.",
         "Closing the window closes the game. The original asked if you were sure.",
         "A new game pauses by itself only when an enemy is sighted or a trap is found. More reasons are in Settings.",
         "There is no multiplayer.",
