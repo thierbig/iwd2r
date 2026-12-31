@@ -1359,7 +1359,8 @@ class World:
             vt = pub[f'??_7{subs[0]}@@6B@']
         pe = self.case['pe_ours']
         fn = struct.unpack_from('<I', pe.data, pe.foff(vt + slot))[0]
-        hop = pe.data[pe.foff(fn - 0x400000):][:5] if fn > 0x401000 else b''   # 0: past the end of its table
+        # Past the end of its table stands anything: a 0, or the next class's text.
+        hop = pe.data[pe.foff(fn - 0x400000):][:5] if pe.section_of(fn - 0x400000) == '.text' else b''
         if fn not in names and hop[:1] == b'\xE9':
             fn = (fn + 5 + struct.unpack('<i', hop[1:])[0]) & 0xFFFFFFFF
         if fn not in names:                    # pure here: ask a class that has it
