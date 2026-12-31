@@ -207,6 +207,26 @@ bool HashFile(const stdfs::path& path, std::string& hash, Job* job)
     return std::ferror(file.get()) == 0;
 }
 
+void FlushPlayersFiles(const stdfs::path& game)
+{
+    std::vector<stdfs::path> files;
+    std::error_code ec;
+    for (const char* name : { "mpsave", "save", "characters", "portraits", "sounds", "scripts" }) {
+        const std::optional<stdfs::path> folder = FindChild(game, name);
+        if (!folder)
+            continue;
+        for (stdfs::recursive_directory_iterator it(*folder, ec), end; !ec && it != end; it.increment(ec)) {
+            if (it->is_regular_file(ec))
+                files.push_back(it->path());
+        }
+    }
+    for (const char* name : { "icewind2.ini", "keymap.ini", "party.ini" }) {
+        if (const std::optional<stdfs::path> file = FindChild(game, name))
+            files.push_back(*file);
+    }
+    FlushFolder(game, files);
+}
+
 Result CopyOneFile(const stdfs::path& from, const stdfs::path& to, Job* job, CopiedFile& copied)
 {
     stdfs::path part = to;

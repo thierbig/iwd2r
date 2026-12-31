@@ -666,6 +666,7 @@ Result Launcher::FillStaging(const InstallRequest& request, const FileLock& lock
     }
     if (const Result result = WriteIni(folder, kIwd2ee, settings); !result.Good())
         return result;
+    FlushPlayersFiles(folder);
     m_stage = Stage::Finished;
     if (!SaveState())
         return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "state.json") + "." };

@@ -38,6 +38,11 @@ struct CopyList {
 // SHA-256 of a file; false when it cannot be read.
 bool HashFile(const stdfs::path& path, std::string& hash, Job* job = nullptr);
 
+// Saves and what else the player has in a game's folder reach the disk. Call
+// it before a copy takes the old one's place: a power cut right after would
+// leave the saves empty.
+void FlushPlayersFiles(const stdfs::path& game);
+
 // Copies from to to through "<to>.part", reads the copy back, compares the
 // hashes and only then gives it its name. Fills in size, time and hash.
 Result CopyOneFile(const stdfs::path& from, const stdfs::path& to, Job* job, CopiedFile& copied);

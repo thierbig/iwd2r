@@ -366,6 +366,7 @@ Result Launcher::BuildModded(const ApplyRequest& request, bool goOn, const GameL
     }
     if (const Result result = WriteIni(folder, ToUtf8(GameFolder(modded).filename()), settings); !result.Good())
         return result;
+    FlushPlayersFiles(folder);
     if (job.Stopping())
         return { Code::Stopped, "Stopped. Your game is as it was." };
     m_shelf.NoteTime(IsIwd2ee(base) ? ":iwd2ee" : ":vanilla", copied - began + Seconds() - installed);
