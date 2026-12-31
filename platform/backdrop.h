@@ -8,6 +8,10 @@
 // picture itself; what was drawn over it (text, buttons, the pointer) is shown
 // as the frame has it. The picture also fills the window around the screen's
 // region when the UI has a scale of its own.
+//
+// With a film beside the picture, chapters/<MOSAIC>.mpg, the film is shown in
+// its place, from the moment the narrator's voice starts. The engine's screen
+// keeps the still picture, so nothing above changes for it.
 #pragma once
 
 #include "compat/win_types.h"
@@ -29,6 +33,11 @@ bool Available();
 bool Show(const std::string& name);
 void Hide();
 bool Shown();
+
+// Any thread: the narrator begins (again). The film begins with it.
+void VoiceStarts();
+// Main thread: whether the film has a new picture since the last call.
+bool TakeDue();
 
 // The picture as the engine's screen of width x height shows it, XRGB8888.
 const std::vector<uint32_t>& Coarse(int width, int height);

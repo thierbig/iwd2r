@@ -102,6 +102,7 @@ void Settings::FromJson(const Json& json)
     hdPack = json["hd_pack"].AsText(hdPack);
     creaturePack = json["creature_pack"].AsText(creaturePack);
     smoothCreatures = json["smooth_creatures"].AsBool(smoothCreatures);
+    smoothMotion = json["smooth_motion"].AsBool(smoothMotion);
     zoom = json["zoom"].AsBool(zoom);
     sound = json["sound"].AsBool(sound);
     lookForUpdates = json["look_for_updates"].AsBool(lookForUpdates);
@@ -126,6 +127,7 @@ void Settings::ToJson(Json& json) const
     json.Set("hd_pack", hdPack);
     json.Set("creature_pack", creaturePack);
     json.Set("smooth_creatures", smoothCreatures);
+    json.Set("smooth_motion", smoothMotion);
     json.Set("zoom", zoom);
     json.Set("sound", sound);
     json.Set("look_for_updates", lookForUpdates);
@@ -156,6 +158,8 @@ void Settings::FromIni(const IniFile& ini)
     if (const std::optional<std::string> scale = ini.Get(kProgram, "Scale"))
         uiSize = EqualsNoCase(*scale, "auto") ? 0 : InRange(ini.GetInt(kProgram, "Scale", 1), 1, 4);
     smoothCreatures = ini.GetInt(kProgram, "Smooth Creatures", smoothCreatures ? 1 : 0) != 0;
+    if (const std::optional<std::string> motion = ini.Get(kProgram, "Smooth Motion"))
+        smoothMotion = EqualsNoCase(*motion, "on") || *motion == "1";
     if (const std::optional<std::string> wheel = ini.Get(kProgram, "Zoom"))
         zoom = !EqualsNoCase(*wheel, "off") && *wheel != "0";
     hdPack = ToUtf8(FromGamePath(ini.Get(kProgram, "HD Pack").value_or(std::string())));
@@ -236,6 +240,7 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     if (!ini.Get(kProgram, "Scale Filter"))
         ini.Set(kProgram, "Scale Filter", "sharp");
     SetFlag(ini, kProgram, "Smooth Creatures", smoothCreatures);
+    ini.Set(kProgram, "Smooth Motion", smoothMotion ? "on" : "off");
     ini.Set(kProgram, "Zoom", zoom ? "on" : "off");
     SetFolder(ini, "HD Pack", hdPack);
     SetFolder(ini, "Creature Pack", creaturePack);

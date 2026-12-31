@@ -6,6 +6,7 @@
 #include "CInfinity.h"
 #include "CParticle.h"
 #include "CUtil.h"
+#include "render/smooth_motion.h"
 
 // 0x57CAC0
 CProjectile850F9C::CProjectile850F9C(const CString& sAnimation, const CString& sSound, BYTE nLoops, BYTE nDelay, const IcewindCVisualEffect& visualEffect)
@@ -89,6 +90,8 @@ void CProjectile850F9C::AIUpdate()
 // 0x57CFB0
 void CProjectile850F9C::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     (void)pArea;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectiles.cpp

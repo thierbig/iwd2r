@@ -13,15 +13,16 @@ CAIObjectType::Set recv esi+6 arg edi+6 @0x4040EF, flags +0x42/+0x46/+0x4A
 @0x40412D-0x404138 (this = ebx, m_triggerList at +0, no vptr), `ret 4`
 @0x40414D).
 
-Ours 0x46B5B0 (verified against the fresh build listing; same 4-line body
-shape as Set, no loop): `push 0x56; call 0x408652` (ILT -> ??2@YAPAXI@Z,
-cdecl caller-cleans `add esp,4` @0x46B5DD), NULL guard `test eax,eax;
-je 0x46b5fa` @0x46B5EA, `push [ebp+8]; mov ecx,eax; call 0x412b7f`
-(ILT -> ??0CAITrigger@@QAE@ABV0@@Z 0x488800) -- the REAL copy ctor, whose
-internals stub per c4816b0 (ours-only big ctor + two ??0CString
-inline_ok) -- then `push eax; mov ecx,esi; call 0x41df0c` (ILT ->
-?AddTail@CPtrList@@QAEPAU__POSITION@@PAX@Z, recv = esi = this)
-@0x46B5FC-0x46B606.  Same `ret 4` @0x46B61A.
+Ours ?Add@CAICondition@@QAEXABVCAITrigger@@@Z @0x4A24F0 (map, verified in
+the current build bytes; same 4-line body shape as Set, no loop):
+`push 0x56; call 0x409a2a` (ILT -> ??2@YAPAXI@Z, cdecl caller-cleans
+`add esp,4` @0x4A251D), NULL guard `test eax,eax; je 0x4a253a`
+@0x4A252A-0x4A252C, `xor eax,eax` @0x4A253A, `push [ebp+8]; mov ecx,eax;
+call 0x415cda` (ILT -> ??0CAITrigger@@QAE@ABV0@@Z 0x488800) -- the REAL
+copy ctor, whose internals stub per c4816b0 (ours-only big ctor + two
+??0CString inline_ok) -- then `push eax; mov ecx,esi; call 0x422e8a`
+(ILT -> ?AddTail@CPtrList@@QAEPAU__POSITION@@PAX@Z, recv = esi = this)
+@0x4A253C-0x4A2546.  Same `ret 4` @0x4A255A.
 
 Fixture doctrine (c403fb0 clone, single-shot): the copy's callees
 (CAIObjectType::Set, CString op=CString) and the list/new contracts
@@ -111,8 +112,17 @@ def build(side, inp, pe, addrs, ctx):
     # __cdecl -- the CALLER cleans (exe `add esp,4` @0x4040B3, ours same),
     # so the stub pops 0; a pop=4 here desyncs ESP by 4 and the ret-4
     # epilogue returns into the 0x12000000 block pool.
+    new_rets = [nb1]
+    if inp.get('newfail'):
+        # operator new returns NULL: both sides must take the new-NULL arm
+        # (exe 0x4040BA test esi,esi / je 0x40412b -> 0x40412b xor esi,esi
+        # -> AddTail(NULL); ours 0x4A252A test eax,eax / je 0x4A253A ->
+        # 0x4A253A xor eax,eax -> push eax -> AddTail) and skip the copy
+        # entirely -- Add appends exactly one trigger, so there is no
+        # second node to still copy (contrast Set's newfail).
+        new_rets = [0]
     stub('operator::new', addrs['new_' + which], 1, 0, conv='cdecl',
-         rets=[nb1])
+         rets=new_rets)
     stub('CPtrList::AddTail', addrs['addtail_' + which], 1, 4)
     stub('CAIObjectType::Set', addrs['set_' + which], 1, 4)
     stub('CString::op=CString', addrs['opcs_' + which], 1, 4)
@@ -131,4 +141,5 @@ SETS = {
     'zero': _zero(),
     'extreme': dict(id=0x7FFF, spec=0x7FFFFFFF,
                     f1=0x7FFFFFFF, f2=0x80000001, f3=0xFFFF),
+    'newfail': dict(id=21, spec=-1, f1=0xA, f2=0xB, f3=0xC, newfail=True),
 }

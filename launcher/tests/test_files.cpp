@@ -8,6 +8,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#ifdef _WIN32
+#include <chrono>
+#include <cstdio>
+#include <share.h>
+#include <thread>
+#endif
+
 using namespace launcher;
 using namespace launcher_tests;
 
@@ -93,6 +100,28 @@ TEST_CASE("a lock has one owner")
     CHECK(second.Take(temp.Path() / "lock") == FileLock::Answer::Taken);
     CHECK(first.Take(temp.Path() / "missing" / "lock") == FileLock::Answer::Failed);
 }
+
+#ifdef _WIN32
+TEST_CASE("a file somebody holds for a moment is put in place all the same")
+{
+    const TempFolder temp;
+    const stdfs::path from = temp.Path() / "from";
+    REQUIRE(WriteFileSafely(from, "new"));
+    std::FILE* const held = _wfsopen(from.c_str(), L"rb", _SH_DENYRW);
+    REQUIRE(held != nullptr);
+    std::thread scanner([held] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        std::fclose(held);
+    });
+    const bool done = PutFileInPlace(from, temp.Path() / "to");
+    scanner.join();
+    CHECK(done);
+    std::string text;
+    CHECK(ReadWholeFile(temp.Path() / "to", text));
+    CHECK(text == "new");
+    CHECK_FALSE(PutFileInPlace(temp.Path() / "missing", temp.Path() / "to"));
+}
+#endif
 
 TEST_CASE("versions sort by number")
 {

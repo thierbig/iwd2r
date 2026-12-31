@@ -70,6 +70,25 @@ CGameRemoteObjectArray::~CGameRemoteObjectArray()
     }
 }
 
+// The exe's four assert lanes in Add (1289/1313/1320/1356 at 0x59AF54,
+// 0x59B01F, 0x59B042 and 0x59B0CE) each clean up (add esp,0x10), zero eax
+// and jump to the shared epilogue 0x59B1A3: every one of them CONTINUES
+// with a FALSE return, it does not trap.  CUtil::UtilAssert is
+// __declspec(noreturn) in CUtil.h - the right contract for its terminal
+// call sites - and a direct call under that decl makes MSVC end these arms
+// in int3 (ours 0x5D564C, seen as UC_ERR_EXCEPTION in the c59aef0 sets) or
+// elide the FALSE return into a NULL deref.  Same escape as
+// CProjectile.cpp's CompressTimeAssertContinue: noreturn is not part of the
+// function type, so a volatile function pointer keeps the call indirect and
+// the continuation alive.
+static void AddAssertContinue(int nLineNumber, const char* szFileName,
+                              const char* pExp, const char* pText)
+{
+    void (*volatile pfn)(int, const char*, const char*, const char*) =
+        &CUtil::UtilAssert;
+    pfn(nLineNumber, szFileName, pExp, pText);
+}
+
 // 0x59AEF0
 BOOL CGameRemoteObjectArray::Add(PLAYER_ID remotePlayerID, LONG remoteObjectID, LONG localObjectID, BOOLEAN bSetInGame)
 {
@@ -81,7 +100,10 @@ BOOL CGameRemoteObjectArray::Add(PLAYER_ID remotePlayerID, LONG remoteObjectID, 
         if (pNewArray == NULL) {
             // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
             // __LINE__: 1289
-            UTIL_ASSERT_MSG(FALSE, "CGameRemoteObjectArray::Add: new failed in expanding array.");
+            AddAssertContinue(__LINE__, __FILE__, "FALSE",
+                "CGameRemoteObjectArray::Add: new failed in expanding array.");
+            // 0x59AF5C xor eax,eax / 0x59AF5E jmp 0x59B1A3: return FALSE
+            return FALSE;
         }
 
         for (SHORT cnt = 0; cnt < m_nArraySize; cnt++) {
@@ -107,7 +129,13 @@ BOOL CGameRemoteObjectArray::Add(PLAYER_ID remotePlayerID, LONG remoteObjectID, 
     if (Find(remoteObjectID, remotePlayerID, tempObjectID)) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
         // __LINE__: 1313
-        UTIL_ASSERT(localObjectID == tempObjectID);
+        if (!(localObjectID == tempObjectID)) {
+            // 0x59B00C je 0x59B027 skips the assert when the IDs match;
+            // the call is conditional, and either way the shared tail
+            // 0x59B027 xor eax,eax / 0x59B029 jmp 0x59B1A3 returns FALSE
+            AddAssertContinue(__LINE__, __FILE__,
+                "localObjectID == tempObjectID", NULL);
+        }
 
         return FALSE;
     }
@@ -117,7 +145,10 @@ BOOL CGameRemoteObjectArray::Add(PLAYER_ID remotePlayerID, LONG remoteObjectID, 
     if (node == NULL) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
         // __LINE__: 1320
-        UTIL_ASSERT_MSG(FALSE, "CGameRemoteObjectArray::Add: new failed.");
+        AddAssertContinue(__LINE__, __FILE__, "FALSE",
+            "CGameRemoteObjectArray::Add: new failed.");
+        // 0x59B04A xor eax,eax / 0x59B04C jmp 0x59B1A3: return FALSE
+        return FALSE;
     }
 
     node->pNext = NULL;
@@ -149,7 +180,10 @@ BOOL CGameRemoteObjectArray::Add(PLAYER_ID remotePlayerID, LONG remoteObjectID, 
         if (rc != CGameObjectArray::SUCCESS) {
             // __FILE__: C:\Projects\Icewind2\src\Baldur\InfGame.cpp
             // __LINE__: 1356
-            UTIL_ASSERT(FALSE);
+            AddAssertContinue(__LINE__, __FILE__, "FALSE", NULL);
+            // 0x59B0D3 add esp,0x10 / 0x59B0D6 xor eax,eax / 0x59B0D8
+            // jmp 0x59B1A3 epilogue: return FALSE, no ReleaseDeny
+            return FALSE;
         }
 
         pObject->m_remoteObjectID = remoteObjectID;

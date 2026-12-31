@@ -3,6 +3,16 @@ equippedOnly), __thiscall ret 0Ch -- version 0, the ITEM_EFFECT list.
 
 Each effect becomes 0x30 bytes.  Without dice the two dice fields carry the
 level limits: m_maxLevel (0x4C0B42) and m_minLevel (0x4C0B49).
+
+version!=0 (0x4C0BA7..0x4C0DF2): stride version*0x108 = sizeof
+CGameEffectBase.  Per element a FLAT rep movs of 0x42 dwords from
+effect+4 (0x4c0dd8; vfptr skip -- CGameEffectBase has no vtable,
+CGameEffect.h:2244), dest advances 0x108 per copied element (back edge
+0x4c0de2 -> 0x4c0db0, past the one-shot [esp+0x10] reload at 0x4c0dac).
+The inlined default-ctor template v1 (5 CResRef ctors 0x78a960,
+"EFF V2.0" 0x8a7fcc / "" 0x8c5cf8 assignments 0x78ad40, 100 at +0x24,
+-1 source/target/slotNum, 1 at +0xC8, zero m_pad) is built but unused --
+ours keeps it as the NOTE:Unused local (src/CGameEffectList.cpp:209).
 """
 import struct
 
@@ -21,6 +31,7 @@ def build(side, inp, pe, addrs, ctx):
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x2C,
                 [('out', out, 4, 'ref'), ('version', ver, 4, 'val'), ('only', only, 4, 'val')])
     m.set_arg('only', 0, struct.pack('<I', inp['only']))
+    m.set_arg('version', 1, struct.pack('<I', inp.get('ver', 0)))
     nodes, vts = [], {}
     for dice in (0, 1):
         vts[dice] = m._bump(0x40)
@@ -50,4 +61,6 @@ SETS = {
     'set3-mixed': dict(effects=[(0, 1), (1, 9), (0, 9)], only=0),
     'set4-only-9': dict(effects=[(0, 1), (1, 9), (0, 9)], only=1),
     'set5-empty': dict(effects=[], only=0),
+    'set6-v1-two': dict(effects=[(0, 1), (1, 9)], only=0, ver=1),
+    'set7-v1-only': dict(effects=[(0, 1), (1, 9), (0, 2)], only=1, ver=1),
 }

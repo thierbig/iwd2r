@@ -1,0 +1,12 @@
+name = "iwd2r-facts"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+# Keep it off: Cloudflare's logs would hold the players' addresses.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "iwd2r-facts"
+database_id = "PUT-THE-ID-HERE"

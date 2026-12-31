@@ -1,4 +1,34 @@
-# 0x559B40 CWorldMap::FindPath (exe) / CWorldMap::FindPath (ours).
+"""0x559B40 CWorldMap::FindPath (exe) / CWorldMap::FindPath (ours).
+
+Dijkstra over the world-map areas.  The differential is the recorded
+(nMap, nArea) GetAllLinks call sequence across relax AND the rebuild walk,
+the assert count, and the returned path pointer (returns='ptr'):
+GetAllLinks is stubbed on BOTH sides with materialized CList/CObList
+contents planted identically; the string/map/allocation funnel
+(CopyToString, CString ctor/dtor, map lookup, operator new/delete, plex)
+is inline_ok or per-side scripted (rationale in the comment block below).
+
+Driven: path-2hop (0 -> 1 via area 2, nearest-first pops), unreachable
+(dst flags=1: explorable bit 0x4 clear, nothing relaxable, open drains,
+FreeDataChain, NULL) and src-eq-dst (src == dst: the exe 559d1a
+`je 559ff4` skips the search, allocates the path list at 559ff4 and
+55a053 `je 55a190` exits with ZERO GetAllLinks calls -- an EMPTY path
+returned; ours mirrors it via the while(nCurArea != nDstArea) skip and
+the pred=-1 stop before the rebuild's first GetAllLinks.  The set's
+getalllinks rets are EMPTY, so a stray call would crash loudly.)
+
+Ceiling: EQUAL(state,layout), not EQUAL -- the exe SetSize order is
+aPrevious/aState/aDistance (559c9d/559cb0/559cc3), ours is
+aState/aPrevious/aDistance (source decl order, 890b3e/890b4f/890b60);
+the blk region classifies as 'other' in machine._region, so that is a
+positional write-stream difference only and is never replayed into
+final_state.  Internal scratch allocation order, no observable effect.
+
+Undriven by construction: assert-firing inputs -- UtilAssert is noreturn
+on both sides and a terminated compare can never carry equal tokens; the
+arg SHAPE parity (4 cdecl args, line/file/cond/NULL) is pinned statically
+and any unexpected assert shows as a loud terminated-DIFF.
+"""
 
 # Dijkstra over the world-map areas: 4 entry UTIL_ASSERTs (src/dst area
 # indexes, src/dst area visible bit), 3 CObArray state arrays (state /
@@ -38,9 +68,18 @@
 #   teardown); ours uses CDWordArray over std::vector (SetSize out-of-line,
 #   per-node plain `new`) -- operator new/delete are inline_ok stubs on both
 #   sides whose scripted return addresses are per-side but land on
-#   identically ordered blocks, so every surviving value (the three arrays,
-#   the path list, the path nodes) is written by NATIVE code on both sides
-#   and compared by content/pointer lane.  exe opdel nargs 1 (scalar ??3),
+#   identically sized blocks, so every surviving value (the three arrays,
+#   the path list, the path nodes) is written by NATIVE code on both sides.
+#   CAVEAT: the array buffers land CROSSWISE -- exe SetSize order is
+#   aPrevious/aState/aDistance (calls 559c9d/559cb0/559cc3, buffer identity
+#   cross-checked via the fill/init reads 559cd5=ctor1 state, 559cf3 prev,
+#   559cfe dist), ours is aState/aPrevious/aDistance (source decl order,
+#   calls 890b3e/890b4f/890b60).  The blk region classifies as 'other' in
+#   machine._region, so this is a POSITIONAL write-stream difference only:
+#   final_state replays this/args/heap, never the arrays.  Internal scratch
+#   allocation order, no observable effect; kept divergence, and the reason
+#   this case's ceiling is EQUAL(state,layout) not EQUAL.
+#   exe opdel nargs 1 (scalar ??3),
 #   ours opdel nargs 2 (??3@YAXPAXI@Z ptr,size) -- both inline_ok, shapes
 #   per side, never compared.
 # - util_assert: exe pushes (line, __FILE__, cond-string, 0) -- 4 cdecl
@@ -55,8 +94,10 @@
 #
 # Sets: path-2hop (0 -> 1 via area 2: relax 0 pushes 1 (d10) and 2 (d5),
 # pop 2 relaxes 1 to d8 pred=2, pop 1 == dst, rebuild walks pred 2 then 0
-# returning links 2 then 1) and unreachable (dst flags=1: bit 0x4 clear ->
-# nothing relaxable, open drains, FreeDataChain, NULL).
+# returning links 2 then 1), unreachable (dst flags=1: bit 0x4 clear ->
+# nothing relaxable, open drains, FreeDataChain, NULL) and src-eq-dst
+# (src == dst: zero GetAllLinks, empty path returned -- see the
+# src == dst arm note below).
 #
 # Undriven arms, both by construction rather than by choice:
 # - Assert-firing inputs: UtilAssert is noreturn on both sides, and a
@@ -67,10 +108,15 @@
 #   (line, file, cond, NULL) -- 4 cdecl args -- identical to ours'
 #   macro UtilAssert(__LINE__, __FILE__, #cond, NULL); any UNEXPECTED
 #   assert in the driven sets shows as a loud terminated-DIFF.
-# - src == dst: the exe's rebuild is do-while shaped (runs >= 1
-#   GetAllLinks even with nothing to rebuild); with the stub's rets
-#   exhausted that derefs a NULL links list and dies -- a crashing set
-#   yields ERROR, not a comparison, on both sides alike.
+# - src == dst: pinned by set src-eq-dst (dst flag-visible).  NOT a
+#   do-while: exe 559d1a `je 559ff4` skips the search, allocates the path
+#   list at 559ff4 (opnew 0x1c), reads previous[nSrc] at 55a049, and
+#   55a053 `je 55a190` exits with ZERO GetAllLinks calls -- an EMPTY path
+#   returned.  ours mirrors it via the `while (nCurArea != nDstArea)` skip
+#   and the pred=-1 stop before the rebuild's first GetAllLinks
+#   (src/CWorldMap.cpp:527/561).  The set's getalllinks rets are EMPTY, so
+#   a stray GetAllLinks on either side would return NULL and crash the
+#   compare loudly (ERROR), not pass silently.
 
 import struct
 from pathlib import Path
@@ -227,8 +273,13 @@ def build(side, inp, pe, addrs, ctx):
     # opnew); ours consumes 3 array buffers, one node per 2->1 AddHead
     # (2 in path-2hop), the path object, then one node per AddTail.  The
     # path object lands on the same `pathlist` block on both sides, so the
-    # returns='ptr' lane compares.
-    if side == 'orig':
+    # returns='ptr' lane compares.  src-eq-dst walks no links and allocates
+    # no nodes: 3 arrays + the path object, identically on both sides --
+    # without the mode branch ours' 4th ret would be strs[0] and the
+    # returned path token would miss the exe's.
+    if mode == 'src-eq-dst':
+        new_rets = arrs + [pathlist]
+    elif side == 'orig':
         new_rets = arrs + [pathlist] + pnodes
     else:
         new_rets = arrs + strs[:2] + [pathlist] + pnodes
@@ -332,4 +383,5 @@ def build(side, inp, pe, addrs, ctx):
 SETS = {
     'path-2hop': {'mode': 'path-2hop', 'src': 0, 'dst': 1, 'dst_flags': 5},
     'unreachable': {'mode': 'unreachable', 'src': 0, 'dst': 1, 'dst_flags': 1},
+    'src-eq-dst': {'mode': 'src-eq-dst', 'src': 1, 'dst': 1, 'dst_flags': 5},
 }

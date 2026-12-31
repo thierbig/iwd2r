@@ -333,7 +333,9 @@ private:
 // The engine's read side (src/ControllerSources.cpp). Called on the engine's
 // AI thread by SampleWorld, with out->wantTargets already set.
 using WorldReader = void (*)(World* world);
-// Returns the reader set before.
+// Returns the reader set before. This and SetDialogScroller write a plain
+// pointer the AI thread reads: call them only while that thread is not
+// running (ControllerSources.cpp does during static initialization).
 WorldReader SetWorldReader(WorldReader reader);
 // Applies a dialog text scroll (Output::dialogScroll) through the engine's
 // text display scroll. Called on the AI thread by SampleWorld.

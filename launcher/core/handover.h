@@ -1,5 +1,5 @@
 // The launcher updates itself by standing aside. A released version brings its
-// own launcher (versions/1.0.4/iwd2r-launcher); an older one that is started
+// own launcher (versions/1.0.4/Icewind Dale II Resurrected); an older one that is started
 // checks it against the signed list and lets it take over. The file the player
 // starts is never written to, so it always works, also when the new one
 // doesn't: after two starts without a window the older one stays.

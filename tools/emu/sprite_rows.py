@@ -283,7 +283,7 @@ ITEM_TYPE = {'GetItemType': (0x4E97E0, '?GetItemType@CItem@@QAEGXZ', T, [])}
 FEAT_VALUE = {'GetFeatValue': (0x762E20, '?GetFeatValue@CGameSprite@@QAEHI@Z', T, ['u32'])}
 CLASS_LEVEL = {'GetClassLevel': (0x447990, '?GetClassLevel@CDerivedStats@@QAEIH@Z', T, ['u32'])}
 FEEDBACK = {'FeedBack': (0x7349A0, '?FeedBack@CGameSprite@@QAEXGHHHHHH@Z', T, ['u16'] + ['u32'] * 6)}
-ATOL = {'atol': (0x7E7B03, ('import', 'api-ms-win-crt-convert-l1-1-0.dll!atol'), 'crt', ['cstr'])}
+ATOL = {'atol': (0x7E7B03, '?iwd2r_atol@@YAHPBD@Z', 'cdecl', ['cstr'])}
 STATS = {'stats': (0x920, 'm_derivedStats', 0)}
 RULES = {'rules': ('game', 0, 'm_ruleTables', 0)}
 WORN = {'worn': (0x4ADC, 'm_equipment.m_items+4', 4)}
@@ -360,6 +360,15 @@ ROWS.update({
                  for w in range(5) for t in range(58, 71)},
               'negative': {'worn': '&item', 'weight': 0xFFFF, 'ret': 67},
               'high-word': {'worn': '&item', 'weight': 0x10000, 'ret': 67}}),
+    0x7243F0: dict(
+        name='CheckAranceFailure', sym='QAEHH@Z', ret='u32', args=[('roll', 'val')], libs=(),
+        note='Compare the signed low words of roll and chance, but pass both full values to FeedBack.',
+        callees={**FEEDBACK, 'sub_724430': (0x724430, '?sub_724430@CGameSprite@@QAEHXZ', T, [])},
+        sets={name: {'roll': roll, 'ret': {'sub_724430': chance}} for name, roll, chance in (
+            ('below', 49, 50), ('equal', 50, 50), ('above', 51, 50),
+            ('signed-roll', 0x8000, 0), ('signed-chance', 0, 0x8000),
+            ('high-roll', 0x10001, 2), ('high-chance', 2, 0x10001),
+            ('feedback', 0x10001, 0x20002))}),
     0x724540: dict(
         name='CheckDivineFailure', sym='QAEHH@Z', ret='u32', args=[('roll', 'val')],
         note='A divine spell fails when the roll is below the failure chance: the stat, +100 for mental '
@@ -652,8 +661,14 @@ ROWS.update({
     0x751CD0: dict(
         name='LeaveParty', sym='QAEFXZ', ret='u16', world=True, objects={'area': 'CGameArea', 'screen': None}, fresh=True,
         note='A member leaves: he no longer clears the fog of war (CMessageVisibilityMapMove, vtable 0x84C3C4, at '
-             '0x751FBC), becomes neutral, his place goes back to the host. Not run: the member who died on his feet '
-             '(0x751D45-0x751F3E), those who wait in the overflow, and items to hand back.',
+             '0x751FBC), becomes neutral, his place goes back to the host. The SelectCharacter/SelectToolbar tail '
+             '(0x752610) runs in stranger: an area with 0 characters returns to the protagonist. Read-verified '
+             'without a set: the GetDeny loop constants (exe 0x851870=SHARED/0x851871=DENIED/0x85186C=SUCCESS/'
+             '0x851878=INVALID_INDEX, byte-read from the exe = our CGameObjectArray enum) and the active-engine '
+             'inner arm 0x752661-0x7526A9 (GetSelectedCharacter vs GetCharacterPortraitNum(m_id), OnPortraitLClick '
+             'after) - driving it needs a real CBaldurEngine-class object and the fixture id=9==member0 tie would '
+             'fire the real OnPortraitLClick UI. Not run: the member who died on his feet (0x751D45-0x751F3E, all '
+             'sets hp=5>0), those who wait in the overflow, and items to hand back.',
         messages=['CMessageVisibilityMapMove', 'CMessageChangeDirection', 'CMessageSetTrigger'],
         fields={**PARTY_FIELDS, 'hp': (0x5C0, 'm_baseStats.m_hitPoints', 2), 'flags': (0x5AC, 'm_baseStats.m_flags', 4),
                 'state': (0x920, 'm_derivedStats.m_generalState', 4), 'expires': (0x3E74, 'm_expirationTime', 4),

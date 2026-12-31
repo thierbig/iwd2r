@@ -18,6 +18,7 @@
 #include <deque>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <thread>
 
 namespace platform::movie {
@@ -401,6 +402,9 @@ namespace {
     std::mutex g_mutex;
     std::shared_ptr<Player> g_player;
     std::shared_ptr<Player> g_held; // paused by Hold, then closed
+    std::optional<Clock::time_point> g_focusBack;
+    // How long a held picture stays when the engine doesn't open its movie again.
+    constexpr std::chrono::seconds kOpensWithin(2);
     Band g_band;
 
     std::shared_ptr<Player> Open()
@@ -621,7 +625,13 @@ void (*Entry(const char* name))()
 
 std::shared_ptr<const Picture> Current()
 {
-    const auto player = Open();
+    std::shared_ptr<Player> player;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        player = g_player;
+        if (!player && g_held && (!g_focusBack || Clock::now() - *g_focusBack < kOpensWithin))
+            player = g_held;
+    }
     return player ? player->Shown() : nullptr;
 }
 
@@ -633,9 +643,26 @@ bool TakeDue()
 
 void Hold()
 {
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_focusBack.reset();
+    }
     const auto player = Open();
     if (player)
         player->Pause();
+}
+
+void FocusBack()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_focusBack = Clock::now();
+}
+
+void GoOn()
+{
+    const auto player = Open();
+    if (player)
+        player->Resume();
 }
 
 void SetBand(int x, int y, int width, int height)

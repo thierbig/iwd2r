@@ -1,7 +1,22 @@
 """0x577590 CProjectileBigBoulder::CProjectileBigBoulder(this) -- the flying
 boulder area projectile ctor (vtable 0x850AD4), CProjectileArea tier (evidence
 docs/evidence/577590.md; caller DecodeProjectile 0x51EAF0, plain `ret` at
-0x5775A5).
+0x5776A5).
+
+Second read (listing 0x577590-0x5776A5 against the source): same, store for
+store -- CProjectileArea(100) (push 0x64, call 0x56EDD0), vtable, [this+0x1DE]
+=1 (0x5775DE), CResRef("BIGBOLDR" 0x8AF4A0) 0x78A990, SetTravelAnimation(this,
+[temp],[temp+4]) 0x5775F6, m_bTravels=1 (byte, 0x5775FB), m_explosion3 bytes
+0x574=1 / 0x575=0, +0x4D4=10, +0x4D8=0, +0x4DC=10, WORD +0x1D8=1, WORD
+m_nRadius +0x2AE=100, WORD m_speed +0x70=7, m_fireSoundRef+0x152 =
+CResRef("AM6103e" 0x8AF498), m_arrivalSoundRef+0x15E = CResRef("AM5101e"
+0x8AF490), eax = this.  Two stores are the exe's EH bookkeeping, not source:
+`this` into a local before the base ctor ([esp+0x10] at 0x5775AF) and a zero
+into [esp+0x28] at 0x5775CF (the SEH record's first slot).  The else arm
+(0x577604: field_1DE=0, m_bTravels=0, when strlen is 0) exists only in the exe:
+ours folds strlen("BIGBOLDR") at compile time (no call, the arm is compiled
+out), so no set can run it on both sides; the literal is const, a player can
+never reach it.
 
 Vanilla: pushes 0x64 and calls the CProjectileArea base ctor 0x56EDD0
 (stubbed both sides, NOT inline_ok -- the 100 radius argument is the one
@@ -25,7 +40,7 @@ m_nRadius=100, m_speed=7, m_nTriggerInterval=10, m_nTriggerCountdown=0,
 m_nHitModulus=10, m_fireSoundRef="AM6103e" and m_arrivalSoundRef="AM5101e"
 through the real CResRef temp ctor + real CResRef::operator= (un-stubbed,
 un-watched: their stack temps are dropped and their member stores compare
-through state); eax = this (ours: mov eax,esi at 0x6b9f0d).
+through state); eax = this (ours: mov eax,esi at 0x6f1df1).
 
 Ours' /GS __security_check_cookie runs for real and is invisible (reads
 only, self-consistent cookie).  field_mapped through CProjectileArea: every

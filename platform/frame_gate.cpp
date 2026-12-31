@@ -4,10 +4,13 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include <utility>
 
 namespace platform::frame_gate {
 
 namespace {
+
+    thread_local std::function<void()> nextHoldProbe;
 
     struct State {
         std::mutex mutex;
@@ -46,13 +49,22 @@ void End()
     s.over.notify_all();
 }
 
+void OnNextHoldForTesting(std::function<void()> probe)
+{
+    nextHoldProbe = std::move(probe);
+}
+
 Hold::Hold()
 {
     State& s = S();
-    std::lock_guard<std::mutex> lock(s.mutex);
-    m_mine = s.drawing && s.drawer == std::this_thread::get_id();
-    if (!m_mine)
-        s.holds++;
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        m_mine = s.drawing && s.drawer == std::this_thread::get_id();
+        if (!m_mine)
+            s.holds++;
+    }
+    if (!m_mine && nextHoldProbe)
+        std::exchange(nextHoldProbe, {})();
 }
 
 Hold::~Hold()

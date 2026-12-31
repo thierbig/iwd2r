@@ -31,7 +31,7 @@ addresses both sides) and the CreateSecondary apply stub are scripted.
 Fixture: this carries the owner vtable ([this]->+0x98) and
 m_sourceId = 0x4001 planted at each side's own offset (exe literal
 0x72 = src/CProjectile.h:42 m_sourceId; ours live PDB offset, waiver
-1).  Three sprite blobs with per-sprite vtables; per-sprite SEPARATE
+1).  NSPR = 4 sprite blobs with per-sprite vtables; per-sprite SEPARATE
 GetObjectType/GetAIType stubs with fixed default returns make the
 scripting order-independent (the gate's chain-2 path re-calls
 GetAIType(a) before (b)).  One shared std::list<LONG>: VC6 sentinel
@@ -66,6 +66,20 @@ node 2); entry GetShare deny (release of m_sourceId only); entry
 type miss (owner not a sprite); empty list (no release at all);
 loop GetShare deny (bail without release); loop type miss (release
 of the node id, advance, clean end).
+
+Second read (whole listing 0x5765F0-0x576770 against
+src/CProjectile.cpp:4715: same, call for call, branch for branch): no
+set above walks past the first node (an apply exits the loop), so the
+'walk*' sets go round two and three -- gate FALSE, FALSE, TRUE (two
+plain releases, then CreateSecondary on the third id); FALSE on all
+three (clean end, the owner's share stays); chain 2 on the third node;
+a type miss then an apply; GetShare denied on the third node after two
+releases (the bail releases nothing more).
+
+NOT TESTED: the bodies of GetShare / ReleaseShare / CreateSecondary /
+GetObjectType / GetAIType (stubs; statuses, sprite pointers and types
+are scripted per call); more than three nodes; the gate's own edges
+(sub_5852A0 has its own case, c5852a0.py).
 """
 
 import struct
@@ -78,8 +92,9 @@ EXE_ARRAY_OFF = 0x372C    # CInfGame::m_cObjectArray exe offset
 
 # STUB_PAGE pockets, identical addresses both sides (planted vtables)
 OFF_APPLY = 0x100
-OFF_GOT = (0x110, 0x114, 0x118)
-OFF_GV = (0x120, 0x124, 0x128)
+NSPR = 4                  # sprites: the owner + up to three targets
+OFF_GOT = (0x110, 0x114, 0x118, 0x11C)
+OFF_GV = (0x120, 0x124, 0x128, 0x12C)
 
 CASE = {
     'name': 'CProjectileArea8507C8::ApplyToTargets',
@@ -122,9 +137,9 @@ def build(side, inp, pe, addrs, ctx):
     size = max(CASE['this_size'], ctx.get('our_end') or 0)
     this = blk_alloc(size)
     vt_this = blk_alloc(0x100)
-    vts = [blk_alloc(0x40) for _ in range(3)]
-    sprs = [blk_alloc(0x10) for _ in range(3)]
-    pays = [blk_alloc(0x10) for _ in range(3)]
+    vts = [blk_alloc(0x40) for _ in range(NSPR)]
+    sprs = [blk_alloc(0x10) for _ in range(NSPR)]
+    pays = [blk_alloc(0x10) for _ in range(NSPR)]
     listb = blk_alloc(0x10)
     sent = blk_alloc(0xC)
     n = inp['n']
@@ -156,7 +171,7 @@ def build(side, inp, pe, addrs, ctx):
     # payload bytes at [pay+4]
     m.uc.mem_write(this, pack('<I', vt_this))
     m.uc.mem_write(vt_this + 0x98, pack('<I', STUB_PAGE + OFF_APPLY))
-    for i in range(3):
+    for i in range(NSPR):
         m.uc.mem_write(vts[i] + 0x04, pack('<I', STUB_PAGE + OFF_GOT[i]))
         m.uc.mem_write(vts[i] + 0x10, pack('<I', STUB_PAGE + OFF_GV[i]))
         m.uc.mem_write(sprs[i], pack('<I', vts[i]))
@@ -192,7 +207,7 @@ def build(side, inp, pe, addrs, ctx):
     # GetShare: scripted (code, sprite) pairs; the sprite pointer is
     # delivered to the &ppObj slot (stack index 2), the slot's own
     # address is masked to 0 (caller frame slots differ per side)
-    key2spr = {'s1': sprs[0], 's2': sprs[1], 's3': sprs[2]}
+    key2spr = {'s%d' % (i + 1): sprs[i] for i in range(NSPR)}
     m.add_stub({'name': 'CGameObjectArray::GetShare', 'kind': 'code',
                 'addr': addrs['gs_' + side], 'conv': 'thiscall',
                 'nargs': 4, 'pop': 16,
@@ -207,7 +222,7 @@ def build(side, inp, pe, addrs, ctx):
                 'arg_masks': [None, None, 0xFF, None],
                 'default': {'ret': 0}})
 
-    for i in range(3):
+    for i in range(NSPR):
         m.add_stub({'name': 'CGameObject::GetObjectType[%d]' % (i + 1),
                     'kind': 'code', 'addr': STUB_PAGE + OFF_GOT[i],
                     'conv': 'thiscall', 'nargs': 0, 'pop': 0,
@@ -229,8 +244,8 @@ def build(side, inp, pe, addrs, ctx):
 
 W = dict(n=1, ids=(0x4002,), oid=0x4001,
          sq=((0, 's1'), (0, 's2')),
-         typ1=0x31, typ2=0x31, typ3=0x31,
-         ea1=0x60, ea2=8, ea3=0x30)
+         typ1=0x31, typ2=0x31, typ3=0x31, typ4=0x31,
+         ea1=0x60, ea2=8, ea3=0x30, ea4=0x30)
 
 SETS = {
     # happy path: allegiance gate TRUE via chain 1 (target good vs
@@ -258,4 +273,32 @@ SETS = {
     'loop-fail': dict(W, sq=((0, 's1'), (2, None))),
     # node target not a sprite: ReleaseShare(node id), advance, end
     'loop-typmiss': dict(W, typ2=0x34, sq=((0, 's1'), (0, 's2'))),
+    # --- second read: the loop walked past its first node in no set
+    # above (an apply exits it), so these go round two and three ---
+    # three nodes, the gate FALSE on the first two and TRUE on the third:
+    # two plain releases, then CreateSecondary on the third id
+    'walk3-false-false-true': dict(W, n=3, ids=(0x4002, 0x4003, 0x4004),
+                                   sq=((0, 's1'), (0, 's2'), (0, 's3'),
+                                       (0, 's4')),
+                                   ea2=0x30, ea3=0x30, ea4=8),
+    # three nodes, the gate FALSE on all of them: three releases and the
+    # clean end, which leaves the owner share alone
+    'walk3-all-false': dict(W, n=3, ids=(0x4002, 0x4003, 0x4004),
+                            sq=((0, 's1'), (0, 's2'), (0, 's3'), (0, 's4')),
+                            ea2=0x30, ea3=0x30, ea4=0x30),
+    # chain 2 on the third node (owner good, third target evil)
+    'walk3-chain2-third': dict(W, n=3, ids=(0x4002, 0x4003, 0x4004),
+                               sq=((0, 's1'), (0, 's2'), (0, 's3'),
+                                   (0, 's4')),
+                               ea1=8, ea4=0x60),
+    # node 1 is not a sprite (released), node 2 applies
+    'walk2-typmiss-then-apply': dict(W, n=2, ids=(0x4002, 0x4003),
+                                     sq=((0, 's1'), (0, 's2'), (0, 's3')),
+                                     typ2=0x34, ea3=8),
+    # two releases, then the third GetShare is denied: the bail without
+    # a release of it or of the owner
+    'walk3-fail-third': dict(W, n=3, ids=(0x4002, 0x4003, 0x4004),
+                             sq=((0, 's1'), (0, 's2'), (0, 's3'),
+                                 (2, None)),
+                             ea2=0x30, ea3=0x30),
 }

@@ -8,6 +8,19 @@ SequenceSet/FrameSet), the no-match/empty arms (CancelRequest over the four
 g1/g2 weapon cells), and the two assert arms (pAttackProb NULL,
 colorRangeValues NULL on a match).  MIRROR_BAM and direction vs
 m_extendDirectionTest sweep both cell/sequence formulas.
+
+nomatch-cancel-mirror (mirror=1, cancel_live=1) is the gate-proof set: exe
+0x6be119 cmp ds:0x8F8E14,ebp / 0x6be11f jne 0x6be145 (and empty-arm twins
+0x6bdd50/0x6bdd56) skip m_currentVidCellWeaponExtend=NULL + the g1/g2
+extend CancelRequests under MIRROR_BAM.  It ran DIFF until ffc584322 gated
+ours' teardown on !MIRROR_BAM -- but only after the arming bug below was
+fixed; with cancel_obj bound to 0 the guards never let a CancelRequest
+fire on either side and the gate was invisible (calls 3/3, the 0x4E2E20
+lesson).  The resref concat difference (exe resRef[0] via 0x7fa83c char
+overload at 0x6bde42/0x6bdeea/0x6bdfa2/0x6be04e vs ours' whole-CString
+concat, fixed in 5ec86bf86) stays emu-invisible: both sides' CString
+helpers are inline_ok stubs and SetRes is ret-1 faked, so no compared lane
+sees the built CResRef.
 """
 
 import struct
@@ -21,6 +34,8 @@ CASE = {
              '?EquipWeapon@CGameAnimationTypeMonsterLayered@@UAEXABVCString@@PAEIPBG@Z'),
     'convention': 'thiscall',
     'this_class': 'CGameAnimationTypeMonsterLayered',
+    'object': 'CGameAnimationTypeMonsterLayered',
+    'size': 1456,
     'this_size': 0xB48,
     'members': (
         'm_resRef', 'm_currentVidCell', 'm_currentVidCellBase',
@@ -33,7 +48,11 @@ CASE = {
         'm_weaponLeftHand', 'm_nMeleeWeaponReady', 'm_extendDirectionTest',
         'm_weaponResRef'),
     'field_mapped': True,
-    'extra': ef.common_extra(),
+    # base_* keys let search() keep this hand-written table (it rebuilds one from
+    # sizes.tsv unless chitin_ours+base_ours are both present in extra)
+    'extra': dict(ef.common_extra(),
+                  base_orig=0x8CF6D8,
+                  base_ours=('map', '?g_pChitin@@3PAVCChitin@@A')),
     'returns': 'void',
 }
 
@@ -101,8 +120,16 @@ def build(side, inp, pe, addrs, ctx):
     pin['u16s'] = {'m_currentBamSequence': inp.get('seq', 0),
                    'm_currentBamDirection': inp.get('dir', 0)}
     pin['u8s'] = {'m_extendDirectionTest': inp.get('ext', 0)}
+    # plant_cells' 8th parameter is the dead legacy `cancel_member` slot
+    # (unused in its body); passing cancel_obj positionally bound it there
+    # and left the real cancel_obj=0, so the off[name]+0xA8 arming wrote
+    # ZERO and both sides' `pRes != NULL` guards (exe 0x6be0fb mov
+    # ecx,[esi+0x84e], 0x6be10a [esi+0xa02], gated 0x6be127 [esi+0x928] /
+    # 0x6be136 [esi+0xadc]; empty arm 0x6bdd41 [esi+0xa02], 0x6bdd62
+    # [esi+0x928]) always skipped -- NO CancelRequest ever recorded, calls
+    # 3/3 = only ClearColorEffects (the 0x4E2E20 lesson).  Bind by keyword.
     ef.plant_cells(m, side, ctx, pin, a, fake_cell, _CANCEL_CELLS,
-                   cancel_obj)
+                   cancel_obj=cancel_obj)
     ef.add_common_stubs(m, side, addrs, inp)
     return m
 

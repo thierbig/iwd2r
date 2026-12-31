@@ -3,8 +3,9 @@ address: 0x6BDCB0
 name: CGameAnimationTypeMonsterLayered::EquipWeapon
 oracle_case:
 kind: trace
-trace_source: emu c6bdcb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:4989e8d1a56a865d76307283d4cd02c08e21d323dace7defdb30675ea6436705 at:865a1a83ca5a sets=12 equal=12
+trace_source: emu c6bdcb0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:90a3779fd516d888aa4f64e5d7fd755daa624daf6a200858c89dd8a86eac1feb at:38f504699025 sets=12 equal=12
 ghidra_version: 12.1.4
+parity_waiver: "asm 2026-12-29 thierbig: The eight callees are inlined or library helpers: CVidCell::SetResRef's two halves, CResRef's comparison, CString's operators and destructor, strcmp, UTIL_ASSERT. The weapon's name was checked against 0x6BDE29 and in the running game."
 ---
 
 # 0x6BDCB0 CGameAnimationTypeMonsterLayered::EquipWeapon
@@ -244,7 +245,7 @@ LAB_006be145:
 - `match1-mirror-noextend`: EQUAL(layout)
 - `match0-dir-eq-ext`: EQUAL(layout)
 - `nomatch-cancel`: EQUAL(layout)
-- `nomatch-cancel-mirror`: EQUAL(state,layout)
+- `nomatch-cancel-mirror`: EQUAL(layout)
 - `nomatch-nores`: EQUAL(layout)
 - `nomatch-nores-idle`: EQUAL(layout)
 - `assert-pp-null`: EQUAL

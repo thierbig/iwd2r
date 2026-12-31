@@ -150,7 +150,9 @@ namespace {
     void PublishInactive()
     {
         Runtime& r = R();
-        if (r.active.load()) {
+        // Cleared first: a SampleWorld under way must not store its copy after
+        // ForgetWorld.
+        if (r.active.exchange(false)) {
             // The pad is gone: a wheel it held open, a tap or a held button
             // must not count as let go when it is back. The mode stays.
             const Mode mode = r.mapper.mode();
@@ -159,7 +161,6 @@ namespace {
             r.dialogScroll.store(0);
             ForgetWorld();
         }
-        r.active.store(false);
         r.cursorOwned.store(false);
         for (const int vk : r.lastDown)
             r.keys[static_cast<size_t>(vk)].store(0);
@@ -1095,6 +1096,8 @@ void SampleWorld()
     if (r.reader)
         r.reader(&world);
     const std::lock_guard<std::mutex> lock(r.sampleMutex);
+    if (!r.active.load())
+        return; // unplugged during the read
     r.sample = std::move(world);
     r.haveSample = true;
 }

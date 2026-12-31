@@ -47,12 +47,16 @@ GetServiceProvider); ret values equal what the exe inlines so the ours
 call sequence reduces to the exe's.  One shared chitin block serves both
 g_pChitin and g_pBaldurChitin (exe 0x8cf6d8/0x8cf6dc read the same
 singleton).  m_rgbColor seeded 0x11223344 so any path that should write
-but doesn't shows the seed in final_state.  28 sets: controlled/gamma,
+but doesn't shows the seed in final_state.  38 sets: controlled/gamma,
 selected, unselectable, netid-differ/equal (pre-fix DIFF pair), arena
-selected/unselectable/netid/morale/animalrage, morale/panic/sp179/
-animalrage/berserk x2 in the PC branch, neutral(+panic), enemy(+flagged),
-talking orderable/not (Orderable ret flip), tail decrement, flash rem
-3/7/13/17 (one per sub-branch).
+selected/unselectable/netid/morale/panic/sp179/berserk/animalrage,
+morale/panic/sp179/animalrage/berserk x2 in the PC branch, neutral
+(+panic/morale/sp179/berserk), enemy (+flagged/morale/panic/sp179/
+berserk), talking orderable/not (Orderable ret flip), tail decrement,
+flash rem 3/7/13/17 (one per sub-branch).  The 10 morale/panic/sp179/
+berserk arm additions (sweep: every fail check in the arena/enemy/
+neutral arms funnels to the same 0x766a55; before this only one check
+per arm fired — a wrong member in ours' per-arm || chain was invisible).
 """
 
 import struct
@@ -120,14 +124,24 @@ SETS = {
     'pc-berserk-inact': _s(gstate=2, berserk=0),
     'neutral':          _s(ea=100),
     'neutral-panic':    _s(ea=100, gstate=4),
+    'neutral-morale':   _s(ea=100, morale=1),
+    'neutral-sp179':    _s(ea=100, sp179=1),
+    'neutral-berserk':  _s(ea=100, gstate=2, berserk=1),
     'enemy':            _s(ea=200),
     'enemy-flagged':    _s(ea=200, flags=0x8000),
+    'enemy-morale':     _s(ea=200, morale=1),
+    'enemy-panic':      _s(ea=200, gstate=4),
+    'enemy-sp179':      _s(ea=200, sp179=1),
+    'enemy-berserk':    _s(ea=200, gstate=2, berserk=1),
     'arenapc':          _s(ea=253),
     'arenapc-selected': _s(ea=253, selected=1),
     'arenapc-morale':   _s(ea=253, morale=1),
     'arenapc-unselect': _s(ea=253, provider=7, unsel=5),
     'arenapc-netdiff':  _s(ea=253, provider=7, remote=0x222, gamma=2),
     'arenapc-animal':   _s(ea=253, animal=1),
+    'arenapc-panic':    _s(ea=253, gstate=4),
+    'arenapc-sp179':    _s(ea=253, sp179=1),
+    'arenapc-berserk':  _s(ea=253, gstate=2, berserk=1),
     'talking':          _s(ea=200, talkCnt=1, orderable=1),
     'talk-not-order':   _s(ea=200, talkCnt=1, orderable=0),
     'talkrender-dec':   _s(talkCnt=0, talkRender=3),

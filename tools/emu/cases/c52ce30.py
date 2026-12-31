@@ -41,6 +41,16 @@ into a slot.
 Sets cover: fully-empty teardown (guards closed, list empty), heap
 m_animation only (one null guard open), and everything live (both heap
 CVidCells + a two-node effect list).
+
+Second read (listing 0x52CE30-0x52CF4C against the source): same.  The two
+embedded cells, the string, the stamp 0x84D9C4, each heap cell guarded on
+its own, the bitmap, the palette, the stamp 0x84D7B8, the walk of the
+effect list (the next node read before the deleting call of the payload,
+a NULL payload skipped), then RemoveAll and the rest.  New sets: the shadow
+guard alone, lists of one and five nodes, a node without an effect in the
+middle and at the end.  8 sets EQUAL, 24 of 24 blocks.  Not tested: the
+bodies of the member destructors and of RemoveFromArea; the freeing of the
+list nodes (the exe's RemoveAll frees nothing here, ours inlines the free).
 """
 
 import struct
@@ -100,7 +110,9 @@ def build(side, inp, pe, addrs, ctx):
     for i, node in enumerate(nodes):
         nxt = nodes[i + 1] if i + 1 < len(nodes) else 0
         prv = nodes[i - 1] if i > 0 else 0
-        m.uc.mem_write(node, struct.pack('<III', nxt, prv, eff))
+        # a node may carry no effect: the walk must step over it
+        pay = 0 if i == inp.get('nullpay', -1) else eff
+        m.uc.mem_write(node, struct.pack('<III', nxt, prv, pay))
     head = nodes[0] if nodes else 0
     tail = nodes[-1] if nodes else 0
     # CObList at +0x7E: vptr, head, tail, count (+5 dwords of padding the
@@ -167,4 +179,11 @@ SETS = {
     'heap-anim': dict(anim=1, shad=0, nodes=0),
     # both heap CVidCells + a two-node effect list (walk + frees live)
     'full': dict(anim=1, shad=1, nodes=2),
+    # second read: the other guard alone, the list of one and of five, a
+    # node without an effect in the middle and at both ends
+    'heap-shadow': dict(anim=0, shad=1, nodes=0),
+    'one-node': dict(anim=0, shad=0, nodes=1),
+    'five-nodes': dict(anim=1, shad=1, nodes=5),
+    'null-middle': dict(anim=1, shad=0, nodes=3, nullpay=1),
+    'null-ends': dict(anim=0, shad=1, nodes=4, nullpay=3),
 }

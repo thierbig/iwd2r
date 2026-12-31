@@ -79,6 +79,26 @@ Expected verdict: EQUAL per set -- neither side stores to the this
 window (SetTargetObject is stubbed; all other traffic is reads), so
 the measured surface is the stub raw-arg streams and the return
 value (pobj / 0, identical on both sides).
+
+Task 260 re-read (0x45C030-0x45C289 vs src/CGameAIBase.cpp:6271), no
+code difference.  Ticked off: sub_40CCA0(this, FALSE) (0x45C038-0x45C03F,
+ecx = arg1 loaded before the two pushes); sprite gate on AL (0x45C051);
+OnList(pobj+0xae0, &this[0x20]) (0x45C059-0x45C063); the immune release
+(0x45C06C-0x45C092, id from [pobj+0x5c], THREAD_ASYNCH byte, -1);
+SetTargetObject(pObject) (0x45C094); the type filter on the BYTE arg
+[esp+0x2c]: equal / 0 -> blind gates, 1 -> gates only when the refetched
+type has bit 0 (0x45C0FC-0x45C10A), else release (0x45C0C2); the blind
+gates in order this sprite (0x45C14A), portrait AX == 0xffff (0x45C16E),
+[this+0x920] & 0x40000 (0x45C178), pobj sprite (0x45C18C); x / 16 and
+y / 12 by signed idiv on both points, CountSquares(ptGrid, ptTargetGrid)
+(0x45C1E6-0x45C1F4); GetPersonalSpace & 0xff >> 1 + 4, signed jle keeps
+(0x45C22D-0x45C239); pObject reloaded from [esp+0x28] after ebx was
+clobbered (0x45C275); ret 8.  Lanes that had never run: garbage above
+the BYTE / SHORT returns (the widths of the two compares), the y axis
+alone (every set had dy 0 or both coordinates negative), two diagonals
+(CountSquares is the larger of the axis distances, src/CAIUtil.cpp:118).
+7 sets: personal space 0x100, portrait 0x1ffff, x 60 px, y 60 px,
+3 columns with 3 rows, 3 columns with 8 rows, type argument above a byte.
 """
 
 import struct
@@ -317,4 +337,25 @@ SETS = {
     # Negative obj coords: idiv toward zero, huge distance -> release;
     # id -1 rides every stub arg.
     'neg-coords-release': dict(W, tx=-100, ty=-50, id=-1),
+    # Task 260: lanes that had never run.
+    # GetPersonalSpace hands back a BYTE: the exe keeps AL only (and
+    # eax,0xff at 0x45c22d).  0x100 is personal space 0 with garbage
+    # above the byte; nSquares 100 must still release (threshold 4).
+    'ps-high-garbage': dict(W, ps=0x100, tx=0x340034 + 1600),
+    # GetCharacterPortraitNum hands back a SHORT: the exe compares AX
+    # only (cmp ax,0xffff at 0x45c16e).  0x1ffff is -1 with garbage
+    # above; the blind gates must run and release.
+    'portrait-high-garbage': dict(W, portrait=0x1FFFF, tx=0x340034 + 1600),
+    # x uses GRID_SQUARE_SIZEX 16: 60 px = 3 squares, kept.
+    'grid-x-60-keep': dict(W, tx=0x340034 + 60),
+    # y uses GRID_SQUARE_SIZEY 12: 60 px = 5 rows, released (rows of 16
+    # would give 3).
+    'grid-y-60-release': dict(W, ty=0x340034 + 60),
+    # CountSquares (src/CAIUtil.cpp:118) is the larger of the two axis
+    # distances, not their sum: 3 columns and 3 rows = 3 squares, kept;
+    # 3 columns and 8 rows = 8 squares, released.
+    'diag-3-3-keep': dict(W, tx=0x340034 + 48, ty=0x340034 + 36),
+    'diag-3-8-release': dict(W, tx=0x340034 + 48, ty=0x340034 + 96),
+    # The type argument is a byte (mov cl,BYTE [esp+0x2c] at 0x45c0b1).
+    'type-byte-131': dict(W, type=0x131),
 }

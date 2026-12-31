@@ -465,10 +465,20 @@ CSpawnList::CSpawnList(CMemINI* pMemINI, const CString& sSection)
         }
 
         // NOTE: Uninline.
+        CheckSpawnTimes = FALSE;
         if (GetINIKey(pSection, ControlKey, sValue)) {
             sValue.TrimRight();
             sValue.TrimLeft();
             sValue.MakeLower();
+            // The exe reads "control_var" a second time where it means
+            // SpawnTimesKey, and turns the text into the hours of the day
+            // (0x768CB2-0x768CEB). An empty text gives no hour at all.
+            // DEVIATION: 0x768CE5 counts up from the text's last character
+            // and never finds an end. We leave the hours alone then.
+            if (sValue.IsEmpty()) {
+                SpawnTimeOfDay = 0;
+                CheckSpawnTimes = TRUE;
+            }
         }
     }
 }

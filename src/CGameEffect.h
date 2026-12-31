@@ -2015,6 +2015,18 @@ public:
     BOOL ApplyEffect(CGameSprite* pSprite) override;
 };
 
+// iwd2r: an effect number that Icewind Dale II has no class for (see
+// EndUnsupportedEffect in CGameEffect.cpp). It keeps the number, so a save
+// writes it as it was.
+class CGameEffectUnsupported : public CGameEffect {
+public:
+    CGameEffectUnsupported(ITEM_EFFECT* effect, const CPoint& source, LONG sourceID, CPoint target, const char* szName);
+    CGameEffect* Copy() override;
+    BOOL ApplyEffect(CGameSprite* pSprite) override;
+
+    const char* m_szName;
+};
+
 #ifdef IWD2R_IWD2EE
 // IWD2EE's opcodes 500 (InvokeLua), 501 (ModifyData) and 502
 // (ScreenEffects). Their work is done in ieex/engine_rules.cpp once an

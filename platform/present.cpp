@@ -1,6 +1,8 @@
 #define NOMINMAX
 #include "platform/present.h"
 #include "platform/backdrop.h"
+#include "platform/bug_report.h"
+#include "platform/classic_look.h"
 #include "platform/frame_times.h"
 #include "platform/gamepad_overlay.h"
 #include "platform/movie.h"
@@ -18,6 +20,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -64,6 +67,7 @@ namespace {
         // The thread that made the present target: the only one that draws.
         std::atomic<std::thread::id> presentThread {};
         int frames = 0;
+        bool uncounted = false;
         // The engine flips a movie's frames on its AI thread
         // (CBaldurProjector::TimerAsynchronousUpdate): the swap and every
         // look at the primary take primaryMutex.
@@ -246,39 +250,49 @@ namespace {
     // without a world view (platform/portraits.h).
     void DrawTextOverlay(Backend& b, const uint32_t* xrgb, int width, int height, int pitchBytes)
     {
+        // In the classic look (platform/classic_look.h) nothing lies over the
+        // engine's frame.
+        const bool fine = !classic_look::Shown();
+        const bool texts = fine && text::Enabled();
+        const bool chapter = fine && backdrop::Shown();
+        const bool faces = fine && portraits::Available();
+        const bool ui = fine && ui_pack::Available();
         // The sprite layer also draws the HD map under its creatures.
-        const bool sprites = sprites::Enabled() || map_layer::Enabled();
+        const bool sprites = fine && (sprites::Enabled() || map_layer::Enabled());
         // The world under the camera zoom is drawn on its own, layers and all.
         const std::shared_ptr<const world_view::View> world = world_view::Shown();
-        if (!text::Enabled() && !sprites && !backdrop::Shown() && !portraits::Available() && !world && !ui_pack::Available() && !gamepad_overlay::Active())
-            return;
         int ow = 0;
         int oh = 0;
         if (!b.OutputSize(&ow, &oh))
             return;
+        const text::Overlay* const note = classic_look::Note(ow, oh);
+        if (!texts && !sprites && !chapter && !faces && !world && !ui && !gamepad_overlay::Active() && !note)
+            return;
         auto drawControllerOverlay = [&]() {
             if (const text::Overlay* const pad = gamepad_overlay::Compose(b.placed, ow, oh))
                 b.DrawOverlay(*pad);
+            else if (note)
+                b.DrawOverlay(*note);
         };
         std::optional<frame_times::Scope> timed;
         timed.emplace(frame_times::Part::Compose);
-        if (ui_pack::Available()) {
-            if (const text::Overlay* const ui = ui_layer::Frame().Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh))
-                b.DrawUi(*ui);
+        if (ui) {
+            if (const text::Overlay* const art = ui_layer::Frame().Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh))
+                b.DrawUi(*art);
         }
         text::Composer& composer = text::PresentComposer();
-        if (text::Enabled())
+        if (texts)
             composer.Compose(text::BackLayer(), xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::FontScale());
-        if (backdrop::Shown()) {
+        if (chapter) {
             static const RECT kNone = {};
-            b.DrawText(backdrop::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::Enabled() ? &composer.Result() : nullptr, text::Enabled() ? composer.Drawn() : kNone));
+            b.DrawText(backdrop::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, texts ? &composer.Result() : nullptr, texts ? composer.Drawn() : kNone));
             drawControllerOverlay();
             return;
         }
         // From the top: the text, the portraits, the creatures and the map.
-        const text::Overlay* over = text::Enabled() ? &composer.Result() : nullptr;
-        RECT overDrawn = composer.Drawn();
-        if (const text::Overlay* const shown = portraits::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn, &overDrawn))
+        const text::Overlay* over = texts ? &composer.Result() : nullptr;
+        RECT overDrawn = texts ? composer.Drawn() : RECT {};
+        if (const text::Overlay* const shown = !faces ? nullptr : portraits::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, over, overDrawn, &overDrawn))
             over = shown;
         timed.reset();
         if (world) {
@@ -300,6 +314,14 @@ namespace {
         drawControllerOverlay();
     }
 
+    // The original's hard pixels at any scale: between whole ones nearest makes
+    // some wider than others.
+    Filter HardFilter(float scale)
+    {
+        const bool whole = std::fabs(scale - std::round(scale)) < 1e-3f;
+        return whole || S().filter == Filter::Nearest ? Filter::Nearest : Filter::Sharp;
+    }
+
     // One frame through the backend; false when it was skipped.
     bool DrawFrame(const uint32_t* xrgb, int width, int height, int pitchBytes, bool offscreen)
     {
@@ -308,14 +330,18 @@ namespace {
         b.letterbox = s.fullscreen;
         b.windowScale = s.scale;
         b.sharpness = s.sharpness;
-        b.chosen = s.filter;
+        const bool classic = classic_look::Shown();
+        b.chosen = classic ? Filter::Nearest : s.filter;
         b.offscreen = offscreen;
         b.lost = false;
         bool drawn = false;
         b.placed.clear();
         // A movie of the HD pack is shown from its own pictures, letterboxed
         // in the whole window (platform/movie.h).
-        const std::shared_ptr<const movie::Picture> picture = movie::Current();
+        // So is the picture the bug report holds (platform/bug_report.h), with
+        // its panel over it.
+        const std::shared_ptr<const movie::Picture> still = bug_report::Still();
+        const std::shared_ptr<const movie::Picture> picture = still ? still : movie::Current();
         if (picture)
             b.letterbox = true;
         const bool begun = b.BeginFrame();
@@ -324,7 +350,10 @@ namespace {
             b.DrawRegion(WholeFrameRegion(picture->width, picture->height), Filter::Smooth);
             int ow = 0;
             int oh = 0;
-            const text::Overlay* subtitles = b.OutputSize(&ow, &oh) ? movie::Subtitles(ow, oh, s.fullscreen) : nullptr;
+            const bool sized = b.OutputSize(&ow, &oh);
+            if (const text::Overlay* const panel = sized && still ? bug_report::Compose(ow, oh) : nullptr)
+                b.DrawOverlay(*panel);
+            const text::Overlay* subtitles = sized && !still ? movie::Subtitles(ow, oh, s.fullscreen) : nullptr;
             if (subtitles)
                 b.DrawText(*subtitles);
             b.EndFrame();
@@ -332,11 +361,16 @@ namespace {
         } else if (begun) {
             b.Upload(xrgb, width, height, pitchBytes);
             const auto regions = RegionsSnapshot();
+            const auto filter = [&](float scale) { return classic ? HardFilter(scale) : s.filter; };
             if (regions->empty()) {
-                b.DrawRegion(WholeFrameRegion(width, height), s.filter);
+                int ow = 0;
+                int oh = 0;
+                b.OutputSize(&ow, &oh);
+                const SDL_FRect whole = WholeFrameRect(width, height, ow, oh, b.letterbox);
+                b.DrawRegion(WholeFrameRegion(width, height), filter(whole.w / static_cast<float>(width)));
             } else {
                 for (const compose::Region& r : *regions)
-                    b.DrawRegion(r, s.filter);
+                    b.DrawRegion(r, filter(r.scale));
             }
             for (const text::Placement& p : b.placed) {
                 if (!p.ui)
@@ -461,6 +495,8 @@ void SetBackend(BackendKind kind)
 }
 
 BackendKind ActiveBackend() { return S().active; }
+
+std::string Device() { return S().backend ? S().backend->DeviceName() : "none"; }
 
 BackendKind ToggleBackend()
 {
@@ -604,7 +640,8 @@ void Present(const uint32_t* xrgb, int width, int height, int pitchBytes)
 {
     State& s = S();
     s.dirty = false;
-    s.frames++;
+    if (!s.uncounted)
+        s.frames++;
 
     if (!s.backend || width <= 0 || height <= 0)
         return;
@@ -666,6 +703,8 @@ uint64_t HashPrimary()
 }
 
 int PresentedFrames() { return S().frames; }
+
+void SetUncounted(bool uncounted) { S().uncounted = uncounted; }
 
 void SwapPrimary(std::vector<uint32_t>& front, std::vector<uint32_t>& back)
 {

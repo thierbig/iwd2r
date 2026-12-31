@@ -168,7 +168,8 @@ BOOL IcewindCGameEffectBeltynsBurningBlood::ApplyEffect(CGameSprite* pSprite)
 
     pEffect = IcewindMisc::CreateEffectBerserk(pSource, 7, static_cast<BYTE>(m_spellLevel), 4);
     pEffect->m_flags |= 0x2;
-    pEffect->m_durationType = 1;
+    // 0x55E01C: the kind of berserk, not the duration type.
+    pEffect->m_dwFlags = 1;
     pEffect->m_sourceRes = m_sourceRes;
     pEffect->m_casterLevel = m_casterLevel;
     pSprite->AddEffect(pEffect, CGameAIBase::EFFECT_LIST_TIMED, FALSE, TRUE);
@@ -2581,18 +2582,45 @@ BOOL IcewindCGameEffectTurnUndead::ApplyEffect(CGameSprite* pSprite)
         return FALSE;
     }
 
+    // DEVIATION: only the turn undead ability itself (0x576DC0) writes the
+    // turner into m_numDice. The spell Undead Ward (SPPR516) brings the effect
+    // from its file with 0 there, which is the number of the game's own script
+    // object. The original takes it for a creature and reads charisma, luck
+    // and level far behind its end. The spell's text says "as if turned by the
+    // caster", so the caster is asked.
+    if (pTurner->GetObjectType() != CGameObject::TYPE_SPRITE) {
+        g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nTurnerId,
+            CGameObjectArray::THREAD_ASYNCH,
+            INFINITE);
+
+        nTurnerId = m_sourceID;
+        rc = g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(nTurnerId,
+            CGameObjectArray::THREAD_ASYNCH,
+            reinterpret_cast<CGameObject**>(&pTurner),
+            INFINITE);
+        if (rc != CGameObjectArray::SUCCESS) {
+            return FALSE;
+        }
+        if (pTurner->GetObjectType() != CGameObject::TYPE_SPRITE) {
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nTurnerId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+            return FALSE;
+        }
+    }
+
     if (m_dwFlags == 4) {
         LONG nLevel = pSprite->GetLevel();
         if (nLevel > CalculateTurnUndeadFinalSourceRoll(pTurner)) {
             FeedBackImmuneToResource(pSprite, m_sourceRes);
             m_done = TRUE;
-            // NOTE: The original returns here without releasing its share on
-            // the turner (original bug, kept). GetDeny only waits on other
-            // threads' shares, so this cannot stall a message; the hazards
-            // are the turner's share count staying above 0, which asserts in
-            // CGameObjectArray::Delete (CGameObjectArray.cpp:533-537) when the
-            // turner is deleted, and GetShare asserting once 255 shares pile
-            // up.
+            // DEVIATION: the original returns here (0x566123) without giving
+            // its share on the turner back. The count then never falls to 0,
+            // so CGameObjectArray::Delete asserts when the turner goes, and
+            // GetShare asserts once 255 shares have piled up.
+            g_pBaldurChitin->GetObjectGame()->GetObjectArray()->ReleaseShare(nTurnerId,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
             return TRUE;
         }
 

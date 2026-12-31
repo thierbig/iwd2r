@@ -306,12 +306,14 @@ void CGameAnimationTypeMonsterLayered::EquipWeapon(const CString& resRef, BYTE* 
                     m_weaponLeftHand = TRUE;
                 }
 
-                m_g1VidCellWeaponBase.SetResRef(CResRef(m_resRef + resRef + "G1"), FALSE, TRUE, TRUE);
-                m_g2VidCellWeaponBase.SetResRef(CResRef(m_resRef + resRef + "G2"), FALSE, TRUE, TRUE);
+                // 0x6BDE29: the weapon code's first letter only, "MHOB" + "B"
+                // + "G1" for a bow (BW).
+                m_g1VidCellWeaponBase.SetResRef(CResRef(m_resRef + resRef[0] + "G1"), FALSE, TRUE, TRUE);
+                m_g2VidCellWeaponBase.SetResRef(CResRef(m_resRef + resRef[0] + "G2"), FALSE, TRUE, TRUE);
 
                 if (!MIRROR_BAM) {
-                    m_g1VidCellWeaponExtend.SetResRef(CResRef(m_resRef + resRef + "G1E"), FALSE, TRUE, TRUE);
-                    m_g2VidCellWeaponExtend.SetResRef(CResRef(m_resRef + resRef + "G2E"), FALSE, TRUE, TRUE);
+                    m_g1VidCellWeaponExtend.SetResRef(CResRef(m_resRef + resRef[0] + "G1E"), FALSE, TRUE, TRUE);
+                    m_g2VidCellWeaponExtend.SetResRef(CResRef(m_resRef + resRef[0] + "G2E"), FALSE, TRUE, TRUE);
                 }
 
                 break;
@@ -348,9 +350,12 @@ void CGameAnimationTypeMonsterLayered::EquipWeapon(const CString& resRef, BYTE* 
             m_g1VidCellWeaponBase.CancelRequest();
             m_g2VidCellWeaponBase.CancelRequest();
 
-            m_currentVidCellWeaponExtend = NULL;
-            m_g1VidCellWeaponExtend.CancelRequest();
-            m_g2VidCellWeaponExtend.CancelRequest();
+            // 0x6BE119
+            if (!MIRROR_BAM) {
+                m_currentVidCellWeaponExtend = NULL;
+                m_g1VidCellWeaponExtend.CancelRequest();
+                m_g2VidCellWeaponExtend.CancelRequest();
+            }
 
             m_currentVidCellWeapon = NULL;
         }
@@ -361,9 +366,12 @@ void CGameAnimationTypeMonsterLayered::EquipWeapon(const CString& resRef, BYTE* 
         m_g1VidCellWeaponBase.CancelRequest();
         m_g2VidCellWeaponBase.CancelRequest();
 
-        m_currentVidCellWeaponExtend = NULL;
-        m_g1VidCellWeaponExtend.CancelRequest();
-        m_g2VidCellWeaponExtend.CancelRequest();
+        // 0x6BDD50
+        if (!MIRROR_BAM) {
+            m_currentVidCellWeaponExtend = NULL;
+            m_g1VidCellWeaponExtend.CancelRequest();
+            m_g2VidCellWeaponExtend.CancelRequest();
+        }
 
         m_currentVidCellWeapon = NULL;
     }

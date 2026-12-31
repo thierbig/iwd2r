@@ -312,4 +312,10 @@ SETS = {
     'set11-retry-shared': dict(rcs=[4, 0]),
     # retry: DENIED (5) then SUCCESS
     'set12-retry-denied': dict(rcs=[5, 0]),
+    # the other three assert arms: buttonNum 9 >= limit 9 fires the
+    # assert on both sides (both abort; fix-3 terminated comparison) --
+    # pins the jb 0x9 limits at 5880b8/588115/58815d
+    'set13-spell9': dict(ntype=2, btn=9),
+    'set14-ability9': dict(ntype=4, btn=9),
+    'set15-song9': dict(ntype=6, btn=9),
 }

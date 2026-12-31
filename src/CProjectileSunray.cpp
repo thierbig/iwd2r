@@ -5,6 +5,7 @@
 #include "CInfGame.h"
 #include "CInfinity.h"
 #include "CUtil.h"
+#include "render/smooth_motion.h"
 
 // The values of m_nState (+0x29A): the block of four sequences drawn.
 const DWORD CProjectileSunray::STATE_RISING = 0;
@@ -119,6 +120,8 @@ void CProjectileSunray::AIUpdate()
 // 0x57ED30
 void CProjectileSunray::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     (void)pArea;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectiles.cpp

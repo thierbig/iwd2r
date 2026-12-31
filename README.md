@@ -1,10 +1,18 @@
-# iwd2r
+# Icewind Dale II Resurrected
 
-iwd2r (Icewind Dale 2 Resurrected) is a source recovery of the Icewind Dale II engine: the original `iwd2.exe` (v2.01) turned back into C++ that builds natively on Linux, Windows and macOS (Apple silicon). The recovered code is checked against the original exe function by function: oracle cases call the original's code and ours with the same inputs, replays compare both games' state at every checkpoint, Frida traces and an x86 emulator run the two side by side. It contains no game data; you bring your own copy of the game.
+Icewind Dale II Resurrected, iwd2r for short, is a source recovery of the Icewind Dale II engine: the original `iwd2.exe` (v2.01) turned back into C++ that builds natively on Linux, Windows and macOS (Apple silicon). The recovered code is checked against the original exe function by function: oracle cases call the original's code and ours with the same inputs, replays compare both games' state at every checkpoint, Frida traces and an x86 emulator run the two side by side. It contains no game data; you bring your own copy of the game.
+
+**[Website](https://iwd2r.com/)** · **[Discord](https://discord.gg/Mx89wss4ZY)** (the `iwd2r` channel)
 
 [![The same moment in Targos: the original look on the left of the moving line, iwd2r with the HD pack on the right](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/compare.webp)](https://github.com/thierbig/iwd2r-hd-pack/blob/main/pack/review/readme/original-vs-hd.mp4)
 
 *Both sides are iwd2r: the original look on the left of the line, the [HD pack](https://github.com/thierbig/iwd2r-hd-pack) (in the making) on the right. [Download the one-minute video](https://github.com/thierbig/iwd2r-hd-pack/blob/main/pack/review/readme/original-vs-hd.mp4?raw=true) (9 MB), or see [more pictures](#how-it-looks).*
+
+## One key between 2002 and today
+
+[![A key goes down and the whole picture switches between the original's look and HD](https://raw.githubusercontent.com/thierbig/iwd2r-hd-pack/main/pack/review/readme/one-key.webp)](docs/running.md)
+
+Press the **Insert** key while you play, and the whole game switches back to how it looked in 2002: maps, creatures, portraits, menus and text, on every screen, even in the middle of a fight. Press it again and you are back in HD. Nothing else changes, and the key can be set to another one (`Classic Look Key` in `icewind2.ini`).
 
 <!-- The three percentages below repeat the generated Recovery status block further down; update them when `tools/re_status.py compute` changes that block. -->
 
@@ -19,10 +27,12 @@ As of 2026-12-28. What each number counts is under [Recovery status](#recovery-s
 You need your own **Icewind Dale II** (GOG v2.01), unmodded for now. From Linux or WSL, this builds iwd2r and starts it full screen at your desktop resolution, with the interface scaled to your screen, the GPU presenter's sharp filter and crisp TrueType text:
 
 ```
-IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
+IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Smooth Motion=on" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
 ```
 
 The game plays from the prologue to the ending; expect bugs, and the odd crash. Use a copy of the game folder, since the engine writes saves and INI files into it. Without Vulkan it falls back to the classic presenter by itself. More under [Playing](#playing) and [Recommended settings](#build).
+
+> **Coming: your own mods, from the launcher.** We are building a mod manager into the iwd2r launcher. Drop in a WeiDU mod made for Icewind Dale II, tick the parts you want, and play it on a separate copy of the game. No mods are included. It is not in the launcher yet and will come as an update. More under [IWD2EE](#iwd2ee), and in the [list of mods tested so far](docs/mods.md).
 
 > **Looking for contributors: the community HD pack.** An HD art pack for iwd2r (upscaled UI, portraits, area tiles and creature animations) is being made as a separate project, [iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack): the interface, the portraits and the intro are done, every area is in the game, and the creatures are under way. It is a fan work, kept out of this repository, and it needs help: people with AI upscaling experience, Infinity Engine BAM and palette know-how, or an eye for pixel art. See its README.
 
@@ -92,6 +102,7 @@ How the IWD2EE build is meant to work:
 - **Game files.** IWD2EE's edits to the original game's own resource files are applied on the player's machine and never shipped. The original game's data is not ours to distribute.
 - **Getting IWD2EE.** iwd2r does not distribute IWD2EE. Players get it from [its own page](https://github.com/RedChimera/IWD2EE), either by hand, installing it on their copy of the game as usual, or through the launcher below; the IWD2EE build of iwd2r then runs that install.
 - **The launcher (in progress, [design](docs/superpowers/specs/2026-12-26-iwd2r-launcher-design.md)).** One program that installs iwd2r, starts it and keeps it up to date. The player picks vanilla, IWD2EE, or later options. For IWD2EE it downloads the release from RedChimera's page itself, says on screen that that is where it comes from and who made it, fetches [WeiDU](https://github.com/WeiDUorg/weidu), runs IWD2EE's own installer with a recommended set of components (or the player's own), checks the result and starts a prebuilt iwd2r with the IWD2EE option compiled in. Nothing of IWD2EE is hosted by iwd2r. The Linux build of WeiDU already reproduces a Windows install of IWD2EE byte for byte, which is what makes this possible; the test install iwd2r checks against is built that way from the final release.
+- **A mod manager in the launcher (being built, not in it yet; [design](docs/superpowers/specs/2026-12-30-launcher-mods-design.md)).** Drop in a WeiDU mod, tick the parts you want, and the launcher installs it on a separate copy of the game, vanilla or IWD2EE. Taking a mod out builds that copy again from the clean game, so nothing of it stays behind. It is meant to take mods as they are, so their authors have nothing to change. iwd2r ships and hosts no mods. Which ones have been tested so far is in [docs/mods.md](docs/mods.md).
 
 The phases, in order:
 
@@ -145,7 +156,7 @@ Without game data the tests that need it are skipped; set `IWD2_DATA` to run the
 
 ## Run
 
-The game folder must be an unmodded install (patch 2.01). A folder with IWD2EE or other WeiDU mods installed stops with an assertion on the mods' new effects (for example `Unknown effect id: 500`) until IWD2EE support lands; keep a separate clean copy to play iwd2r with.
+The game folder should be an unmodded install (patch 2.01). WeiDU mods that change data files mostly work: [docs/mods.md](docs/mods.md) lists what was tested, alone and together. Mods that patch `IWD2.exe` have no effect here. A folder with IWD2EE needs the [IWD2EE build](#iwd2ee); the normal build stops on its new effects (for example `Unknown effect id: 500`).
 
 Point the engine at your game folder with `IWD2_DATA` (Linux and macOS, then Windows Command Prompt, then PowerShell):
 
@@ -171,14 +182,14 @@ Text Renderer=scalable
 
 To pause only when a fight starts or a trap is found, and not at every attack, set `Auto Pause State=512` and `Pause On Trap=1` in the `[Game Options]` section (or choose them in the game, Options, Gameplay, Auto-Pause).
 
-The game then runs at your screen's native size. `auto` picks how far the interface is enlarged (1x at 1080p, 2x at 1440p, 3x at 4K) while the game world is drawn at 1x, so you see more of each area at once (set `World Scale` to the same number as `Scale` for a closer view), and the text is drawn with TrueType fonts at full resolution instead of enlarged bitmaps. The GPU presenter needs Vulkan; without it the game falls back to the classic presenter by itself. The defaults are the original's own look: 800x600 and bitmap fonts.
+The game then runs at your screen's native size. `auto` picks how far the interface is enlarged (1x at 1080p, 2x at 1440p, 3x at 4K) while the game world is drawn at 1x, so you see more of each area at once (set `World Scale` to the same number as `Scale` for a closer view), and the text is drawn with TrueType fonts at full resolution instead of enlarged bitmaps. The GPU presenter needs Vulkan; without it the game falls back to the classic presenter by itself. The defaults are the original's own look: 800x600 and bitmap fonts. While you play, Insert (`Classic Look Key`) shows the original's look in place of all that, and again to go back.
 
-Screen size and scaling are keys of `icewind2.ini`'s `[Program Options]`: `Resolution` (a width, or `desktop`), `Height`, `Scale`, `World Scale`, `Presenter` (`classic` or `gpu`), `Scale Filter`, `Text Renderer` (`classic` bitmap fonts or `scalable` TrueType), `Smooth Creatures` (`1` smooths the creatures' edges, at `World Scale=2` or more), `Creature Pack` (a folder: with `Smooth Creatures`, the creatures come from the HD pack's 4x images), `HD Pack` (a folder: the HD pack's 1080p movies, 16:9 chapter screens, double-size portraits at a `Scale` of 2 or more and 4x area maps at a `World Scale` of 2 or more) and `Controller` (`on` for the optional local SDL3 gamepad; off by default; mapping in [docs/running.md](docs/running.md#screen-presenter-and-text-settings)). Ctrl+Shift+R switches the presenter, Ctrl+Shift+T the text renderer, Ctrl+Shift+C the smooth creatures and Ctrl+Shift+M the HD maps while the game runs.
+Screen size and scaling are keys of `icewind2.ini`'s `[Program Options]`: `Resolution` (a width, or `desktop`), `Height`, `Scale`, `World Scale`, `Presenter` (`classic` or `gpu`), `Scale Filter`, `Text Renderer` (`classic` bitmap fonts or `scalable` TrueType), `Smooth Creatures` (`1` smooths the creatures' edges, at `World Scale=2` or more), `Creature Pack` (a folder: with `Smooth Creatures`, the creatures come from the HD pack's 4x images), `HD Pack` (a folder: the HD pack's 1080p movies, 16:9 chapter screens, still or as films, double-size portraits at a `Scale` of 2 or more and 4x area maps at a `World Scale` of 2 or more) and `Controller` (`on` for the optional local SDL3 gamepad; off by default; mapping in [docs/running.md](docs/running.md#screen-presenter-and-text-settings)). Ctrl+Shift+R switches the presenter, Ctrl+Shift+T the text renderer, Ctrl+Shift+C the smooth creatures and Ctrl+Shift+M the HD maps while the game runs. Ctrl+Shift+B saves a [bug report](docs/running.md#reporting-a-bug) as one zip.
 
 To build and play from a checkout with the recommended settings in one command (from Linux or WSL; on WSL it builds the Windows executable and opens it on the desktop):
 
 ```
-IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
+IWD2R_DESKTOP_OK=1 python3 tools/play.py --fullscreen --sound --data "/path/to/Icewind Dale II" --resolution desktop --scale auto --set "Program Options/World Scale=auto" --set "Program Options/Smooth Motion=on" --set "Program Options/Presenter=gpu" --set "Program Options/Scale Filter=sharp" --set "Program Options/Text Renderer=scalable"
 ```
 
 `play.py` allows two launches per attempt; add `--new-attempt "<any reason>"` to start a new one, and `--no-build` to skip the rebuild.

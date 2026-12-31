@@ -44,7 +44,7 @@ re-implemented on our own presenter.
 | Smooth creatures | done, opt-in (`Smooth Creatures=1`, `World Scale` 2 and up): the pack's EPX creature baseline computed while the game draws, so that baseline needs no pack |
 | Creature pack | done, opt-in (`Creature Pack=<folder>` with `Smooth Creatures=1`): creatures drawn from the pack's 4x images with the game's own colours, tints, shadows and walls; a redrawn creature may be larger than the original. Normal maps are still phase 4 |
 | HD area maps | the game side is done, opt-in (`HD Pack=<folder>`, `World Scale` 2 and up): 4x map tiles (`areas/<TILESET>.HDT`) under the game's own light, fog and creatures. No map is upscaled yet; the first is AR1000, [hd-pack#36](https://github.com/thierbig/iwd2r-hd-pack/issues/36) |
-| HD movies and chapter screens | done, opt-in (`HD Pack=<folder>`): the pack's 1080p movies (phase 7) and 16:9 chapter screens (phase 3's first full-screen backgrounds), both made by smeagolheart |
+| HD movies and chapter screens | done, opt-in (`HD Pack=<folder>`): the pack's 1080p movies (phase 7) and 16:9 chapter screens (phase 3's first full-screen backgrounds), both made by smeagolheart. A chapter screen can also be a silent film, `chapters/<MOSAIC>.mpg` beside the picture: it begins with the narrator's voice (platform/reel.h) |
 | HD interface | the game side is done, opt-in (`HD Pack=<folder>`, a UI scale above 1): panels, buttons, icons, pointer and stone borders from 4x pictures (`ui/<NAME>.HDM`, `.HDB`), each with the game's own as its fallback. The art is not upscaled yet; `pipeline/pack_ui.py` in the pack's repository takes it out and packs it |
 | HD portraits | done, opt-in (`HD Pack=<folder>`, a UI scale above 1): the pack's 420x660 `<NAME>_L.BMP` in place of the 210x330 originals; the 42x42 `<NAME>_S` stay the game's |
 | Desktop runs | `IWD2R_DESKTOP_OK=1 python3 tools/play.py --sound --resolution desktop --scale 2 ...` |
@@ -203,7 +203,8 @@ Small, independent options, each its own switch, each verified by parity when of
 uncapped frame rate with the simulation still ticking at the original rate (IWD2EE's
 UncapFPS idea), viewport-relative sound (its Sound patch), supersampled fonts for the 1×
 text renderer, marker and selection-circle styles, faster load times by caching decoded
-resources. None of these changes the simulation.
+resources. None of these changes the simulation. The frame rate is done: `Smooth Motion=on`,
+[research/smooth-motion.md](research/smooth-motion.md).
 
 ### The project's own HD pack
 

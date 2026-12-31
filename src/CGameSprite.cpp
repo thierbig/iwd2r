@@ -45,6 +45,7 @@
 #include "marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/effect_runs.h"
+#include "render/smooth_motion.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #include "Iwd2eeUi.h"
@@ -5444,6 +5445,8 @@ BYTE CGameSprite::GetSound(BYTE soundID)
 // 0x703700
 void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     BOOLEAN bDithered = FALSE;
     BOOLEAN bFadeOut = FALSE;
     DWORD dwRenderFlags = 0x20000;
@@ -5708,9 +5711,9 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
             }
 
             if (m_derivedStats.m_visualEffects[IWD_VFX_BLUR]
-                && m_pos != m_posOld) {
-                LONG dx = (m_pos.x - m_posOld.x) / 2;
-                LONG dy = (m_pos.y - m_posOld.y) / 2;
+                && this->m_pos != m_posOld) {
+                LONG dx = (this->m_pos.x - m_posOld.x) / 2;
+                LONG dy = (this->m_pos.y - m_posOld.y) / 2;
                 for (int cnt = 0; cnt < 4; cnt++) {
                     m_animation.CalculateGCBoundsRect(rGCBounds,
                         newPos,
@@ -6003,6 +6006,8 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
 // 0x704770
 void CGameSprite::RenderMarkers(CVidMode* pVidMode, INT nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const CPoint& m_pos = render::smooth_motion::Drawn(*this).pos;
     CPoint pt;
     pt.x = min(max(m_pos.x, 0), m_pArea->GetInfinity()->nAreaX - 1);
     pt.y = min(max(m_pos.y, 0), m_pArea->GetInfinity()->nAreaY - 1);
@@ -7460,6 +7465,8 @@ void CGameSprite::StartSpriteEffect(BYTE spriteEffect, BYTE intensityLevel, BYTE
 // 0x708D50
 void CGameSprite::RenderSpriteCover(CVidMode* pVidMode, INT nSurface, CVidCell* pVidCell, const IcewindCVisualEffect& vfx)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     CRect rFX;
     CSize objectSize;
     CRect rGCBounds;
@@ -7688,6 +7695,8 @@ void CGameSprite::RenderDamageArrow(CGameArea* pArea, CVidMode* pVidMode, INT nS
 // 0x7093E0
 void CGameSprite::RenderSpriteEffect(CVidMode* pVidMode, INT nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     CRect rFX;
     CRect rGCBounds;
     CRect rClip;
@@ -9815,6 +9824,8 @@ BYTE CGameSprite::GetChannel()
 // 0x70F2A0
 void CGameSprite::RenderMirrorImage(INT placement, CRect& rFX, CRect& rGCBounds, CRect& rViewRect, CPoint& ptReference, CSearchBitmap* pSearch, CVisibilityMap* pVisibility, CVidMode* pVidMode, INT nSurface, COLORREF& rgbTint, BOOLEAN& bDithered, BOOLEAN& bFadeOut, DWORD& dwRenderFlags)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     // 0x8B7308
     static int mirrorImagePlacementX[] = {
         -25,
@@ -12331,7 +12342,10 @@ void CGameSprite::GetQuickWeapon(BYTE buttonNum, CButtonData& buttonData)
                 if (buttonData.m_abilityId.m_itemNum == -1
                     || buttonData.m_abilityId.m_itemNum == 10) {
                     CGameButtonList* buttons = GetItemUsages(10, 1, 0);
-                    CButtonData* node = buttons->RemoveHead();
+                    // DEVIATION: the exe takes the first of no buttons
+                    // (0x71D78C) when the fists have no ability, as an item
+                    // file of an older version (see CResItem::Parse).
+                    CButtonData* node = buttons->IsEmpty() ? NULL : buttons->RemoveHead();
                     if (node != NULL) {
                         buttonData = *node;
                         m_quickWeapons[buttonNum] = *node;
@@ -12347,7 +12361,8 @@ void CGameSprite::GetQuickWeapon(BYTE buttonNum, CButtonData& buttonData)
             if (buttonData.m_abilityId.m_itemNum == -1
                 || buttonData.m_abilityId.m_itemNum == 10) {
                 CGameButtonList* buttons = GetItemUsages(10, 1, 0);
-                CButtonData* node = buttons->RemoveHead();
+                // DEVIATION: as above (0x71D927).
+                CButtonData* node = buttons->IsEmpty() ? NULL : buttons->RemoveHead();
                 if (node != NULL) {
                     buttonData = *node;
                     m_quickWeapons[buttonNum] = *node;
@@ -35797,9 +35812,15 @@ INT CGameSprite::GetRacialFavoredClass(DWORD& nSpecialization)
 #ifdef IWD2R_IWD2EE
     IWD2EE_SEAM(0x7645A9, "IEex_Core_Patch.lua:883", iwd2ee::GetOtherRace(m_typeAI.m_nRace, NULL, &iClass));
 #endif
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreatureAI.cpp
-    // __LINE__: 30733
-    UTIL_ASSERT_MSG(iClass != 0, "GetRacialFavoredClass() returned 0!");
+    // DEVIATION: the exe stops the game at a race or subrace it does not know
+    // (0x764611, 0x76469B), as an added race without the rules that come with
+    // it. Ours takes the class with the most levels, as for a human.
+    if (iClass == 0) {
+        char sLine[80];
+        snprintf(sLine, sizeof(sLine), "race %d, subrace %d has no favored class", m_typeAI.m_nRace, m_typeAI.m_nSubRace);
+        CUtil::LogOnce(sLine);
+        iClass = m_derivedStats.m_nLevel == 0 ? CAIOBJECTTYPE_C_FIGHTER : m_derivedStats.GetBestClass();
+    }
 
     return iClass;
 }
@@ -36767,7 +36788,7 @@ BOOL CGameSprite::CheckAranceFailure(INT nRoll)
 {
     INT nFailureChance = sub_724430();
 
-    if (nRoll >= nFailureChance) {
+    if (static_cast<SHORT>(nRoll) >= static_cast<SHORT>(nFailureChance)) {
         return FALSE;
     }
 

@@ -302,15 +302,13 @@ const char* const kItems[] = { "00SWDL01", "00CHAN01", "00SCRL01", "00POTN01", "
 
 // CResItem::Parse at 0x4016F0. Per item: on a fresh object Parse(NULL),
 // Parse(item), Parse(NULL). Then, from the long sword's bytes: the item cut
-// at every length from 0 to the header's end with the rest filled with 0xCD
-// (Parse takes no size, so a short resource is read past its end; here the
-// pattern stands for what follows), wrong signatures and versions (the
-// byte-reversed constants an earlier port compared, lower case, V1.0, V1.1,
-// V2.1, a CHR and a SPL header) and extreme offsets; each bad buffer on a
+// at every length from the signature's 8 to the header's end with the rest
+// filled with 0xCD (Parse takes no size, so a short resource is read past its
+// end; here the pattern stands for what follows) and extreme offsets; each on a
 // fresh object (Parse(bad), Parse(NULL)) and after a good parse (Parse(item),
-// Parse(bad), Parse(NULL): m_bParsed stays set while m_pHeader moves). The
-// assert messages name the key table entry's resref, NUL-padded (MISC07)
-// or full.
+// Parse(bad), Parse(NULL): m_bParsed stays set while m_pHeader moves). A
+// wrong signature or version is left out: the original asserts, ours takes
+// the file as an item that does nothing (DEVIATION in CResItem.cpp).
 void ResItemParse(CaseContext& ctx)
 {
     ChitinRestore restore;
@@ -338,17 +336,10 @@ void ResItemParse(CaseContext& ctx)
         std::vector<uint8_t> bytes;
     };
     std::vector<Bad> bad;
-    for (size_t cut = 0; cut <= kHeaderSize; ++cut) {
+    for (size_t cut = 8; cut <= kHeaderSize; ++cut) {
         std::vector<uint8_t> bytes(sword.begin(), sword.begin() + static_cast<std::ptrdiff_t>(cut));
         bytes.resize(kHeaderSize, 0xCD);
         bad.push_back({ "00SWDL01.ITM cut at " + std::to_string(cut) + " bytes, 0xCD after", bytes });
-    }
-    const char* const signatures[] = { " MTI0.2V", "itm v2.0", "ITM v2.0", "itm V2.0", "ITM V1.0", "ITM V1.1",
-        "ITM V2.1", "ITM V2.0", "ITMV2.0 ", "CHR V2.2", "SPL V2.0", "\0\0\0\0\0\0\0\0" };
-    for (const char* signature : signatures) {
-        std::vector<uint8_t> bytes = sword;
-        std::memcpy(bytes.data(), signature, 8);
-        bad.push_back({ "00SWDL01.ITM with the signature " + Quoted(std::string(signature, 8)), bytes });
     }
     const uint32_t offsets[] = { 0, 1, 0x72, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF };
     for (const uint32_t abilities : offsets) {

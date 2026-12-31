@@ -24,6 +24,8 @@ The tool compares with the pack before and puts only new and changed files into 
 | One map | 4 to 300 MB | the same |
 | Nothing in a part | nothing | nothing |
 
+Nobody has to ask for an update: at each start the launcher fetches what is newer or damaged among the parts that are there, and goes on with a download that was cut off, unless the look for updates is switched off (`App::KeepPackCurrent`).
+
 A new player skips the outdated bytes in old bundles. When less than half of a bundle is still used, the tool sends its live files again in a new one; players who have them notice nothing, because files are compared, not bundles. The older releases must stay up as long as the lists name them; the tool says which.
 
 ## On the player's disk
@@ -42,7 +44,7 @@ New files go to `packs/new/<part>/`, each under a temporary name until its hash 
 
 **Removing** a part takes its folder away first and deletes it then. Its settings go with it.
 
-**Settings.** With a part in place, the launcher writes `HD Pack`, `Creature Pack`, `Smooth Creatures=1`, `World Scale` (2 where the screen has room; the HD art doesn't show at 1) and `Zoom`. The pack can be switched off without removing it, and a folder of the player's own still works.
+**Settings.** With a part in place, the launcher writes `HD Pack`, `Creature Pack`, `Smooth Creatures=1`, `World Scale` (2 where the screen has room; the HD art doesn't show at 1) and `Zoom`. The pack can be switched off without removing it. The launcher doesn't offer a folder of the player's own; one written into `icewind2.ini` by hand is left alone while the pack is on.
 
 ## Left to decide by the owner
 

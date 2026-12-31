@@ -1,14 +1,19 @@
 """0x5DAF30 CScreenCharacter::UpdateInformationPanel() -- fill popup 57
-(the information panel): 6 TLK folder labels (FetchString 17088/24766/
-36361/41403/41393/11983) + five empty labels, disable buttons 33..37,
-sub_5F8C90(field_1846), sub_5F91F0(field_184A), scroll bar control 4
-adjusted with (field_1852, field_184E, 11).
+(the information panel): 6 TLK folder labels (FetchString 17088/23998/
+36361/41403/41393/11983 -- 0x42c0/5dbe/8e09/a1bb/a1b1/2ecf @5daf79-b2) +
+five empty labels (literal "" @5db0ec-f1, no FetchString), disable buttons
+33..37 (ebx=21 jle 25 @5db150-6a), sub_5F8C90([this+1846]) / sub_5F91F0
+([this+184A]) @5db166-83, then the tail is exe-INLINED UpdateScrollBar
+(0x5F9410): g_pBaldurChitin->m_pEngineCharacter @5db1b0-b6, assert 19222,
+AdjustScrollBar([g+1852], [g+184E], 11) @5db1d8-ea -- scrollbar args come
+from the GLOBAL engine character, the sub_ calls' args from this.
 
 UpdateLabel's exe call site pushes the CScreenCharacter receiver before the
 (cdecl) varargs while our static-form build pushes only the 4 declared args;
 the stub records 4 slots with all values masked (call COUNT/order still
 pinned), while FetchString (strref), GetPanel(57), GetControl ids,
-SetEnabled(FALSE) and AdjustScrollBar args stay fully compared.
+SetEnabled(FALSE), sub_5F8C90/sub_5F91F0 args and AdjustScrollBar args stay
+fully compared.
 """
 
 import struct
@@ -85,8 +90,16 @@ def build(side, inp, pe, addrs, ctx):
     vals = (inp['field_1846'], inp['field_184A'], inp['field_184E'],
             inp['field_1852'])
     for off, val in zip((off_1846, off_184A, off_184E, off_1852), vals):
-        m.uc.mem_write(PCHAR + off, struct.pack('<i', val))
         m.uc.mem_write(this + off, struct.pack('<i', val))
+    # g_* keys override the fields on the GLOBAL engine character only
+    # (g_pBaldurChitin->m_pEngineCharacter): the exe's inlined UpdateScrollBar
+    # tail reads 1852/184E from there (@5db1b0-ea) while the sub_ calls read
+    # this (@5db166-83); 'split-sources' plants different values to pin both
+    # read sources.
+    gkeys = ('g_1846', 'g_184A', 'g_184E', 'g_1852')
+    gvals = tuple(inp.get(k, v) for k, v in zip(gkeys, vals))
+    for off, val in zip((off_1846, off_184A, off_184E, off_1852), gvals):
+        m.uc.mem_write(PCHAR + off, struct.pack('<i', val))
 
     m.uc.mem_write(chars, b'Label\0')
     m.uc.mem_write(fslot, struct.pack('<I', chars))
@@ -107,12 +120,12 @@ def build(side, inp, pe, addrs, ctx):
     if inp.get('controls', 1):
         m.add_stub({'name': 'CUIPanel::GetControl', 'kind': 'code',
                     'addr': addrs['getcontrol_' + side], 'conv': 'thiscall',
-                    'nargs': 1, 'pop': 4, 'arg_masks': [None, None],
+                    'nargs': 1, 'pop': 4, 'arg_masks': [None, 0xFFFFFFFF],
                     'rets': ctrl_rets + [scroll], 'default': {'ret': scroll}})
     else:
         m.add_stub({'name': 'CUIPanel::GetControl', 'kind': 'code',
                     'addr': addrs['getcontrol_' + side], 'conv': 'thiscall',
-                    'nargs': 1, 'pop': 4, 'arg_masks': [None, None],
+                    'nargs': 1, 'pop': 4, 'arg_masks': [None, 0xFFFFFFFF],
                     'default': {'ret': 0}})
     m.add_stub({'name': 'CUIControlButton::SetEnabled', 'kind': 'code',
                 'addr': addrs['seten_' + side], 'conv': 'thiscall',
@@ -120,11 +133,11 @@ def build(side, inp, pe, addrs, ctx):
                 'default': {'ret': 0}})
     m.add_stub({'name': 'CScreenCharacter::sub_5F8C90', 'kind': 'code',
                 'addr': addrs['f8c90_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'arg_masks': [None, None],
+                'nargs': 1, 'pop': 4, 'arg_masks': [None, 0xFFFFFFFF],
                 'default': {'ret': 0}})
     m.add_stub({'name': 'CScreenCharacter::sub_5F91F0', 'kind': 'code',
                 'addr': addrs['f91f0_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'arg_masks': [None, None],
+                'nargs': 1, 'pop': 4, 'arg_masks': [None, 0xFFFFFFFF],
                 'default': {'ret': 0}})
     m.add_stub({'name': 'CUIControlScrollBar::AdjustScrollBar',
                 'kind': 'code', 'addr': addrs['adjust_' + side],
@@ -142,4 +155,16 @@ SETS = {
                       'field_1852': 0}),
     'scroll-edges': dict(**{'field_1846': 0, 'field_184A': 0,
                             'field_184E': 40, 'field_1852': 7}),
+    # this fields 2/5/9/0 vs global fields 8/13/21/34: sub_5F8C90 must see 2
+    # and sub_5F91F0 must see 5 (this-read), AdjustScrollBar must see
+    # (34, 21, 11) (global-read) -- a wrong source on either side DIFFs.
+    'split-sources': dict(**{'field_1846': 2, 'field_184A': 5,
+                             'field_184E': 9, 'field_1852': 0,
+                             'g_1846': 8, 'g_184A': 13, 'g_184E': 21,
+                             'g_1852': 34}),
+    # NULL controls lane is deliberately absent: with GetControl ret 0 both
+    # sides reach the pScrollBar assert (line 3775), but orig's assert path
+    # runs CRT rand -> per-thread seed init whose kernel32 IAT imports
+    # (TlsGetValue/GetCurrentThreadId @7edb15/23) are unbound in this fixture
+    # -- orig runaways in a seed loop; fixture artifact, not behavior.
 }

@@ -12,9 +12,13 @@
 #include <string>
 
 #include "CBaldurChitin.h"
+#include "CScreenWorld.h"
+#include "CUIPanel.h"
 #include "ScreenLayout.h"
 #include "platform/area_pack.h"
 #include "platform/backdrop.h"
+#include "platform/bug_report.h"
+#include "platform/classic_look.h"
 #include "platform/creature_pack.h"
 #include "platform/gamepad.h"
 #include "platform/map_layer.h"
@@ -26,6 +30,7 @@
 #include "platform/text_layer.h"
 #include "platform/ui_pack.h"
 #include "platform/window.h"
+#include "render/smooth_motion.h"
 #include "render/text_capture.h"
 #include "render/world_zoom.h"
 
@@ -196,6 +201,16 @@ int iwd2r_main(int argc, char** argv)
     }
     render::world_zoom::SetRange(zoom.on, screen.scale >= 2 && screen.width > 800 ? zoom.least : 1, zoom.most, zoom.start);
 
+    // Program Options/Smooth Motion (off, the default, or on): the world is
+    // drawn as often as the screen shows a picture (render/smooth_motion.h).
+    char smoothMotionText[32];
+    GetPrivateProfileStringA("Program Options", "Smooth Motion", "off", smoothMotionText, sizeof(smoothMotionText), ".\\Icewind2.ini");
+    bool smoothMotion = false;
+    if (!render::smooth_motion::ParseOption(smoothMotionText, &smoothMotion)) {
+        std::cerr << "iwd2r: Smooth Motion=" << smoothMotionText << " is not on or off; using off" << std::endl;
+    }
+    render::smooth_motion::SetOn(smoothMotion);
+
     // Program Options/Controller (off, the default, or on): the optional
     // local SDL3 gamepad (platform/gamepad.h, issue #384 P1). Off, the
     // engine sees no controller input; no build option is needed.
@@ -206,6 +221,66 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: Controller=" << controllerText << " is not on or off; using off" << std::endl;
     }
     platform::gamepad::SetEnabled(controller);
+
+    // Program Options/Bug Report Key (Ctrl+Shift+B, or off): opens the panel
+    // that saves a report of a bug (platform/bug_report.h).
+    char bugReportKey[64];
+    GetPrivateProfileStringA("Program Options", "Bug Report Key", "Ctrl+Shift+B", bugReportKey, sizeof(bugReportKey), ".\\Icewind2.ini");
+    if (!platform::bug_report::SetKey(bugReportKey)) {
+        std::cerr << "iwd2r: Bug Report Key=" << bugReportKey << " is no key like Ctrl+Shift+B, F9 or off; using Ctrl+Shift+B" << std::endl;
+    }
+
+    // Program Options/Close Question (off, the default, or on): whether closing
+    // the window asks first, as the original does.
+    char closeQuestion[16];
+    GetPrivateProfileStringA("Program Options", "Close Question", "off", closeQuestion, sizeof(closeQuestion), ".\\Icewind2.ini");
+    platform::window::g_closeQuestion = std::string(closeQuestion) == "on" || std::string(closeQuestion) == "1";
+
+    // Program Options/Classic Look Key (Insert, or off): the original's picture
+    // and back while playing (platform/classic_look.h).
+    char classicLookKey[64];
+    GetPrivateProfileStringA("Program Options", "Classic Look Key", platform::classic_look::kDefaultKey, classicLookKey, sizeof(classicLookKey), ".\\Icewind2.ini");
+    if (!platform::classic_look::SetKey(classicLookKey)) {
+        std::cerr << "iwd2r: Classic Look Key=" << classicLookKey << " is no key like Insert, Ctrl+Shift+H or off; using " << platform::classic_look::kDefaultKey << std::endl;
+        platform::classic_look::SetKey(platform::classic_look::kDefaultKey);
+    }
+    platform::classic_look::Reset();
+    platform::classic_look::SetRedraw([] {
+        if (g_pChitin != NULL) {
+            g_pChitin->RedrawScreen();
+        }
+    });
+    // The hint about it: the world is on the screen, and the talk that opens
+    // the story is over.
+    platform::classic_look::SetHintWhen([talked = false]() mutable {
+        if (g_pBaldurChitin == NULL || g_pBaldurChitin->m_pEngineWorld == NULL
+            || g_pBaldurChitin->pActiveEngine != g_pBaldurChitin->m_pEngineWorld) {
+            talked = false;
+            return false;
+        }
+        CUIPanel* pDialog = g_pBaldurChitin->m_pEngineWorld->GetManager()->GetPanel(7);
+        const bool talking = pDialog != NULL && pDialog->m_bActive;
+        talked = talked || talking;
+        return talked && !talking;
+    });
+    struct ClassicLookGuard {
+        ~ClassicLookGuard()
+        {
+            platform::classic_look::SetRedraw(nullptr);
+            platform::classic_look::SetHintWhen(nullptr);
+            platform::classic_look::Reset();
+        }
+    } classicLookGuard;
+
+    platform::bug_report::About about;
+#ifdef IWD2R_IWD2EE
+    if (::iwd2ee::g_iwd2eeActive) {
+        about.edition = "Icewind Dale II: Enhanced Edition";
+    }
+#endif
+    about.hdPack = hdPack;
+    about.creaturePack = creaturePack;
+    platform::bug_report::SetAbout(about);
 
     // Program Options/HD Pack=<folder>: the pack's movies, chapter screens,
     // portraits, maps and interface (platform/movie.h, backdrop.h, portraits.h,

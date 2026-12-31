@@ -73,8 +73,11 @@ Fixture:
   same cell via layout.nested_offset('CChitin',('cWnd','m_hWnd')).
   The close/queryend early-out guards (cDimm.m_bCDSwitchActivated /
   cDimm.field_296 / cProgressBar.m_bProgressBarActivated, exe
-  chitin+0x7D6/+0x1F6/+0x1986 chars) read as zero on the fresh block
-  on both sides, so both fall through to the dialog seam.
+  chitin+0x7D6/+0x7D8/+0x1986 chars -- 0x78DAEE `mov al,[ecx+0x7d8]`
+  in the WM_CLOSE arm: cDimm sits at CChitin+0x542 and field_296 at
+  cDimm+0x296, so it reads chitin+0x7D8, the same cell ours reaches
+  via layout (static_assert 0x542 + 0x296)) read as zero on the fresh
+  block on both sides, so both fall through to the dialog seam.
 - Mouse-wheel set union-plants the registered-message pair at the exe's
   frozen offsets (field_16C=1, field_170=Msg) and ours' live nested
   offsets, driving the shared pre-arm for real; the queue flag

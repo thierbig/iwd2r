@@ -6910,6 +6910,31 @@ SHORT CGameAIBase::SetGlobalTimer()
 
 // -----------------------------------------------------------------------------
 
+// Whether this part of a cut scene gives the player the control back: it ends
+// the cut scene mode, starts a dialog (which ends it) or goes on to another
+// scene. The dead still end a scene, but do not talk.
+static BOOL EndsCutScene(const CAIResponse& response, BOOL bCanTalk)
+{
+    POSITION pos = response.m_actionList.GetHeadPosition();
+    while (pos != NULL) {
+        switch (response.m_actionList.GetNext(pos)->GetActionID()) {
+        case 120: // StartCutScene
+        case 122: // EndCutSceneMode
+            return TRUE;
+        case 8: // Dialogue
+        case 137: // StartDialog
+        case 139: // PlayerDialog
+        case 198: // StartDialogueNoSet
+            if (bCanTalk) {
+                return TRUE;
+            }
+            break;
+        }
+    }
+
+    return FALSE;
+}
+
 // 0x462F90
 SHORT CGameAIBase::StartCutScene()
 {
@@ -6918,6 +6943,9 @@ SHORT CGameAIBase::StartCutScene()
     }
 
     CAIScript* pScript = new CAIScript(CResRef(m_curAction.GetString1()));
+
+    BOOL bEndWritten = FALSE;
+    BOOL bEndComes = FALSE;
 
     POSITION pos = pScript->m_caList.GetHeadPosition();
     while (pos != NULL) {
@@ -6929,6 +6957,18 @@ SHORT CGameAIBase::StartCutScene()
                 pAction->Decode(this);
 
                 CGameObject* pActor = pAction->m_acteeID.sub_40CB20(this, CGameObject::TYPE_AIBASE, FALSE);
+
+                if (EndsCutScene(*pResponse, TRUE)) {
+                    bEndWritten = TRUE;
+                    if (pActor != NULL && pActor->GetArea() != NULL) {
+                        BOOL bCanTalk = pActor->GetObjectType() != CGameObject::TYPE_SPRITE
+                            || (static_cast<CGameSprite*>(pActor)->GetBaseStats()->m_generalState & STATE_DEAD) == 0;
+                        if (EndsCutScene(*pResponse, bCanTalk)) {
+                            bEndComes = TRUE;
+                        }
+                    }
+                }
+
                 if (pActor != NULL) {
                     CMessage* message = new CMessageInsertResponse(*pResponse, FALSE, FALSE, FALSE, m_id, pActor->m_id);
                     g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
@@ -6952,6 +6992,29 @@ SHORT CGameAIBase::StartCutScene()
 
     if (pScript != NULL) {
         delete pScript;
+    }
+
+    // DEVIATION: the original leaves the cut scene mode on when everyone who
+    // would end the scene is gone or dead, for example when the party kills
+    // Saablic Tan (AR6200) from afar and then steps where he would greet it.
+    // The player never gets the control back, and only an older save helps.
+    // Ours gives it back at once; the others still play their parts.
+    if (bEndWritten && !bEndComes) {
+        POSITION posQueued = m_queuedActions.GetHeadPosition();
+        while (posQueued != NULL) {
+            // The caller ends it itself.
+            if (m_queuedActions.GetNext(posQueued)->GetActionID() == 122) {
+                return ACTION_DONE;
+            }
+        }
+
+        CMessage* message = new CMessageCutSceneModeStatus(FALSE, m_id, m_id);
+        g_pBaldurChitin->GetMessageHandler()->AddMessage(message, FALSE);
+
+        if (g_pBaldurChitin->GetScreenWorld()->sub_453780()) {
+            g_pBaldurChitin->GetScreenWorld()->UnhideInterface();
+            g_pBaldurChitin->GetScreenWorld()->sub_453790(FALSE);
+        }
     }
 
     return ACTION_DONE;

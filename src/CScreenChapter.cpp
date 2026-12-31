@@ -11,6 +11,7 @@
 #include "CScreenWorld.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#include "platform/classic_look.h"
 #include "render/chapter_art.h"
 
 // 0x5D2ED0
@@ -190,7 +191,11 @@ void CScreenChapter::EngineDeactivated()
         }
     }
 
-    render::chapter_art::Hide();
+    // iwd2r: when only the window lost the focus the HD pack's picture stays;
+    // without it the engine's frame shows it at the size of its screen.
+    if (!CChitin::byte_8FB950) {
+        render::chapter_art::Hide();
+    }
     m_preLoadFontRealms.Unload();
 
     g_pBaldurChitin->GetObjectCursor()->CursorUpdate(pVidMode);
@@ -327,6 +332,10 @@ void CScreenChapter::TimerAsynchronousUpdate()
                 m_cVoiceSound.SetResRef(strRes.cSound.GetResRef(), TRUE, TRUE);
                 m_cVoiceSound.SetChannel(0, 0);
                 m_cVoiceSound.Play(FALSE);
+                // iwd2r: the HD pack's film of the chapter begins with it.
+                if (m_nParagraph == 1) {
+                    render::chapter_art::VoiceStarts();
+                }
                 m_nParagraph++;
             } else {
                 m_nParagraph = -1;
@@ -566,6 +575,12 @@ void CScreenChapter::OnDoneButtonClick()
         StopText(TRUE);
 
         SelectEngine(g_pBaldurChitin->m_pEngineWorld);
+
+        // iwd2r: after the prologue the first look at the world names the key that
+        // shows the original's.
+        if (m_nChapter == 0) {
+            platform::classic_look::Hint();
+        }
 
         if (g_pBaldurChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL
             && g_pBaldurChitin->cNetwork.GetSessionHosting() == TRUE) {

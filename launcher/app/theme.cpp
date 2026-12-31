@@ -285,6 +285,94 @@ bool Link(const char* label)
     return pressed;
 }
 
+bool IconButton(const char* id, Icon icon, float size)
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + size, a.y + size);
+    const bool pressed = ImGui::InvisibleButton(id, ImVec2(size, size), ImGuiButtonFlags_EnableNav);
+    const bool enabled = (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled) == 0;
+    const bool down = ImGui::IsItemActive();
+    const bool hot = enabled && (ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible));
+    ImU32 top = !enabled ? IM_COL32(44, 43, 37, 255) : hot ? IM_COL32(106, 101, 81, 255)
+                                                           : IM_COL32(84, 80, 63, 255);
+    ImU32 bottom = !enabled ? IM_COL32(37, 36, 31, 255) : hot ? IM_COL32(66, 63, 52, 255)
+                                                              : IM_COL32(48, 46, 37, 255);
+    if (down)
+        std::swap(top, bottom);
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    Slab(draw, a, b, top, bottom, down);
+    const ImVec2 center((a.x + b.x) / 2, (a.y + b.y) / 2 + (down ? U(1) : 0));
+    const float r = size * 0.18f;
+    const ImU32 color = enabled ? ImGui::GetColorU32(kText) : IM_COL32(84, 80, 66, 255);
+    const float thick = std::max(1.5f, U(2.2f));
+    if (icon == Icon::Cross) {
+        draw->AddLine(ImVec2(center.x - r, center.y - r), ImVec2(center.x + r, center.y + r), color, thick);
+        draw->AddLine(ImVec2(center.x - r, center.y + r), ImVec2(center.x + r, center.y - r), color, thick);
+    } else {
+        const float to = icon == Icon::Up ? -r : r;
+        const ImVec2 points[] = { ImVec2(center.x - r * 1.3f, center.y - to * 0.6f), ImVec2(center.x, center.y + to * 0.7f), ImVec2(center.x + r * 1.3f, center.y - to * 0.6f) };
+        draw->AddPolyline(points, 3, color, thick);
+    }
+    Focus(draw, a, b);
+    return pressed;
+}
+
+void Plate(const ImVec2& a, const ImVec2& b, bool held)
+{
+    Slab(ImGui::GetWindowDrawList(), a, b, held ? IM_COL32(64, 61, 49, 255) : IM_COL32(46, 45, 38, 255), held ? IM_COL32(52, 50, 40, 255) : IM_COL32(36, 35, 30, 255), false);
+}
+
+bool Fold(const char* id, const std::string& title, const std::string& word, bool open)
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 size(ImGui::GetContentRegionAvail().x, ImGui::GetTextLineHeight() + U(14));
+    const ImVec2 b(a.x + size.x, a.y + size.y);
+    const bool pressed = ImGui::InvisibleButton(id, size, ImGuiButtonFlags_EnableNav);
+    const bool hot = ImGui::IsItemHovered();
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    Slab(draw, a, b, hot ? IM_COL32(60, 58, 47, 255) : IM_COL32(46, 45, 38, 255), hot ? IM_COL32(48, 47, 38, 255) : IM_COL32(36, 35, 30, 255), false);
+    const ImVec2 center(a.x + U(21), a.y + size.y / 2);
+    const float r = U(6);
+    const ImU32 gold = ImGui::GetColorU32(kGold);
+    if (open)
+        draw->AddTriangleFilled(ImVec2(center.x - r, center.y - r * 0.6f), ImVec2(center.x + r, center.y - r * 0.6f), ImVec2(center.x, center.y + r * 0.8f), gold);
+    else
+        draw->AddTriangleFilled(ImVec2(center.x - r * 0.6f, center.y - r), ImVec2(center.x + r * 0.8f, center.y), ImVec2(center.x - r * 0.6f, center.y + r), gold);
+    ImFont* const font = ImGui::GetFont();
+    const float wide = font->CalcTextSizeA(U(kSmallSize), FLT_MAX, 0, word.c_str()).x;
+    draw->AddText(ImVec2(a.x + U(40), a.y + U(7)), gold, Cut(title, size.x - wide - U(80)).c_str());
+    draw->AddText(font, U(kSmallSize), ImVec2(b.x - wide - U(16), a.y + (size.y - U(kSmallSize)) / 2), ImGui::GetColorU32(kDim), word.c_str());
+    Focus(draw, a, b);
+    return pressed;
+}
+
+std::string Cut(const std::string& text, float room)
+{
+    if (ImGui::CalcTextSize(text.c_str(), text.c_str() + text.size()).x <= room)
+        return text;
+    size_t least = 0;
+    size_t most = text.size();
+    const auto whole = [&](size_t length) {
+        while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80)
+            --length;
+        return length;
+    };
+    while (least + 1 < most) {
+        const size_t middle = (least + most) / 2;
+        const std::string shorter = text.substr(0, whole(middle)) + "...";
+        (ImGui::CalcTextSize(shorter.c_str()).x <= room ? least : most) = middle;
+    }
+    return text.substr(0, whole(least)) + "...";
+}
+
+std::string CutTitle(const std::string& text, float room)
+{
+    ImGui::PushFont(g_carved, 36.0f);
+    std::string cut = Cut(text, room);
+    ImGui::PopFont();
+    return cut;
+}
+
 void BeginPanel(const char* id, float width, float height)
 {
     // The panel's back is drawn first, at the size the child will have.
@@ -351,6 +439,270 @@ bool Choice(const char* id, const std::string& title, const std::string& line, c
     return pressed && enabled;
 }
 
+namespace {
+
+    // The part of a picture that fills w x h.
+    void Fill(ImDrawList* draw, const art::Picture& picture, const ImVec2& a, const ImVec2& b, ImU32 tint)
+    {
+        if (picture.texture == ImTextureID_Invalid) {
+            draw->AddRectFilled(a, b, IM_COL32(24, 24, 20, 255));
+            return;
+        }
+        const float w = b.x - a.x;
+        const float h = b.y - a.y;
+        const float scale = std::max(w / picture.width, h / picture.height);
+        const float u = w / scale / picture.width / 2;
+        const float v = h / scale / picture.height / 2;
+        // In tiles: SDL's software renderer, the one without a graphics card,
+        // leaves out triangles as large as a whole wide picture.
+        constexpr float kTile = 200;
+        const int columns = std::max(1, static_cast<int>(std::ceil(w / kTile)));
+        const int rows = std::max(1, static_cast<int>(std::ceil(h / kTile)));
+        for (int y = 0; y < rows; ++y) {
+            for (int x = 0; x < columns; ++x) {
+                // On whole pixels, or a seam shows.
+                const ImVec2 from(x == 0 ? a.x : std::floor(a.x + w * static_cast<float>(x) / static_cast<float>(columns)), y == 0 ? a.y : std::floor(a.y + h * static_cast<float>(y) / static_cast<float>(rows)));
+                const ImVec2 to(x + 1 == columns ? b.x : std::floor(a.x + w * static_cast<float>(x + 1) / static_cast<float>(columns)), y + 1 == rows ? b.y : std::floor(a.y + h * static_cast<float>(y + 1) / static_cast<float>(rows)));
+                const auto place = [&](const ImVec2& at) { return ImVec2(0.5f - u + 2 * u * (at.x - a.x) / w, 0.5f - v + 2 * v * (at.y - a.y) / h); };
+                draw->AddImage(picture.texture, from, to, place(from), place(to), tint);
+            }
+        }
+    }
+
+    void Diamond(ImDrawList* draw, const ImVec2& center, float r, ImU32 color)
+    {
+        draw->AddQuadFilled(ImVec2(center.x, center.y - r), ImVec2(center.x + r, center.y), ImVec2(center.x, center.y + r), ImVec2(center.x - r, center.y), color);
+    }
+
+    const float kCardPad = 14;
+    const float kCardMark = 30; // the mark's column beside the title
+    const float kCardPoint = 18; // and the points' own
+
+    float CardArt(float width) { return std::floor(width * 0.37f); }
+
+    float TextHeight(const std::string& text, float size, float room)
+    {
+        return ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, room, text.c_str()).y;
+    }
+
+}
+
+float CardHeight(const Card& card, float width)
+{
+    const float room = width - U(kCardPad) * 2;
+    float height = CardArt(width) + U(12) + TextHeight(card.title, ImGui::GetFontSize(), room - U(kCardMark)) + U(3) + TextHeight(card.line, U(kSmallSize), room) + U(12);
+    for (const std::string& point : card.points)
+        height += TextHeight(point, U(kSmallSize), room - U(kCardPoint)) + U(3);
+    return std::ceil(height);
+}
+
+bool DrawCard(const Card& card, const ImVec2& size)
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + size.x, a.y + size.y);
+    ImGui::BeginDisabled(!card.enabled);
+    const bool pressed = ImGui::InvisibleButton(card.id, size, ImGuiButtonFlags_EnableNav);
+    const bool hot = card.enabled && ImGui::IsItemHovered();
+    ImGui::EndDisabled();
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    ImFont* const font = ImGui::GetFont();
+    if (card.chosen)
+        Slab(draw, a, b, IM_COL32(40, 66, 56, 255), IM_COL32(28, 46, 39, 255), false);
+    else
+        Slab(draw, a, b, hot ? IM_COL32(60, 58, 47, 255) : IM_COL32(46, 45, 38, 255), hot ? IM_COL32(48, 47, 38, 255) : IM_COL32(36, 35, 30, 255), false);
+    // The picture, darker while the card isn't chosen.
+    const float one = std::max(1.0f, std::floor(U(1)));
+    const ImVec2 pa(a.x + 2 * one, a.y + 2 * one);
+    const ImVec2 pb(b.x - 2 * one, a.y + CardArt(size.x));
+    const int light = !card.there ? 70 : card.chosen ? 255
+        : hot                                        ? 190
+                                                     : 135;
+    Fill(draw, art::Get(card.art), pa, pb, IM_COL32(light, light, light, 255));
+    draw->AddLine(ImVec2(pa.x, pb.y), pb, card.chosen ? ImGui::GetColorU32(kGold) : static_cast<ImU32>(kLine), one);
+    if (!card.badge.empty()) {
+        const ImVec2 word = font->CalcTextSizeA(U(kSmallSize), FLT_MAX, 0, card.badge.c_str());
+        const ImVec2 to(pb.x - U(10), pa.y + U(10) + word.y + U(8));
+        const ImVec2 from(to.x - word.x - U(20), pa.y + U(10));
+        draw->AddRectFilled(from, to, IM_COL32(22, 22, 18, 225));
+        draw->AddRect(from, to, card.there ? ImGui::GetColorU32(kGold) : static_cast<ImU32>(kLine), 0, one);
+        draw->AddText(font, U(kSmallSize), ImVec2(from.x + U(10), from.y + U(4)), ImGui::GetColorU32(card.there ? kGold : kDim), card.badge.c_str());
+    }
+    const float left = a.x + U(kCardPad);
+    const float room = size.x - U(kCardPad) * 2;
+    float y = pb.y + U(12);
+    // The mark, as a row's.
+    const ImVec2 center(left + U(9), y + ImGui::GetFontSize() / 2);
+    const float r = U(9);
+    const ImU32 mark = card.chosen ? ImGui::GetColorU32(kGold) : card.there ? static_cast<ImU32>(kLineLight)
+                                                                            : IM_COL32(84, 80, 66, 255);
+    draw->AddQuad(ImVec2(center.x, center.y - r), ImVec2(center.x + r, center.y), ImVec2(center.x, center.y + r), ImVec2(center.x - r, center.y), mark, U(1.6f));
+    if (card.chosen)
+        Diamond(draw, center, U(4.5f), mark);
+    draw->AddText(font, ImGui::GetFontSize(), ImVec2(left + U(kCardMark), y), ImGui::GetColorU32(card.there ? kText : kDim), card.title.c_str(), nullptr, room - U(kCardMark));
+    y += TextHeight(card.title, ImGui::GetFontSize(), room - U(kCardMark)) + U(3);
+    draw->AddText(font, U(kSmallSize), ImVec2(left, y), ImGui::GetColorU32(kDim), card.line.c_str(), nullptr, room);
+    y += TextHeight(card.line, U(kSmallSize), room) + U(6);
+    for (const std::string& point : card.points) {
+        Diamond(draw, ImVec2(left + U(5), y + U(kSmallSize) / 2 + U(1)), U(3.5f), ImGui::GetColorU32(card.there ? kGold : kDim));
+        draw->AddText(font, U(kSmallSize), ImVec2(left + U(kCardPoint), y), ImGui::GetColorU32(card.there ? kText : kDim), point.c_str(), nullptr, room - U(kCardPoint));
+        y += TextHeight(point, U(kSmallSize), room - U(kCardPoint)) + U(3);
+    }
+    if (card.chosen)
+        draw->AddRect(a, b, ImGui::GetColorU32(kGold), 0, U(1.5f));
+    Focus(draw, a, b);
+    return pressed && card.enabled;
+}
+
+void Painting(const char* name)
+{
+    ImDrawList* const draw = ImGui::GetBackgroundDrawList();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    const float edge = U(23); // where the frame's inner line is
+    const ImVec2 a(edge, edge);
+    const ImVec2 b(size.x - edge, size.y - edge);
+    Fill(draw, art::Get(name), a, b, IM_COL32_WHITE);
+    const float middle = std::floor(a.y + (b.y - a.y) * 0.42f);
+    const ImU32 none = IM_COL32(12, 9, 12, 0);
+    const ImU32 dark = IM_COL32(12, 9, 12, 190);
+    draw->AddRectFilledMultiColor(ImVec2(a.x, middle), b, none, none, dark, dark);
+    draw->AddRect(a, b, kLine, 0, std::max(1.0f, std::floor(U(1))));
+}
+
+namespace {
+
+    void InTheMiddle(const char* text, const ImVec4& color, float shadow)
+    {
+        const ImVec2 size = ImGui::CalcTextSize(text);
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const ImVec2 from(std::floor(at.x + (ImGui::GetContentRegionAvail().x - size.x) / 2), at.y);
+        ImDrawList* const draw = ImGui::GetWindowDrawList();
+        for (const float far : { 2.0f, 1.0f })
+            draw->AddText(ImVec2(from.x + far * shadow, from.y + far * shadow), IM_COL32(0, 0, 0, 150), text);
+        draw->AddText(from, ImGui::GetColorU32(color), text);
+        ImGui::Dummy(size);
+    }
+
+}
+
+void Carved(const char* text, float size, const ImVec4& color)
+{
+    ImGui::PushFont(g_carved, size);
+    InTheMiddle(text, color, std::max(1.0f, U(size / 32)));
+    ImGui::PopFont();
+}
+
+void Badge(const char* text, const ImVec2& at)
+{
+    ImGui::PushFont(g_carved, 18.0f);
+    const ImVec2 size = ImGui::CalcTextSize(text);
+    const ImVec2 a(std::floor(at.x), std::floor(at.y - size.y / 2 - U(3)));
+    const ImVec2 b(std::floor(a.x + size.x + U(20)), std::floor(a.y + size.y + U(6)));
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(a, b, IM_COL32(47, 111, 89, 255), U(4));
+    draw->AddRect(a, b, IM_COL32(111, 179, 154, 255), U(4), std::max(1.0f, std::floor(U(1))));
+    draw->AddText(ImVec2(std::floor(a.x + U(10)), std::floor(a.y + U(3))), ImGui::GetColorU32(kText), text);
+    ImGui::PopFont();
+}
+
+void Middle(const char* text, const ImVec4& color)
+{
+    InTheMiddle(text, color, std::max(1.0f, U(1)));
+}
+
+ImVec2 Key(ImDrawList* draw, const ImVec2& at, const char* name, bool down, float strength)
+{
+    const auto faded = [&](int red, int green, int blue) { return IM_COL32(red, green, blue, static_cast<int>(255 * strength)); };
+    ImGui::PushFont(g_carved, 20.0f);
+    const ImVec2 text = ImGui::CalcTextSize(name);
+    const float deep = std::floor(U(5));
+    const ImVec2 size(std::floor(text.x + U(26)), std::floor(text.y + U(14)));
+    const float round = U(6);
+    const float y = at.y + (down ? deep - std::floor(U(1)) : 0);
+    draw->AddRectFilled(ImVec2(at.x, y), ImVec2(at.x + size.x, at.y + size.y + deep), faded(20, 21, 14), round);
+    draw->AddRect(ImVec2(at.x, y), ImVec2(at.x + size.x, at.y + size.y + deep), faded(141, 136, 105), round, std::max(1.0f, std::floor(U(1))));
+    draw->AddRectFilled(ImVec2(at.x, y), ImVec2(at.x + size.x, y + size.y), down ? faded(47, 111, 89) : faded(70, 68, 52), round);
+    draw->AddRect(ImVec2(at.x, y), ImVec2(at.x + size.x, y + size.y), down ? faded(111, 179, 154) : faded(141, 136, 105), round, std::max(1.0f, std::floor(U(1))));
+    draw->AddText(ImVec2(std::floor(at.x + (size.x - text.x) / 2), std::floor(y + (size.y - text.y) / 2)), faded(236, 206, 132), name);
+    ImGui::PopFont();
+    return ImVec2(size.x, size.y + deep);
+}
+
+void MiddleKey(const char* name, bool down, const char* text, const ImVec4& color)
+{
+    ImGui::PushFont(g_carved, 20.0f);
+    const float key = std::floor(ImGui::CalcTextSize(name).x + U(26));
+    ImGui::PopFont();
+    const ImVec2 words = ImGui::CalcTextSize(text);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float gap = U(12);
+    const float x = std::floor(at.x + (ImGui::GetContentRegionAvail().x - key - gap - words.x) / 2);
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    const ImVec2 size = Key(draw, ImVec2(x, at.y), name, down);
+    const ImVec2 from(x + key + gap, std::floor(at.y + (size.y - words.y) / 2));
+    draw->AddText(ImVec2(from.x + U(1), from.y + U(1)), IM_COL32(0, 0, 0, 170), text);
+    draw->AddText(from, ImGui::GetColorU32(color), text);
+    ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, size.y));
+}
+
+void Banner(const char* name, float height)
+{
+    if (art::Get(name).texture == ImTextureID_Invalid)
+        return;
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + ImGui::GetContentRegionAvail().x, a.y + height);
+    Fill(ImGui::GetWindowDrawList(), art::Get(name), a, b, IM_COL32_WHITE);
+    ImGui::GetWindowDrawList()->AddRect(a, b, kLine, 0, std::max(1.0f, std::floor(U(1))));
+    ImGui::Dummy(ImVec2(b.x - a.x, height));
+}
+
+ImVec2 Stage(const char* name, float height, float dark)
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + ImGui::GetContentRegionAvail().x, a.y + height);
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    Fill(draw, art::Get(name), a, b, IM_COL32_WHITE);
+    const float solid = std::floor(a.x + (b.x - a.x) * dark); // whole, or a seam shows
+    const float middle = std::floor(a.x + (b.x - a.x) * (dark + 0.32f));
+    const ImU32 black = IM_COL32(14, 14, 11, 235);
+    const ImU32 none = IM_COL32(14, 14, 11, 0);
+    draw->AddRectFilled(a, ImVec2(solid, b.y), black);
+    draw->AddRectFilledMultiColor(ImVec2(solid, a.y), ImVec2(middle, b.y), black, none, none, black);
+    draw->AddRect(a, b, kLineLight, 0, std::max(1.0f, std::floor(U(1))));
+    return a;
+}
+
+void BeforeAfter(const char* before, const char* after, const char* nameBefore, const char* nameAfter, float line, float strength, float height)
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + ImGui::GetContentRegionAvail().x, a.y + height);
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    const auto faded = [&](int red, int green, int blue, int alpha) { return IM_COL32(red, green, blue, static_cast<int>(static_cast<float>(alpha) * strength)); };
+    const float x = std::floor(a.x + (b.x - a.x) * line);
+    draw->AddRectFilled(a, b, IM_COL32(8, 9, 7, 255));
+    draw->PushClipRect(a, ImVec2(x, b.y), true);
+    Fill(draw, art::Get(before), a, b, faded(255, 255, 255, 255));
+    draw->PopClipRect();
+    draw->PushClipRect(ImVec2(x, a.y), b, true);
+    Fill(draw, art::Get(after), a, b, faded(255, 255, 255, 255));
+    draw->PopClipRect();
+    const float thick = std::max(1.0f, std::floor(U(2)));
+    if (line > 0 && line < 1)
+        draw->AddRectFilled(ImVec2(x - thick / 2, a.y), ImVec2(x + thick / 2, b.y), faded(224, 188, 104, 255));
+    ImGui::PushFont(nullptr, kSmallSize);
+    for (const bool left : { true, false }) {
+        if (left ? line <= 0 : line >= 1)
+            continue; // nothing of it is seen
+        const char* const name = left ? nameBefore : nameAfter;
+        const ImVec2 size = ImGui::CalcTextSize(name);
+        const ImVec2 from(left ? a.x + U(10) : b.x - U(26) - size.x, b.y - U(18) - size.y);
+        draw->AddRectFilled(from, ImVec2(from.x + size.x + U(16), from.y + size.y + U(8)), faded(14, 14, 11, 205));
+        draw->AddText(ImVec2(from.x + U(8), from.y + U(4)), faded(236, 228, 206, 255), name);
+    }
+    ImGui::PopFont();
+    draw->AddRect(a, b, kLineLight, 0, std::max(1.0f, std::floor(U(1))));
+    ImGui::Dummy(ImVec2(b.x - a.x, height));
+}
+
 void Title(const char* text)
 {
     ImGui::PushFont(g_carved, 36.0f);
@@ -381,6 +733,11 @@ void Small(const std::string& text, const ImVec4& color)
     ImGui::PopFont();
 }
 
+float SmallHeight(const std::string& text, float room)
+{
+    return TextHeight(text, U(kSmallSize), room);
+}
+
 void Bar(float part, float height)
 {
     const ImVec2 a = ImGui::GetCursorScreenPos();
@@ -388,18 +745,248 @@ void Bar(float part, float height)
     ImDrawList* draw = ImGui::GetWindowDrawList();
     draw->AddRectFilled(a, b, IM_COL32(8, 9, 7, 255));
     const float inset = std::floor(U(3));
+    const float room = b.x - a.x - 2 * inset;
     if (part < 0) {
         // The length isn't known: a slab that wanders.
         const float t = static_cast<float>(std::fmod(ImGui::GetTime() * 0.45, 1.0));
-        const float width = (b.x - a.x - 2 * inset) * 0.22f;
-        const float x = a.x + inset + (b.x - a.x - 2 * inset - width) * (0.5f - 0.5f * std::cos(t * 6.2832f));
+        const float width = room * 0.22f;
+        const float x = a.x + inset + (room - width) * (0.5f - 0.5f * std::cos(t * 6.2832f));
         Slab(draw, ImVec2(x, a.y + inset), ImVec2(x + width, b.y - inset), IM_COL32(94, 146, 124, 255), IM_COL32(46, 86, 71, 255), false);
     } else if (part > 0) {
-        const float x = a.x + inset + (b.x - a.x - 2 * inset) * std::min(1.0f, part);
-        Slab(draw, ImVec2(a.x + inset, a.y + inset), ImVec2(std::max(x, a.x + inset + U(4)), b.y - inset), IM_COL32(94, 146, 124, 255), IM_COL32(46, 86, 71, 255), false);
+        const float x = std::max(a.x + inset + room * std::min(1.0f, part), a.x + inset + U(4));
+        const ImVec2 from(a.x + inset, a.y + inset);
+        const ImVec2 to(x, b.y - inset);
+        Slab(draw, from, to, IM_COL32(94, 146, 124, 255), IM_COL32(46, 86, 71, 255), false);
+        // A light that runs over what is done.
+        const float wide = U(70);
+        const float t = static_cast<float>(std::fmod(ImGui::GetTime() * 0.55, 1.0));
+        const float at = a.x + inset - wide + (room + 2 * wide) * t;
+        const ImU32 none = IM_COL32(214, 255, 236, 0);
+        const ImU32 light = IM_COL32(214, 255, 236, 80);
+        draw->PushClipRect(from, to, true);
+        draw->AddRectFilledMultiColor(ImVec2(at, from.y), ImVec2(at + wide / 2, to.y), none, light, light, none);
+        draw->AddRectFilledMultiColor(ImVec2(at + wide / 2, from.y), ImVec2(at + wide, to.y), light, none, none, light);
+        draw->PopClipRect();
     }
     draw->AddRect(a, b, kLine, 0, std::max(1.0f, std::floor(U(1))));
     ImGui::Dummy(ImVec2(b.x - a.x, height));
+}
+
+namespace {
+
+    constexpr float kTurn = 6.2831853f;
+
+    // From 0 to 1, fast first.
+    float Eased(float t)
+    {
+        const float rest = 1 - std::clamp(t, 0.0f, 1.0f);
+        return 1 - rest * rest * rest;
+    }
+
+    // The first part of a line of three points.
+    void Stroke(ImDrawList* draw, const ImVec2& a, const ImVec2& b, const ImVec2& c, float part, ImU32 color, float thick)
+    {
+        const auto between = [](const ImVec2& from, const ImVec2& to, float t) { return ImVec2(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t); };
+        if (part <= 0)
+            return;
+        draw->PathLineTo(a);
+        draw->PathLineTo(between(a, b, std::min(1.0f, part * 3)));
+        if (part > 1 / 3.0f)
+            draw->PathLineTo(between(b, c, (part - 1 / 3.0f) * 1.5f));
+        draw->PathStroke(color, thick);
+    }
+
+    void DrawMark(ImDrawList* draw, const ImVec2& at, float r, Mark mark, float part, float since)
+    {
+        const float thick = std::max(1.5f, U(2.4f));
+        const float time = static_cast<float>(std::fmod(ImGui::GetTime(), 1000.0));
+        const ImU32 good = ImGui::GetColorU32(kGood);
+        const ImU32 gold = ImGui::GetColorU32(kGold);
+        const ImU32 bad = ImGui::GetColorU32(kBad);
+        const ImU32 dim = IM_COL32(104, 98, 76, 255);
+        constexpr ImU32 inside = IM_COL32(19, 19, 16, 255);
+        const auto ring = [&](ImU32 color, float from, float length) {
+            // A whole one from two discs: a line's joints show.
+            if (length >= kTurn) {
+                draw->AddCircleFilled(at, r + thick / 2, color, 64);
+                draw->AddCircleFilled(at, r - thick / 2, inside, 64);
+                return;
+            }
+            draw->PathArcTo(at, r, from, from + length, 40);
+            draw->PathStroke(color, thick);
+        };
+        draw->AddCircleFilled(at, r, inside, 64);
+        const float top = -kTurn / 4;
+        switch (mark) {
+        case Mark::Done:
+            ring(good, top, kTurn * Eased(since / 0.5f));
+            Stroke(draw, ImVec2(at.x - r * 0.44f, at.y + r * 0.04f), ImVec2(at.x - r * 0.10f, at.y + r * 0.38f), ImVec2(at.x + r * 0.46f, at.y - r * 0.34f), Eased((since - 0.35f) / 0.4f), good, thick);
+            break;
+        case Mark::New: {
+            // An arrow that comes down, in a ring that spreads.
+            const float wave = std::fmod(time * 0.7f, 1.0f);
+            draw->AddCircle(at, r * (1 + 0.45f * wave), IM_COL32(126, 200, 168, static_cast<int>(120 * (1 - wave))), 40, thick);
+            ring(good, top, kTurn);
+            const float y = at.y + r * 0.07f * std::sin(time * 4.4f);
+            draw->AddLine(ImVec2(at.x, y - r * 0.46f), ImVec2(at.x, y + r * 0.36f), good, thick);
+            Stroke(draw, ImVec2(at.x - r * 0.34f, y + r * 0.06f), ImVec2(at.x, y + r * 0.42f), ImVec2(at.x + r * 0.34f, y + r * 0.06f), 1, good, thick);
+            break;
+        }
+        case Mark::Busy:
+            ring(dim, 0, kTurn);
+            if (part > 0)
+                ring(good, top, kTurn * std::min(1.0f, part));
+            else
+                ring(good, time * 4, kTurn * 0.28f);
+            for (int i = 0; i < 3; ++i) {
+                const float light = 0.35f + 0.65f * std::max(0.0f, std::sin(time * 4 - static_cast<float>(i) * 0.9f));
+                draw->AddCircleFilled(ImVec2(at.x + static_cast<float>(i - 1) * r * 0.40f, at.y), r * 0.12f, IM_COL32(126, 200, 168, static_cast<int>(255 * light)), 12);
+            }
+            break;
+        case Mark::Missing:
+            ring(gold, top, kTurn);
+            draw->AddLine(ImVec2(at.x - r * 0.42f, at.y), ImVec2(at.x + r * 0.42f, at.y), gold, thick);
+            draw->AddLine(ImVec2(at.x, at.y - r * 0.42f), ImVec2(at.x, at.y + r * 0.42f), gold, thick);
+            break;
+        case Mark::Trouble:
+            ring(bad, top, kTurn);
+            draw->AddLine(ImVec2(at.x, at.y - r * 0.50f), ImVec2(at.x, at.y + r * 0.14f), bad, thick);
+            draw->AddCircleFilled(ImVec2(at.x, at.y + r * 0.44f), thick * 0.62f, bad, 12);
+            break;
+        case Mark::Off:
+            ring(dim, top, kTurn);
+            draw->AddLine(ImVec2(at.x - r * 0.34f, at.y), ImVec2(at.x + r * 0.34f, at.y), dim, thick);
+            break;
+        }
+    }
+
+}
+
+namespace {
+
+    // Where the pieces of a tile are, from its left upper corner.
+    struct TilePlan {
+        float pad = 0;
+        float radius = 0; // of the mark
+        float left = 0; // of the title and the line
+        float titleSize = 0;
+        float line = 0;
+        float bar = 0;
+        float more = 0;
+        bool apart = false; // the link stands above the button, not beside it
+        float height = 0;
+    };
+
+    TilePlan PlanTile(const Tile& tile, float width)
+    {
+        TilePlan plan;
+        const bool slim = width < U(215);
+        plan.pad = std::floor(U(slim ? 12.0f : 15.0f));
+        plan.radius = U(slim ? 14.0f : 17.0f);
+        plan.left = plan.pad + 2 * plan.radius + U(slim ? 9.0f : 13.0f);
+        const float room = width - plan.left - plan.pad / 2;
+        plan.titleSize = U(23);
+        const float title = g_carved->CalcTextSizeA(plan.titleSize, FLT_MAX, 0, tile.title.c_str()).x;
+        plan.titleSize *= std::min(1.0f, room / std::max(1.0f, title));
+        plan.line = plan.pad + U(20);
+        const float under = plan.line + ImGui::GetFont()->CalcTextSizeA(U(kSmallSize), FLT_MAX, room, tile.line.c_str()).y + U(6);
+        plan.bar = std::max(plan.pad + 2 * plan.radius + U(10), under);
+        plan.more = plan.bar + (tile.part > -2 ? U(21) : 0);
+        const float inner = width - 2 * plan.pad;
+        float end = plan.more + (tile.more.empty() ? 0 : ImGui::GetFont()->CalcTextSizeA(U(kSmallSize - 1), FLT_MAX, inner, tile.more.c_str()).y);
+        const float link = tile.link.empty() ? 0 : ImGui::CalcTextSize(tile.link.c_str()).x;
+        plan.apart = !tile.button.empty() && link > 0 && ButtonWidth(tile.button.c_str()) + U(14) + link > inner;
+        if (!tile.button.empty())
+            end += U(8 + 36);
+        else if (link > 0)
+            end += U(8) + ImGui::GetTextLineHeight();
+        if (plan.apart)
+            end += U(8) + ImGui::GetTextLineHeight();
+        plan.height = std::ceil(end + plan.pad);
+        return plan;
+    }
+
+}
+
+float TileHeight(const Tile& tile, float width)
+{
+    return PlanTile(tile, width).height;
+}
+
+Pressed DrawTile(const Tile& tile, const ImVec2& size, float since)
+{
+    const ImVec2 a(std::floor(ImGui::GetCursorScreenPos().x), std::floor(ImGui::GetCursorScreenPos().y));
+    const ImVec2 b(std::floor(a.x + size.x), std::floor(a.y + size.y));
+    const TilePlan plan = PlanTile(tile, size.x);
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    const bool fresh = tile.mark == Mark::New;
+    if (tile.there)
+        Slab(draw, a, b, fresh ? IM_COL32(40, 60, 51, 255) : IM_COL32(43, 42, 35, 255), fresh ? IM_COL32(26, 38, 32, 255) : IM_COL32(29, 28, 24, 255), false);
+    else
+        Slab(draw, a, b, IM_COL32(31, 31, 27, 255), IM_COL32(25, 25, 21, 255), false);
+    const float one = std::max(1.0f, std::floor(U(1)));
+    if (fresh) {
+        const float glow = 0.5f + 0.5f * static_cast<float>(std::sin(ImGui::GetTime() * 2.6));
+        draw->AddRect(a, b, IM_COL32(126, 200, 168, static_cast<int>(70 + 130 * glow)), 0, one * 2);
+    }
+    // The bar's end follows softly.
+    float part = tile.part;
+    if (part >= 0) {
+        float& shown = *ImGui::GetStateStorage()->GetFloatRef(ImGui::GetID(tile.id), part);
+        shown += (part - shown) * std::min(1.0f, ImGui::GetIO().DeltaTime * 5);
+        if (part < shown || part - shown > 0.2f)
+            shown = part;
+        part = shown;
+    }
+    const float r = plan.radius;
+    DrawMark(draw, ImVec2(a.x + plan.pad + r, a.y + plan.pad + r), r, tile.mark, part, since);
+
+    ImFont* const font = ImGui::GetFont();
+    const float left = a.x + plan.left;
+    const float room = b.x - left - plan.pad / 2;
+    // A smaller title stays on the same foot.
+    draw->AddText(g_carved, plan.titleSize, ImVec2(left, a.y + plan.pad - U(5) + (U(23) - plan.titleSize) * 0.8f), ImGui::GetColorU32(tile.there ? kGold : kDim), tile.title.c_str());
+    const ImVec4& color = !tile.there ? kDim : tile.mark == Mark::Trouble ? kBad
+        : tile.mark == Mark::Off || tile.mark == Mark::Missing            ? kText
+                                                                          : kGood;
+    draw->AddText(font, U(kSmallSize), ImVec2(left, a.y + plan.line), ImGui::GetColorU32(color), tile.line.c_str(), nullptr, room);
+    if (tile.part > -2) {
+        ImGui::SetCursorScreenPos(ImVec2(a.x + plan.pad, a.y + plan.bar));
+        // Bar takes all the room there is, so it gets a window of its own.
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+        ImGui::BeginChild(tile.id, ImVec2(b.x - a.x - 2 * plan.pad, U(16)), 0, ImGuiWindowFlags_NoInputs);
+        Bar(tile.part < 0 ? -1 : std::max(part, 0.001f), U(16));
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+    }
+    if (!tile.more.empty())
+        draw->AddText(font, U(kSmallSize - 1), ImVec2(a.x + plan.pad, a.y + plan.more), ImGui::GetColorU32(kDim), tile.more.c_str(), nullptr, size.x - 2 * plan.pad);
+
+    Pressed pressed = Pressed::Nothing;
+    ImGui::PushID(tile.id);
+    const float high = U(36);
+    float x = a.x + plan.pad;
+    if (!tile.button.empty()) {
+        ImGui::SetCursorScreenPos(ImVec2(x, b.y - plan.pad - high));
+        if (Button(tile.button.c_str(), ImVec2(0, high), tile.green ? Kind::Green : Kind::Stone))
+            pressed = Pressed::Button;
+        x += ImGui::GetItemRectSize().x + U(14);
+    }
+    if (!tile.link.empty()) {
+        const float line = ImGui::GetTextLineHeight();
+        ImGui::SetCursorScreenPos(plan.apart ? ImVec2(a.x + plan.pad, b.y - plan.pad - high - U(8) - line) : ImVec2(x, b.y - plan.pad - (high + line) / 2));
+        if (Link(tile.link.c_str()))
+            pressed = Pressed::Link;
+    }
+    ImGui::PopID();
+    ImGui::SetCursorScreenPos(a);
+    ImGui::Dummy(ImVec2(b.x - a.x, b.y - a.y));
+    return pressed;
+}
+
+void DrawMarkAt(const ImVec2& center, float radius, Mark mark)
+{
+    DrawMark(ImGui::GetWindowDrawList(), center, radius, mark, -1, 9);
 }
 
 void AlignRight(float width)

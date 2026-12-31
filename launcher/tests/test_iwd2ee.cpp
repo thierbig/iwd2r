@@ -7,7 +7,9 @@
 #include "launcher/tests/fake_zip.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -34,18 +36,8 @@ void SetVariable(const char* name, const char* value)
 #endif
 }
 
-// The mod's list of parts as the stand-in for WeiDU prints it.
-std::string PartList()
-{
-    std::string list = "[";
-    for (const Iwd2eePart& part : kIwd2eeParts) {
-        list += std::string(list.size() > 1 ? "," : "") + "{\"index\":0,\"number\":" + std::to_string(part.number) + ",\"forced\":false,\"name\":\"Part " + std::to_string(part.number) + "\"";
-        if (part.group != 0)
-            list += ",\"subgroup\":\"Group " + std::to_string(part.group) + "\"";
-        list += ",\"group\":[]}";
-    }
-    return list + "]\r\n";
-}
+// The stand-in for WeiDU only wants to see one.
+const char kPartList[] = "the parts\r\n";
 
 struct World {
     TempFolder temp;
@@ -70,7 +62,7 @@ struct World {
         Write(program.parent_path() / "iwd2ee" / "iwd2r" / "iwd2r_Boot.lua", "boot");
         Write(program.parent_path() / "iwd2ee" / "ieex_override" / "IEex.lua", "lua");
 
-        mod = MakeZip({ { "IWD2EE-1/", "" }, { "IWD2EE-1/Setup-iwd2ee.exe", "never needed" }, { "IWD2EE-1/iwd2ee/iwd2ee.tp2", PartList() }, { "IWD2EE-1/iwd2ee/tra/English/a.tra", "@1 = ~x~\r\n" },
+        mod = MakeZip({ { "IWD2EE-1/", "" }, { "IWD2EE-1/Setup-iwd2ee.exe", "never needed" }, { "IWD2EE-1/iwd2ee/iwd2ee.tp2", kPartList }, { "IWD2EE-1/iwd2ee/tra/English/a.tra", "@1 = ~x~\r\n" },
             { "IWD2EE-1/iwd2ee/ddrawfix/Shaders/one.glsl", "shader\r\n" } });
         weidu = MakeZip({ { "WeiDU/weidu", Read(FromUtf8(FAKE_WEIDU)), true, 0100755 }, { "WeiDU/README", "text" } });
         sources.mod.url = server.Url("/mod.zip");
@@ -237,7 +229,11 @@ TEST_CASE("both games, with the same settings")
     CHECK(Ini(world.Copy(), "Program Options", "Volume Music") == "44");
     CHECK(Ini(launcher->GameFolder(), "Alias", "HD0:") == "..\\vanilla\\");
     CHECK(Ini(world.Copy(), "Alias", "HD0:") == "..\\iwd2ee\\");
+    // IWD2EE first, until the player has played.
+    CHECK(launcher->Played() == Game::Iwd2ee);
     Job job;
+    REQUIRE(launcher->Play(job, Game::Vanilla).Good());
+    CHECK(launcher->Played() == Game::Vanilla);
     REQUIRE(launcher->Play(job, Game::Iwd2ee).Good());
     CHECK(launcher->Played() == Game::Iwd2ee);
 }
@@ -307,7 +303,7 @@ TEST_CASE("an installer that fails leaves no game, and a retry starts clean")
 TEST_CASE("the installation can be stopped anywhere and goes on")
 {
     World world;
-    for (const char* at : { "Checking your game", "Downloading WeiDU", "Downloading IWD2EE", "Copying the game", "Unpacking IWD2EE", "Installing IWD2EE", "Finishing" }) {
+    for (const char* at : { "Checking your game", "Downloading WeiDU", "Downloading the Enhanced Edition", "Copying the game", "Unpacking the Enhanced Edition", "Installing the Enhanced Edition", "Finishing" }) {
         INFO(at);
         CHECK(world.Install(world.Request(), at).code == Code::Stopped);
         CHECK_FALSE(stdfs::exists(world.Copy()));
@@ -321,7 +317,7 @@ TEST_CASE("a stop ends WeiDU and what it started")
     World world;
     SetVariable("FAKE_WEIDU", "hang");
     const auto start = std::chrono::steady_clock::now();
-    CHECK(world.Install(world.Request(), "Installing IWD2EE").code == Code::Stopped);
+    CHECK(world.Install(world.Request(), "Installing the Enhanced Edition").code == Code::Stopped);
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(15));
 #ifndef _WIN32
     const int child = std::atoi(Read(world.Staging() / "child.txt").c_str());
@@ -334,9 +330,59 @@ TEST_CASE("a stop ends WeiDU and what it started")
 #endif
 }
 
+TEST_CASE("the installer's bar goes evenly and knows the time")
+{
+    const std::vector<int> parts = RecommendedParts();
+    const auto at = [&](int part) { return static_cast<size_t>(std::find(parts.begin(), parts.end(), part) - parts.begin()); };
+    PartClock clock(parts);
+    CHECK(clock.Done(0) == 0);
+    CHECK(clock.Left(0) > 240);
+
+    // As fast as the PC it was measured on: the core takes 46 seconds.
+    clock.Begin(0, 100);
+    CHECK(clock.Done(123) > 0.07);
+    CHECK(clock.Done(123) < 0.10);
+    const double left = clock.Left(123);
+    CHECK(left > 230);
+    CHECK(left < 280);
+
+    // A part that takes far too long: on it goes, never back and never done.
+    double before = 0;
+    for (int second = 123; second < 1100; ++second) {
+        const double now = clock.Done(second);
+        CHECK(now >= before);
+        before = now;
+    }
+    CHECK(before < 0.19);
+    CHECK(clock.Left(1100) > 1000);
+
+    // A PC half as fast says so after a few parts.
+    PartClock slow(parts);
+    slow.Begin(0, 0);
+    slow.Begin(1, 92);
+    slow.Begin(at(2), 128);
+    slow.Begin(at(4), 218);
+    CHECK(slow.Left(218) > 240);
+    slow.Begin(parts.size() - 1, 536);
+    CHECK(slow.Done(536) > 0.99);
+    CHECK(slow.Left(536) < 2);
+    slow.Begin(parts.size(), 540); // one too many is nothing
+    CHECK(slow.Done(541) <= 1);
+
+    // An unknown part counts too.
+    PartClock odd({ 1000, 12345 });
+    odd.Begin(1, 5);
+    CHECK(odd.Done(6) < 1);
+}
+
 TEST_CASE("the player sees what the installer does")
 {
     World world;
+    const int language = GENERATE(0, 1, 2);
+    std::string text = Read(world.game / "dialog.tlk");
+    text[8] = static_cast<char>(language);
+    Write(world.game / "dialog.tlk", text);
+    world.before = Snapshot(world.game);
     SetVariable("FAKE_WEIDU", "slow");
     Job job;
     std::string seen;
@@ -344,7 +390,7 @@ TEST_CASE("the player sees what the installer does")
     std::thread watcher([&] {
         while (!ended) {
             const Progress now = job.Now();
-            if (now.doing.find("Installing IWD2EE") != std::string::npos && now.done == 2)
+            if (now.doing == "Installing the Enhanced Edition" && now.file.rfind("Part 3 ", 0) == 0 && now.left > 0)
                 seen = now.file;
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
@@ -353,7 +399,14 @@ TEST_CASE("the player sees what the installer does")
     ended = true;
     watcher.join();
     REQUIRE(result.Good());
-    CHECK(seen == "Part 3 of 43: Part 1");
+    const std::string log = Read(world.Copy() / "WeiDU.log");
+    if (language == 1) {
+        CHECK(log.find(" #3 #1000 ") != std::string::npos);
+        CHECK(seen == "Part 3 of 43: Partie num\xC3\xA9ro 1");
+    } else {
+        CHECK(log.find(" #0 #1000 ") != std::string::npos);
+        CHECK(seen == "Part 3 of 43: Part 1");
+    }
 }
 
 TEST_CASE("no network, and later without it")
@@ -402,7 +455,7 @@ std::string ContentOf(const std::string& zip)
 // packed, under another top folder.
 std::vector<ZipFile> OtherPacking()
 {
-    return { { "Other/iwd2ee/ddrawfix/Shaders/one.glsl", "shader\r\n", false }, { "Other/iwd2ee/tra/English/a.tra", "@1 = ~x~\r\n", false }, { "Other/iwd2ee/iwd2ee.tp2", PartList(), false } };
+    return { { "Other/iwd2ee/ddrawfix/Shaders/one.glsl", "shader\r\n", false }, { "Other/iwd2ee/tra/English/a.tra", "@1 = ~x~\r\n", false }, { "Other/iwd2ee/iwd2ee.tp2", kPartList, false } };
 }
 
 }
@@ -426,9 +479,8 @@ TEST_CASE("the mod's files packed in another way are accepted")
     CHECK(Read(world.root / "downloads" / FromUtf8(world.sources.mod.file)) == other);
     // It serves again without the network.
     world.server.Serve("/mod.zip", { "", 404 });
-    std::vector<PartName> names;
     Job job;
-    CHECK(world.Open()->PartNames(job, names).Good());
+    CHECK(FetchIwd2ee(world.sources, world.root / "downloads", world.system, job).Good());
 }
 
 TEST_CASE("a repacked archive with any other file is refused before anything is run")
@@ -458,7 +510,7 @@ TEST_CASE("a repacked archive with any other file is refused before anything is 
     }
     SECTION("one twice")
     {
-        files.push_back({ "Second/iwd2ee/iwd2ee.tp2", PartList() });
+        files.push_back({ "Second/iwd2ee/iwd2ee.tp2", kPartList });
     }
     world.server.Serve("/mod.zip", { MakeZip(files) });
     CHECK(world.Install(world.Request()).code == Code::Refused);
@@ -466,14 +518,13 @@ TEST_CASE("a repacked archive with any other file is refused before anything is 
     CHECK_FALSE(stdfs::exists(world.root / "downloads" / "weidu"));
     CHECK_FALSE(stdfs::exists(world.Staging()));
     Job job;
-    std::vector<PartName> names;
-    CHECK(world.Open()->PartNames(job, names).code == Code::Refused);
+    CHECK(FetchIwd2ee(world.sources, world.root / "downloads", world.system, job).code == Code::Refused);
 }
 
 TEST_CASE("a mod archive that leads outside is refused")
 {
     World world;
-    world.mod = MakeZip({ { "IWD2EE-1/iwd2ee/iwd2ee.tp2", PartList() }, { "IWD2EE-1/iwd2ee/../../../evil", "x" } });
+    world.mod = MakeZip({ { "IWD2EE-1/iwd2ee/iwd2ee.tp2", kPartList }, { "IWD2EE-1/iwd2ee/../../../evil", "x" } });
     world.sources.mod.size = world.mod.size();
     world.sources.mod.sha256 = Sha256Of(world.mod);
     world.server.Serve("/mod.zip", { world.mod });
@@ -540,6 +591,32 @@ TEST_CASE("installing again keeps saves, characters and settings")
     CHECK(world.server.Asked().size() == 2);
 }
 
+TEST_CASE("a newer Enhanced Edition is noticed and replaces the old one")
+{
+    World world;
+    InstallRequest request = world.Request();
+    request.parts = { 1000, 36 };
+    world.sources.revision = kFirstRevision;
+    REQUIRE(world.Install(request).Good());
+    CHECK_FALSE(world.Open()->Iwd2eeIsOld());
+    // Copies made before they remembered it are of the first one.
+    std::string state = Read(world.root / "state.json");
+    const size_t at = state.find("\"revision\"");
+    REQUIRE(at != std::string::npos);
+    state.replace(at, 10, "\"unknown\"");
+    Write(world.root / "state.json", state);
+    CHECK_FALSE(world.Open()->Iwd2eeIsOld());
+
+    world.sources.revision = "newer";
+    CHECK(world.Open()->Iwd2eeIsOld());
+    Write(world.Copy() / "mpsave" / "000000005-Later" / "ICEWIND2.GAM", "later");
+    request.again = true;
+    REQUIRE(world.Install(request).Good());
+    CHECK_FALSE(world.Open()->Iwd2eeIsOld());
+    CHECK(world.Open()->Parts() == request.parts);
+    CHECK(Read(world.Copy() / "mpsave" / "000000005-Later" / "ICEWIND2.GAM") == "later");
+}
+
 TEST_CASE("an end in the middle of the last step is made up for")
 {
     World world;
@@ -603,7 +680,7 @@ TEST_CASE("repair of an installed IWD2EE")
     Write(world.Copy() / "override" / "part1000.2da", "damaged");
     const Result result = launcher->Repair(job, report, Game::Iwd2ee);
     CHECK(result.code == Code::Damaged);
-    CHECK(result.message.find("Install IWD2EE again") != std::string::npos);
+    CHECK(result.message.find("Install the Enhanced Edition again") != std::string::npos);
     CHECK(report.lost == std::vector<std::string> { folder + "part1000.2da" });
 }
 
@@ -634,18 +711,15 @@ TEST_CASE("an install that has IWD2EE is copied as it is")
     CHECK(report.repaired.size() == 1);
 }
 
-TEST_CASE("the names of the parts come from the download")
+TEST_CASE("every part has a name, and every group its question, before anything is downloaded")
 {
-    World world;
-    const std::unique_ptr<Launcher> launcher = world.Open();
-    Job job;
-    std::vector<PartName> names;
-    REQUIRE(launcher->PartNames(job, names).Good());
-    REQUIRE(names.size() == kIwd2eeParts.size());
-    CHECK(names[0].name == "Part 1000");
-    CHECK(names[8].group == "Group 1");
-    SetVariable("FAKE_WEIDU", "nolist");
-    CHECK(launcher->PartNames(job, names).code == Code::InstallFailed);
+    std::map<int, std::string> questions;
+    for (const Iwd2eePart& part : kIwd2eeParts) {
+        INFO(part.number);
+        CHECK_FALSE(std::string(part.name).empty());
+        CHECK(std::string(part.question).empty() == (part.group == 0));
+        CHECK(questions.emplace(part.group, part.question).first->second == part.question);
+    }
 }
 
 TEST_CASE("a program's arguments arrive as they were given")
@@ -655,7 +729,7 @@ TEST_CASE("a program's arguments arrive as they were given")
     request.program = FromUtf8(FAKE_WEIDU);
     request.folder = world.temp.Path();
     request.log = world.temp.Path() / "log.txt";
-    request.arguments = { "--list-components-json", "a b", "say \"hi\"", "back\\", "with space\\", "" };
+    request.arguments = { "a b", "say \"hi\"", "back\\", "with space\\", "" };
     SetVariable("FAKE_WEIDU", "arguments");
     CHECK(RunProcess(request).exitCode == 0);
     CHECK(Read(request.log).find("<a b><say \"hi\"><back\\><with space\\><>") != std::string::npos);
@@ -680,11 +754,11 @@ TEST_CASE("the unattended run of both games")
     auto result = run("\"do\": [\"install\", \"play\", \"repair\"], \"play\": \"both\", \"parts\": [0, 36, 52]");
     INFO(result.second);
     CHECK(result.first);
-    CHECK(result.second.find("Installing IWD2EE") != std::string::npos);
+    CHECK(result.second.find("Installing the Enhanced Edition") != std::string::npos);
     CHECK(PartsInWeiduLog(Read(world.Copy() / "WeiDU.log")) == std::vector<int> { 1000, 0, 36, 52 });
     CHECK(stdfs::exists(world.root / "games" / "vanilla" / "CHITIN.KEY"));
     result = run("\"do\": [\"parts\"]");
-    CHECK(result.second.find("part: 6 Part 6 (Group 1)") != std::string::npos);
+    CHECK(result.second.find("part: 81 Increase it to 40 (Increase the level cap)") != std::string::npos);
     result = run("\"do\": [\"install\"], \"play\": \"bg2\"");
     CHECK(result.second.find("result: bad-answers") != std::string::npos);
     result = run("\"do\": [\"install\"], \"play\": \"iwd2ee\", \"again\": true, \"parts\": [6, 7]");

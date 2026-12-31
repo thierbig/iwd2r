@@ -1,24 +1,24 @@
-# Emulator case for CInfinity::CancelRequestTile (orig 0x5D07B0).
-#
-# void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
-#   the counterpart of RequestTile (0x5D0AD0, case c5d0ad0): the same walk
-#   over the tile's own list or its secondary tile, then the layer walk, then
-#   the secondary tile once more, with CRes::CancelRequest (0x77E370) on each
-#   resource. Requests and cancels must pair up, or a tile scrolled out of
-#   view stays requested and its memory is never given back.
-#
-# FINDINGS (fixed in src/CInfinity.cpp):
-#   - the tile's own list is walked when the secondary tile is not shown
-#     (0x5D082A/0x5D0834 -> 0x5D0895). Ours had the loop under the bounds
-#     check of a shown secondary tile, so a plain tile was never cancelled:
-#     'happy-primary';
-#   - the layer walk uses pTileSets[nLayer] (0x5D09C8, bounds 0x5D09CF, array
-#     0x5D09D7), not tile set 0: 'layer-walk';
-#   - the last secondary block is only reached with bFlags & 0x1E (0x5D0912
-#     je 0x5D0AC5): 'secondary-path'.
-#
-# The fixture is c5d0ad0's: a planted WED world and fake tile sets, all
-# callees stubbed, and the CancelRequest receivers in order are compared.
+"""Emulator case for CInfinity::CancelRequestTile (orig 0x5D07B0).
+
+void CInfinity::CancelRequestTile(int x, int y, unsigned char a3)
+  the counterpart of RequestTile (0x5D0AD0, case c5d0ad0): the same walk
+  over the tile's own list or its secondary tile, then the layer walk, then
+  the secondary tile once more, with CRes::CancelRequest (0x77E370) on each
+  resource. Requests and cancels must pair up, or a tile scrolled out of
+  view stays requested and its memory is never given back.
+
+FINDINGS (fixed in src/CInfinity.cpp):
+  - the tile's own list is walked when the secondary tile is not shown
+    (0x5D082A/0x5D0834 -> 0x5D0895). Ours had the loop under the bounds
+    check of a shown secondary tile, so a plain tile was never cancelled:
+    'happy-primary';
+  - the layer walk uses pTileSets[nLayer] (0x5D09C8, bounds 0x5D09CF, array
+    0x5D09D7), not tile set 0: 'layer-walk';
+  - the last secondary block is only reached with bFlags & 0x1E (0x5D0912
+    je 0x5D0AC5): 'secondary-path'.
+
+The fixture is c5d0ad0's: a planted WED world and fake tile sets, all
+callees stubbed, and the CancelRequest receivers in order are compared."""
 
 import struct
 

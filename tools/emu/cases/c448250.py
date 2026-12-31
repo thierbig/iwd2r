@@ -13,4 +13,9 @@ SETS = {
     'below-zero': {'entries': [(30, 1, ())], 'ask': [('ListApply', 20, 0, 0), ('ListApply', 0, 0, 0)]},
     'pool': {'entries': [(10, 1, (), 12), (8, 1, ())], 'ask': [('ListApply', 11, 0, 0), ('ListApply', 7, 0, 0), ('ListApply', 1, 0, 0)]},
     'pool-runs-out': {'entries': [(10, 1, (), 9)], 'ask': [('ListApply', 25, 0, 0)], 'spent': 0},
+    # two entries with EQUAL effective amounts (min(30,5) = min(12,5) = 5)
+    # but different pools: the tie compare (cmp edx,eax 0x4482c6, jle
+    # 0x4482c8 -> keep best) means first-wins, so pool 30 is spent to 25
+    # and pool 12 is untouched; a >= here would flip the seen pools
+    'tie': {'entries': [(5, 1, (), 30), (5, 1, (), 12)], 'ask': [('ListApply', 20, 0, 0)]},
 }

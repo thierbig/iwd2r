@@ -565,7 +565,7 @@ namespace {
         }
 
         // The driver and the device's name, "vulkan <name>".
-        std::string DeviceName() const
+        std::string DeviceName() const override
         {
             const char* driver = device_ ? SDL_GetGPUDeviceDriver(device_) : nullptr;
             const char* name = device_ ? SDL_GetStringProperty(SDL_GetGPUDeviceProperties(device_), SDL_PROP_GPU_DEVICE_NAME_STRING, "") : "";

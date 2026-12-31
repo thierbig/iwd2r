@@ -14,7 +14,9 @@
         if (cnt != 0) {
             arr = operator new(cnt * 4);   (new[] on ours -- same bump ABI)
             if (arr == NULL) UtilAssert(0x77B/0x787/0x793/0x79F, ...);
-            zero loop: (x, y) WORD pairs over cnt entries;
+            zero loop: (x, y) WORD pairs over cnt entries (the CAreaPoint
+            default ctor -- ours' does not zero, every entry is written
+            right after, so the final bytes agree);
             copy loop: x = *(WORD*)(*(int*)(this + m_pXxx) + i*8);
                        y = *(WORD*)(*(int*)(this + m_pXxx) + i*8 + 4);
         }
@@ -30,8 +32,9 @@
     record->m_script[0] = m_scriptRes first dword;        (inlined pair)
     record->m_script[1] = m_scriptRes second dword;
     _strncpy(record->scriptName, this->m_scriptName, 0x20);
-        (exe: native VC6 _strncpy; ours: vcruntime IAT strncpy -- stubbed
-        'copy'; the seeded 0x20-byte name is NUL-padded so copy == strncpy)
+        (exe: native VC6 _strncpy, a byte at a time; ours: vcruntime IAT
+        strncpy -- stubbed with the 'strncpy' action: up to the NUL, then
+        NUL-padded, one recorded store)
     record->hitPoints    = m_hitPoints;      (WORD)
     record->armourClass  = m_armourClass;    (WORD)
     GetResRef(&record->openSound,  &this->m_openSound);
@@ -53,22 +56,40 @@ EQUAL(state) on purpose:
   - record zero-init: the exe inlines two 50-dword loops; ours calls memset
     through the vcruntime IAT, stubbed 'fill' (one bulk store) -- final
     bytes identical, write sequence differs.
+  - point arrays: the exe zeroes each new CAreaPoint[] before the copy
+    loop; ours writes the entries straight away -- same final bytes.
   - scriptName: the exe's native _strncpy walks bytes; ours' IAT strncpy is
-    stubbed 'copy' (one bulk store over the full 0x20) -- same final bytes.
+    stubbed 'strncpy' (one bulk store) -- same final bytes.
   - MarshalPtr: ours stores uint32 marshal handles in the 32-bit record
     fields (compat/marshal_ptr.h; evidence exemption -- only the heap
     pointers in record fields became handles, CGameArea::Marshal resolves
     them on load).  Stubbed identity (ret = arg0, inline_ok) so ours stores
     the same raw block pointers the exe stores.
-Array source stride differs per side and is seeded accordingly: the exe
-reads 8-byte entries (x dword at i*8, y dword at i*8+4) as WORD pairs; ours
-reads CAreaPoint[] (WORD x, WORD y -- 4-byte stride).  Fixture values are
-identical per index, so the marshalled wire matches.
+The point sources are CPoint[] (LONG x, LONG y -- 8-byte stride) on both
+sides and at the same member offsets (CGameDoor is packed to the exe layout,
+0x48ADC0 reads m_pClosedSearch at +0x5DA and so does ours 0x584C00).  Each
+of the four arrays has a source block of its own with values of its own and
+a dirty high word in every LONG, so the wrong member's points or a kept high
+word is a DIFF.
 
-this_size 0x800: the exe object ends at 0x664; ours' compiled layout drifts
-+0x3C on the tail fields (ends ~0x6A0).  Each side only reads its own
-fields, so the shared base covers both; the drifted strncpy source arg is
-masked from the recorded call args.
+this_size 0x800 covers the object: the last member ours knows,
+m_nAICounter, sits at +0x70A on both sides (CGameDoor is packed to the exe
+layout, static_asserts in src/CGameDoor.h).
+
+The case was dead from its first commit (bbc228c4c, 2026-12-03) until
+2026-12-29: its operator new stubs said 'default': {'action': 'bump_new'},
+and machine.py reads 'action' for a code stub (a 'default' key is for
+vtable-dispatch stubs only).  operator new answered 0 on both sides, so
+every set ended after 26 instructions in the NULL-record assert, with the
+assert's arguments masked -- EQUAL, and nothing of the function run.  With
+'action': 'bump_new' the sets run the whole function (set1 637/405
+instructions, set9 17807/10505).  Sets added: only closedPolygon, only
+openPolygon, four arrays of different lengths and points, a name with
+garbage behind its NUL, a full 0x20-byte name.  Stores into ours' object
+alone (flip48.py): swapped polygon/search source pointers DIFF 7/6 sets and
+ERROR 2/3 (one of the two NULL with a count); swapped rects, dest points,
+sounds, trap flags, hp/ac, difficulties and each scalar of its own DIFF
+6-12 sets; sets that do not hold the field stay EQUAL.
 
 Returns 'void' -- `virtual void Marshal(CAreaFileDoorObject**)`:
 EAX is not part of the contract.
@@ -124,7 +145,6 @@ def build(side, inp, pe, addrs, ctx):
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(THIS_SIZE)
     pp = blk_alloc(4)
-    arrblk = blk_alloc(0x400)      # shared point-array fixture
     null_pp = inp.get('nullPP', False)
     pp_arg = blk_alloc(4) if null_pp else pp   # zeroed -> 'val' pushes NULL
     m = Machine(side, pe, addrs[side], 'thiscall', this, THIS_SIZE,
@@ -146,18 +166,34 @@ def build(side, inp, pe, addrs, ctx):
     for name, rr in resrefs.items():
         m.set_this(off[name], rr.ljust(8, b'\0'))
     m.set_this(off['m_scriptRes'], inp['scriptRes'].ljust(8, b'\0'))
+    # the name up to its NUL, then whatever 'nameTail' leaves behind it in
+    # the 0x20-byte field (strncpy must not copy that far)
     m.set_this(off['m_scriptName'],
-               inp['scriptName'].ljust(NAME_SIZE, b'\0'))
+               (inp['scriptName'] + inp.get('nameTail', b''))
+               .ljust(NAME_SIZE, b'\0')[:NAME_SIZE])
     m.set_this(off['m_cursorType'], struct.pack('<i', inp['cursor']))
     m.set_this(off['m_dwFlags'], struct.pack('<I', inp['flags']))
     dwords(off['m_rOpenBounding'], inp['openRect'])
     dwords(off['m_rClosedBounding'], inp['closedRect'])
-    for pname, cname, cnt in (('m_pOpenPolygon', 'm_nOpenPolygon', op),
-                              ('m_pClosedPolygon', 'm_nClosedPolygon', cp),
-                              ('m_pOpenSearch', 'm_nOpenSearch', os_),
-                              ('m_pClosedSearch', 'm_nClosedSearch', cs)):
-        m.set_this(off[pname], struct.pack('<I', arrblk if cnt else 0))
+    arrays = (('m_pOpenPolygon', 'm_nOpenPolygon', op),
+              ('m_pClosedPolygon', 'm_nClosedPolygon', cp),
+              ('m_pOpenSearch', 'm_nOpenSearch', os_),
+              ('m_pClosedSearch', 'm_nClosedSearch', cs))
+    blocks = {}
+    for idx, (pname, cname, cnt) in enumerate(arrays):
+        # one source block per array, values of its own (the array's number
+        # in the high byte of the low word): copying the points of the
+        # wrong member is a DIFF.  Entries are CPoint (LONG x, LONG y --
+        # 8-byte stride) on BOTH sides; the dirty high words prove the
+        # static_cast<WORD>.
+        blk = blk_alloc(8 * 0x100)
+        blocks[pname] = blk
+        m.set_this(off[pname], struct.pack('<I', blk if cnt else 0))
         m.set_this(off[cname], struct.pack('<H', cnt))
+        for i in range(cnt):
+            x = 0x5A5A0000 | (0x1000 + idx * 0x100 + i * 3)
+            y = 0xA5A50000 | (0x2000 + idx * 0x100 + i * 5)
+            m.uc.mem_write(blk + i * 8, struct.pack('<II', x, y))
     dwords(off['m_ptDest1'], inp['walk1'])
     dwords(off['m_ptDest2'], inp['walk2'])
     words(off['m_hitPoints'], [inp['hitPoints'] & 0xFFFF])
@@ -174,20 +210,18 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(off['m_strNotPickable'],
                struct.pack('<i', inp['strNotPickable']))
 
-    # exe reads 8-byte entries (x @ i*8, y @ i*8+4); ours CAreaPoint = 4.
-    stride = 8 if side == 'orig' else 4
-    for i in range(max(cs, os_, cp, op)):
-        x = (0x1000 + i * 3) & 0xFFFF
-        y = (0x2000 + i * 5) & 0xFFFF
-        m.uc.mem_write(arrblk + i * stride,
-                       struct.pack('<HH', x, y))
     m.uc.mem_write(pp, struct.pack('<I', 0xEEEEEEEE))
 
     new_ret0 = inp.get('nullRecord', False)
+    # machine.py reads 'action' (default 'plain') for a code stub -- a
+    # 'default' key is only consulted by vtable-dispatch stubs.  The case
+    # was written with 'default': {'action': 'bump_new'}, a silent no-op:
+    # operator new answered 0 on both sides and every set ended after 26
+    # instructions in the NULL-record assert.
     new_common = {'name': 'operator new', 'kind': 'code', 'conv': 'cdecl',
                   'nargs': 1, 'pop': 0,
-                  'default': {'ret': 0} if new_ret0
-                  else {'action': 'bump_new'}}
+                  'action': 'plain' if new_ret0 else 'bump_new',
+                  'ret': 0}
     m.add_stub(dict(new_common, addr=addrs['new_orig']))
     m.add_stub(dict(new_common, addr=addrs['new_ours']))
     m.add_stub(dict(new_common, addr=addrs['newarr_ours']))
@@ -203,18 +237,33 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': addrs['memset_ours'], 'conv': 'cdecl',
                     'nargs': 3, 'pop': 0, 'action': 'fill',
                     'inline_ok': True})
-        # exe runs its native VC6 _strncpy; ours imports strncpy -- the
-        # seeded name is NUL-padded to 0x20 so copy == strncpy.  The source
-        # pointer sits at ours' drifted m_scriptName offset: mask it.
+        # exe runs its native VC6 _strncpy (byte at a time); ours imports
+        # strncpy -- the 'strncpy' action does what the CRT does (up to
+        # the NUL, then N-padded), one recorded bulk store.
         m.add_stub({'name': 'strncpy', 'kind': 'iat',
                     'addr': addrs['strncpyiat_ours'], 'conv': 'cdecl',
-                    'nargs': 3, 'pop': 0, 'action': 'copy',
-                    'arg_masks': [None, 0, None], 'inline_ok': True})
+                    'nargs': 3, 'pop': 0, 'action': 'strncpy',
+                    'inline_ok': True})
     m.add_stub({'name': 'CUtil::UtilAssert', 'kind': 'code',
                 'addr': addrs['assert_' + side], 'conv': 'cdecl',
                 'nargs': 4, 'pop': 0, 'noreturn': True,
                 'arg_masks': [0, 0, 0, 0]})   # line/file/expr RVAs drift
     return m
+
+
+# the scalar fields of the sets added on 2026-12-29: every field a value
+# of its own, the high words of the LONG sources dirty (the WORD stores
+# must keep the low word only)
+_REST = dict(
+    scriptName=b'DOOR0002', flags=0x89ABCDEF, cursor=0x13572468,
+    hitPoints=0x1357, armourClass=-0x2345,
+    openRect=(11, 22, 333, 444), closedRect=(-55, -66, 777, 888),
+    walk1=(0x10001, 0x20002), walk2=(-3, 0x40004),
+    resID=b'AR000002', openSound=b'OPENSND2', closeSound=b'CLOSESN2',
+    keyType=b'KEY00002', traps=(0x1001, 0x2002, 0x3003, 0x4004, 0x5005,
+                                0x6006),
+    detection=0x7654321, lock=-0x7654321,
+    strNotPickable=0xFEDCBA98 - 0x100000000, scriptRes=b'SCRIPT02')
 
 
 SETS = {
@@ -313,4 +362,22 @@ SETS = {
         keyType=b'KEYLOCK5', traps=(99, 100, 1, 1, -32768, 32767),
         detection=100, lock=90, strNotPickable=12345,
         scriptRes=b'BS1'),
+    # only closedPolygon allocated (the THIRD array arm)
+    'set10-only-closed-polygon': dict(
+        _REST, counts=(0, 0, 1, 0)),
+    # only openPolygon allocated (the FOURTH array arm)
+    'set11-only-open-polygon': dict(
+        _REST, counts=(0, 0, 0, 1)),
+    # the four arrays with different lengths AND different points: each
+    # record array must hold its own member's points, in order
+    'set12-distinct-arrays': dict(
+        _REST, counts=(5, 4, 3, 2)),
+    # the name ends early and garbage is left behind it in the field:
+    # strncpy stops at the NUL and pads
+    'set13-dirty-name-tail': dict(
+        _REST, counts=(2, 3, 4, 5), scriptName=b'DOOR2',
+        nameTail=b'\xffGARBAGE\xffGARBAGE\xffGARBAGE\xff'),
+    # a full 0x20-byte name without any NUL: all 0x20 bytes are copied
+    'set14-full-name': dict(
+        _REST, counts=(1, 1, 1, 1), scriptName=b'C' * 0x20),
 }

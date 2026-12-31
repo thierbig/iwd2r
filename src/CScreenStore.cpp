@@ -3356,6 +3356,14 @@ void CScreenStore::BuyStoreItems()
         }
 
         DWORD dwFlags = cItem.m_flags;
+        if (m_pStore->GetType() != 4) {
+            // DEVIATION: the exe asks for the line with the flags it had
+            // (0x67848F). A shop marks a line identified before it compares
+            // them (0x54C29D), so an unidentified item of limited stock is
+            // never found and the game stops. The buyer still gets it
+            // unidentified.
+            dwFlags |= 0x1;
+        }
 
         DWORD nAmount;
         if (cItem.GetMaxStackable() > 1) {
@@ -3544,6 +3552,10 @@ void CScreenStore::BuyBagItems()
         }
 
         DWORD dwFlags = cItem.m_flags;
+        if (m_pStore->GetType() != 4) {
+            // DEVIATION: as in BuyStoreItems (0x678D26).
+            dwFlags |= 0x1;
+        }
 
         DWORD nAmount;
         if (cItem.GetMaxStackable() > 1) {
@@ -8308,9 +8320,7 @@ void CUIControlButtonStoreBuyDrinksDrink::OnLButtonClick(CPoint pt)
 CUIControlButtonStorePopupDone::CUIControlButtonStorePopupDone(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    STR_RES strRes;
-    g_pBaldurChitin->GetTlkTable().Fetch(11973, strRes); // "Done"
-    SetText(strRes.szText);
+    SetText(CBaldurEngine::FetchString(11973)); // "Done"
 }
 
 // 0x683B50
@@ -8336,9 +8346,7 @@ void CUIControlButtonStorePopupDone::OnLButtonClick(CPoint pt)
 CUIControlButtonStoreError::CUIControlButtonStoreError(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    STR_RES strRes;
-    g_pBaldurChitin->GetTlkTable().Fetch(11973, strRes); // "Done"
-    SetText(strRes.szText);
+    SetText(CBaldurEngine::FetchString(11973)); // "Done"
 }
 
 // 0x683CE0
@@ -8644,9 +8652,7 @@ void CUIControlButtonStoreCloseBag::OnLButtonClick(CPoint pt)
 CUIControlButtonStoreOpenBag::CUIControlButtonStoreOpenBag(CUIPanel* panel, UI_CONTROL_BUTTON* controlInfo)
     : CUIControlButton(panel, controlInfo, LBUTTON, 0)
 {
-    STR_RES strRes;
-    g_pBaldurChitin->GetTlkTable().Fetch(24891, strRes); // "Open Container"
-    SetText(strRes.szText);
+    SetText(CBaldurEngine::FetchString(24891)); // "Open Container"
 }
 
 // 0x685340

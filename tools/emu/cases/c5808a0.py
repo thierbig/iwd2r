@@ -27,7 +27,9 @@ nAreaX/Y written at the exe literal offsets and at ours' live
 CGameArea.m_cInfinity / CInfinity.nAreaX/Y.  The tracker's m_bDone is
 the exe +0x2E2 and ours' live nested offset.  Masked: every callee
 `this` that is an area/member sub-object pointer (its offset drifts by
-design) and the stack out-pointers; GetLOSCost's terrain-table pointer is compared
+design) and the stack out-pointers, except one: GetLOSCost's CPoint is a
+stack temp on each side, so its address is 'STACK*' and its x/y dwords
+are compared (arg_dwords). GetLOSCost's terrain-table pointer is compared
 by content (arg_cstr over a planted 15-byte m_terrainTable pattern).
 field_mapped for the this lane.
 
@@ -36,7 +38,19 @@ done (Delete success / failure), each of the four bounds, a new cell
 impassable / passable, the same cell, each of the four arrival edges
 in and out, and negative deltas.
 
-MEASURED (oracle emu, 2026-12-17): 24/24 EQUAL.
+Second read (2026-12-29): the listing 0x5808A0-0x580B2D against the
+source, start to end: same. The cell handed to GetLOSCost was masked
+together with the other stack pointers (both sides wrote it, nothing
+compared it): it is compared now, and the sets add the cell edge in x
+(96 is cell 6, 95 is cell 5), a step down in x, a step in y only,
+Delete's answer read as a byte (0x0100 is SUCCESS: cmp al @0x580903)
+and GetLOSCost's as a byte (0x01FF is not impassable: cmp al @0x580A1D).
+NOT TESTED: the out-index SHORT of GetLOSCost (masked; the exe never
+reads it, 0x580A1D jumps over it), the bodies of the tracker's Service,
+RemoveFromArea, OnArrival and the base tick (stubs), the x*3 overflow
+of the exact y (lea @0x58097E wraps in both).
+
+MEASURED (oracle emu, 2026-12-29): 31/31 EQUAL, 39/39 blocks.
 """
 
 import struct
@@ -172,6 +186,9 @@ def build(side, inp, pe, addrs, ctx):
                 # the terrain table pointer drifts with the layout: compare
                 # the planted table CONTENT instead (m_terrainTable)
                 'arg_cstr': [False, False, True, False, False],
+                # the ptGrid temp lives on each side's own stack: its address
+                # is 'STACK*', its x/y dwords are the claim (second read)
+                'arg_dwords': {1: [0, 4]},
                 'default': {'ret': inp.get('los', 0)}})
     m.add_stub({'name': 'CSound::SetCoordinates', 'kind': 'code',
                 'addr': addrs['snd_' + side], 'conv': 'thiscall',
@@ -227,4 +244,14 @@ SETS = {
     'miss-y-24': _s(tx=100, ty=51, dx=0, dy=0),
     'neg-delta-rounding': _s(ex=(50 << 10) + 3, ey=-5, dx=-7, dy=-3,
                              px=50, py=0),
+    # second read (2026-12-29): which cell is handed to GetLOSCost, and the
+    # byte width of the two `al` compares
+    'new-cell-x-down-impassable': _s(dx=-(20 << 10), los=0xFF),
+    'new-cell-y-only-passable': _s(dy=20 << 10, los=0x05),
+    'cell-edge-exact-96': _s(px=80, ex=80 << 10, dx=16 << 10, los=0x05),
+    'cell-edge-inside-95': _s(px=80, ex=80 << 10, dx=(15 << 10) - 1,
+                             los=0x05),
+    'new-cell-los-high-garbage': _s(dx=20 << 10, los=0x1FF),
+    'done-delete-ok-highbits': _s(done=1, delrc=0x100),
+    'in-y-edge-minus-1': _s(ey=1999 << 10, dy=0, areay=1500),
 }

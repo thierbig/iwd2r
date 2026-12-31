@@ -1740,16 +1740,38 @@ TEST_CASE("gamepad: the pump works from the AI thread's copy and never reads the
     PadFrame("rightshoulder=0");
     CHECK(GetAsyncKeyState('3') != 0); // the leader is the second
     CHECK(g_reads == 1);
-    // A loading screen: the party read before it is not used any more.
+    // Let the tapped key go up again.
     PadFrame("rest");
     for (int n = 0; n < 4; ++n) {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         PadFrame("rest");
     }
     REQUIRE(GetAsyncKeyState('3') == 0);
+    // A loading screen: the party read before it is not used any more.
     platform::gamepad::ForgetWorld();
     PadFrame("rightshoulder=1");
     PadFrame("rightshoulder=0");
     CHECK(GetAsyncKeyState('3') == 0);
+    PadFrame("unplug");
+}
+
+TEST_CASE("gamepad: a pad pulled out during the AI thread's read leaves no copy behind", "[gamepad]")
+{
+    ControllerGuard guard;
+    ReaderGuard reader(+[](World* world) {
+        CountRead(world);
+        PadFrame("unplug");
+    });
+    g_reads = 0;
+    platform::gamepad::SetEnabled(true);
+    PadFrame("plug");
+    REQUIRE(PadFound());
+    platform::gamepad::SampleWorld();
+    REQUIRE(g_reads == 1);
+    PadFrame("plug");
+    REQUIRE(PadFound());
+    PadFrame("rightshoulder=1");
+    PadFrame("rightshoulder=0");
+    CHECK(GetAsyncKeyState('3') == 0); // no party known since
     PadFrame("unplug");
 }

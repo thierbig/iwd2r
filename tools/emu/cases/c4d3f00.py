@@ -28,8 +28,12 @@ CASE = {
     'field_mapped': False,
     'extra': {
         'ptin_orig': 0x8474F8,
+        # ours statically links user32: the inlined CRect::PtInRect wrapper
+        # calls through __imp__PtInRect@12 (iwd2r.map 0x1115770), so the stub
+        # must exist on both sides (cf. c692290-style import-pointer rows).
+        'ptin_ours': ('map', '__imp__PtInRect@12'),
         'update_orig': 0x4D2B90,
-        'update_ours': ('map', '?TimerAsynchronousUpdate@CUIPanel@@QAEKXZ'),
+        'update_ours': ('map', '?TimerAsynchronousUpdate@CUIPanel@@QAEIXZ'),
         'chitin_orig': 0x8CF6DC,
         'chitin_ours': ('map', '?g_pBaldurChitin@@3PAVCBaldurChitin@@A'),
     },
@@ -112,6 +116,9 @@ def build(side, inp, pe, addrs, ctx):
                 'action': update})
     if orig:
         m.add_stub({'name': 'PtInRect', 'kind': 'iat', 'addr': addrs['ptin_orig'],
+                    'conv': 'cdecl', 'nargs': 3, 'pop': 12, 'action': in_rect})
+    else:
+        m.add_stub({'name': 'PtInRect', 'kind': 'iat', 'addr': addrs['ptin_ours'],
                     'conv': 'cdecl', 'nargs': 3, 'pop': 12, 'action': in_rect})
     return m
 

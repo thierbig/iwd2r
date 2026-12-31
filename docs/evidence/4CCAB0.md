@@ -2,7 +2,7 @@
 address: 0x4CCAB0
 name: CGameTrigger::CGameTrigger
 kind: trace
-trace_source: emu c4ccab0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:98636f875dabdf7c9d9bccd0f656399e5c57e81c31efa284c8fcbb468457b169 at:2b76229d9b79 sets=8 equal=8
+trace_source: emu c4ccab0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:14ffda47cd75e05b7f02fe41172ad873a7b52643cc5882483f2e075f146d8e55 at:d5084eaf606c sets=9 equal=9
 ghidra_version: 12.1.4
 ---
 
@@ -300,9 +300,11 @@ character-for-character equal, and both match the decompile. ours stands.
 - `add-reuse`: EQUAL(state)
 - `add-grow`: EQUAL(state)
 - `dedup`: EQUAL(state)
+- `dedup2`: EQUAL(state)
 - `cursor-magic`: EQUAL(state)
 - `back-list`: EQUAL(state)
 - `back-list-2`: EQUAL(state)
 - `flags-200`: EQUAL(state)
 
 Case module: tools/emu/cases/c4ccab0.py
+

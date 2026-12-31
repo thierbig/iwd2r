@@ -31,7 +31,9 @@ normalizes to 'this' both sides) so the verbatim forward pins per set.
 
 SETS: 'full' (m_bReInitializing=0: MH::AU -> 5-arg forward -> MH::Post)
 and 'reinit' (flag=1: both CMessageHandler calls gated off, only the
-forward runs, with different arg sentinels).
+forward runs, with different arg sentinels).  'active' sets m_bEngineActive
+as well, which only ours looks at: it then calls iwd2r's own
+gamepad::SampleWorld, left out of the stream.
 """
 
 import struct
@@ -39,6 +41,7 @@ from pathlib import Path
 
 # exe-side frozen listing literals (0x4237a0 listing)
 EXE_REINIT_OFF = 0xE0     # CChitin::m_bReInitializing (0x4237a3/0x4237d8)
+EXE_ACTIVE_OFF = 0x48     # CChitin::m_bEngineActive
 EXE_MH_OFF = 0x4980       # CBaldurChitin::m_cMessageHandler (0x4237ad lea)
 
 CASE = {
@@ -57,6 +60,7 @@ CASE = {
         'mh_au_ours': ('map', '?AsynchronousUpdate@CMessageHandler@@QAEXXZ'),
         'mh_post': 0x4F7110,
         'mh_post_ours': ('map', '?PostAsynchronousUpdate@CMessageHandler@@QAEXXZ'),
+        'sample_ours': ('map', '?SampleWorld@gamepad@platform@@YAXXZ'),
         'ch_au': 0x78F0E0,
         'ch_au_ours': ('map', '?AsynchronousUpdate@CChitin@@UAEXIIIII@Z'),
     },
@@ -68,13 +72,14 @@ def build(side, inp, pe, addrs, ctx):
     a = lambda n: addrs[n if side == 'orig' else n + '_ours']
     pdb = Path(pe.path).with_suffix('.pdb')
 
-    reinit_rel = EXE_REINIT_OFF
+    reinit_rel, active_rel = EXE_REINIT_OFF, EXE_ACTIVE_OFF
     if side == 'ours':
         import layout
         # m_bReInitializing is CChitin's own member; CChitin is the first
         # (only) base of CBaldurChitin, so the class-relative offset is the
         # this-relative one (exe reads [esi+0xE0] on the CBaldurChitin this)
-        reinit_rel = layout.our_offsets(pdb, 'CChitin')['m_bReInitializing'][0]
+        chitin = layout.our_offsets(pdb, 'CChitin')
+        reinit_rel, active_rel = chitin['m_bReInitializing'][0], chitin['m_bEngineActive'][0]
 
     BLK_PTR[0] = BLK_LO
     size = max(CASE['this_size'], ctx.get('our_end') or 0)
@@ -92,6 +97,7 @@ def build(side, inp, pe, addrs, ctx):
 
     # -- plants ------------------------------------------------------------
     m.uc.mem_write(this + reinit_rel, bytes([inp['reinit'] & 0xFF]))
+    m.uc.mem_write(this + active_rel, struct.pack('<I', inp['active']))
 
     # -- stubs -------------------------------------------------------------
     # CMessageHandler::AsynchronousUpdate / PostAsynchronousUpdate: 0-arg
@@ -104,6 +110,10 @@ def build(side, inp, pe, addrs, ctx):
                 'kind': 'code',
                 'addr': a('mh_post'), 'conv': 'thiscall', 'nargs': 0,
                 'pop': 0, 'arg_masks': [0], 'default': {'ret': 0}})
+    if side == 'ours':      # iwd2r's own call, left out of the stream
+        m.add_stub({'name': 'gamepad::SampleWorld', 'kind': 'code',
+                    'addr': addrs['sample_ours'], 'conv': 'cdecl', 'nargs': 0,
+                    'pop': 0, 'action': lambda _m, _raw: (0, None)})
     # CChitin::AsynchronousUpdate: the 5-arg verbatim forward -- receiver is
     # this ('this' token both sides); all five arg lanes recorded
     m.add_stub({'name': 'CChitin::AsynchronousUpdate', 'kind': 'code',
@@ -112,7 +122,7 @@ def build(side, inp, pe, addrs, ctx):
     return m
 
 
-W = dict(reinit=0, a0=0x1A2B3C01, a1=0x03020100, a2=0x55667788,
+W = dict(reinit=0, active=0, a0=0x1A2B3C01, a1=0x03020100, a2=0x55667788,
          a3=0x99AABBCC, a4=0xDDEEFF01)
 
 SETS = {
@@ -121,4 +131,6 @@ SETS = {
     # flag 1: both CMessageHandler calls gated off; only the forward runs
     'reinit': dict(W, reinit=1, a0=0x11111111, a1=0x22222222,
                    a2=0x33333333, a3=0x44444444, a4=0x55555555),
+    'active': dict(W, active=1),
+    'active-reinit': dict(W, active=1, reinit=1),
 }

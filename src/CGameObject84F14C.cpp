@@ -10,6 +10,7 @@
 #include "CPathSearch.h"
 #include "CProjectileArea.h"
 #include "CUtil.h"
+#include "render/smooth_motion.h"
 
 // 0x84F260: the ticks between an incendiary cloud's new starts.
 static const LONG INCENDIARY_INTERVAL = 100;
@@ -262,6 +263,8 @@ void CGameObject84F14C::AIUpdate()
 // 0x56EA90
 void CGameObject84F14C::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     (void)pArea;
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCGameTemporal.cpp

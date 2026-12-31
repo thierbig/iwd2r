@@ -55,13 +55,24 @@ Stub waivers, none hiding a ported-logic diff:
   ??0CString@@QAE@ABV0@@Z) with assign_ecx deref True, inline_ok:
   by-value SetString1 callers build the temp copy on both sides, but the
   compiler may inline it on ours -- count hidden; the copy still runs
-  (temp.m_pchData = string1.m_pchData; stack slots on both sides).
+  (temp.m_pchData = string1.m_pchData; stack slots on both sides).  The
+  receiver (the stack temp) is masked; the SOURCE compares ('arg:string1'
+  = the pushed &string1): a copy taken from another argument is a DIFF.
 - CAIAction::SetString1 stubbed BOTH sides (exe 0x41CD60 / ours
-  ?SetString1@CAIAction@@QAEXVCString@@@Z) with assign_ecx deref False,
-  NOT inline_ok: the one compared string call -- receiver this+0xC2 and
-  the pushed by-value CString pointer (= the planted blob, identical
-  both sides) compare in full, and the stub's write puts m_string1 = the
-  shared blob pointer into the write lane on both sides.
+  ?SetString1@CAIAction@@QAEXVCString@@@Z) by the case's own action,
+  NOT inline_ok: the receiver is the CAIAction on both sides (exe
+  0x5BD025 mov ecx,esi, then 0x41CD7A add ecx,0xC2 inside), the pushed
+  by-value CString is its one dword m_pchData (= the planted blob's data,
+  identical both sides) -- both compare in full.  The action stores that
+  dword at this+0xC2 (m_string1) and records it.  Until task 260 this
+  stub was assign_ecx, which stored the dword at this+0 THROUGH ECX:
+  both sides ended with m_string1 untouched and the m_actionID word
+  buried under the data pointer, so no set could see a wrong m_actionID.
+- ours' extra kept writes: +0xCA/+0xCE = 0 (m_dest).  Ours member-inits
+  CPoint() (ATL: x = y = 0); the exe's MFC CPoint() leaves m_dest
+  whatever the allocation held (0x5BCE50-0x5BD06B never stores +0xCA).
+  Kept on purpose (member init, no player-visible effect) -- it is the
+  reason the write streams differ beyond the spec1/spec2 order.
 - CString dtor stubbed BOTH sides (exe 0x7FCC1A / ours ??1CString@@QAE@XZ)
   no-op inline_ok: the exe fires 5 (dead temp), ours fires 2 through its
   real ??1CAIAction -- count differs, and the exe's destructs run on
@@ -74,15 +85,21 @@ Stub waivers, none hiding a ported-logic diff:
 
 vptr_norm: the +0xC6 empty-CString m_pData stores are own-image spans on
 both sides (exe static 0x8C176C vs ours Empty() 0xEA8CDC, via ours' real
-default-ctor chain); norm zeroes them.  m_string1 holds the planted blob
-pointer (heap block, same address both sides) -- compared un-normalized.
+default-ctor chain); norm zeroes them.  m_string1 (+0xC2) holds the planted
+blob's data pointer (block, same address both sides) -- compared
+un-normalized.
 
 Expected verdict EQUAL(state), not EQUAL: the scalar store ORDER differs
 (exe spec2 before spec1; ours spec1 then spec2) like c403a40/c5bc220; the
 final kept state is identical.  Sets drive actionID, the string and both
-specificID scalars from the arguments (three arms: varied, all-zero,
-negative/word-wrapping, s1 != s2 in every arm) so no store can pass as a
-constant.
+specificID scalars from the arguments (four arms: varied, all-zero,
+negative, high-word actionID; s1 != s2 in every arm) so no store can pass
+as a constant.  'aid-hiword' passes 0xBEEF0080: only its low word may be
+stored (exe 0x5BD009 mov WORD PTR [esi],ax; ours 0x4A0FA8), so a dword
+store or a sign-extending one that reaches +2 is a DIFF.
+
+Task 260 re-read (0x5BCE50-0x5BD06B vs src/CAIAction.cpp:233-247 and ours
+0x4A0EA0-0x4A1070): no code difference.
 """
 import struct
 
@@ -166,10 +183,17 @@ def build(side, inp, pe, addrs, ctx):
          action='assign_ecx', deref=False, arg_cstr=[None, True],
          masks=[0, 0xFFFFFFFF])
     stub('CString::copy', addrs['cc_' + which], 'thiscall', 1, 4,
-         action='assign_ecx', deref=True, masks=[0, 0], inline_ok=True)
+         action='assign_ecx', deref=True, masks=[0, 0xFFFFFFFF], inline_ok=True)
+
+    def setstr(mach, raw):
+        # CAIAction::SetString1(CString by value): raw[0] = the CAIAction,
+        # raw[1] = the copy's m_pchData.  m_string1 = string.
+        mach.uc.mem_write(raw[0] + 0xC2, struct.pack('<I', raw[1]))
+        mach._rec_write(raw[0] + 0xC2, 4, raw[1])
+        return raw[0], mach._rec_args({'arg_masks': [0xFFFFFFFF, 0xFFFFFFFF]},
+                                      raw)
     stub('SetString1', addrs['setstr_' + which], 'thiscall', 1, 4,
-         action='assign_ecx', deref=False,
-         masks=[0xFFFFFFFF, 0xFFFFFFFF])
+         action=setstr)
     stub('CString::dtor', addrs['dtor_' + which], 'thiscall', 0, 0,
          default={'ret': 0}, inline_ok=True)
     if side == 'ours':
@@ -188,4 +212,7 @@ SETS = {
     'plain': dict(aid=0x80, name='Fireball', s1=5, s2=0x2A),
     'zeroes': dict(aid=0, name='', s1=0, s2=0),
     'negatives': dict(aid=0xFFFF, name='Cry', s1=-1, s2=-5),
+    # the high word of the actionID argument must not reach m_acteeID
+    'aid-hiword': dict(aid=0xBEEF0080, name='X', s1=0x10203040,
+                       s2=0x50607080),
 }

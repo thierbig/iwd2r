@@ -8,7 +8,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "CDerivedStats.h"
+#include "CGameEffect.h"
 #include "CGameSprite.h"
+#include "CItem.h"
+#include "CSpell.h"
+#include "IcewindMisc.h"
 #include "engine_world.h"
 
 namespace {
@@ -249,4 +253,153 @@ TEST_CASE("class abilities: cleric of Mask gains blind fight at level 1", "[spri
     ClassAbilitiesProbe probe = ProbeClassAbilities(CAIOBJECTTYPE_C_CLERIC, 1, 1, SPECMASK_CLERIC_MASK);
     REQUIRE((probe.before.m_feats[0] & (1 << CGAMESPRITE_FEAT_BLIND_FIGHT)) == 0);
     REQUIRE((probe.after.m_feats[0] & (1 << CGAMESPRITE_FEAT_BLIND_FIGHT)) != 0);
+}
+
+// CResSpell::Parse (0x401BD0). The exe stops the game at a spell file that is
+// no "SPL V2.0". Mods made for the older games name such files in the tables
+// that ApplyClassAbilities reads ("AP_CDTAPALS").
+TEST_CASE("class abilities: a spell file of an older version does nothing", "[sprite][spell]")
+{
+    CGameSprite* pSprite = ProbeOrSkip();
+
+    // A power of the game, with an ability and effects.
+    const BYTE resRef[] = "SPIN152";
+    CSpell spell((CResRef("SPIN152")));
+    REQUIRE(spell.pRes != NULL);
+    BYTE* pData = reinterpret_cast<BYTE*>(spell.pRes->Demand());
+    REQUIRE(pData != NULL);
+    REQUIRE(spell.GetAbilityCount() > 0);
+
+    pData[5] = '1';
+    pData[6] = ' ';
+    pData[7] = ' ';
+    spell.pRes->m_bParsed = FALSE;
+
+    CHECK(IcewindMisc::GetSpellResrefEffects(pSprite, resRef, 1).empty());
+    CHECK(spell.GetAbilityCount() == 0);
+    CHECK(spell.GetAbility(0) == NULL);
+    CHECK(spell.GetAbilityEffect(0, 0, pSprite, 0, 0, 0) == NULL);
+    CHECK(spell.GetCastingEffectNo() == 0);
+    // Casters with such a spell: SetCurrAction, Spell and SpellPoint stop the
+    // game at one that is no wizard's, priest's or innate spell.
+    CHECK(spell.GetCasterType() == 1);
+    CHECK(spell.GetLevel() == 1);
+    CHECK(spell.GetGenericName() == static_cast<STRREF>(-1));
+
+    pData[5] = '2';
+    pData[6] = '.';
+    pData[7] = '0';
+    spell.pRes->m_bParsed = FALSE;
+    std::list<CGameEffect*> effects = IcewindMisc::GetSpellResrefEffects(pSprite, resRef, 1);
+    CHECK(!effects.empty());
+    for (CGameEffect* pEffect : effects) {
+        delete pEffect;
+    }
+    spell.pRes->Release();
+}
+
+// CResItem::Parse (0x4016F0): the same for an item file.
+TEST_CASE("items: an item file of an older version does nothing", "[sprite][item]")
+{
+    CGameSprite* pSprite = ProbeOrSkip();
+
+    // A shield with equipped effects, a price and a weight.
+    CItem item(CResRef("00SHLD87"), 0, 0, 0, 0, 0x1);
+    REQUIRE(item.pRes != NULL);
+    BYTE* pData = reinterpret_cast<BYTE*>(item.pRes->Demand());
+    REQUIRE(pData != NULL);
+    REQUIRE(item.pRes->GetEquipedEffectNo() > 0);
+
+    pData[5] = '1';
+    pData[6] = ' ';
+    pData[7] = ' ';
+    item.pRes->m_bParsed = FALSE;
+
+    CItem copy(item);
+    CHECK(copy.GetAbilityCount() == 0);
+    CHECK(copy.GetAbility(0) == NULL);
+    CHECK(copy.GetMaxStackable() == 1);
+    CHECK(copy.GetMaxUsageCount(0) == 0);
+    CHECK(copy.GetUsageCount(0) == 0);
+    CHECK(copy.GetBaseValue() == 0);
+    CHECK(copy.GetWeight() == 0);
+    CHECK(copy.GetItemType() == 0);
+    CHECK(copy.GetItemIcon() == "");
+    CHECK(copy.GetGenericName() == static_cast<STRREF>(-1));
+    CHECK(copy.GetDescription() == static_cast<STRREF>(-1));
+
+    // In the pack of someone who puts it on and off.
+    const INT nEffects = pSprite->m_equipedEffectList.GetCount();
+    copy.Equip(pSprite, 0, FALSE);
+    CHECK(pSprite->m_equipedEffectList.GetCount() == nEffects);
+    copy.Unequip(pSprite, 0, FALSE, FALSE);
+
+    pData[5] = '2';
+    pData[6] = '.';
+    pData[7] = '0';
+    item.pRes->m_bParsed = FALSE;
+    CHECK(item.GetBaseValue() > 0);
+    item.pRes->Release();
+}
+
+// CGameSprite::GetQuickWeapon (0x71D4B0): the exe takes the first of the fists'
+// buttons without asking whether there is one (0x71D78C, 0x71D927).
+TEST_CASE("items: fists of an older version give no weapon button", "[sprite][item]")
+{
+    CGameSprite* pSprite = ProbeOrSkip();
+    CItem* pFists = pSprite->m_equipment.m_items[10];
+    REQUIRE(pFists != NULL);
+    REQUIRE(pFists->pRes != NULL);
+    BYTE* pData = reinterpret_cast<BYTE*>(pFists->pRes->Demand());
+    REQUIRE(pData != NULL);
+    pData[5] = '1';
+    pFists->pRes->m_bParsed = FALSE;
+
+    for (int nShield = 0; nShield < 2; nShield++) {
+        INFO("with a shield " << nShield);
+        CItem shield(CResRef("00SHLD87"), 0, 0, 0, 0, 0x1);
+        CItem* pOld = pSprite->m_equipment.m_items[44];
+        pSprite->m_equipment.m_items[44] = nShield ? &shield : NULL;
+        pSprite->m_quickWeapons[0].m_abilityId.m_itemNum = -1;
+
+        CButtonData button;
+        pSprite->GetQuickWeapon(0, button);
+        CHECK(button.m_abilityId.m_itemNum == -1);
+
+        pSprite->m_equipment.m_items[44] = pOld;
+    }
+
+    pData[5] = '2';
+    pFists->pRes->m_bParsed = FALSE;
+    CButtonData button;
+    CItem* pOld = pSprite->m_equipment.m_items[44];
+    pSprite->m_equipment.m_items[44] = NULL;
+    pSprite->GetQuickWeapon(0, button);
+    CHECK(button.m_abilityId.m_itemNum == 10);
+    pSprite->m_equipment.m_items[44] = pOld;
+    pFists->pRes->Release();
+}
+
+// CGameSprite::GetRacialFavoredClass (0x764590): the exe stops at a race it
+// does not know, on the first award of experience to a member of that race.
+TEST_CASE("sprite: a race the game does not know has its highest class as the favored one", "[sprite][rules]")
+{
+    CGameSprite* pSprite = ProbeOrSkip();
+    BYTE nRace = pSprite->m_typeAI.m_nRace;
+    BYTE nSubRace = pSprite->m_typeAI.m_nSubRace;
+    pSprite->m_typeAI.m_nSubRace = 0;
+
+    pSprite->m_typeAI.m_nRace = CAIOBJECTTYPE_R_HUMAN;
+    INT nPenalty = pSprite->GetMulticlassingPenalty();
+
+    pSprite->m_typeAI.m_nRace = 60;
+    DWORD nSpecialization = 1;
+    INT nClass = pSprite->GetRacialFavoredClass(nSpecialization);
+    CHECK(nClass >= CAIOBJECTTYPE_C_BARBARIAN);
+    CHECK(nClass <= CAIOBJECT_CLASS_MAX);
+    CHECK(nSpecialization == 0);
+    CHECK(pSprite->GetMulticlassingPenalty() == nPenalty);
+
+    pSprite->m_typeAI.m_nRace = nRace;
+    pSprite->m_typeAI.m_nSubRace = nSubRace;
 }

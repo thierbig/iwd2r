@@ -25,22 +25,26 @@ pointing at a planted fake-chitin block whose self-referential vtable
 fills every slot with the side's own GetGameSpyCode stub address
 (c408720 vcall precedent; slot +0xF0 is the one executed).
 
-Stub roster: GetGameSpyCode (thiscall, &temp1 pushed -> 'store_arg'
-plants the key CString data pointer, arg masked) is compared -- it is
-the virtual-call witness; sub_4D0C70 flush callee compared (K/G raw,
+Stub roster: GetGameSpyCode (thiscall; the Python action plants the key
+CString data pointer into the sCode temp and records [chitin, 'sCode'])
+is compared -- it is the virtual-call witness; sub_4D0C70 flush callee compared (K/G raw,
 called 1x ok/edge533/noresp/newfail/nochal, 2x flush/edge534/signed; its
 stub keeps the one thing the caller reads back -- m_nResponseLength := 0,
 as the real one does at 0x4D0D6C -- via 'store_this'); operator new (exe 0x7FC95B
 cdecl pop 0; ours ??_U@YAPAXI@Z -- new BYTE[]) compared with raw size
 arg and per-set rets -> the control-flow driver (0x4D10DE / 0x611c89
-jne).  GetBuffer (exe 0x7FCFFE nMin=len vs ours 0x903060 nMin=0; arg
-masked, ret = planted data pointer, row-3 c4d0c70 precedent), the
-CString ctor-PBD ('init_cstr' planting "\validate\" header
-nDataLength=10 read at exe 0x4D10BF / ours [eax-8]) and dtors are
-inline_ok; ours-only: the default CString ctor (exe inlines the
-shared-empty pointer load), memcpy IAT thunk ('copy'), and the /GS
-cookie check (keep_eax, c408720 precedent).  ours' operator delete is
-delete[] (??_V@YAXPAX@Z) vs the exe's scalar 0x7FC984 -- inline_ok.
+jne).  GetBuffer (exe 0x7FCFFE, ours 0x903060) is a Python action that
+records the temp's NAME, the nMin argument and the returned data
+pointer; the ctor-PBD call (exe 0x7FCC88) records the temp's name and
+the literal's CONTENT (it plants the "\validate\" header
+nDataLength=10 read at exe 0x4D10BF / ours [eax-8]); the CString
+destructor (exe 0x7FCC1A, ours 0x4258F1) is compared as [name] (the
+sCode temp has no stubbed ctor: it is the unnamed 'STACK*' temp).
+ours-only: the default CString ctor (exe inlines the shared-empty
+pointer load; inline_ok), memcpy IAT thunk (Python action, compared
+stores), and the /GS cookie check (keep_eax, c408720 precedent).
+ours' operator delete is delete[] (??_V@YAXPAX@Z) vs the exe's scalar
+0x7FC984 -- inline_ok.
 
 m_pResponse's buffer is the first preseed_heap allocation: in the heap
 region the bytes of the append are replayed into the compared end state.
@@ -61,6 +65,26 @@ virtual call and no new[]), signed (cursor 0x80000000: the unsigned sum
 0x80000012 flushes, the stub's reset puts the append at 0 and the cursor
 at 18; with the signed compare ours skipped the flush and wrote to
 m_pResponse + 0x80000000: ERROR UC_ERR_WRITE_UNMAPPED before 98bebe4d0).
+
+Third read (2026-12-29, found at the row of the twin 0x4D1220): the
+roster used to mask GetBuffer's arguments and inline_ok the destructor,
+and said so ("nMin=len exe vs 0 ours").  Both are FIXED:
+  - GetBuffer's length argument: the exe pushes sValidate's nDataLength
+    (mov ebx,[eax-8] 0x4D1120, push ebx 0x4D1123, call 0x7FCFFE
+    0x4D1128); ours pushed 0 (GetBuffer()) -- ee2b118d6.
+  - the sCode lifetime: the exe builds it at FUNCTION scope (mov
+    [esp+0x20],eax 0x4D0F68, before test esi,esi 0x4D0F73) and destroys
+    it in both exits, after sValidate on the failed-new return
+    (0x4D1110) and after the tail flush (0x4D11F3); ours had it inside
+    the if block: destroyed before the tail flush, never built without
+    a challenge -- e9dc0e16b.
+With this case's records every challenge set that reaches GetBuffer
+DIFFed on its argument before the first fix, and 9 sets on the missing
+destructor before the second.  One-sided changes of OURS side (each
+restored): GetBuffer's recorded nMin + 1 -> 8 DIFF; the sCode
+destructor not recorded -> 9 DIFF by name, the nochal set by the
+unnamed temp; the sValidate destructor not recorded -> 9 DIFF.
+10 sets EQUAL(layout), 36/37 blocks.
 
 Not tested: 0x4D103F (zero fill for a third group: ebp is at most 5
 there, dead in the exe); the bodies of GetGameSpyCode and sub_4D0C70
@@ -84,7 +108,11 @@ CASE = {
     'members': ('m_hQuerySocket', 'm_nResponseLength', 'm_nQueryId',
                 'm_nQueryCounter', 'm_pResponse'),
     'field_mapped': True,
-    'vptr_norm': True,
+    # no vptr_norm: this function stores no vtable pointer, and the zap would
+    # zero a memcpy'd dword whose four ASCII bytes happen to fall inside our
+    # image span ("ate\\" = 0x005C6574) -- the exe writes the same bytes with
+    # a single-byte store for the last two, which the zap never touches
+    'vptr_norm': False,
     'returns': 'u8',
     'extra': {
         'gchitin_ours': ('map', '?g_pChitin@@3PAVCChitin@@A'),
@@ -176,12 +204,50 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(this + o_rlen, p('<I', inp.get('rlen', 0x540 if inp.get('flush') else 0)))
     m.uc.mem_write(this + o_pres, p('<I', 0 if inp.get('noresp') else respbuf))
 
+    # the CString temps are stack locals whose address differs per side: the
+    # stubs record each temp under a NAME instead (lab: address -> name)
+    lab = {}
+    lits = {b'\\validate\\': (valdata, 'sValidate')}
+
+    def _ggc(mm, raw):                 # raw = [chitin, &sCode]
+        mm.uc.mem_write(raw[1], p('<I', keydata))
+        lab[raw[1]] = 'sCode'
+        return keydata, [mm._norm(raw[0]), 'sCode']
+
+    def _ctorpbd(mm, raw):             # raw = [&temp, literal]
+        lit = bytes(mm.uc.mem_read(raw[1], 12)).split(b'\0')[0]
+        data, name = lits[lit]
+        mm.uc.mem_write(raw[0], p('<I', data))
+        lab[raw[0]] = name
+        return raw[0], [name, 'cstr:' + lit.decode('latin-1')]
+
+    def _getbuf(mm, raw):              # raw = [&temp, nMin]
+        dptr = struct.unpack('<I', mm.uc.mem_read(raw[0], 4))[0]
+        return dptr, [lab.get(raw[0], 'STACK*'), '0x%08x' % raw[1],
+                      mm._norm(dptr)]
+
+    def _dtor(mm, raw):                # raw = [&temp]
+        return 0, [lab.get(raw[0], 'STACK*')]
+
+    def _memcpy(mm, raw):              # raw = [dst, src, n] (ours' memcpy)
+        dst, src, n = raw              # the exe inlines memcpy as an intrinsic
+        data = bytes(mm.uc.mem_read(src, n)) if n else b''   # (rep movs dword,
+        if n:                          # then rep movs byte for n & 3:
+            mm.uc.mem_write(dst, data)   # 0x4D113C / 0x4D1147); ours calls the
+            for i in range(0, n & ~3, 4):   # CRT.  The CRT body is not ours'
+                mm._rec_write(dst + i, 4,          # code, so its stores are
+                              int.from_bytes(data[i:i + 4], 'little'))   # recorded
+            for i in range(n & ~3, n):     # the way the inlined copy stores
+                mm._rec_write(dst + i, 1, data[i])   # them: bytes, order
+        return dst, None               # against the other stores and the call
+                                       # arguments stay compared.  (The built-in
+                                       # 'copy' pads the last chunk to a dword
+                                       # with zeros.)
+
     # compared stubs
     m.add_stub({'name': 'CChitin::GetGameSpyCode', 'kind': 'code',
                 'addr': a('ggc'), 'conv': 'thiscall', 'nargs': 1, 'pop': 4,
-                'arg_masks': [0],                # &temp1 differs per side
-                'action': 'store_arg', 'val': keydata, 'sref': 0,
-                'inline_ok': True})  # ret=&temp1 is a per-side local
+                'action': _ggc})
     # the real flush (0x4D0D6C) sends the buffer, then sets m_nResponseLength
     # back to 0 -- the stub keeps that part: the caller re-reads the length
     # after the call (0x4D118B) to place the append
@@ -194,19 +260,17 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': a('new'), 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                 'arg_masks': [None],             # size equal both sides
                 'rets': [0] if inp.get('newfail') else [newbuf]})
-
-    # inline_ok helpers -- decomposition differs, never compared
     m.add_stub({'name': 'CString_GetBuffer', 'kind': 'code',
                 'addr': a('getbuf'), 'conv': 'thiscall', 'nargs': 1,
-                'pop': 4, 'arg_masks': [0, 0],   # nMin=len exe vs 0 ours
-                'rets': [valdata], 'inline_ok': True})
+                'pop': 4, 'action': _getbuf})
     m.add_stub({'name': 'CString_CtorPBD', 'kind': 'code',
                 'addr': a('ctorpbd'), 'conv': 'thiscall', 'nargs': 1,
-                'pop': 4, 'action': 'init_cstr', 'val': valdata,
-                'inline_ok': True})
+                'pop': 4, 'action': _ctorpbd})
     m.add_stub({'name': 'CString_Destruct', 'kind': 'code',
                 'addr': a('dtor'), 'conv': 'thiscall', 'nargs': 0,
-                'pop': 0, 'inline_ok': True, 'default': {'ret': 0}})
+                'pop': 0, 'action': _dtor})
+
+    # inline_ok helpers -- decomposition differs, never compared
     m.add_stub({'name': 'op_delete', 'kind': 'code',
                 'addr': a('del'), 'conv': 'cdecl', 'nargs': 1, 'pop': 0,
                 'inline_ok': True, 'default': {'ret': 0}})
@@ -219,8 +283,7 @@ def build(side, inp, pe, addrs, ctx):
                     'default': {'ret': 0}})
         m.add_stub({'name': 'memcpy', 'kind': 'iat',
                     'addr': addrs['memcpy_ours'], 'conv': 'cdecl',
-                    'nargs': 3, 'pop': 0, 'action': 'copy',
-                    'inline_ok': True})
+                    'nargs': 3, 'pop': 0, 'action': _memcpy})
         m.add_stub({'name': '@__security_check_cookie@4', 'kind': 'code',
                     'addr': addrs['secchk_ours'], 'conv': 'cdecl',
                     'nargs': 0, 'pop': 0, 'inline_ok': True,

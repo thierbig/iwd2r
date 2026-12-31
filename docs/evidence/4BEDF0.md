@@ -2,8 +2,9 @@
 address: 0x4BEDF0
 name: CGameEffectSetLocalVariable::ApplyEffect
 kind: trace
-trace_source: emu c4bedf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:61b404eec074f485db286a7f7fb7b6d9a1d14faf1c9a1b1d3301059a94932397 at:e61dea94796f sets=3 equal=3
+trace_source: emu c4bedf0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:0e099eb1080b32d336322c4cd7ec4aa78920b0f0cdfc2309c249e693dfcf4835 at:7ef1ab98c6c2 sets=4 equal=4
 ghidra_version: 12.1.4
+parity_waiver: "asm 2026-12-30 thierbig: the callees are CString's inlined operators and strncpy"
 ---
 
 # 0x4BEDF0 CGameEffectSetLocalVariable::ApplyEffect
@@ -104,6 +105,7 @@ undefined4 CGameEffectSetLocalVariable::ApplyEffect(int param_1)
 - `draw-0`: EQUAL
 - `draw-1`: EQUAL
 - `draw-2`: EQUAL
+- `float-hi`: EQUAL
 
 Case module: tools/emu/cases/c4bedf0.py
 

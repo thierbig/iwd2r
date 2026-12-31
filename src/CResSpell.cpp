@@ -1,5 +1,7 @@
 #include "CResSpell.h"
 
+#include <string.h>
+
 #include "CUtil.h"
 
 // 0x4019E0
@@ -122,16 +124,34 @@ BOOL CResSpell::Parse(void* pData)
     }
 
     m_pHeader = reinterpret_cast<SPELL_HEADER*>(pData);
-    if (memcmp(&(m_pHeader->nFileType), "SPL ", 4) != 0) {
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\BalDataTypes.cpp
-        // __LINE__: 1771
-        UTIL_ASSERT_MSG(FALSE, CString("Spell file header type isn't 'SPL '") + CString(": ") + CString(reinterpret_cast<const char*>(m_pDimmKeyTableEntry->resRef.GetResRef()), RESREF_SIZE) + CString(".SPL"));
-    }
 
-    if (memcmp(&(m_pHeader->nFileVersion), "V2.0", 4) != 0) {
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\BalDataTypes.cpp
-        // __LINE__: 1784
-        UTIL_ASSERT_MSG(FALSE, CString("Spell file version isn't ") + CString("SPL V2.0") + CString(": ") + CString(reinterpret_cast<const char*>(m_pDimmKeyTableEntry->resRef.GetResRef()), RESREF_SIZE) + CString(".SPL"));
+    // DEVIATION: the exe stops the game at a file that is no "SPL V2.0"
+    // (0x401CB1 and, for the version, 0x401DF8), as mods made for the older
+    // games bring them. Ours takes it as a spell that does nothing.
+    if (memcmp(&(m_pHeader->nFileType), "SPL ", 4) != 0
+        || memcmp(&(m_pHeader->nFileVersion), "V2.0", 4) != 0) {
+        static SPELL_HEADER emptySpell;
+
+        CString sResRef(reinterpret_cast<const char*>(m_pDimmKeyTableEntry->resRef.GetResRef()), RESREF_SIZE);
+        CString sLine;
+        sLine.Format("%s.SPL is no \"SPL V2.0\" file, the spell does nothing", static_cast<LPCTSTR>(sResRef));
+        CUtil::LogOnce(sLine);
+
+        emptySpell.genericName = -1;
+        emptySpell.identifiedName = -1;
+        emptySpell.genericDescription = -1;
+        emptySpell.identifiedDescription = -1;
+
+        // A wizard's spell of level 1: an action with a spell of no kind stops
+        // the game as well (SetCurrAction 0x7338E0, Spell 0x740270, SpellPoint 0x742840).
+        emptySpell.itemType = 1;
+        emptySpell.spellLevel = 1;
+
+        m_pHeader = &emptySpell;
+        m_pAbilities = NULL;
+        m_pEffects = NULL;
+        m_bParsed = TRUE;
+        return m_bParsed;
     }
 
     m_pEffects = reinterpret_cast<ITEM_EFFECT*>(reinterpret_cast<unsigned char*>(pData) + m_pHeader->effectsOffset);

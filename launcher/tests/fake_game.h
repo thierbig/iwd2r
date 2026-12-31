@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace launcher_tests {
@@ -31,6 +32,7 @@ private:
 
 void Write(const stdfs::path& path, const std::string& data);
 std::string Read(const stdfs::path& path);
+void WriteKey(const stdfs::path& folder, const std::vector<std::pair<std::string, uint32_t>>& archives);
 
 // Writes a complete, clean 2.01 with two archives in Data, one in CD2/Data,
 // a save, a character, and things that must not be copied (exe, manual,

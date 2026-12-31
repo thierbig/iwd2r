@@ -109,7 +109,10 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(CASE['this_size'])
     game = blk_alloc(0x10)      # token CInfGame, only address math
     obj = blk_alloc(0x8)        # fake shared object (vptr only)
-    pt = blk_alloc(0x8)         # POINT delivered by GetPos
+    # one POINT blob per node: 'pts' (ret-scripted GetPos/PtInRect) lets a
+    # mid-loop node MISS while later nodes still count
+    pts_in = inp.get('pts') or [inp['pt']]
+    pts = [blk_alloc(0x8) for _ in pts_in]
     ai = blk_alloc(0x10)        # CAIObjectType delivered by GetAIType
     typeb = blk_alloc(0x10)     # the `type` argument blob
     rectb = blk_alloc(0x10)     # the rBounding argument blob
@@ -185,11 +188,11 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(vt, b''.join(pack('<I', a) for a in slots))
     m.uc.mem_write(obj, pack('<I', vt))
 
-    # planted argument blobs: rect and point drive the PtInRect result
+    # planted argument blobs: rect and points drive the PtInRect results
     l, t, r, b = inp['rect']
-    x, y = inp['pt']
     m.uc.mem_write(rectb, pack('<iiii', l, t, r, b))
-    m.uc.mem_write(pt, pack('<ii', x, y))
+    for blob, (x, y) in zip(pts, pts_in):
+        m.uc.mem_write(blob, pack('<ii', x, y))
 
     # status byte constants the gates reload every pass
     for nm, val in (('suc', 0), ('shr', 4), ('den', 5), ('ta', 0)):
@@ -212,12 +215,16 @@ def build(side, inp, pe, addrs, ctx):
                 'arg_masks': [None, None, 0xFF, None],
                 'default': {'ret': 0}})
 
-    hit = 1 if (l <= x < r and t <= y < b) else 0
-    m.add_stub({'name': 'user32!PtInRect@12', 'kind': 'iat',
-                'addr': addrs['pir_' + side], 'conv': 'stdcall',
-                'nargs': 3, 'pop': 12,
-                'arg_masks': [None, None, None],
-                'default': {'ret': hit}})
+    # per-call PtInRect verdicts, computed from each planted point
+    hits = [1 if (l <= x < r and t <= y < b) else 0 for x, y in pts_in]
+    pir = {'name': 'user32!PtInRect@12', 'kind': 'iat',
+           'addr': addrs['pir_' + side], 'conv': 'stdcall',
+           'nargs': 3, 'pop': 12,
+           'arg_masks': [None, None, None],
+           'default': {'ret': hits[0]}}
+    if len(hits) > 1:
+        pir['rets'] = hits
+    m.add_stub(pir)
 
     m.add_stub({'name': 'CAIObjectType::OfType', 'kind': 'code',
                 'addr': addrs['oft_' + side], 'conv': 'thiscall',
@@ -225,11 +232,14 @@ def build(side, inp, pe, addrs, ctx):
                 'arg_masks': [None, None, None, None],
                 'default': {'ret': inp['oftype']}})
 
-    m.add_stub({'name': 'CGameObject::GetPos', 'kind': 'code',
-                'addr': gp_thunk, 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0,
-                'arg_masks': [None],
-                'default': {'ret': pt}})
+    gp = {'name': 'CGameObject::GetPos', 'kind': 'code',
+          'addr': gp_thunk, 'conv': 'thiscall',
+          'nargs': 0, 'pop': 0,
+          'arg_masks': [None],
+          'default': {'ret': pts[0]}}
+    if len(pts) > 1:
+        gp['rets'] = list(pts)
+    m.add_stub(gp)
 
     m.add_stub({'name': 'CGameObject::GetAIType', 'kind': 'code',
                 'addr': gat_thunk, 'conv': 'thiscall',
@@ -253,8 +263,10 @@ SETS = {
     'oftype-false': dict(W, oftype=0),
     # GetShare DENIED: body and ReleaseShare skipped, walk continues
     'share-fail': dict(W, gd=[5]),
-    # two nodes, first out then in+hit: per-node ids compared, count 1
-    'two-mixed': dict(W, count=2, pt=(50, 60)),
+    # two nodes, first out then in+hit (per-call GetPos/PtInRect rets):
+    # a mid-loop MISS node releases and the walk continues to count the
+    # next node -- per-node ids compared, count 1
+    'two-mixed': dict(W, count=2, pts=[(200, 60), (50, 60)]),
     # boundary: point on the left/top edge (inclusive) still counts
     'edge-hit': dict(W, pt=(10, 20)),
 }

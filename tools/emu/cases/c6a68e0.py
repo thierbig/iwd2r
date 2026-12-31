@@ -2,9 +2,11 @@
 
 SetColorRange(colorRange, rangeValue): gated on m_falseColor; switch on
 colorRange & 0xF0: case 0x00 asserts m_currentVidCell then
-m_charPalette.SetRange(range, value, *master bitmap); Monster case 0x10
-gates on m_currentVidCellWeapon -> m_weaponPalette.SetRange; 0x20/0x30
-no-op; 0x40 default assert (only when m_falseColor).
+m_charPalette.SetRange(range, value, *master bitmap); 0x10/0x20/0x30
+no-op — exe index table 0x6a6990 sends all three to the plain-return
+tail 0x6a697f (the m_currentVidCellWeapon/m_weaponPalette 0x10 arm
+belongs to the AmbientMonster variant, not AmbientStatic); 0x40+
+default assert (only when m_falseColor).
 Fixture mirrors c6eda20 (MonsterIcewindNew::ClearColorEffects): the entry and
 default UTIL_ASSERT arms stop both sides at the same noreturn UtilAssert stub
 (masked args); every CVidCell colour method (DeleteRangeAffects, UnsuppressTint,

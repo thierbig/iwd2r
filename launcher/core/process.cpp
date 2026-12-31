@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 
@@ -10,7 +11,6 @@
 #define NOMINMAX
 #include <windows.h>
 #else
-#include <chrono>
 #include <csignal>
 #include <fcntl.h>
 #include <sys/wait.h>
@@ -24,6 +24,32 @@ extern char** environ;
 #endif
 
 namespace launcher {
+
+namespace {
+
+    // How long a program has done nothing: the time it has used stands still,
+    // and no program it started runs. One that waits for a key looks so.
+    class Idle {
+    public:
+        // used is the processor time so far, in any unit; below 0 while
+        // something else runs for it.
+        double Note(int64_t used)
+        {
+            const auto now = std::chrono::steady_clock::now();
+            if (used < 0 || used != m_used)
+                m_since = now;
+            m_used = used;
+            return std::chrono::duration<double>(now - m_since).count();
+        }
+
+        void Again() { m_since = std::chrono::steady_clock::now(); }
+
+    private:
+        int64_t m_used = -1;
+        std::chrono::steady_clock::time_point m_since = std::chrono::steady_clock::now();
+    };
+
+}
 
 #ifdef _WIN32
 
@@ -76,6 +102,42 @@ namespace {
         return quoted + L'"';
     }
 
+    // Whether the group is the program alone. Windows gives every console
+    // program a conhost.exe, which is in the group and does nothing by itself.
+    bool Alone(HANDLE group, DWORD program)
+    {
+        struct {
+            JOBOBJECT_BASIC_PROCESS_ID_LIST list;
+            ULONG_PTR more[63];
+        } all = {};
+        if (!QueryInformationJobObject(group, JobObjectBasicProcessIdList, &all, sizeof(all), nullptr))
+            return false;
+        for (DWORD i = 0; i < all.list.NumberOfProcessIdsInList; ++i) {
+            const DWORD id = static_cast<DWORD>(all.list.ProcessIdList[i]);
+            if (id == program)
+                continue;
+            const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id);
+            if (process == nullptr)
+                continue; // gone by now
+            wchar_t path[1024];
+            DWORD length = static_cast<DWORD>(sizeof(path) / sizeof(path[0]));
+            const bool known = QueryFullProcessImageNameW(process, 0, path, &length) != 0;
+            CloseHandle(process);
+            if (known && !EqualsNoCase(ToUtf8(stdfs::path(std::wstring(path, length)).filename()), "conhost.exe"))
+                return false;
+        }
+        return true;
+    }
+
+    int64_t TimeUsed(HANDLE group, DWORD program)
+    {
+        JOBOBJECT_BASIC_AND_IO_ACCOUNTING_INFORMATION all = {};
+        if (group == nullptr || !QueryInformationJobObject(group, JobObjectBasicAndIoAccountingInformation, &all, sizeof(all), nullptr) || !Alone(group, program))
+            return -1;
+        // What it read and wrote counts as well: a slow disk isn't a pause.
+        return static_cast<int64_t>(all.BasicInfo.TotalUserTime.QuadPart + all.BasicInfo.TotalKernelTime.QuadPart) + static_cast<int64_t>(all.IoInfo.ReadOperationCount + all.IoInfo.WriteOperationCount + all.IoInfo.OtherOperationCount);
+    }
+
     // An inheritable copy of a handle, closed at the end.
     class Inherited {
     public:
@@ -104,7 +166,11 @@ ProcessEnd RunProcess(const ProcessRequest& request)
 {
     ProcessEnd end;
     const HANDLE file = CreateFileW(request.log.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    const HANDLE nothing = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    HANDLE nothing = INVALID_HANDLE_VALUE;
+    HANDLE keyboard = nullptr;
+    const bool types = request.job != nullptr && request.type && CreatePipe(&nothing, &keyboard, nullptr, 65536);
+    if (!types)
+        nothing = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     {
         const Inherited log(file);
         const Inherited input(nothing);
@@ -150,9 +216,18 @@ ProcessEnd RunProcess(const ProcessRequest& request)
                     AssignProcessToJobObject(group, process.hProcess);
                     ResumeThread(process.hThread);
                 }
+                Idle idle;
                 while (WaitForSingleObject(process.hProcess, request.job != nullptr ? 200 : INFINITE) == WAIT_TIMEOUT) {
                     if (request.watch)
                         request.watch();
+                    if (types) {
+                        const std::string text = request.type(idle.Note(TimeUsed(group, process.dwProcessId)));
+                        DWORD written = 0;
+                        if (!text.empty()) {
+                            WriteFile(keyboard, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
+                            idle.Again();
+                        }
+                    }
                     if (request.job->Stopping() && !end.stopped) {
                         end.stopped = true;
                         TerminateJobObject(group, 1);
@@ -184,6 +259,8 @@ ProcessEnd RunProcess(const ProcessRequest& request)
         CloseHandle(file);
     if (nothing != INVALID_HANDLE_VALUE)
         CloseHandle(nothing);
+    if (keyboard != nullptr)
+        CloseHandle(keyboard);
     return end;
 }
 
@@ -205,6 +282,36 @@ std::string BecomeProgram(const stdfs::path& program, const std::vector<std::str
 }
 
 #else
+
+namespace {
+
+    int64_t TimeUsed(pid_t child)
+    {
+#ifdef __linux__
+        const std::string folder = "/proc/" + std::to_string(child);
+        std::string text;
+        if (ReadWholeFile(folder + "/task/" + std::to_string(child) + "/children", text) && !Trim(text).empty())
+            return -1;
+        ReadWholeFile(folder + "/stat", text);
+        // The fields after the name, which may hold anything: the state is the
+        // first, the times are the 12th and the 13th.
+        const size_t name = text.rfind(')');
+        if (name == std::string::npos)
+            return -1;
+        char state = 0;
+        long long user = 0;
+        long long system = 0;
+        if (std::sscanf(text.c_str() + name + 1, " %c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %lld %lld", &state, &user, &system) != 3 || state != 'S')
+            return -1;
+        return user + system;
+#else
+        // Not known: only what it prints tells then.
+        (void)child;
+        return 0;
+#endif
+    }
+
+}
 
 ProcessEnd RunProcess(const ProcessRequest& request)
 {
@@ -236,6 +343,14 @@ ProcessEnd RunProcess(const ProcessRequest& request)
 
     const int log = ::open(request.log.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     const int nothing = ::open("/dev/null", O_RDWR | O_CLOEXEC);
+    int keyboard[2] = { -1, -1 };
+    if (helper && request.type && ::pipe(keyboard) == 0) {
+        for (const int side : keyboard)
+            ::fcntl(side, F_SETFD, FD_CLOEXEC);
+        // Writing to a program that has just ended is no reason to end too.
+        ::signal(SIGPIPE, SIG_IGN);
+        ::fcntl(keyboard[1], F_SETFL, O_NONBLOCK);
+    }
     const int lock = request.lock != nullptr && request.lock->Holds() ? request.lock->handle() : -1;
     // Tells us when exec fails: it closes by itself when exec works.
     int report[2] = { -1, -1 };
@@ -255,7 +370,8 @@ ProcessEnd RunProcess(const ProcessRequest& request)
 #endif
             }
             const int output = log >= 0 ? log : nothing;
-            ::dup2(nothing, 0);
+            ::dup2(keyboard[0] >= 0 ? keyboard[0] : nothing, 0);
+            ::signal(SIGPIPE, SIG_DFL);
             ::dup2(output, 1);
             ::dup2(output, 2);
             if (lock >= 0)
@@ -279,10 +395,19 @@ ProcessEnd RunProcess(const ProcessRequest& request)
             if (!helper) {
                 while (::waitpid(child, &status, 0) < 0 && errno == EINTR) { }
             } else {
+                Idle idle;
                 while (::waitpid(child, &status, WNOHANG) == 0) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(100));
                     if (request.watch)
                         request.watch();
+                    if (keyboard[1] >= 0) {
+                        const std::string text = request.type(idle.Note(TimeUsed(child)));
+                        // Less than a pipe holds, so it goes in one piece.
+                        if (!text.empty()) {
+                            (void)!::write(keyboard[1], text.data(), text.size());
+                            idle.Again();
+                        }
+                    }
                     if (request.job->Stopping() && !end.stopped) {
                         end.stopped = true;
                         ::kill(-child, SIGKILL);
@@ -311,6 +436,10 @@ ProcessEnd RunProcess(const ProcessRequest& request)
         ::close(log);
     if (nothing >= 0)
         ::close(nothing);
+    for (const int side : keyboard) {
+        if (side >= 0)
+            ::close(side);
+    }
     return end;
 }
 

@@ -199,7 +199,16 @@ bool ReadWholeFile(const stdfs::path& path, std::string& data, uint64_t limit)
 bool PutFileInPlace(const stdfs::path& from, const stdfs::path& to)
 {
 #ifdef _WIN32
-    return MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    // A virus scanner likes to hold a file that has just been written.
+    for (int i = 0; i < 20; ++i) {
+        if (MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0)
+            return true;
+        const DWORD error = GetLastError();
+        if (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION && error != ERROR_LOCK_VIOLATION)
+            return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return false;
 #else
     std::error_code ec;
     stdfs::rename(from, to, ec);

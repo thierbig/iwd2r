@@ -51,7 +51,8 @@ Stub plan:
   non-NULL slot must record NO call).
   CUtil::UtilAssert -- RECORDED paired, noreturn: nLine/file lanes
   masked (both sides carry their own line/file), pExpr compared by
-  content via arg_cstr (both "FALSE"), 4th arg NULL both sides.
+  content via arg_cstr (both "FALSE"); the 4th argument (NULL) is
+  compared as a value since the second read (it was masked to 0).
   No /GS cookie on either body (no secure-frame prologue), no other
   calls on either side.
 
@@ -59,6 +60,27 @@ Expected verdict EQUAL on every non-assert set: the only state writes
 are this+slot-ptr, the slot blob content, and the period byte --
 identical values and addresses both sides.  The noreturn set compares
 the terminated UtilAssert record.
+
+Second read (task 259), listing 0x7AE320-0x7AE3DA and the jump table
+0x7AE3E0 against src/CVidCell.cpp (0x7AE320): same, store for store.
+The type is cut to a word and compared unsigned (`and eax,0xffff`;
+`cmp eax,3; ja` 0x7AE32C), the table is [0]=tint [1]=add [2]=light
+[3]=add, the colour goes through the slot pointer and only the low byte
+of pulsePeriod is stored.  Ours reads the word with movzx and otherwise
+compiles to the same shape; its table is the same four targets.
+The reuse arms (slot already allocated: 0x7AE341 tint, 0x7AE39D add,
+0x7AE36C light) skip the operator new call, and the colour is written
+through the OLD pointer: a set with a planted slot records no call and
+the planted blob ends holding the new colour.
+The assert carries each side's own line and file (exe: 1704,
+ChVidImage.cpp; ours: its own source path and line), so those two
+lanes stay masked; the text "FALSE" and the NULL are compared.
+UtilAssert does not return on either side (exe 0x780C6D jumps away,
+ours declares it noreturn), so nothing after the call runs.
+Blocks reached: 15 of 16; the missed one is 0x7AE3D6 (add esp,0x10
+behind the assert call).
+NOT TESTED: the bodies of operator new and UtilAssert; a call that
+follows an earlier one on the same object (one call per set).
 """
 
 import struct
@@ -107,6 +129,28 @@ SETS = {
     'trunc-word':  dict(at=0x10002, color=0x13572468, per=9),
     # default arm: UtilAssert noreturn tripwire on both sides
     'default-assert': dict(at=4, color=0, per=0),
+    # second read: the other two reuse arms (no operator new, the colour
+    # lands in the blob that was planted earlier)
+    'reuse-add':    dict(at=1, color=0x9ABCDEF0, per=11, pre='add',
+                         preval=0x11111111),
+    'reuse-light':  dict(at=2, color=0x13572468, per=3, pre='light',
+                         preval=0x22222222),
+    'reuse-case3':  dict(at=3, color=0x9ABCDEF0, per=5, pre='add',
+                         preval=0x33333333),
+    # only the low byte of pulsePeriod is stored
+    'per-trunc':    dict(at=0, color=0, per=0x1A5),
+    'per-0x100':    dict(at=2, color=0x13572468, per=0x100),
+    'per-max':      dict(at=1, color=0x9ABCDEF0, per=0xFF),
+    # the word cut: every case through a type above 0xFFFF
+    'at-0x10000-tint': dict(at=0x10000, color=0x12345678, per=7),
+    'at-0x10001-add':  dict(at=0x10001, color=0x9ABCDEF0, per=11),
+    'at-0x10003-add':  dict(at=0x10003, color=0x9ABCDEF0, per=5),
+    # unsigned compare: -1 is 0xFFFF, above 3 -> assert
+    'at-neg-assert':   dict(at=0xFFFFFFFF, color=0, per=0),
+    'at-0x10004-assert': dict(at=0x10004, color=0, per=0),
+    # colour extremes
+    'color-max':       dict(at=0, color=0xFFFFFFFF, per=0xFF),
+    'color-zero-light': dict(at=2, color=0, per=0),
 }
 
 
@@ -133,6 +177,7 @@ def build(side, inp, pe, addrs, ctx):
     BLK_PTR[0] = BLK_LO                    # same block addresses both sides
     this = blk_alloc(CASE['this_size'])
     slot = blk_alloc(4)                    # the operator new(4) target
+    old = blk_alloc(4)                     # a slot allocated by an earlier call
     at = blk_alloc(4)
     col = blk_alloc(4)
     per = blk_alloc(4)
@@ -144,9 +189,15 @@ def build(side, inp, pe, addrs, ctx):
     m.set_arg('rgbAffectColor', 0, pack('<I', inp['color']))
     m.set_arg('pulsePeriod', 0, pack('<I', inp['per']))
 
-    # 'reuse-tint': the tint slot starts non-NULL -> alloc arm skipped
+    # 'reuse-tint': the tint slot starts non-NULL -> alloc arm skipped;
+    # pre='<slot>' plants a second blob that may carry an old colour
     if inp.get('pre'):
-        m.uc.mem_write(this + tint_ptr, pack('<I', slot))
+        which = 'tint' if inp['pre'] is True else inp['pre']
+        off = {'tint': tint_ptr, 'add': add_ptr, 'light': light_ptr}[which]
+        blob = slot if which is True else old
+        m.uc.mem_write(this + off, pack('<I', blob))
+        if 'preval' in inp:
+            m.uc.mem_write(blob, pack('<I', inp['preval']))
 
     def stub(name, addr, conv, nargs, pop, **kw):
         d = {'name': name, 'kind': 'code', 'addr': addr, 'conv': conv,
@@ -167,7 +218,7 @@ def build(side, inp, pe, addrs, ctx):
     # own constants -> masked; pExpr compared by content; noreturn
     # halts both machines at the call, before either epilogue
     stub('CUtil::UtilAssert', addrs['ua_' + side], 'cdecl', 4, 0,
-         arg_masks=[0, 0, 0, 0],
+         arg_masks=[0, 0],
          arg_cstr=[False, False, True, False],
          noreturn=True)
     return m

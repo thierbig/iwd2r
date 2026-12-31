@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "platform/ddraw_shim.h"
 
+#include "platform/classic_look.h"
 #include "platform/present.h"
 #include "platform/world_view.h"
 
@@ -134,6 +135,10 @@ public:
         const DWORD ddfx = (dwFlags & DDBLT_DDFX) && lpDDBltFx ? lpDDBltFx->dwDDFX : 0;
         Copy(dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top, *src, srcRect, (dwFlags & DDBLT_KEYSRC) != 0,
             (ddfx & DDBLTFX_MIRRORLEFTRIGHT) != 0, (ddfx & DDBLTFX_MIRRORUPDOWN) != 0);
+        // A window's flip (CVidInf::WindowedFlip). The pointer alone is no new
+        // frame.
+        if (IsPrimary() && dst.left <= 0 && dst.top <= 0 && dst.right >= m_width && dst.bottom >= m_height)
+            platform::classic_look::NewFrame();
         MarkDirtyIfPrimary();
         return DD_OK;
     }
@@ -159,6 +164,7 @@ public:
             return DDERR_UNSUPPORTED;
         platform::present::SwapPrimary(m_pixels, m_back->m_pixels);
         platform::world_view::NewFrame();
+        platform::classic_look::NewFrame();
         if (!platform::present::OnPresentThread()) {
             platform::present::MarkPrimaryDirty();
             return DD_OK;

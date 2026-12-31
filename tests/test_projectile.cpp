@@ -368,6 +368,24 @@ TEST_CASE("projectile: the instant projectile delivers on Fire and the handler r
     ClearMessages();
 }
 
+// SpawnCorcatCreature (0x5819B0): SPIN183, a power left over from development,
+// calls for a creature that neither game has.
+TEST_CASE("projectile: the summoning of a creature that is not in the game brings nobody", "[projectile][data]")
+{
+    PROBE_OR_SKIP(pSprite);
+    INT_PTR nAdded = pSprite->GetArea()->m_lVertSortAdd.GetCount();
+    int nHosting = g_pChitin->cNetwork.m_bIsHost;
+    g_pChitin->cNetwork.m_bIsHost = TRUE;
+
+    CProjectile* pProjectile = CProjectile::DecodeProjectile(352, NULL, 0);
+    REQUIRE(pProjectile != NULL);
+    pProjectile->Fire(pSprite->GetArea(), pSprite->GetId(), pSprite->GetId(), pSprite->GetPos(), 0, 0);
+    CHECK(pSprite->GetArea()->m_lVertSortAdd.GetCount() == nAdded);
+
+    delete pProjectile;
+    g_pChitin->cNetwork.m_bIsHost = nHosting;
+}
+
 TEST_CASE("projectile: CMessageFireProjectile runs without a service provider and fires nothing", "[projectile][data]")
 {
     PROBE_OR_SKIP(pSprite);

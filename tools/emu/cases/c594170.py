@@ -23,9 +23,14 @@ out of line through incremental link thunks
 (state, game, group list) LIVE from the build PDB and resolves
 g_pBaldurChitin through the map -- frozen ours-side literals rotted
 when main moved CList/CCriticalSection/CArray (task 94c).  Everything except
-GetDeny/ReleaseDeny/sub_594280 runs REAL on both sides.  Byte table at
-0x629c90 has zeros at exactly {0,2,7,0xb,0x4d,0x4e,0x4f} — the same
-seven types; dispatch arm 0x629c48.
+GetDeny/ReleaseDeny/sub_594280 runs REAL on both sides.  REREAD:
+both sides compile the switch as exe-style byte table + jump table.
+At the current build (function 0x65fed0) ours' byte table is 0x65ff90
+and the jump table 0x65ff88 (entry[0] = dispatch arm 0x65ff48, entry[1]
+= tail 0x65ff53, bound cmp eax,0x4f / ja at 0x65ff35); the two 80-byte
+tables compare BYTE-IDENTICAL — zeros exactly {3,5,10,14,80,81,82},
+every other entry 1 — so dispatch-vs-tail is pinned for all 80 in-range
+types, not just the ten the sets drive.
 
 Stub waivers (arg_masks):
 - stub `this` (index 0) masked on GetDeny/ReleaseDeny: the array

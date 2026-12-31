@@ -15,17 +15,20 @@ through the receiver's vtable slot +4 (GetObjectType).
 
 Waivers (all listing-verified against /tmp listings of both sides):
 
- 1. KNOWN-DIVERGENCE, root-caused in 1bb27f580 (CGameContainer::RemoveItem,
-    the sibling case): ours sizeof(CItem)=0xEC vs exe 0xEE (exe's
-    CResHelper<T,N> carries a CObject base ours' template lacks, plus the
-    exe's 2-byte struct packing), so the message classes differ too
+ 1. (RESOLVED 2026-12-30) The former KNOWN-DIVERGENCE, root-caused in
+    1bb27f580 (CGameContainer::RemoveItem, the sibling case): ours
+    sizeof(CItem)=0xEC vs exe 0xEE, so the message classes differed too
     (exe CMessageRemoveItem 0xE / CMessageAddItem 0xFA /
     CMessageContainerAddItem 0xFE vs ours 0x10 / 0xF8 / 0xFC) and the
-    heap-tail slot word/flag bytes swap (orig 0000ff7f01 vs ours
-    ff7f010000).  The four message-building sets therefore stay DIFF on
-    heap-tail bytes and write order inside freshly allocated blocks; the
-    message-free sets must be EQUAL.  A "Needs a ruling" entry is filed;
-    do not make them EQUAL by stepping around.
+    heap-tail slot word/flag bytes swapped; the four message-building
+    sets sat DIFF under a "Needs a ruling" entry.  The ruling arrived as
+    the fix itself: 7ac0c67a2 "pack the trigger structs and CItem to the
+    exe layout (#246 part B)" gave ours' CItem the CResHelper base at
+    0x0004 and the exe's packing, so the message sizes now match and
+    those four sets run EQUAL with the FULL message heap compared (the
+    embedded CItem bytes, the 0x7fff/0 container-message tail and the
+    sg->sprite CItem::operator= shape are all under comparison and pass).
+    Kept here as the record of why they once DIFFed; nothing is masked.
 
  2. CItem ctor/dtor/copy-ctor are stubbed on BOTH sides (inline_ok): the
     exe's CItem::CItem 0x4E7840 and ~CItem 0x4E8180 deref the live game
@@ -93,6 +96,21 @@ Waivers (all listing-verified against /tmp listings of both sides):
     re-copies four WORDs + one DWORD inline from the same copy (compiler
     artifact at 0x4c871b-0x4c873e); the argument mapping is identical on
     both sides -- not a finding.
+
+Sets (11): four message-free pins (bad-giver-type, bad-receiver-type =
+the SPRITE walk's dispatch, cg-rx-container-empty, cg-rx-sprite-empty),
+four message sets (waiver-1 DIFF while ours' CItem was 0xEC, EQUAL
+since 7ac0c67a2 packed ours to the exe layout), and three added
+2026-12-30 --
+cg-rx-bad-type (the container walk's OWN dispatch at 0x4c87c9, which
+runs unconditionally before any count gate; the old bad-receiver set
+only exercised the sprite walk's), sg-fist-skip (droppable item planted
+IN the FIST slot 10 -- only the SLOT_FIST gate can skip it) and
+sg-flags-skip (slot 2, flags 0 -- only the GetFlagsFile &4 gate can
+skip it).  Before that addition both sg skip gates were exercised by no
+EQUAL set: every sg set planted items that PASS the gates, so a wrong
+SLOT_FIST constant or a dropped flags gate in ours was invisible (it
+would have run the message chain -> DIFF).
 """
 
 import struct
@@ -293,23 +311,41 @@ SETS = {
     # container -> sprite, empty list: ACT_DONE, no messages.
     'cg-rx-sprite-empty': dict(gtype=0x11, rxtype=0x31),
     # container -> container, one found item: 0xFE container-add message
-    # built from the ORIGINAL item + REAL RemoveItem(0) chain (known-DIFF,
-    # waiver 1).  No portrait gate in this arm.
+    # built from the ORIGINAL item + REAL RemoveItem(0) chain (waiver 1
+    # resolved: now EQUAL with the message heap compared).  No portrait
+    # gate in this arm.
     'cg-rx-container-found': dict(gtype=0x11, rxtype=0x11, list=1,
                                   area=RR_V),
     # container -> sprite, one found item: portrait gate MISS (-1) so
     # FeedBack stays off, 0xFA add message built from the ORIGINAL item
-    # (known-DIFF, waiver 1).
+    # (waiver 1 resolved: now EQUAL).
     'cg-rx-sprite-found': dict(gtype=0x11, rxtype=0x31, list=1,
                                portrait=-1, area=RR_V),
     # sprite -> container, equipment slot 2: copy + CMessageRemoveItem +
     # 0xFE container-add message, no RemoveItem, no portrait gate
-    # (known-DIFF, waiver 1).
+    # (waiver 1 resolved: now EQUAL).
     'sg-rx-container': dict(gtype=0x31, rxtype=0x11, equip=1, equip_slot=2,
                             flags=4),
     # sprite -> sprite, slot 2, portrait present: full chain incl. FeedBack,
     # REAL CItem::operator= from the copy and the virtual delete
-    # (known-DIFF, waiver 1).
+    # (waiver 1 resolved: now EQUAL).
     'sg-rx-sprite': dict(gtype=0x31, rxtype=0x31, equip=1, equip_slot=2,
                          flags=4, portrait=3),
+    # container giver, receiver type 0x50: the container walk's OWN dispatch
+    # (exe 0x4c87c9-0x4c87d8) rejects -> ACT_ERROR before any GetItem.  The
+    # old bad-receiver-type set only exercised the SPRITE walk's dispatch
+    # (gtype=0x31); ours' container-walk else branch was uncovered.
+    'cg-rx-bad-type': dict(gtype=0x11, rxtype=0x50),
+    # sprite -> container, item planted in the FIST slot (10) itself and
+    # droppable (flags 4): only the SLOT_FIST gate can skip it.  Decisive
+    # vs ours' wrong SLOT_FIST constant (exe ds:0x85bd83=0x0A) or a dropped
+    # check - either way ours would run the message chain -> DIFF.  Skip
+    # path -> no messages -> EQUAL.
+    'sg-fist-skip': dict(gtype=0x31, rxtype=0x11, equip=1, equip_slot=10,
+                         flags=4),
+    # sprite -> container, item in slot 2 with flags 0: only the
+    # GetFlagsFile & 4 gate can skip it.  Decisive vs a dropped gate or a
+    # wrong mask in ours.  Skip path -> EQUAL.
+    'sg-flags-skip': dict(gtype=0x31, rxtype=0x11, equip=1, equip_slot=2,
+                          flags=0),
 }

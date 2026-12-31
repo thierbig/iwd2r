@@ -2,6 +2,9 @@
 
 9 sets, found by the search in that module; they reach 132 of the 162
 basic blocks of the original.
+
+Ours asks a shop (any store but a bag, type 4) for the line with the identified
+flag set (DEVIATION in the source), so the store is a bag in every set.
 """
 import world
 
@@ -21,6 +24,9 @@ SETS = {
         'this.m_lStoreItems.count': 1,
     }},
 }
+
+for _set in SETS.values():
+    _set.setdefault('set', {})['this.m_pStore.m_header.m_nStoreType'] = 4
 
 
 def build(side, inp, pe, addrs, ctx):

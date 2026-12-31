@@ -7,6 +7,7 @@
 #include "CInfinity.h"
 #include "CVidInf.h"
 #include "CWarp.h"
+#include "render/smooth_motion.h"
 
 #include <cstdio>
 
@@ -333,6 +334,8 @@ void CGameObject84D624::AIUpdate()
 // 0x51CC00
 void CGameObject84D624::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     (void)pArea;
     (void)pVidMode;
 

@@ -136,6 +136,9 @@ Result Launcher::LookForUpdate(Job& job, Release& release) const
     const Result result = FetchRelease(m_releases, m_system, job, release);
     if (!result.Good() && result.code != Code::OldLauncher)
         return result;
+    // Before the first installation, which brings this launcher's own version.
+    if (State(Game::Vanilla) == CopyState::None && State(Game::Iwd2ee) == CopyState::None && !(OwnVersion() < release.version))
+        return { Code::NoUpdate, "Up to date." };
     for (const InstalledVersion& installed : ListVersions(m_root / "versions")) {
         // An older one is never offered, not even a signed one. The same one
         // is when the installed one is damaged.
@@ -151,7 +154,7 @@ Result Launcher::LookForUpdate(Job& job, Release& release) const
 Result Launcher::Update(const Release& release, Job& job)
 {
     const std::string name = "version " + release.version.Text();
-    FileLock locks[2];
+    GameLocks locks;
     if (const Result result = TakeGameLocks(locks); !result.Good())
         return result;
     // Once more from its signed text: only that is to be trusted.
@@ -204,8 +207,9 @@ Result Launcher::Update(const Release& release, Job& job)
     unpack.folder = fresh;
     bool more = false;
     unpack.choose = [&](const std::string& entry) {
-        more = more || sure.Find(entry) == nullptr;
-        return entry;
+        const std::string name = NameInVersion(entry);
+        more = more || sure.Find(name) == nullptr;
+        return name;
     };
     if (const Result result = Unpack(unpack, "Unpacking " + name, job); !result.Good())
         return giveUp(result);
@@ -276,7 +280,7 @@ bool Launcher::SavesMayNotLoad() const
 
 Result Launcher::SwitchVersion(Job& job)
 {
-    FileLock locks[2];
+    GameLocks locks;
     if (const Result result = TakeGameLocks(locks); !result.Good())
         return result;
     const std::optional<InstalledVersion> played = PlayedVersion();

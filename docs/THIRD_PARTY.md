@@ -68,6 +68,8 @@ The launcher (`launcher/`, built only with `-DIWD2R_LAUNCHER=ON`) draws its wind
 
 It uses the same typefaces as the scalable text above.
 
+Installers of mods turn their Ogg sounds into WAV with a small program of their own, which only runs on Windows. Elsewhere the launcher does it (`launcher/core/oggdec.cpp`) with stb_vorbis, which comes with miniaudio (`extras/stb_vorbis.c` of release 0.11.25, fetched by CMake), unmodified: public domain (Unlicense), or MIT, at the user's choice; Copyright (c) 2017 Sean Barrett.
+
 It verifies the signature (Ed25519) of our releases with Monocypher. The game itself doesn't use it.
 
 | Our files | From | Licence |

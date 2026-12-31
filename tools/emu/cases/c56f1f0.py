@@ -32,6 +32,31 @@ each side's m_pData offsets -- EQUAL on both sides post-task-107
 a18e52419, guarded live against the build PDB in build()).
 vptr_norm; field_mapped through CProjectileArea.
 returns 'void'.
+
+Second read (2026-12-30), listing 0x56F1F0-0x56F3EA against
+src/CProjectile.cpp:3969 (empty braces: the compiler's member teardown) and
+our listing: same, call for call in one order -- vtable, set +0x64E,
+CSound +0x5EA then +0x586, Tidy(TRUE) on +0x550/+0x540/+0x51E/+0x50E/
++0x4F2/+0x4E2 (three inline copies, each: NULL -> skip 0x56F266; byte at
+chars-1 == 0 or 0xFF -> operator delete 0x56F27C; else dec 0x56F275; then
+the three zero stores), map +0x4C4, CVidCell +0x3E6 then +0x308, CString
++0x2BE, base.  The one set had every member empty, so the six releases
+never passed their NULL guard.  Five new sets with live blocks: shared (rc 1,
+rc 0xFE, rc 2, rc 0x7F: one decrement each), owned (rc 0) and not
+refcounted (rc 0xFF: both operator-delete chars-1, the same two heap
+pointers on both sides, read from the call records -- the delete stubs are
+inline_ok, so the call lane does not compare them), and all three arms in
+one object.  The member-dtor stubs compare their receivers now (arg_masks
+dropped: ours' offsets are the exe's since task 107).  HARNESS, add-only:
+a CASE['strings'] entry may carry 'keep_refcount': True -- the byte ahead
+of the chars stays in the compared write lists (the default reach started
+one byte earlier and dropped every decrement with the representation).
+  Not tested: the last-map-in-process arm 0x56F379-0x56F398 (VC6's static
+nil node: image refcount 0x8E3E34 hits 0, the saved node is deleted; our
+STL has no such node -- set7 runs it on the exe side only); a set or map
+that holds nodes (exe VC6 containers against our MSVC ones: layout, the
+exe's set teardown and map erase helpers are stubs); the bodies of the
+CSound, CVidCell, CString and base destructors (own cases).
 """
 
 import struct
@@ -51,12 +76,12 @@ CASE = {
     'strings': [
         # ours == exe post-task-107: every entry names the TString m_pData
         # slot at the same this-offset on both sides (guard in build())
-        {'orig': 0x544, 'ours': 0x544, 'ours_shape': 'tstring'},
-        {'orig': 0x554, 'ours': 0x554, 'ours_shape': 'tstring'},
-        {'orig': 0x512, 'ours': 0x512, 'ours_shape': 'tstring'},
-        {'orig': 0x522, 'ours': 0x522, 'ours_shape': 'tstring'},
-        {'orig': 0x4E6, 'ours': 0x4E6, 'ours_shape': 'tstring'},
-        {'orig': 0x4F6, 'ours': 0x4F6, 'ours_shape': 'tstring'},
+        {'orig': 0x544, 'ours': 0x544, 'ours_shape': 'tstring', 'keep_refcount': True},
+        {'orig': 0x554, 'ours': 0x554, 'ours_shape': 'tstring', 'keep_refcount': True},
+        {'orig': 0x512, 'ours': 0x512, 'ours_shape': 'tstring', 'keep_refcount': True},
+        {'orig': 0x522, 'ours': 0x522, 'ours_shape': 'tstring', 'keep_refcount': True},
+        {'orig': 0x4E6, 'ours': 0x4E6, 'ours_shape': 'tstring', 'keep_refcount': True},
+        {'orig': 0x4F6, 'ours': 0x4F6, 'ours_shape': 'tstring', 'keep_refcount': True},
     ],
     'extra': {
         'set_orig': 0x5370C0,
@@ -75,6 +100,7 @@ CASE = {
         'mh2_orig': 0x570B80,
         'ulk1_orig': 0x7F9A11,
         'ulk2_orig': 0x7F9AAD,
+        'dela_ours': ('map', '??_V@YAXPAX@Z'),
     },
     'returns': 'void',
 }
@@ -112,8 +138,9 @@ def build(side, inp, pe, addrs, ctx):
         # exe set teardown stubbed; map helpers stubbed with a dummy
         # return block; the real image-global dec is pre-planted to skip
         # the delete arm
-        m.uc.mem_write(0x8E3E34, struct.pack('<i', 2))
-        m.uc.mem_write(0x8E3E38, struct.pack('<I', 0))
+        # set 'nil': the refcount before its last release, and the saved node
+        m.uc.mem_write(0x8E3E34, struct.pack('<i', inp.get('nil', 2)))
+        m.uc.mem_write(0x8E3E38, struct.pack('<I', inp.get('nilnode', 0)))
         dummy = blk_alloc(8)
         m.uc.mem_write(dummy, struct.pack('<I', 0))
         m.add_stub({'name': 'std::set teardown', 'kind': 'code',
@@ -139,25 +166,63 @@ def build(side, inp, pe, addrs, ctx):
                     'nargs': 0, 'pop': 0, 'inline_ok': True})
     m.add_stub({'name': 'CSound::~CSound', 'kind': 'code',
                 'addr': addrs['snd_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'arg_masks': [0],
+                'nargs': 0, 'pop': 0, 
                 'default': {'ret': 0}})
     m.add_stub({'name': 'CVidCell::~CVidCell', 'kind': 'code',
                 'addr': addrs['vid_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'arg_masks': [0],
+                'nargs': 0, 'pop': 0, 
                 'default': {'ret': 0}})
     m.add_stub({'name': 'CString::~CString', 'kind': 'code',
                 'addr': addrs['cstr_' + side], 'conv': 'thiscall',
-                'nargs': 0, 'pop': 0, 'arg_masks': [0],
+                'nargs': 0, 'pop': 0, 
                 'default': {'ret': 0}})
     m.add_stub({'name': 'CProjectileSingleTarget::~CProjectileSingleTarget',
                 'kind': 'code', 'addr': addrs['base_' + side],
                 'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                 'default': {'ret': 0}})
+    # second read (2026-12-30): the six TStrings with live blocks.  'rc' is a
+    # refcount byte for all six, or a list (None = the member stays empty).
+    rcs = inp.get('rc')
+    if rcs is not None:
+        m.add_stub({'name': 'operator delete', 'kind': 'code',
+                    'addr': addrs['dela_ours'], 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 0, 'action': 'free',
+                    'inline_ok': True})
+        init = bytearray(m.this_init)
+        for i, entry in enumerate(CASE['strings']):
+            rc = rcs[i % len(rcs)] if isinstance(rcs, list) else rcs
+            if rc is None:
+                continue
+            off = entry[side]
+            text = b'explosion-sound-%d' % i
+            ptr = m.preseed_heap(0x40, text, rc)
+            m.set_this(off, struct.pack('<III', ptr, len(text), 0x3F))
+            init[off:off + 12] = bytes(m.uc.mem_read(m.this_addr + off, 12))
+        # the planted cells are part of the compared initial state
+        m.this_init = bytes(init)
+        from machine import HEAP_LO, HEAP_SZ
+        m.heap_init = bytes(m.uc.mem_read(HEAP_LO, HEAP_SZ))
     return m
 
 
 SETS = {
     'set1-empty-members': dict(),
+    # second read (2026-12-30): one shared reference each -- Tidy(TRUE) only
+    # decrements the byte ahead of the chars (0x56F275, 0x56F2BF, 0x56F309
+    # and the three copies for m_animation)
+    'set2-shared-rc1': dict(rc=1),
+    # owned block (byte 0): operator delete of chars-1
+    'set3-owned-rc0': dict(rc=0),
+    # not refcounted (byte 0xFF): operator delete of chars-1 as well
+    'set4-locked-rcff': dict(rc=0xFF),
+    # 0xFE is a plain count: 0xFD after the release
+    'set5-shared-rcfe': dict(rc=0xFE),
+    # every arm in one object, member by member (explosion3 sound/animation,
+    # explosion2 sound/animation, explosion1 sound/animation)
+    'set6-mixed': dict(rc=[None, 0, 1, 0xFF, 0x7F, 2]),
+    # exe STL only: the image-wide nil node refcount (0x8E3E34) reaches 0 at
+    # 0x56F371 and 0x56F392 deletes the saved node -- no counterpart in ours
+    'set7-last-map-nil-node': dict(rc=1, nil=1, nilnode=0x11002000),
 }
 
 # exe m_pData offsets -> the (member, submember) path, for the live guard

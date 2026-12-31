@@ -8,6 +8,7 @@
 #include "CUtil.h"
 #include "CVidMode.h"
 #include "CWarp.h"
+#include "render/smooth_motion.h"
 #include "render/world_zoom.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeUi.h"
@@ -178,6 +179,7 @@ void CGameText::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
 
     // Re-anchor on the owner every frame so the text tracks a moving sprite.
     // The vertical offset is in line units, biased by the owner's footprint.
+    CPoint ptLag(0, 0);
     if (field_1C != 0) {
         CGameObject* pOwner;
 
@@ -194,6 +196,7 @@ void CGameText::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
         }
 
         CPoint ptOwner = pOwner->GetPos();
+        ptLag = render::smooth_motion::Lag(*pOwner);
 
         if (pOwner->GetObjectType() == CGameObject::TYPE_SPRITE) {
             CGameSprite* pSprite = static_cast<CGameSprite*>(pOwner);
@@ -219,6 +222,9 @@ void CGameText::Render(CGameArea* pArea, CVidMode* pVidMode, int a3)
             CGameObjectArray::THREAD_ASYNCH,
             INFINITE);
     }
+
+    // DEVIATION: Smooth Motion, the text glides with its owner.
+    const CPoint m_pos = this->m_pos + ptLag;
 
     // DEVIATION: The bottom of the box is where the zoom shows it.
     render::world_zoom::PlaceText(*pInfinity, CPoint(m_pos.x, m_pos.y - m_posZ + ptReference.y));

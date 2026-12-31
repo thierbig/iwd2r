@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "render/smooth_motion.h"
 #include "render/world_zoom.h"
 
 #include <algorithm>
@@ -25,6 +26,7 @@
 #include "CVidMode.h"
 #include "CVideo.h"
 #include "ScreenLayout.h"
+#include "platform/classic_look.h"
 #include "platform/ddraw_shim.h"
 #include "platform/present.h"
 #include "platform/sprite_layer.h"
@@ -691,14 +693,16 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     : m_pArea(pArea)
     , m_pVidMode(pVidMode)
 {
-    platform::sprites::SetDirect(g_directAtOne);
+    platform::sprites::SetDirect(g_directAtOne && !platform::classic_look::Drawn());
     if (!g_on) {
         return;
     }
     CInfinity& infinity = *pArea->GetInfinity();
-    infinity.m_currentPosCritSect.Lock();
-    Step(infinity);
-    infinity.m_currentPosCritSect.Unlock();
+    if (!smooth_motion::Extra()) {
+        infinity.m_currentPosCritSect.Lock();
+        Step(infinity);
+        infinity.m_currentPosCritSect.Unlock();
+    }
     if (!Zoomed(infinity) || g_pChitin->cVideo.m_nBpp != 32) {
         return;
     }
@@ -727,12 +731,17 @@ Frame::~Frame()
     platform::world_view::View view;
     {
         const Lock lock(g_lock);
-        g.drawn = PlainView(infinity, false).TopLeft();
+        if (!smooth_motion::Extra()) {
+            g.drawn = PlainView(infinity, false).TopLeft();
+        }
         // The part of a world pixel the corner is into the first one drawn.
         const auto corner = [](LONG exact, INT at) { return std::floor(exact / kExact) == at ? exact / kExact : static_cast<double>(at); };
         const double scale = platform::world_view::OutputScale();
-        g_picture.left = platform::world_view::Snapped(corner(infinity.m_ptCurrentPosExact.x, infinity.nCurrentX), g.zoom, scale);
-        g_picture.top = platform::world_view::Snapped(corner(infinity.m_ptCurrentPosExact.y, infinity.nCurrentY), g.zoom, scale);
+        double left = corner(infinity.m_ptCurrentPosExact.x, infinity.nCurrentX);
+        double top = corner(infinity.m_ptCurrentPosExact.y, infinity.nCurrentY);
+        smooth_motion::Corner(infinity, left, top);
+        g_picture.left = platform::world_view::Snapped(left, g.zoom, scale);
+        g_picture.top = platform::world_view::Snapped(top, g.zoom, scale);
         g_picture.zoom = g.zoom;
         view.frame = g.frame;
     }

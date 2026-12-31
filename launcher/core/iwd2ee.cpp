@@ -1,77 +1,79 @@
 #include "launcher/core/iwd2ee.h"
 
 #include "launcher/core/json.h"
+#include "launcher/core/mod_info.h"
 #include "launcher/core/process.h"
 #include "launcher/core/sha256.h"
 #include "launcher/core/unzip.h"
+#include "launcher/core/weidu.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <map>
 #include <set>
-#include <thread>
 
 namespace launcher {
 
 const std::vector<Iwd2eePart> kIwd2eeParts {
-    { 1000, 0, 0, true },
-    { 0, 0, 0, true },
-    { 1, 0, 0, true },
-    { 2, 0, 0, true },
-    { 3, 0, 0, true },
-    { 96, 0, 0, true },
-    { 4, 0, 0, true },
-    { 5, 0, 0, true },
-    { 6, 1, 0, false },
-    { 7, 1, 0, true },
-    { 8, 0, 0, true },
-    { 94, 0, 0, true },
-    { 11, 0, 0, true },
-    { 14, 0, 0, true },
-    { 27, 0, 0, true },
-    { 17, 0, 0, true },
-    { 18, 0, 0, true },
-    { 20, 0, 0, true },
-    { 51, 2, 0, false },
-    { 21, 2, 0, true },
-    { 23, 0, 0, true },
-    { 24, 0, 0, true },
-    { 93, 0, 0, true },
-    { 36, 0, 0, true },
-    { 52, 3, 36, true },
-    { 53, 3, 36, false },
-    { 37, 0, 0, true },
-    { 80, 0, 0, true },
-    { 38, 0, 0, true },
-    { 39, 0, 0, true },
-    { 41, 0, 0, true },
-    { 84, 0, 41, true },
-    { 42, 4, 0, false },
-    { 43, 4, 0, true },
-    { 44, 5, 0, true },
-    { 45, 5, 0, false },
-    { 46, 6, 0, true },
-    { 97, 6, 0, false },
-    { 47, 7, 0, true },
-    { 98, 7, 0, false },
-    { 48, 8, 0, true },
-    { 49, 8, 0, false },
-    { 50, 0, 0, true },
-    { 64, 9, 0, true },
-    { 66, 9, 0, false },
-    { 70, 9, 0, false },
-    { 75, 10, 0, true },
-    { 76, 10, 0, false },
-    { 81, 11, 0, true },
-    { 82, 11, 0, false },
-    { 85, 0, 0, true },
-    { 88, 0, 0, true },
-    { 89, 12, 0, true },
-    { 90, 12, 0, false },
-    { 95, 12, 0, false },
-    { 91, 0, 0, true },
-    { 92, 0, 0, true },
+    { 1000, 0, 0, true, "IWD2EE Core", "" },
+    { 0, 0, 0, true, "Class Revisions", "" },
+    { 1, 0, 0, true, "Looser Alignment Restrictions", "" },
+    { 2, 0, 0, true, "Spell Revisions", "" },
+    { 3, 0, 0, true, "Spell Focus Feats for All Schools", "" },
+    { 96, 0, 0, true, "Add PnP Wizard Spell Learning and Bard/Sorcerer Spell Replacement systems", "" },
+    { 4, 0, 0, true, "Item Revisions", "" },
+    { 5, 0, 0, true, "Creature Revisions", "" },
+    { 6, 1, 0, false, "Completely unnerfed challenge ratings: enemy CR is always equal to their level", "Better XP Progression" },
+    { 7, 1, 0, true, "Partially unnerfed challenge ratings: enemy CR is equal to or slightly less than their level (recommended)", "Better XP Progression" },
+    { 8, 0, 0, true, "More Interesting Alternative to the Palisade Quests", "" },
+    { 94, 0, 0, true, "Add Additional Ways to Progress Through Certain Areas", "" },
+    { 11, 0, 0, true, "Faster Wandering Village", "" },
+    { 14, 0, 0, true, "Faster Dragon's Eye", "" },
+    { 27, 0, 0, true, "Shorten the Dragon's Eye time loop questline to a single battle", "" },
+    { 17, 0, 0, true, "Add more scrolls to the game", "" },
+    { 18, 0, 0, true, "Revised Creature Resistances and Immunities", "" },
+    { 20, 0, 0, true, "More Accurate Saving Throws for Enemies", "" },
+    { 51, 2, 0, false, "Undead, constructs, objects, elementals and oozes become immune to critical hits; all other creatures become vulnerable to critical hits", "Revise Critical Hit Immunity" },
+    { 21, 2, 0, true, "All creatures become vulnerable to critical hits", "Revise Critical Hit Immunity" },
+    { 23, 0, 0, true, "Better Racial Enemies for Rangers", "" },
+    { 24, 0, 0, true, "Cosmetic Tweaks", "" },
+    { 93, 0, 0, true, "More Persuasion Options", "" },
+    { 36, 0, 0, true, "NPC Core", "" },
+    { 52, 3, 36, true, "NPCs start with the average experience of the rest of the party", "NPCs gain experience upon joining to match the party's experience" },
+    { 53, 3, 36, false, "NPCs start with one fifth the total experience of the rest of the party (so NPC starting XP won't depend on party size)", "NPCs gain experience upon joining to match the party's experience" },
+    { 37, 0, 0, true, "Cosmetic improvements to the GUI and new loading screens", "" },
+    { 80, 0, 0, true, "Looping main theme", "" },
+    { 38, 0, 0, true, "Revised Battle Square", "" },
+    { 39, 0, 0, true, "Minor Damage Resistance for Armor and Shields", "" },
+    { 41, 0, 0, true, "Race Revisions", "" },
+    { 84, 0, 41, true, "Revise racial level adjustment/ECL", "" },
+    { 42, 4, 0, false, "Enemies give 25 * CR experience, enough for a six-character party to reach level 15-16 by the end of the game", "Enemies give the same amount of experience regardless of the party's level" },
+    { 43, 4, 0, true, "Enemies give 35 * CR experience, enough for a six-character party to reach level 18-19 by the end of the game", "Enemies give the same amount of experience regardless of the party's level" },
+    { 44, 5, 0, true, "Always fight at least the medium-level version of an encounter", "Adjust encounter level-scaling" },
+    { 45, 5, 0, false, "Always fight the high-level version of an encounter", "Adjust encounter level-scaling" },
+    { 46, 6, 0, true, "Low and medium-level enemies have decreased HP, extremely high-level enemies have increased HP (recommended if you plan on starting HoF with a fresh party)", "Adjust the HP bonuses of creatures in Heart of Fury Mode" },
+    { 97, 6, 0, false, "Extremely high-level enemies have increased HP", "Adjust the HP bonuses of creatures in Heart of Fury Mode" },
+    { 47, 7, 0, true, "Low-level enemies have decreased attack, high-level enemies have increased attack (recommended if you plan on starting HoF with a fresh party)", "Adjust the attack bonuses of creatures in Heart of Fury Mode" },
+    { 98, 7, 0, false, "High-level enemies have increased attack", "Adjust the attack bonuses of creatures in Heart of Fury Mode" },
+    { 48, 8, 0, true, "Low-level enemies have decreased saves, high-level enemies have increased saves (recommended if you plan on starting HoF with a fresh party)", "Adjust the Saving Throw bonuses of creatures in Heart of Fury Mode" },
+    { 49, 8, 0, false, "High-level enemies have increased saves", "Adjust the Saving Throw bonuses of creatures in Heart of Fury Mode" },
+    { 50, 0, 0, true, "Remove ability score bonuses of allied summoned creatures in Heart of Fury Mode", "" },
+    { 64, 9, 0, true, "Each party member starts HoF with 28000 experience, enough to reach level 8 (recommended)", "Have the party start the game with extra experience in Heart of Fury Mode" },
+    { 66, 9, 0, false, "Each party member starts HoF with 45000 experience, enough to reach level 10", "Have the party start the game with extra experience in Heart of Fury Mode" },
+    { 70, 9, 0, false, "Each party member starts HoF with 78000 experience, enough to reach level 13", "Have the party start the game with extra experience in Heart of Fury Mode" },
+    { 75, 10, 0, true, "Remove it", "Reduce the delay after a sneak attack before the creature can be sneak attacked again" },
+    { 76, 10, 0, false, "Lower it to 1 round", "Reduce the delay after a sneak attack before the creature can be sneak attacked again" },
+    { 81, 11, 0, true, "Increase it to 40", "Increase the level cap" },
+    { 82, 11, 0, false, "Increase it to 50", "Increase the level cap" },
+    { 85, 0, 0, true, "Always learn spells from scrolls successfully", "" },
+    { 88, 0, 0, true, "Everyone can perform attacks of opportunity", "" },
+    { 89, 12, 0, true, "Roll for stats - Plus/minus buttons disabled, but you can choose which ability score each number rolled goes to (like in The Temple of Elemental Evil)", "Change the way ability scores are assigned at character creation" },
+    { 90, 12, 0, false, "Roll for stats - Plus/minus buttons enabled (like in Baldur's Gate)", "Change the way ability scores are assigned at character creation" },
+    { 95, 12, 0, false, "Point buy - Increasing an ability score above a certain value requires extra points, and they cannot be decreased below 8 (like in Neverwinter Nights)", "Change the way ability scores are assigned at character creation" },
+    { 91, 0, 0, true, "Add more traps", "" },
+    { 92, 0, 0, true, "Add key bindings for automating buffing (see the readme for more information)", "" },
 };
 
 namespace {
@@ -94,61 +96,6 @@ namespace {
 
     constexpr char kInstaller[] = "iwd2ee/iwd2ee.tp2";
 
-    // WeiDU's text files. Its Linux and macOS versions take a Windows line
-    // end for a part of the text, and then find none of the game's texts.
-    bool IsWeiduText(const std::string& name)
-    {
-        for (const char* end : { ".tra", ".tp2", ".tpa", ".tph", ".baf", ".d" }) {
-            if (EndsWithNoCase(name, end))
-                return true;
-        }
-        return false;
-    }
-
-    void PlainLines(const std::string& name, std::string& data)
-    {
-        if (OnWindows() || !IsWeiduText(name))
-            return;
-        // Only the \r of a line's end.
-        size_t to = 0;
-        for (size_t from = 0; from < data.size(); ++from) {
-            if (data[from] == '\r' && (from + 1 == data.size() || data[from + 1] == '\n'))
-                continue;
-            data[to++] = data[from];
-        }
-        data.resize(to);
-    }
-
-    // The program is taken from the checked archive again each time, so that
-    // nothing changed on the disk since is ever run.
-    Result UnpackWeidu(const Iwd2eeSources& sources, const stdfs::path& downloads, Job& job, stdfs::path& program)
-    {
-        const stdfs::path folder = downloads / "weidu";
-        const std::string name = sources.weiduProgram.substr(sources.weiduProgram.rfind('/') + 1);
-        program = folder / FromUtf8(name);
-        UnpackRequest unpack;
-        unpack.archive = downloads / FromUtf8(sources.weidu.file);
-        unpack.folder = folder;
-        unpack.choose = [&](const std::string& entry) { return entry == sources.weiduProgram ? name : std::string(); };
-        // Windows keeps a program that has just run, or that a virus scanner
-        // reads, for a moment.
-        std::error_code ec;
-        Result result;
-        for (int i = 0; i < 20; ++i) {
-            stdfs::remove(program, ec);
-            result = Unpack(unpack, "Unpacking WeiDU", job);
-            if (!OnWindows() || result.code != Code::WriteFailed)
-                break;
-            std::this_thread::sleep_for(std::chrono::milliseconds(250));
-        }
-        if (!result.Good())
-            return result;
-        if (!IsFile(program))
-            return { Code::Refused, sources.weidu.file + " has no " + sources.weiduProgram + " in it." };
-        stdfs::permissions(program, stdfs::perms::owner_all, ec);
-        return {};
-    }
-
     // The name of one of the mod's files, without the archive's top folder;
     // empty for anything else.
     std::string ModFile(const std::string& entry)
@@ -157,17 +104,14 @@ namespace {
         return name.compare(0, 7, "iwd2ee/") == 0 ? name : std::string();
     }
 
-    Result UnpackMod(const Iwd2eeSources& sources, const stdfs::path& downloads, const stdfs::path& folder, bool textsOnly, Job& job)
+    Result UnpackMod(const Iwd2eeSources& sources, const stdfs::path& downloads, const stdfs::path& folder, Job& job)
     {
         UnpackRequest unpack;
         unpack.archive = downloads / FromUtf8(sources.mod.file);
         unpack.folder = folder;
-        unpack.choose = [&](const std::string& entry) {
-            const std::string name = ModFile(entry);
-            return !textsOnly || name == kInstaller || (StartsWithNoCase(name, "iwd2ee/tra/") && EndsWithNoCase(name, ".tra")) ? name : std::string();
-        };
-        unpack.change = PlainLines;
-        if (const Result result = Unpack(unpack, "Unpacking IWD2EE", job); !result.Good())
+        unpack.choose = ModFile;
+        unpack.change = WeiduLines;
+        if (const Result result = Unpack(unpack, "Unpacking the Enhanced Edition", job); !result.Good())
             return result;
         if (!IsFile(folder / "iwd2ee" / "iwd2ee.tp2"))
             return { Code::Refused, sources.mod.file + " has no " + std::string(kInstaller) + " in it." };
@@ -177,11 +121,11 @@ namespace {
     // Follows WeiDU's output while it is written.
     class WeiduLog {
     public:
-        WeiduLog(stdfs::path path, size_t parts, Job& job)
+        WeiduLog(stdfs::path path, const std::vector<int>& parts, Job& job)
             : m_path(std::move(path))
-            , m_parts(parts)
+            , m_parts(parts.size())
             , m_job(job)
-            , m_start(std::chrono::steady_clock::now())
+            , m_clock(parts)
         {
         }
 
@@ -196,20 +140,25 @@ namespace {
             }
             for (size_t end = 0; (end = m_rest.find('\n')) != std::string::npos; m_rest.erase(0, end + 1))
                 Line(Trim(m_rest.substr(0, end)));
-            const auto minutes = std::chrono::duration_cast<std::chrono::minutes>(std::chrono::steady_clock::now() - m_start).count();
-            m_job.At(m_name.empty() ? std::string() : "Part " + std::to_string(m_begun) + " of " + std::to_string(m_parts) + ": " + m_name + (minutes > 0 ? " (" + std::to_string(minutes) + " min)" : std::string()));
+            m_job.At(m_name.empty() ? std::string() : "Part " + std::to_string(m_begun) + " of " + std::to_string(m_parts) + ": " + m_name);
+            if (m_begun > 0)
+                m_job.Reach(static_cast<uint64_t>(m_clock.Done(Now()) * kWhole), m_clock.Left(Now()));
         }
 
         const std::vector<std::string>& Failed() const { return m_failed; }
 
+        static constexpr uint64_t kWhole = 10000; // the job's total
+
     private:
+        static double Now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
         void Line(const std::string& line)
         {
-            if (StartsWithNoCase(line, "Installing [")) {
-                m_name = line.substr(12, line.rfind(']') == std::string::npos ? std::string::npos : line.rfind(']') - 12);
-                // The bar shows finished parts.
-                m_job.Reach(m_begun);
-                m_begun = std::min(m_begun + 1, m_parts);
+            if (StartsWithNoCase(line, "Installing [") || StartsWithNoCase(line, "Installation en cours [")) {
+                const size_t start = line.find('[') + 1;
+                m_name = ShownLine(line.substr(start, line.rfind(']') - start));
+                if (m_begun < m_parts)
+                    m_clock.Begin(m_begun++, Now());
             }
             for (const char* sign : { "NOT INSTALLED DUE TO ERRORS", "SKIPPING:", "FATAL ERROR", "Stopping installation because of error" }) {
                 if (line.find(sign) != std::string::npos && m_failed.size() < 20)
@@ -220,7 +169,7 @@ namespace {
         stdfs::path m_path;
         size_t m_parts;
         Job& m_job;
-        std::chrono::steady_clock::time_point m_start;
+        PartClock m_clock;
         long m_read = 0;
         std::string m_rest;
         std::string m_name;
@@ -241,8 +190,12 @@ namespace {
 Iwd2eeSources PinnedSources()
 {
     Iwd2eeSources sources;
-    // The final release: version 3.4.2 and one more translation.
-    sources.mod.name = "IWD2EE";
+    // The final release: version 3.4.2 and one more translation. The engine is
+    // made for this one. When a later one replaces it, everyone with a copy is
+    // told and can update it.
+    sources.release = "3.4.2";
+    sources.revision = "60de546";
+    sources.mod.name = "the Enhanced Edition";
     sources.mod.page = "github.com/RedChimera/IWD2EE";
     sources.mod.url = "https://github.com/RedChimera/IWD2EE/archive/60de54611b249d3bcca3f6522ef9db5e7ec27339.zip";
     sources.mod.file = "IWD2EE-60de546.zip";
@@ -293,9 +246,9 @@ std::string PutInOrder(std::vector<int>& parts)
     for (const int number : wanted) {
         const Iwd2eePart* const part = FindPart(number);
         if (part == nullptr)
-            return "IWD2EE has no part " + std::to_string(number) + ".";
+            return "The Enhanced Edition has no part " + std::to_string(number) + ".";
         if (part->needs != 0 && wanted.count(part->needs) == 0)
-            return "IWD2EE's part " + std::to_string(number) + " needs part " + std::to_string(part->needs) + ".";
+            return "The Enhanced Edition's part " + std::to_string(number) + " needs part " + std::to_string(part->needs) + ".";
     }
     parts.clear();
     std::set<int> groups;
@@ -303,7 +256,7 @@ std::string PutInOrder(std::vector<int>& parts)
         if (wanted.count(part.number) == 0)
             continue;
         if (part.group != 0 && !groups.insert(part.group).second)
-            return "IWD2EE's part " + std::to_string(part.number) + " can't go with another one of its group.";
+            return "The Enhanced Edition's part " + std::to_string(part.number) + " can't go with another one of its group.";
         parts.push_back(part.number);
     }
     return {};
@@ -331,7 +284,7 @@ Result ModContent(const stdfs::path& archive, Job& job, std::string& hash)
     request.choose = ModFile;
     std::map<std::string, std::string> files;
     bool twice = false;
-    const Result result = ReadZip(request, "Checking what is in IWD2EE's archive", job, [&](const std::string& name, std::string& data) -> Result {
+    const Result result = ReadZip(request, "Checking what is in the Enhanced Edition's archive", job, [&](const std::string& name, std::string& data) -> Result {
         twice = !files.emplace(name, name + " " + std::to_string(data.size()) + " " + Sha256Of(data) + "\n").second || twice;
         return {};
     });
@@ -343,46 +296,6 @@ Result ModContent(const stdfs::path& archive, Job& job, std::string& hash)
     for (const auto& file : files)
         sum.Add(file.second.data(), file.second.size());
     hash = sum.Finish();
-    return {};
-}
-
-Result ReadPartNames(const Iwd2eeSources& sources, const stdfs::path& downloads, Job& job, std::vector<PartName>& names)
-{
-    names.clear();
-    const stdfs::path folder = downloads / "parts";
-    if (const Result result = UnpackMod(sources, downloads, folder, true, job); !result.Good())
-        return result;
-    ProcessRequest request;
-    if (const Result result = UnpackWeidu(sources, downloads, job, request.program); !result.Good())
-        return result;
-    job.Begin("Reading IWD2EE's parts", 0);
-    request.arguments = { "--nogame", "--no-exit-pause", "--noautoupdate", "--list-components-json", kInstaller, "0" };
-    request.folder = folder;
-    request.log = folder / "parts.txt";
-    request.job = &job;
-    const ProcessEnd end = RunProcess(request);
-    if (end.stopped)
-        return { Code::Stopped, "Stopped." };
-    if (!end.started)
-        return { Code::InstallFailed, "WeiDU didn't start: " + end.error };
-    // The list is one line of JSON among other output.
-    std::string text;
-    ReadWholeFile(request.log, text);
-    const size_t start = text.find("[{\"");
-    const size_t stop = start == std::string::npos ? start : text.find('\n', start);
-    const std::optional<Json> list = start == std::string::npos ? std::nullopt : Json::Parse(Trim(text.substr(start, stop - start)));
-    if (end.exitCode != 0 || !list)
-        return { Code::InstallFailed, "WeiDU couldn't read IWD2EE's parts. What it said is in " + ToUtf8(request.log) + "." };
-    for (const Json& item : list->Items()) {
-        PartName part;
-        part.number = static_cast<int>(item["number"].AsInt(-1));
-        part.name = item["name"].AsText();
-        part.group = item["subgroup"].AsText();
-        if (FindPart(part.number) != nullptr)
-            names.push_back(std::move(part));
-    }
-    if (names.size() != kIwd2eeParts.size())
-        return { Code::InstallFailed, "The list of IWD2EE's parts isn't the expected one." };
     return {};
 }
 
@@ -411,21 +324,105 @@ bool HasIwd2ee(const stdfs::path& game)
     return folder && FindChild(*folder, "M__IEex.lua");
 }
 
+PartClock::PartClock(const std::vector<int>& parts)
+{
+    // Measured on Windows, 30 December 2026: 268 seconds for the recommended
+    // parts. Those not in here took less than a second.
+    static const std::map<int, double> kSeconds {
+        { 1000, 46 },
+        { 0, 18 },
+        { 2, 43 },
+        { 3, 2 },
+        { 4, 24 },
+        { 5, 62 },
+        { 6, 2 },
+        { 7, 2 },
+        { 8, 3 },
+        { 94, 1 },
+        { 27, 1 },
+        { 17, 1 },
+        { 18, 3 },
+        { 20, 3 },
+        { 51, 1 },
+        { 21, 1 },
+        { 23, 3 },
+        { 93, 1 },
+        { 36, 12 },
+        { 80, 1 },
+        { 38, 8 },
+        { 39, 1 },
+        { 41, 2 },
+        { 42, 1 },
+        { 43, 1 },
+        { 46, 9 },
+        { 97, 9 },
+        { 47, 9 },
+        { 98, 9 },
+        { 64, 1 },
+        { 66, 1 },
+        { 70, 1 },
+        { 89, 1 },
+        { 90, 1 },
+        { 95, 1 },
+        { 91, 9 },
+    };
+    for (const int part : parts) {
+        const auto it = kSeconds.find(part);
+        m_seconds.push_back(it == kSeconds.end() ? 0.3 : it->second);
+        m_whole += m_seconds.back();
+    }
+}
+
+void PartClock::Begin(size_t part, double now)
+{
+    if (part >= m_seconds.size())
+        return;
+    if (m_since >= 0)
+        m_took += now - m_since;
+    for (; m_part < part; ++m_part)
+        m_before += m_seconds[m_part];
+    m_since = now;
+}
+
+double PartClock::Pace(double now) const
+{
+    // Half a minute at the known speed, so that the first parts don't decide.
+    constexpr double kKnown = 30;
+    const double pace = (m_took + kKnown) / (m_before + kKnown);
+    const double here = m_since < 0 ? 0 : now - m_since;
+    // The running part takes longer than it should: so will the others.
+    return m_since >= 0 && here > m_seconds[m_part] * pace ? (m_took + here + kKnown) / (m_before + m_seconds[m_part] + kKnown) : pace;
+}
+
+double PartClock::Share(double now) const
+{
+    if (m_since < 0)
+        return 0;
+    const double at = (now - m_since) / (m_seconds[m_part] * Pace(now));
+    // It slows down near the end instead of standing there.
+    return at < 0.8 ? std::max(0.0, at) : std::min(0.99, 1 - 0.2 * std::exp(-(at - 0.8) / 0.2));
+}
+
+double PartClock::Done(double now)
+{
+    if (m_since >= 0)
+        m_high = std::max(m_high, (m_before + m_seconds[m_part] * Share(now)) / m_whole);
+    return m_high;
+}
+
+double PartClock::Left(double now) const
+{
+    return m_since < 0 ? m_whole : (m_whole - m_before - m_seconds[m_part] * Share(now)) * Pace(now);
+}
+
 Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
 {
     std::error_code ec;
     if (!FindChild(install.game, "iwd2.exe"))
-        return { Code::Incomplete, "Your game has no iwd2.exe, which IWD2EE's installer needs. Install the game again." };
-    if (!OnWindows()) {
-        // The installer lists this folder by the name in small letters.
-        const std::optional<stdfs::path> folder = FindChild(install.game, "override");
-        if (folder && folder->filename() != "override")
-            stdfs::rename(*folder, install.game / "override", ec);
-        if (ec)
-            return { Code::WriteFailed, "Can't rename " + ToUtf8(*folder) + " (" + ec.message() + ")." };
-    }
-    stdfs::create_directories(install.game / "override", ec);
-    if (const Result result = UnpackMod(install.sources, install.downloads, install.game, false, job); !result.Good())
+        return { Code::Incomplete, "Your game has no iwd2.exe, which the Enhanced Edition's installer needs. Install the game again." };
+    if (const Result result = PlainOverride(install.game); !result.Good())
+        return result;
+    if (const Result result = UnpackMod(install.sources, install.downloads, install.game, job); !result.Good())
         return result;
     ProcessRequest request;
     if (const Result result = UnpackWeidu(install.sources, install.downloads, job, request.program); !result.Good())
@@ -438,22 +435,18 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
         request.arguments.push_back(std::to_string(part));
     stdfs::path details = install.log;
     details.replace_extension(".debug");
-    // From the game's folder, because WeiDU can't take every letter a
-    // player's own folder may have.
-    if (const stdfs::path fromGame = details.lexically_relative(install.game); !fromGame.empty())
-        details = fromGame;
-    for (const std::string& word : { std::string("--no-exit-pause"), std::string("--skip-at-view"), std::string("--noautoupdate"), std::string("--language"), std::string("0"), std::string("--log"), ToUtf8(details), std::string(kInstaller) })
+    for (const std::string& word : WeiduWords(install.game, details, install.language, kInstaller))
         request.arguments.push_back(word);
     request.folder = install.game;
     request.log = install.log;
     request.lock = install.lock;
     request.job = &job;
-    job.Begin("Installing IWD2EE. This takes a while", install.parts.size(), false);
-    WeiduLog progress(install.log, install.parts.size(), job);
+    job.Begin("Installing the Enhanced Edition", WeiduLog::kWhole, false);
+    WeiduLog progress(install.log, install.parts, job);
     request.watch = [&progress] { progress.Look(); };
     const ProcessEnd end = RunProcess(request);
     if (end.stopped)
-        return { Code::Stopped, "Stopped. IWD2EE's installer can't go on halfway: it starts again from a clean copy, without downloading again." };
+        return { Code::Stopped, "Stopped. The Enhanced Edition's installer can't go on halfway: it starts again from a clean copy, without downloading again." };
     if (!end.started)
         return { Code::InstallFailed, "WeiDU didn't start: " + end.error };
     progress.Look();
@@ -469,7 +462,7 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
             if (std::find(done.begin(), done.end(), part) == done.end())
                 missing.push_back(part);
         }
-        std::string text = "IWD2EE's installer failed";
+        std::string text = "The Enhanced Edition's installer failed";
         if (missing.empty())
             text += ": it installed other parts than asked";
         else if (missing.size() < install.parts.size())
@@ -478,9 +471,9 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
         return { Code::InstallFailed, text + where };
     }
     if (end.exitCode != 0 || !progress.Failed().empty())
-        return { Code::InstallFailed, "IWD2EE's installer ended with an error (" + std::to_string(end.exitCode) + ")." + (progress.Failed().empty() ? std::string() : " It said: " + progress.Failed().front()) + where };
+        return { Code::InstallFailed, "The Enhanced Edition's installer ended with an error (" + std::to_string(end.exitCode) + ")." + (progress.Failed().empty() ? std::string() : " It said: " + progress.Failed().front()) + where };
     if (!HasIwd2ee(install.game))
-        return { Code::InstallFailed, "IWD2EE's installer left out its script files." + where };
+        return { Code::InstallFailed, "The Enhanced Edition's installer left out its script files." + where };
 
     if (!OnWindows() && !ownShaders) {
         // The installer copies this folder with a Windows command.

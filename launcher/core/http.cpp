@@ -28,6 +28,7 @@ namespace {
     constexpr char kAgent[] = "game-launcher";
     constexpr int kConnectSeconds = 20;
     constexpr int kSilentSeconds = 30; // without a byte: the connection is dead
+    constexpr int kPostSeconds = 10;
 
     // "1000-1999", "1000-" for everything from there, or nothing for the
     // whole file.
@@ -192,6 +193,45 @@ namespace {
             }
             return end;
         }
+
+        HttpEnd Post(const std::string& url, const std::string& json, const Job& job) override
+        {
+            HttpEnd end;
+            const auto failed = [&end] {
+                end.error = ErrorText(GetLastError());
+                return end;
+            };
+            const std::wstring wide = FromUtf8(url).native();
+            URL_COMPONENTS parts = {};
+            parts.dwStructSize = sizeof(parts);
+            parts.dwHostNameLength = parts.dwUrlPathLength = parts.dwExtraInfoLength = static_cast<DWORD>(-1);
+            if (!WinHttpCrackUrl(wide.c_str(), 0, 0, &parts))
+                return failed();
+            const std::wstring host(parts.lpszHostName, parts.dwHostNameLength);
+            const std::wstring path(parts.lpszUrlPath, parts.dwUrlPathLength);
+            const Handle session(WinHttpOpen(FromUtf8(kAgent).c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+            if (session.get() == nullptr)
+                return failed();
+            constexpr int wait = kPostSeconds * 1000 / 2;
+            WinHttpSetTimeouts(session.get(), wait, wait, wait, wait);
+            const Handle connection(WinHttpConnect(session.get(), host.c_str(), parts.nPort, 0));
+            if (connection.get() == nullptr)
+                return failed();
+            Handle request(WinHttpOpenRequest(connection.get(), L"POST", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0));
+            if (request.get() == nullptr)
+                return failed();
+            DWORD without = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_AUTHENTICATION;
+            if (!WinHttpSetOption(request.get(), WINHTTP_OPTION_DISABLE_FEATURE, &without, sizeof(without)))
+                return failed();
+            const StopWatch watch(request, job);
+            const DWORD size = static_cast<DWORD>(json.size());
+            std::string body = json; // the call takes no const
+            if (!WinHttpSendRequest(request.get(), L"Content-Type: application/json", static_cast<DWORD>(-1), body.data(), size, size, 0) || !WinHttpReceiveResponse(request.get(), nullptr))
+                return failed();
+            end.status = std::atoi(ToUtf8(stdfs::path(Header(request.get(), WINHTTP_QUERY_STATUS_CODE))).c_str());
+            end.whole = true;
+            return end;
+        }
     };
 
 }
@@ -216,6 +256,11 @@ namespace {
             kLowSpeedLimit = 19,
             kLowSpeedTime = 20,
             kNoProgress = 43,
+            kPost = 47,
+            kPostSize = 60,
+            kTimeout = 13,
+            kPostFields = 10015,
+            kHttpHeader = 10023,
             kWriteData = 10001,
             kUrl = 10002,
             kErrorBuffer = 10010,
@@ -237,6 +282,8 @@ namespace {
         int (*perform)(Handle) = nullptr;
         void (*cleanup)(Handle) = nullptr;
         const char* (*strerror)(int) = nullptr;
+        void* (*append)(void*, const char*) = nullptr;
+        void (*freeList)(void*) = nullptr;
         bool loaded = false;
 
         template <typename Function>
@@ -254,6 +301,7 @@ namespace {
                     continue;
                 loaded = Load(library, globalInit, "curl_global_init") && Load(library, easyInit, "curl_easy_init") && Load(library, setopt, "curl_easy_setopt")
                     && Load(library, perform, "curl_easy_perform") && Load(library, cleanup, "curl_easy_cleanup") && Load(library, strerror, "curl_easy_strerror")
+                    && Load(library, append, "curl_slist_append") && Load(library, freeList, "curl_slist_free_all")
                     && globalInit(3) == 0;
                 if (loaded)
                     return;
@@ -313,11 +361,36 @@ namespace {
         return static_cast<Transfer*>(user)->job.Stopping() ? 1 : 0;
     }
 
+    // What comes back is of no use, so the first byte of it ends the transfer.
+    class NoSink : public HttpSink {
+    public:
+        bool Begin(int, uint64_t) override { return true; }
+        bool Write(const char*, size_t) override { return false; }
+    };
+
+    const Curl& Library()
+    {
+        static const Curl curl;
+        return curl;
+    }
+
+    // Never from https to http, and never to anything else. The two ways to
+    // say it: since libcurl 7.85, and before it.
+    void OnlyWeb(const Curl& curl, Curl::Handle handle, const std::string& url)
+    {
+        const bool secure = StartsWithNoCase(url, "https:");
+        const char* const protocols = secure ? "https" : "http,https";
+        if (curl.setopt(handle, Curl::kProtocolsText, protocols) != 0 || curl.setopt(handle, Curl::kRedirProtocolsText, protocols) != 0) {
+            curl.setopt(handle, Curl::kProtocols, secure ? 2L : 3L);
+            curl.setopt(handle, Curl::kRedirProtocols, secure ? 2L : 3L);
+        }
+    }
+
     class CurlHttp : public Http {
     public:
         HttpEnd Get(const std::string& url, uint64_t from, HttpSink& sink, const Job& job, uint64_t count) override
         {
-            static const Curl curl;
+            const Curl& curl = Library();
             HttpEnd end;
             if (!curl.loaded) {
                 end.error = "the library libcurl is missing on this system";
@@ -336,14 +409,7 @@ namespace {
             curl.setopt(handle, Curl::kNoSignal, 1L);
             curl.setopt(handle, Curl::kFollow, 1L);
             curl.setopt(handle, Curl::kMaxRedirs, 10L);
-            // Never from https to http, and never to anything else. The two
-            // ways to say it: since libcurl 7.85, and before it.
-            const bool secure = StartsWithNoCase(url, "https:");
-            const char* const protocols = secure ? "https" : "http,https";
-            if (curl.setopt(handle, Curl::kProtocolsText, protocols) != 0 || curl.setopt(handle, Curl::kRedirProtocolsText, protocols) != 0) {
-                curl.setopt(handle, Curl::kProtocols, secure ? 2L : 3L);
-                curl.setopt(handle, Curl::kRedirProtocols, secure ? 2L : 3L);
-            }
+            OnlyWeb(curl, handle, url);
             curl.setopt(handle, Curl::kConnectTimeout, static_cast<long>(kConnectSeconds));
             curl.setopt(handle, Curl::kLowSpeedLimit, 1L);
             curl.setopt(handle, Curl::kLowSpeedTime, static_cast<long>(kSilentSeconds));
@@ -366,6 +432,46 @@ namespace {
                 end.error = *error != '\0' ? error : curl.strerror(code);
             }
             curl.cleanup(handle);
+            return end;
+        }
+
+        HttpEnd Post(const std::string& url, const std::string& json, const Job& job) override
+        {
+            const Curl& curl = Library();
+            HttpEnd end;
+            const Curl::Handle handle = curl.loaded ? curl.easyInit() : nullptr;
+            if (handle == nullptr) {
+                end.error = "libcurl doesn't start";
+                return end;
+            }
+            NoSink nothing;
+            Transfer transfer { nothing, job };
+            // Without the second line libcurl first asks whether it may send.
+            void* const headers = curl.append(curl.append(nullptr, "Content-Type: application/json"), "Expect:");
+            curl.setopt(handle, Curl::kUrl, url.c_str());
+            curl.setopt(handle, Curl::kUserAgent, kAgent);
+            curl.setopt(handle, Curl::kNoSignal, 1L);
+            curl.setopt(handle, Curl::kFollow, 0L);
+            OnlyWeb(curl, handle, url);
+            curl.setopt(handle, Curl::kPost, 1L);
+            curl.setopt(handle, Curl::kPostFields, json.c_str());
+            curl.setopt(handle, Curl::kPostSize, static_cast<long>(json.size()));
+            curl.setopt(handle, Curl::kHttpHeader, headers);
+            curl.setopt(handle, Curl::kTimeout, static_cast<long>(kPostSeconds));
+            curl.setopt(handle, Curl::kHeaderFunction, &OnHeader);
+            curl.setopt(handle, Curl::kHeaderData, &transfer);
+            curl.setopt(handle, Curl::kWriteFunction, &OnData);
+            curl.setopt(handle, Curl::kWriteData, &transfer);
+            curl.setopt(handle, Curl::kNoProgress, 0L);
+            curl.setopt(handle, Curl::kXferInfoFunction, &OnProgress);
+            curl.setopt(handle, Curl::kXferInfoData, &transfer);
+            const int code = curl.perform(handle);
+            end.status = transfer.status;
+            end.whole = code == 0 || transfer.refused;
+            if (!end.whole)
+                end.error = curl.strerror(code);
+            curl.cleanup(handle);
+            curl.freeList(headers);
             return end;
         }
     };

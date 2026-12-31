@@ -4,8 +4,11 @@
 // window procedure.
 #define NOMINMAX
 #include "platform/window.h"
+#include "platform/backdrop.h"
+#include "platform/bug_report.h"
 #include "platform/crash.h"
 
+#include "platform/classic_look.h"
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/gamepad.h"
@@ -27,6 +30,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -49,6 +53,7 @@ struct State {
     // main thread, which is also the only writer of current.
     std::mutex mutex;
     std::deque<MSG> queue;
+    std::vector<SDL_KeyboardEvent> scripted; // LookKey's, from the input script
     WindowRecord* current = nullptr;
     bool quitting = false;
     std::map<std::string, WNDPROC> classes;
@@ -281,10 +286,58 @@ bool ReplayDrops(const SDL_Event& e)
     }
 }
 
+// The keys that change only the picture; none is a key press for the engine.
+bool LookKey(const SDL_KeyboardEvent& key)
+{
+    const bool pressed = !key.repeat;
+    // The original's picture and back (platform/classic_look.h).
+    if (platform::classic_look::IsKey(key)) {
+        if (pressed)
+            platform::classic_look::Toggle();
+        return true;
+    }
+    if ((key.mod & SDL_KMOD_CTRL) == 0 || (key.mod & SDL_KMOD_SHIFT) == 0)
+        return false;
+    switch (key.scancode) {
+    case SDL_SCANCODE_R:
+        // The presenter, gpu or classic. The menus may fill another part of
+        // the frame then (Fit Menus), which needs its stone.
+        if (pressed) {
+            std::fprintf(stderr, "presenter: %s\n", platform::present::BackendKindName(platform::present::ToggleBackend()));
+            platform::window::RefreshRegions();
+            platform::classic_look::Redraw();
+        }
+        return true;
+    case SDL_SCANCODE_T:
+        // The text: the bitmap fonts or the scalable faces (platform/text_layer.h).
+        if (pressed)
+            std::fprintf(stderr, "text: %s\n", platform::text::Toggle() ? "scalable" : "classic");
+        return true;
+    case SDL_SCANCODE_C:
+        // The smooth creatures (platform/sprite_layer.h).
+        if (pressed) {
+            std::fprintf(stderr, "creatures: %s\n", platform::sprites::Toggle() ? "smooth" : "classic");
+            if (platform::creature_pack::HasFolder())
+                std::fprintf(stderr, "%s\n", platform::creature_pack::Report().c_str());
+        }
+        return true;
+    case SDL_SCANCODE_M:
+        // The HD pack's maps (platform/map_layer.h).
+        if (pressed)
+            std::fprintf(stderr, "maps: %s\n", platform::map_layer::Toggle() ? "HD" : "original");
+        return true;
+    default:
+        return false;
+    }
+}
+
 void Translate(const SDL_Event& e, bool& displayChanged)
 {
     using platform::window::EnqueueMessage;
     if (platform::replay::Active() && ReplayDrops(e))
+        return;
+    // The bug report's key, and everything while its panel is open.
+    if (platform::bug_report::HandleEvent(e, S().current ? S().current->window : nullptr))
         return;
     // The last device that moved owns the pointer: the real mouse takes it
     // back from the optional pad (platform/gamepad.h).
@@ -332,6 +385,7 @@ void Translate(const SDL_Event& e, bool& displayChanged)
             break;
         }
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            platform::movie::FocusBack();
             EnqueueMessage(WM_ACTIVATEAPP, 1, 0);
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -369,36 +423,8 @@ void Translate(const SDL_Event& e, bool& displayChanged)
         return;
     }
     if (e.type == SDL_EVENT_KEY_DOWN) {
-        // Ctrl+Shift+R flips the presenter between gpu and classic; not a
-        // key press for the engine.
-        if (e.key.scancode == SDL_SCANCODE_R && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
-            if (!e.key.repeat)
-                std::fprintf(stderr, "presenter: %s\n", platform::present::BackendKindName(platform::present::ToggleBackend()));
+        if (LookKey(e.key))
             return;
-        }
-        // Ctrl+Shift+T switches the text between the bitmap fonts and the
-        // scalable faces (platform/text_layer.h); not a key press either.
-        if (e.key.scancode == SDL_SCANCODE_T && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
-            if (!e.key.repeat)
-                std::fprintf(stderr, "text: %s\n", platform::text::Toggle() ? "scalable" : "classic");
-            return;
-        }
-        // Ctrl+Shift+C switches the smooth creatures (platform/sprite_layer.h);
-        // not a key press either.
-        if (e.key.scancode == SDL_SCANCODE_C && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
-            if (!e.key.repeat) {
-                std::fprintf(stderr, "creatures: %s\n", platform::sprites::Toggle() ? "smooth" : "classic");
-                if (platform::creature_pack::HasFolder())
-                    std::fprintf(stderr, "%s\n", platform::creature_pack::Report().c_str());
-            }
-            return;
-        }
-        // Ctrl+Shift+M switches the HD pack's maps (platform/map_layer.h).
-        if (e.key.scancode == SDL_SCANCODE_M && (e.key.mod & SDL_KMOD_CTRL) != 0 && (e.key.mod & SDL_KMOD_SHIFT) != 0) {
-            if (!e.key.repeat)
-                std::fprintf(stderr, "maps: %s\n", platform::map_layer::Toggle() ? "HD" : "original");
-            return;
-        }
         // Auto-repeat is not a new press: the engine times its own repeat.
         if (!e.key.repeat)
             MarkKeyPressed(e.key.scancode);
@@ -443,10 +469,20 @@ void PumpEvents()
             EnqueueMessage(WM_DISPLAYCHANGE, 32, MAKELONG(ToEngine(desktop.cx), ToEngine(desktop.cy)));
         }
     }
+    std::vector<SDL_KeyboardEvent> scripted;
+    {
+        std::lock_guard<std::mutex> lock(S().mutex);
+        scripted.swap(S().scripted);
+    }
+    for (const SDL_KeyboardEvent& key : scripted)
+        LookKey(key);
     // The engine switches screens (world, full UI) and the world screen its
     // view size between pumps; the regions follow before the next present.
     RefreshRegions();
-    if (platform::movie::TakeDue())
+    platform::bug_report::Pump(S().current ? S().current->window : nullptr);
+    platform::classic_look::Pump();
+    const bool chapterDue = platform::backdrop::TakeDue();
+    if (platform::movie::TakeDue() || chapterDue)
         platform::present::MarkPrimaryDirty();
     platform::present::PresentIfDirty();
     CheckSmoke();
@@ -467,8 +503,20 @@ void PumpEvents()
         platform::script::Advance();
     }
     // The optional gamepad (platform/gamepad.h): its virtual cursor and
-    // synthetic keys are published for the engine's input thread.
-    platform::gamepad::Pump();
+    // synthetic keys are published for the engine's input thread. Not while the
+    // bug report's panel is open: the game would find its keys pressed.
+    if (!platform::bug_report::IsOpen())
+        platform::gamepad::Pump();
+}
+
+void ScriptKey(int vk, bool ctrl, bool shift, bool alt)
+{
+    SDL_KeyboardEvent key = {};
+    key.scancode = static_cast<SDL_Scancode>(ScancodeForVK(vk));
+    key.mod = static_cast<SDL_Keymod>((ctrl ? SDL_KMOD_LCTRL : 0) | (shift ? SDL_KMOD_LSHIFT : 0) | (alt ? SDL_KMOD_LALT : 0));
+    key.key = SDL_GetKeyFromScancode(key.scancode, SDL_KMOD_NONE, false);
+    std::lock_guard<std::mutex> lock(S().mutex);
+    S().scripted.push_back(key);
 }
 
 void EnqueueMessage(UINT message, WPARAM wParam, LPARAM lParam)
@@ -488,6 +536,16 @@ bool NativeDesktopSize(int* width, int* height)
     *width = mode->w;
     *height = mode->h;
     return true;
+}
+
+double RefreshRate()
+{
+    if (!VideoUp())
+        return 60;
+    const WindowRecord* const rec = S().current;
+    const SDL_DisplayID display = rec && rec->window ? SDL_GetDisplayForWindow(rec->window) : SDL_GetPrimaryDisplay();
+    const SDL_DisplayMode* const mode = SDL_GetCurrentDisplayMode(display ? display : SDL_GetPrimaryDisplay());
+    return mode && mode->refresh_rate >= 20 ? static_cast<double>(mode->refresh_rate) : 60;
 }
 
 bool InitScreen(int width, int height, int scale, int uiScale)
@@ -636,7 +694,11 @@ HWND CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD style,
         }
     }
     SDL_PropertiesID props = SDL_CreateProperties();
-    SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title ? title : "");
+    // The engine names its window after the original game; the player sees ours.
+    const char* shown = title ? title : "";
+    if (std::strcmp(shown, "Icewind Dale II") == 0)
+        shown = "Icewind Dale II Resurrected";
+    SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, shown);
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, centred ? SDL_WINDOWPOS_CENTERED : x);
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, centred ? SDL_WINDOWPOS_CENTERED : y);
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width);
@@ -906,6 +968,9 @@ LRESULT DispatchMessageA(const MSG* msg)
 
 BOOL PostMessageA(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
+    // A failed save asks to end the game; the bug report's own does not.
+    if (message == WM_CLOSE && platform::bug_report::Saving())
+        return TRUE;
     return Enqueue(hWnd, message, wParam, lParam) ? TRUE : FALSE;
 }
 

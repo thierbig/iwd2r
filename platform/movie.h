@@ -43,6 +43,12 @@ bool TakeDue();
 // The window lost the focus: the engine is about to close its movie and opens
 // it again when the focus is back. That movie then goes on where it was.
 void Hold();
+// Lets a movie on hold go on, when the engine has not closed it.
+void GoOn();
+// The window has the focus again. Until then, and for the moment it takes the
+// engine to open the movie again, Current is the picture it was held at: the
+// engine's own frame has it only at the size of its screen.
+void FocusBack();
 
 // The engine's subtitle band, just drawn on the back buffer. The movie is
 // copied over it (a 16:9 picture covers the whole screen), so CopyToBuffer

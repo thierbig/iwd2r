@@ -1359,7 +1359,8 @@ class World:
             vt = pub[f'??_7{subs[0]}@@6B@']
         pe = self.case['pe_ours']
         fn = struct.unpack_from('<I', pe.data, pe.foff(vt + slot))[0]
-        hop = pe.data[pe.foff(fn - 0x400000):][:5] if fn > 0x401000 else b''   # 0: past the end of its table
+        # Past the end of its table stands anything: a 0, or the next class's text.
+        hop = pe.data[pe.foff(fn - 0x400000):][:5] if pe.section_of(fn - 0x400000) == '.text' else b''
         if fn not in names and hop[:1] == b'\xE9':
             fn = (fn + 5 + struct.unpack('<i', hop[1:])[0]) & 0xFFFFFFFF
         if fn not in names:                    # pure here: ask a class that has it
@@ -1534,7 +1535,13 @@ class World:
             if self.side == 'orig' and f'{name}:{j}' in (self.case.get('deref') or ()):    # by reference there, by value in ours
                 vals = [self.lib.u32(vals[0])]
             rec.append(self.show(other or p, vals))
+            dw = (self.case.get('dwords') or {}).get(name, {}).get(j)
+            if dw and vals and vals[0]:      # the pointed-to struct's fields are the claim
+                rec[-1] += '->' + ','.join('%08x' % struct.unpack(   # (machine.py's arg_dwords)
+                    '<I', self.m.uc.mem_read(vals[0] + off, 4))[0] for off in dw)
             base = re.sub(r'\bconst\b', '', p).strip()
+            if f'{name}:{j}' in (self.case.get('pointed') or ()) and vals[0] > 0x10000:   # what it points to is compared too
+                rec[-1] += self.pointed(base, vals[0])
             if (name, j) in IN_ONLY or 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
                     or not vals or not vals[0]:
                 continue
@@ -1660,6 +1667,19 @@ class World:
             w = 1 if t in BYTES1 else 2 if t in BYTES2 else 4
             if how == '&' or not in_world:
                 self.store(at, w, self.sh.number(key))
+
+    def pointed(self, p, at):
+        """The bytes a pointer argument points to: a flat class of ours in the original's
+        layout (CASE['pointed'] = ('Callee:parameter', ...); nothing happens without it)."""
+        t = p[:-1].strip()
+        if t not in headers():
+            return '->?'
+        top = class_size(t)
+        maps = field_maps(t, self.pdb) if self.side == 'ours' else None
+        data = bytes(self.m.uc.mem_read(at, maps[2] if maps else top))
+        if maps:
+            data = bytes(data[maps[0][o]] if maps[0].get(o, o) < len(data) else 0 for o in range(top))
+        return '->' + data.hex()
 
     def show(self, p, vals):
         """One argument as the call stream records it."""
@@ -2589,6 +2609,15 @@ def assemble(table, side, inp, pe, addrs, ctx, shared, trace=False):
     assert game
     for key in ('chitin_', 'base_'):
         m.uc.mem_write(addrs[key + side], struct.pack('<I', chitin))
+    for a_exe, a_ours, plants in table.get('image_init') or ():
+        # runtime-initialized globals: the emu loads file bytes and never runs
+        # the CRT dynamic initializers, so (exe address, ours mangled name,
+        # [(offset, 'hex bytes'), ...]) plants the true startup values;
+        # _publics is an rva (parse_map subtracts the load address), the
+        # warp write below adds 0x400000 back for the same reason
+        at = a_exe if side == 'orig' else 0x400000 + _publics(map_path)[a_ours]
+        for off, data in plants:
+            m.uc.mem_write(at + off, bytes.fromhex(data))
     for key, value in shared.inp.get('set', {}).items():       # 'static CChitin::byte_8FB950': 1
         if key.startswith('static '):
             (at, size), = {(at, size) for at, (name, size) in data_labels(map_path)[side == 'ours'].items()
@@ -2686,6 +2715,7 @@ def search(argv):
     ap.add_argument('--low', default='', help='callee:n for a parameter the original reads as a word')
     ap.add_argument('--pure', default='', help='callees that answer the same question alike and are not recorded')
     ap.add_argument('--deref', default='', help='callee:n for a parameter the original takes by reference and ours by value')
+    ap.add_argument('--pointed', default='', help="callee:n for a reference parameter whose object's bytes are compared too (CASE['pointed'])")
     ap.add_argument('--mute', default='', help='addresses of the original left out: messages to other players')
     ap.add_argument('--wide', default='', help='argN of a BYTE that the original reads as a dword')
     ap.add_argument('--ret')
@@ -2727,6 +2757,8 @@ def search(argv):
             table['pure'] = tuple(args.pure.split(','))
         if args.deref:
             table['deref'] = tuple(args.deref.split(','))
+        if args.pointed:
+            table['pointed'] = tuple(args.pointed.split(','))
         if args.mute:
             table['mute'] = tuple(int(x, 16) for x in args.mute.split(','))
         if args.ret:
@@ -2945,7 +2977,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
         table['real'] = tuple(dict.fromkeys(table['real']))
     if table.get('range'):                     # only the bounds that bound something here
         table['range'] = {k: v for k, v in table['range'].items() if k in _NOW.get('ranged', ())}
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range', 'structs') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range', 'structs', 'pointed') if table.get(k))
     if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
         at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
         more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more

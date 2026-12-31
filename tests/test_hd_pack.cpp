@@ -108,6 +108,96 @@ TEST_CASE("a chapter picture shows where the frame still holds it", "[hd_pack]")
     CHECK_FALSE(backdrop::Shown());
 }
 
+TEST_CASE("a chapter picture of any size is blended as one pixel at a time would be", "[hd_pack]")
+{
+    namespace backdrop = platform::backdrop;
+    Pack pack;
+    std::vector<uint32_t> art(37 * 23);
+    for (size_t i = 0; i < art.size(); i++)
+        art[i] = static_cast<uint32_t>((i + 1) * 2654435761u) & 0xFFFFFF;
+    REQUIRE(platform::WritePng((pack.root / "chapters" / "GUICHP0B.png").string().c_str(), art.data(), 37, 23, 37 * 4));
+    REQUIRE(backdrop::SetFolder(pack.root.string()));
+    REQUIRE(backdrop::Show("GUICHP0B"));
+    const std::vector<uint32_t> frame = backdrop::Coarse(16, 9);
+    platform::text::Placement p;
+    p.frame = { 0, 0, 16, 9 };
+    // The second one is big enough to be shared out over threads.
+    for (const int by : { 5, 62 }) {
+        const int w = 16 * by;
+        const int h = 9 * by;
+        p.sx = p.sy = static_cast<float>(by);
+        p.clip = { 0, 0, w, h };
+        const platform::text::Overlay o = backdrop::Compose(frame.data(), 16, 9, 16, { p }, w, h, nullptr, RECT {});
+        const double scale = std::max(w / 37.0, h / 23.0);
+        int wrong = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                const double fx = std::clamp(((x + 0.5) / w - 0.5) * w / scale + 18.0, 0.0, 36.0);
+                const double fy = std::clamp(((y + 0.5) / h - 0.5) * h / scale + 11.0, 0.0, 22.0);
+                const uint32_t want = backdrop::Sample(art, 37, 23, fx, fy);
+                const uint32_t is = o.pixels[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)];
+                for (int shift = 0; shift <= 16; shift += 8)
+                    wrong += std::abs(static_cast<int>((want >> shift) & 0xFF) - static_cast<int>((is >> shift) & 0xFF)) > 1 ? 1 : 0;
+                wrong += is >> 24 != 0xFF ? 1 : 0;
+            }
+        }
+        CHECK(wrong == 0);
+    }
+}
+
+TEST_CASE("a chapter's film stands until the voice starts, and starts again with it", "[hd_pack]")
+{
+    namespace backdrop = platform::backdrop;
+    using namespace std::chrono_literals;
+    Pack pack;
+    const std::vector<uint32_t> art(32 * 18, 0x204060u);
+    REQUIRE(platform::WritePng((pack.root / "chapters" / "GUICHP0B.png").string().c_str(), art.data(), 32, 18, 32 * 4));
+    std::filesystem::copy_file(std::filesystem::path(IWD2R_SOURCE_DIR) / "tests" / "fixtures" / "movie.mpg", pack.root / "chapters" / "guichp0b.mpg");
+    REQUIRE(backdrop::SetFolder(pack.root.string()));
+    REQUIRE(backdrop::Show("GUICHP0B"));
+    const std::vector<uint32_t> frame = backdrop::Coarse(16, 9);
+    CHECK(frame[0] == 0x204060u); // the engine's screen keeps the still picture
+    platform::text::Placement p;
+    p.frame = { 0, 0, 16, 9 };
+    p.sx = p.sy = 4.0f;
+    p.clip = { 0, 0, 64, 36 };
+    auto shown = [&]() -> std::vector<uint32_t> { return backdrop::Compose(frame.data(), 16, 9, 16, { p }, 64, 36, nullptr, RECT {}).pixels; };
+    auto due = [](std::chrono::milliseconds within) {
+        const auto until = std::chrono::steady_clock::now() + within;
+        while (std::chrono::steady_clock::now() < until) {
+            if (backdrop::TakeDue())
+                return true;
+            std::this_thread::sleep_for(2ms);
+        }
+        return false;
+    };
+    REQUIRE(due(5s));
+    const std::vector<uint32_t> first = shown();
+    CHECK(first[0] != 0xFF204060u);
+    CHECK_FALSE(due(300ms));
+
+    backdrop::VoiceStarts();
+    REQUIRE(due(5s));
+    while (due(500ms)) { }
+    const std::vector<uint32_t> last = shown(); // stays when the film is over
+    CHECK(last != first);
+
+    backdrop::VoiceStarts();
+    REQUIRE(due(5s));
+    while (due(500ms)) { }
+    CHECK(shown() == last);
+    backdrop::Hide();
+    CHECK_FALSE(backdrop::TakeDue());
+
+    // A file that is no film leaves the picture alone.
+    std::ofstream(pack.root / "chapters" / "guichp0b.mpg", std::ios::binary | std::ios::trunc) << "no film";
+    REQUIRE(backdrop::Show("GUICHP0B"));
+    CHECK(backdrop::Coarse(16, 9) == frame);
+    CHECK_FALSE(backdrop::TakeDue());
+    CHECK(shown()[0] == 0xFF204060u);
+    backdrop::Hide();
+}
+
 namespace {
 
 // A 24-bit BMP header for w x h and its pixels, all of one colour.
@@ -363,9 +453,16 @@ TEST_CASE("a movie closed on hold goes on where it was, any other starts over", 
     REQUIRE(left >= 10);
     movie::Hold();
     const int held = movie::SubtitleFrame(0);
+    const auto picture = movie::Current();
+    REQUIRE(picture != nullptr);
     close(bink);
-    CHECK(movie::Current() == nullptr);
+    // It stays on screen while the focus is away and until the engine opens
+    // the movie again.
+    CHECK(movie::Current() == picture);
     std::this_thread::sleep_for(std::chrono::milliseconds(400)); // ten pictures
+    CHECK(movie::Current() == picture);
+    movie::FocusBack();
+    CHECK(movie::Current() == picture);
     bink = open("INTRO.mve", 0);
     CHECK(movie::SubtitleFrame(0) == held);
     CHECK(movie::Current() != nullptr);
@@ -380,9 +477,17 @@ TEST_CASE("a movie closed on hold goes on where it was, any other starts over", 
     REQUIRE(until(5) >= 5);
     // Closed without a hold.
     close(bink);
+    CHECK(movie::Current() == nullptr);
     bink = open("END.mve", 0);
     CHECK(movie::SubtitleFrame(0) == 0);
+    REQUIRE(until(5) >= 5);
+    // On hold, and the engine never opens it again.
+    movie::Hold();
     close(bink);
+    movie::FocusBack();
+    CHECK(movie::Current() != nullptr);
+    std::this_thread::sleep_for(std::chrono::milliseconds(2100));
+    CHECK(movie::Current() == nullptr);
 }
 
 namespace {

@@ -23,6 +23,16 @@ writes the unchanged cursors), 1, 16, full 0x40; cursors 0xff/0xff
 KSA case c4d0520 (0x4D0520) and the fix it cites (5f609847f); the
 in-tree callers push 6-byte payloads (src/CGameSpy.cpp:381/443), the
 0x40 set is the max-width sibling.
+
+Second read (listing 0x4D05A0-0x4D067A against the source): same for every
+length below 0x8000 -- the two cursors, the unsigned wraps, the swap, the
+byte xored with the sum of the swapped pair, the cursors stored back after
+the loop and on the empty path.  nLength is read once, at the loop's end.
+New set: 0x7FFF bytes, the last length on which the two agree (nmax sets
+the size of the data block).  Not a set: 0x8000 -- measured once, the exe
+faults at 0x4D05D5 reading buf[-0x8000] after 32768 rounds (its counter is
+16-bit and compared signed), ours returns after 32768 rounds; ours keeps
+the INT index on purpose (DEVIATION, src/CGameSpy.cpp).
 """
 
 import struct
@@ -53,19 +63,20 @@ def build(side, inp, pe, addrs, ctx):
     BLK_PTR[0] = BLK_LO
     pack = struct.pack
     anchor = blk_alloc(4)
-    datablk = blk_alloc(DATA_MAX + GUARD)
+    dsize = inp.get('nmax', DATA_MAX)
+    datablk = blk_alloc(dsize + GUARD)
     stateblk = blk_alloc(STATE_SIZE + GUARD)
 
-    data = bytes((inp['dseed'] * (i + 2)) & 0xFF for i in range(DATA_MAX))
+    data = bytes(((inp['dseed'] * (i + 2)) ^ (i >> 8 if inp.get('vary') else 0)) & 0xFF for i in range(dsize))
     sbox = bytes((inp['sseed'] * (i + 1)) & 0xFF for i in range(0x100))
     state = sbox + bytes([inp['ci'] & 0xFF, inp['cj'] & 0xFF])
 
     m = Machine(side, pe, addrs[side], 'stdcall', anchor, 4,
-                [('pdata', datablk, DATA_MAX + GUARD, 'ref'),
+                [('pdata', datablk, dsize + GUARD, 'ref'),
                  ('nlen', blk_alloc(4), 4, 'val'),
                  ('pstate', stateblk, STATE_SIZE + GUARD, 'ref')])
     m.set_arg('nlen', 0, pack('<i', inp['n']))
-    m.uc.mem_write(datablk, b'\xaa' * (DATA_MAX + GUARD))
+    m.uc.mem_write(datablk, b'\xaa' * (dsize + GUARD))
     m.uc.mem_write(datablk, data)
     m.uc.mem_write(stateblk, b'\xaa' * (STATE_SIZE + GUARD))
     m.uc.mem_write(stateblk, state)
@@ -81,4 +92,6 @@ SETS = {
     's06-cursors-ff': {'n': 8,     'sseed': 0x5B, 'dseed': 0x37, 'ci': 0xFF, 'cj': 0xFF},
     's07-zero-sbox':  {'n': 16,    'sseed': 0x00, 'dseed': 0x5B, 'ci': 0x00, 'cj': 0x00},
     's08-data-ff':    {'n': 16,    'sseed': 0x37, 'dseed': 0xFF, 'ci': 0x80, 'cj': 0x7F},
+    # the last length on which the exe's 16-bit counter and ours agree
+    's09-len0x7fff': {'n': 0x7FFF, 'nmax': 0x7FFF, 'vary': 1, 'sseed': 0x37, 'dseed': 0x5B, 'ci': 0x11, 'cj': 0x22},
 }

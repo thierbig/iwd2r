@@ -2,7 +2,8 @@
 
 - 0x401BEC no data: returns m_bParsed.
 - 0x401C01 the file must start with "SPL ", 0x401D24 then "V2.0"; otherwise an
-  assert that names the file.  The text is built for real and compared.
+  assert that names the file.  Ours takes such a file as a spell that does
+  nothing (DEVIATION in the source), so no set brings one.
 - 0x401E84 m_pEffects = data + header.effectsOffset (+0x6A), 0x401E8C
   m_pAbilities = data + header.abilityOffset (+0x64), m_bParsed = 1, returns 1.
 
@@ -54,7 +55,4 @@ SETS = {
     'no-data': dict(data=0),
     'no-data-parsed': dict(data=0, parsed=1),
     'no-data-parsed-value': dict(data=0, parsed=5),
-    'not-a-spell': dict(sig=b'ITM '),
-    'lower-case': dict(sig=b'spl '),
-    'old-version': dict(ver=b'V1  '),
 }

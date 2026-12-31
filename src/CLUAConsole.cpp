@@ -485,7 +485,10 @@ void CLUAConsole::Execute(CString sInput)
         }
         break;
     case 6: { // CREATEITEM
-        int nArgs = CountArgs() - 1;
+        // 0x583B8C compares the count minus one unsigned (`ja 0x583D8E`): the
+        // count is 0 without an item name, so the value is above 3 and the
+        // line is reported, never run through the three-use-count arm.
+        DWORD nArgs = CountArgs() - 1;
         if (nArgs > 3) {
             field_0 = -2;
             CommandNotFound();

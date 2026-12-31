@@ -38,7 +38,12 @@ Symmetric plumbing stubs:
 - CGameEffect::Copy behind the payload vtable slot 1 strict and compared
   on both sides (c52a1a0 precedent: the concrete Copy is effect-specific
   and a mis-pinned exe virtual would skew esp), scripted to return the
-  per-set copy fixture blocks.
+  per-set copy fixture blocks.  Every node carries its OWN effect and its
+  own vtable (slot 1 = its own hook answering its own copy block), so a
+  round that copied the effect of another node would show in the calls.
+- Not tested here: the bodies of Copy, AddTail and the child's Fire (the
+  stubs only compare their arguments); a failed `new` (the exe goes on
+  with a NULL child and faults at 0x530079 -- ours throws, kept).
 - CPtrList::AddTail (exe 0x7FBE4E / ours ?AddTail@CPtrList@@QAEPAU__POSITION@@PAX@Z)
   strict and compared -- the pushed copy pointer is compared exactly, the
   POSITION result is a fixed sentinel (unused by the loop).
@@ -51,7 +56,10 @@ Symmetric plumbing stubs:
   same seven arguments).
 
 Sets cover: empty parent list (loop skipped), one effect, two effects
-(two Copy/AddTail rounds), with m_nBounces -1/1/6 handed down verbatim.
+(two Copy/AddTail rounds), with m_nBounces -1/1/6 handed down verbatim;
+the stamp's high byte (type 0x8F01 must land as 0x00008F01: mov cx,
+[edi+0x6E] 0x530079 zero-extends), type 0, and five rounds each behind
+its own vtable.
 """
 
 import struct
@@ -92,8 +100,9 @@ def build(side, inp, pe, addrs, ctx):
     this = blk_alloc(size)
     child = blk_alloc(0x2EC)      # the scripted operator-new return
     vt_child = blk_alloc(0x80)    # child vtable, slot 0x6C = launch hook
-    vt_eff = blk_alloc(0x8)       # payload vtable: slot 1 = Copy hook
-    eff = blk_alloc(0x20)         # one CGameEffect fixture shared by all nodes
+    # one CGameEffect fixture per node, each behind its own vtable
+    effs = [blk_alloc(0x20) for _ in range(inp['nodes'])]
+    vts_eff = [blk_alloc(0x8) for _ in range(inp['nodes'])]
     copies = [blk_alloc(0xA0) for _ in range(inp['nodes'])]
     nodes = [blk_alloc(12) for _ in range(inp['nodes'])]
     args = [blk_alloc(4) for _ in ARGS]
@@ -101,7 +110,6 @@ def build(side, inp, pe, addrs, ctx):
     m = Machine(side, pe, addrs[side], 'thiscall', this, size,
                 [('arg%d' % k, blk, 4, 'val') for k, blk in enumerate(args)])
 
-    copy_hook = STUB_PAGE + 0x60
     launch_hook = STUB_PAGE + 0x70
 
     # child fixture: vtable + the fresh m_projectileType the stamp reads
@@ -110,15 +118,17 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(child + 0x6E, struct.pack('<H', inp['ptype']))
     m.uc.mem_write(vt_child + 0x6C, struct.pack('<I', launch_hook))
 
-    # payload vtable + effect fixture
-    m.uc.mem_write(vt_eff, struct.pack('<II', 0, copy_hook))
-    m.uc.mem_write(eff, struct.pack('<I', vt_eff))
+    # payload vtables + effect fixtures (hook i answers copy block i)
+    copy_hooks = [STUB_PAGE + 0x80 + 0x10 * i for i in range(inp['nodes'])]
+    for hook, vt, eff in zip(copy_hooks, vts_eff, effs):
+        m.uc.mem_write(vt, struct.pack('<II', 0, hook))
+        m.uc.mem_write(eff, struct.pack('<I', vt))
 
     # parent m_effectList at this+0x7E (CPtrList head at +0x82)
     for i, node in enumerate(nodes):
         nxt = nodes[i + 1] if i + 1 < len(nodes) else 0
         prv = nodes[i - 1] if i > 0 else 0
-        m.uc.mem_write(node, struct.pack('<III', nxt, prv, eff))
+        m.uc.mem_write(node, struct.pack('<III', nxt, prv, effs[i]))
     head = nodes[0] if nodes else 0
     tail = nodes[-1] if nodes else 0
     m.uc.mem_write(this + 0x7E, struct.pack('<7I', 0, head, tail,
@@ -146,9 +156,10 @@ def build(side, inp, pe, addrs, ctx):
                       'kind': 'code', 'addr': addrs['ctor_' + side],
                       'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                       'default': {'ret': child}})
-    m.add_stub({'name': 'CGameEffect::Copy', 'kind': 'code',
-                      'addr': copy_hook, 'conv': 'thiscall',
-                      'nargs': 0, 'pop': 0, 'rets': list(copies)})
+    for hook, cop in zip(copy_hooks, copies):
+        m.add_stub({'name': 'CGameEffect::Copy', 'kind': 'code',
+                    'addr': hook, 'conv': 'thiscall',
+                    'nargs': 0, 'pop': 0, 'default': {'ret': cop}})
     m.add_stub({'name': 'CPtrList::AddTail', 'kind': 'code',
                       'addr': addrs['addtail_' + side], 'conv': 'thiscall',
                       'nargs': 1, 'pop': 4, 'arg_masks': [0xFFFFFFFF],
@@ -168,4 +179,11 @@ SETS = {
     'one': dict(nodes=1, bounces=1, ptype=207),
     # two effects copied, decoder bounce count 6
     'two': dict(nodes=2, bounces=6, ptype=207),
+    # the stamp is the child's WORD at +0x6E, zero-extended (mov cx
+    # 0x530079): a set high byte must NOT be sign-extended; count 0 down
+    'ptype-high-byte': dict(nodes=2, bounces=0, ptype=0x8F01),
+    # type 0 stamps 0 on every copy; the largest count down
+    'ptype-zero': dict(nodes=3, bounces=0x7FFFFFFF, ptype=0),
+    # five rounds, each node behind its own vtable; a negative count down
+    'five-own-vtables': dict(nodes=5, bounces=0x80000000, ptype=0xFFFF),
 }

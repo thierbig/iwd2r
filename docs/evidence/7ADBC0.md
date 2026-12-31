@@ -2,7 +2,7 @@
 address: 0x7ADBC0
 name: CVidCell::GetFrameCenterPoint
 kind: trace
-trace_source: emu c7adbc0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:f1063338f6d0d1e5fb477c7874e4dbba228315146e854c87f7967116356f2616 at:29f4daca27ce sets=14 equal=14
+trace_source: emu c7adbc0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:153815383b86c29c0ab4ad3d80d5772222a3231d258342c4b366e2616ffb7d4d at:5c5a949b549b sets=15 equal=15
 ghidra_version: 12.1.4
 ---
 
@@ -123,5 +123,7 @@ Checked against the decompile. Matches: -1 picks the current sequence (and frame
 - `L-resdiff-arm`: EQUAL
 - `M-dbl-flag`: EQUAL
 - `N-center-extremes`: EQUAL
+- `O-resdiff-release`: EQUAL
 
 Case module: tools/emu/cases/c7adbc0.py
+

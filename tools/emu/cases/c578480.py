@@ -12,7 +12,35 @@ reference y turns into height - y and the top drops by m_posZ as well
 north, 0x57879B); only FXPrep gets FXPREP_COPYFROMBACK; the palette arm
 (+0x29C) asks for the colour count before the table.
 
+Second read (listing 0x578480-0x57895F against
+src/CProjectileSingleTarget.cpp:246-383: same, call for call).  The first 29
+sets could not see four things: m_dwFlags was pinned to 0x40, so flags of any
+other width never reached the six calls that take them; m_nTransValue was
+pinned to 0x60 (the palette render loads a DWORD, [esi+0x2A6] at 0x578885 and
+0x5788AE); rBounds was never cut by rView (every set that went on had it
+inside rView, so which rect reaches FXRenderClippingPolys -- the unclipped
+rBounds, `lea eax,[esp+0x38]` after two pushes at 0x5788E6, not the
+intersection that IntersectRect wrote into rView -- was invisible); and the
+byte gates only ever held 0 or 1 (`cmp BYTE,1` 0x578719, 0x578763, 0x578792;
+nonzero tests for +0x29C and +0x1D4).  Seven sets decide them: flags-high
+(0x5A5A0040 through lock, render, polys, unlock and blt; 0x5A5A00C0 into
+FXPrep), flags-high-toggle (0x80000040, past north and up/down: 0x80000054
+everywhere, 0x800000D4 into FXPrep), trans-high (0x1F60), trans-negative
+(-100: 0xFFFFFF9C), partly-clipped (rView (370, 280, 1010, 760) cuts rBounds
+(363, 223, 443, 283); polys gets the unclipped rBounds on both sides),
+partly-clipped-toggle, twos (+0x29C, +0x2A0, +0x2A1 and +0x1D4 all 2: palette
+and shadow arms taken, no mirror toggle).  36 sets EQUAL, 63/65 blocks (the
+two missed are the entry block 0x578493 and the assert path 0x5784A8).
+
+One callee is paired under a single label: the exe's release is 0x77F190
+(CResBitmap::DecrementDemands, src/CResBitmap.cpp:277); ours spells the call
+GetRes()->Release(), the shadowing CResBitmap::Release (src/CResBitmap.cpp:261)
+-- the same cDimm.Release and demands reset, under the lock the exe does not
+take (DEVIATION there).  The name is not compared.
+
 Not driven: a NULL video mode (assert 0x5784A3; ours does not return from it).
+Not observed: the NO_TINT value (SetTintColor is only called in the tinted
+arm).  Not tested: the bodies of the stubbed callees.
 """
 import struct
 
@@ -117,7 +145,7 @@ def build(side, inp, pe, addrs, ctx):
         'field_29C': bytes([inp['palette']]),
         'field_2A0': bytes([inp['mirror_ud']]),
         'field_2A1': bytes([inp['mirror_lr']]),
-        'm_visualEffect': struct.pack('<4BiI', *inp['fx'], 0, 0, inp['trans'], 0x40),
+        'm_visualEffect': struct.pack('<4BiI', *inp['fx'], 0, 0, inp['trans'], inp['flags']),
     }, args=[('pArea', 0x1111), ('pVidMode', 0x2222), ('a3', 0x33)],
         blocks=[('area', 0x1000), ('anim', 0x10), ('cell', 0x10), ('bitmap', 0x10)])
     off = ctx['off'][side]
@@ -164,7 +192,7 @@ def build(side, inp, pe, addrs, ctx):
 
 
 W = dict(pos=(400, 300), z=25, has_height=0, f1c2=0, shadow=0, dirs=1, dir=0,
-         shown=1, palette=0, mirror_ud=0, mirror_lr=0, fx=(0, 0), trans=0x60,
+         shown=1, palette=0, mirror_ud=0, mirror_lr=0, fx=(0, 0), trans=0x60, flags=0x40,
          view=(100, 50), width=90, visible=1, cost=5, lock=1)
 
 SETS = {
@@ -197,4 +225,11 @@ SETS = {
     'east': dict(W, dir=12, mirror_lr=1, mirror_ud=1),
     'south-shadow': dict(W, dir=7, shadow=1, mirror_ud=1, palette=1, f1c2=1, fx=(1, 1)),
     'dir-negative': dict(W, dir=-1, mirror_lr=1, mirror_ud=1),
+    'flags-high': dict(W, flags=0x5A5A0040),
+    'flags-high-toggle': dict(W, flags=0x80000040, dir=10, mirror_ud=1, shadow=1),
+    'trans-high': dict(W, trans=0x1F60, palette=1),
+    'trans-negative': dict(W, trans=-100, palette=1, shadow=1),
+    'partly-clipped': dict(W, view=(350, 250)),
+    'partly-clipped-toggle': dict(W, view=(350, 250), dir=10, mirror_ud=1),
+    'twos': dict(W, palette=2, mirror_ud=2, mirror_lr=2, shadow=2, dir=10),
 }

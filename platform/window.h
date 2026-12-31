@@ -23,6 +23,10 @@ int VKForScancode(int sc);
 // input script (platform/script.h) once per presented frame.
 void PumpEvents();
 
+// The input script pressed a key with those held: one that changes the look
+// (Ctrl+Shift+T, the Classic Look Key) does it in the next PumpEvents.
+void ScriptKey(int vk, bool ctrl, bool shift, bool alt);
+
 // Posts a message addressed to the main window.
 void EnqueueMessage(UINT message, WPARAM wParam, LPARAM lParam);
 
@@ -59,6 +63,10 @@ void RefreshRegions();
 // when needed), for Resolution=desktop. False, with zeros, when unknown.
 bool NativeDesktopSize(int* width, int* height);
 
+// How many pictures a second the display with the window shows; 60 when it does
+// not say.
+double RefreshRate();
+
 // The live window, or NULL.
 HWND MainWindow();
 
@@ -77,6 +85,10 @@ unsigned ButtonPolls();
 // IWD2R_SMOKE_FRAMES when that variable is present, and starts the script
 // named by IWD2R_SCRIPT.
 void SetSmokeFrames(int n);
+
+// Whether closing the window asks "Are you sure you want to quit?", as the
+// original does. True until main() reads Program Options/Close Question.
+inline bool g_closeQuestion = true;
 
 // Routes platform::SetFatalMessageHandler messages to MessageBoxA with
 // MB_OK | MB_ICONERROR.

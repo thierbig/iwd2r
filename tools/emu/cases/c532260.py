@@ -2,7 +2,8 @@
 palette-range BAM ctor family, AcidBlob leaf (vtable 0x84E504, evidence
 docs/evidence/532260.md; c5319a0.py is the fixture and carries the full
 stubbing rationale -- base ctor + SequenceSet stubbed both sides,
-SetRange/SetPalette/CString op= inline_ok, master-bitmap chain through
+SetRange/SetPalette/CString op= compared by content (bam_ctor.py),
+master-bitmap chain through
 real GetObjectGame/GetMasterBitmap with the fake game seeded so ours'
 GetMasterBitmap returns the pointer the exe's inline add pushes).
 
@@ -30,9 +31,20 @@ store list otherwise identical at the mapped offsets.
 
 The single SET drives the whole straight-line body; there is no input
 the ctor reads (no speed arm), matching 'set1-ctor' precedent c530790.
-The exe-vs-ours SetRange constant pair (0, 0x49) is part of the dropped
-inline_ok call record on both sides identically (same fixture limit as
-c531be0/c5319a0 -- the arg pointers are per-side &m_palette offsets).
+
+Second read (listing 0x532260-0x532352 against src/CProjectile.cpp:3879-3895:
+same, store for store).  What the set could not see until now: SetRange,
+SetPalette and the CString assignment were inline_ok, which drops the whole
+call record -- the SetRange constants and the member each callee is called
+on were never compared.  tools/emu/bam_ctor.py replaces the three with stubs
+that record the receiver as a member of this (by the side's own offset), the
+WORDs at their width and the planted master bitmap: SetRange
+['this+m_palette', 0, 0x49, 'master'] (0x5322d0), SetPalette ['sent:vidcell',
+'this+m_palette'] (0x5322dc), operator= ['this+m_sVisualEffect', '']
+(0x53232e); EQUAL, 8/8 blocks.  Controls (a scratch runner, not committed):
+the last WORD of SetRange off by one on either side, or its receiver
+recorded as another member -- each DIFF.  Not tested here: the base ctor's
+body (stubbed), the bodies of SetRange 0x7BF7D0 and SetPalette 0x7AE300.
 """
 
 import struct
@@ -119,17 +131,10 @@ def build(side, inp, pe, addrs, ctx):
     m.add_stub({'name': 'CVidCell::SequenceSet', 'kind': 'code',
                 'addr': addrs['seqset_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'default': {'ret': 1}})
-    # args are &m_palette / master& at per-side offsets -> inline_ok
-    m.add_stub({'name': 'CVidPalette::SetRange', 'kind': 'code',
-                'addr': addrs['setrange_' + side], 'conv': 'thiscall',
-                'nargs': 3, 'pop': 12, 'inline_ok': True})
-    m.add_stub({'name': 'CVidCell::SetPalette', 'kind': 'code',
-                'addr': addrs['setpalette_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'inline_ok': True})
-    m.add_stub({'name': 'CString::operator=(const char*)', 'kind': 'code',
-                'addr': addrs['cstr_assign_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'action': 'assign_ecx',
-                'deref': False, 'inline_ok': True})
+    # SetRange / SetPalette / CString op= compared by content (bam_ctor.py):
+    # the receiver as a member of this, the WORDs, the planted master bitmap
+    import bam_ctor
+    bam_ctor.stubs(m, side, addrs, ctx, game + EXE_MASTER)
     return m
 
 

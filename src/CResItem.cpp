@@ -1,5 +1,7 @@
 #include "CResItem.h"
 
+#include <string.h>
+
 #include "CUtil.h"
 
 // 0x401560
@@ -87,28 +89,38 @@ BOOL CResItem::Parse(void* pData)
     }
 
     m_pHeader = reinterpret_cast<ITEM_HEADER*>(pData);
-    if (memcmp(&(m_pHeader->nFileType), "ITM ", 4) == 0) {
-        if (memcmp(&(m_pHeader->nFileVersion), "V2.0", 4) == 0) {
-            m_pEffects = reinterpret_cast<ITEM_EFFECT*>(reinterpret_cast<unsigned char*>(pData) + m_pHeader->effectsOffset);
-            m_pAbilities = reinterpret_cast<ITEM_ABILITY*>(reinterpret_cast<unsigned char*>(pData) + m_pHeader->abilityOffset);
 
-            m_bParsed = TRUE;
+    // DEVIATION: the exe stops the game at a file that is no "ITM V2.0"
+    // (0x4017D1 and, for the version, 0x401918), as mods made for the older
+    // games bring them. Ours takes it as an item that does nothing.
+    if (memcmp(&(m_pHeader->nFileType), "ITM ", 4) != 0
+        || memcmp(&(m_pHeader->nFileVersion), "V2.0", 4) != 0) {
+        static ITEM_HEADER emptyItem;
 
-            return TRUE;
-        } else {
-            // __FILE__: C:\Projects\Icewind2\src\Baldur\BalDataTypes.cpp
-            // __LINE__: 1369
-            UTIL_ASSERT_MSG(FALSE, CString("Item file version isn't ") + CString("ITM V2.0") + CString(": ") + CString(reinterpret_cast<const char*>(m_pDimmKeyTableEntry->resRef.GetResRef()), RESREF_SIZE) + CString(".ITM"));
+        CString sResRef(reinterpret_cast<const char*>(m_pDimmKeyTableEntry->resRef.GetResRef()), RESREF_SIZE);
+        CString sLine;
+        sLine.Format("%s.ITM is no \"ITM V2.0\" file, the item does nothing", static_cast<LPCTSTR>(sResRef));
+        CUtil::LogOnce(sLine);
 
-            return FALSE;
-        }
-    } else {
-        // __FILE__: C:\Projects\Icewind2\src\Baldur\BalDataTypes.cpp
-        // __LINE__: 1356
-        UTIL_ASSERT_MSG(FALSE, CString("Item file header type isn't 'ITM '") + CString(": ") + CString(reinterpret_cast<const char*>(m_pDimmKeyTableEntry->resRef.GetResRef()), RESREF_SIZE) + CString(".ITM"));
+        emptyItem.genericName = -1;
+        emptyItem.identifiedName = -1;
+        emptyItem.genericDescription = -1;
+        emptyItem.identifiedDescription = -1;
+        emptyItem.maxStackable = 1;
 
-        return FALSE;
+        m_pHeader = &emptyItem;
+        m_pAbilities = NULL;
+        m_pEffects = NULL;
+        m_bParsed = TRUE;
+        return m_bParsed;
     }
+
+    m_pEffects = reinterpret_cast<ITEM_EFFECT*>(reinterpret_cast<unsigned char*>(pData) + m_pHeader->effectsOffset);
+    m_pAbilities = reinterpret_cast<ITEM_ABILITY*>(reinterpret_cast<unsigned char*>(pData) + m_pHeader->abilityOffset);
+
+    m_bParsed = TRUE;
+
+    return m_bParsed;
 }
 
 // 0x401B60

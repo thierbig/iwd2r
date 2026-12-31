@@ -50,11 +50,44 @@ Fixture: same CStringData blob idiom as c5840e0 (25+len allocs, header
 mechanism-stubbed on both sides under the same names (VC6 MBCS CRT
 machinery unmapped in the emu world, c5840e0 precedent); sLine's ecx
 is a per-side STACK address so it is masked everywhere it is recorded.
-Nine sets, each a distinct claimed path: empty (silent), bad prefix
+Sets 1-9, each a distinct claimed path: empty (silent), bad prefix
 (cmp=1 + DisplayText), no colon (DisplayText), no paren (field_0=-1 +
-CNF), HANS (count 0), ENABLECHEATKEYS (count 0 -> 1), ADDGOLD (count
-1 -> 500), SETCURRENTXP (count 1 -> 123456), ADDGOLD bad count (count
-2 -> field_0=-2 + CNF).
+CNF), HANS, ENABLECHEATKEYS (count 0 -> 1), ADDGOLD (count 1 -> 500),
+SETCURRENTXP (count 1 -> 123456), ADDGOLD bad count (count 2 ->
+field_0=-2 + CNF).
+
+Task 260, sets 10-39: every dispatcher arm and every CountArgs shape.
+The command word picks ResolveCommand's id (planted field_0), the shape
+arm and the handler (CMDS). CountArgs is scripted with _count(), which
+restates the 0x5844C4 table: 1 = value count must be 1; 2 = exactly one
+text, then value count + 1; 3 = two texts; 5 = two texts and one value;
+6 = the value count. Quoted arguments fill the token store (field_24 is
+planted as a CArray, m_pData this+0x28 and m_nSize this+0x2C), numbers
+the value table. EVERY handler is stubbed on both sides (code, cdecl; a
+handler the model does not call still gets a stub, default ret 0), so a
+call made on one side only is a call-list DIFF and never the real body.
+By-value CStrings compare by the token's planted data pointer and its
+first four bytes (arg_dwords); CreateItem's three use counts at WORD
+width.
+- FIRSTAID, MIDAS, EXPLOREAREA, JEFFKATTACKS, JEFFKDEFENDS: no count.
+- ADDSPELL: 1 text -> (token, 10); text + value -> (token, value);
+  none / 3 -> field_0=-2 + CNF.
+- CHECKVAR: two texts -> (token, token); one -> -2 + CNF.
+- CREATEITEM: counts 1..4 -> (token, [1,0,0] or the use counts,
+  zero-padded); count 0 (no text, or two texts) -> -2 + CNF: the count
+  minus one is compared unsigned at 0x583B8C (`ja`). Ours compared
+  signed and ran the three-count arm on token 0 of the store: DIFF
+  (s23 ERROR, s24 DIFF) before fix d0048eba6.
+- ENABLECHEATKEYS: () -> 1; one value -> value; two values -> nothing.
+- MOVETOAREA: one text -> (token); none / a value -> -2 + CNF.
+- SETCURRENTXP: one value -> value; none -> -2 + CNF.
+- SETGLOBAL: two texts + one value -> (token, token, value); two
+  values -> -2 + CNF.
+- SETCHAPTER: () -> -1; one value -> value; two -> -2 + CNF.
+- an id outside 12..39 (planted 40) -> the -3 arm + CNF.
+Hidden by the stubs: ResolveCommand's word chain, ParseArgs' split, the
+handlers' bodies and GetAt's bounds. The exe's element accessor
+0x65F8F0 runs natively; ours inlines the read of [this+0x28].
 """
 
 import struct
@@ -104,6 +137,28 @@ CASE = {
         'eck_ours': ('map', '?CtrlAltDelete_EnableCheatKeys@@YAXH@Z'),
         'xp_orig': 0x4EC370,
         'xp_ours': ('map', '?CtrlAltDelete_SetCurrentXP@@YAXI@Z'),
+        'pack_orig': 0x4ED250,
+        'pack_ours': ('map', '?CtrlAltDelete_AddItemPack@@YAXXZ'),
+        'gold500_orig': 0x4ED230,
+        'gold500_ours': ('map', '?CtrlAltDelete_AddGold500@@YAXXZ'),
+        'spell_orig': 0x4ECC70,
+        'spell_ours': ('map', '?CtrlAltDelete_AddSpell@@YAXVCString@@I@Z'),
+        'cvar_orig': 0x4ED730,
+        'cvar_ours': ('map', '?CtrlAltDelete_CheckVar@@YAXVCString@@0@Z'),
+        'citem_orig': 0x4EC870,
+        'citem_ours': ('map', '?CtrlAltDelete_CreateItem@@YAXVCString@@GGG@Z'),
+        'expl_orig': 0x4ECA80,
+        'expl_ours': ('map', '?CtrlAltDelete_SetAreaExplored@@YAXXZ'),
+        'mta_orig': 0x4EC250,
+        'mta_ours': ('map', '?CtrlAltDelete_MoveToArea@@YAXVCString@@@Z'),
+        'sglob_orig': 0x4ECAD0,
+        'sglob_ours': ('map', '?CtrlAltDelete_SetGlobal@@YAXVCString@@0I@Z'),
+        'schap_orig': 0x4EDAB0,
+        'schap_ours': ('map', '?CtrlAltDelete_SetChapter@@YAXH@Z'),
+        'jka_orig': 0x4EDF60,
+        'jka_ours': ('map', '?CtrlAltDelete_JeffKAttacks@@YAXXZ'),
+        'jkd_orig': 0x4EDF80,
+        'jkd_ours': ('map', '?CtrlAltDelete_JeffKDefends@@YAXXZ'),
         'lc_ours': ('map', '??0CString@@QAE@PBD@Z'),
         'dc_ours': ('map', '??0CString@@QAE@XZ'),
     },
@@ -111,12 +166,44 @@ CASE = {
 
 ENC = b'\x01\x02'  # encoded-literal stand-in; never deref'd (cmp slot masked)
 
+# Command -> (ResolveCommand's id, CountArgs' shape arm in the 0x5844C4
+# table, the dispatcher's handler key).
+CMDS = {
+    'FIRSTAID': (12, 0, 'pack'), 'HANS': (13, 0, 'hans'),
+    'MIDAS': (14, 0, 'gold500'), 'ADDGOLD': (16, 1, 'gold'),
+    'ADDSPELL': (17, 2, 'spell'), 'CHECKVAR': (18, 3, 'cvar'),
+    'CREATEITEM': (21, 2, 'citem'), 'ENABLECHEATKEYS': (24, 1, 'eck'),
+    'EXPLOREAREA': (25, 0, 'expl'), 'MOVETOAREA': (26, 2, 'mta'),
+    'SETCURRENTXP': (28, 1, 'xp'), 'SETGLOBAL': (29, 5, 'sglob'),
+    'SETCHAPTER': (37, 6, 'schap'), 'JEFFKATTACKS': (38, 0, 'jka'),
+    'JEFFKDEFENDS': (39, 0, 'jkd'),
+}
+
+
+def _count(shape, nt, nv):
+    """CountArgs (0x584420) for `nt` text and `nv` value arguments."""
+    if shape == 1:
+        return 1 if nv == 1 else 0
+    if shape == 2:
+        return nv + 1 if nt == 1 else 0
+    if shape == 3:
+        return 2 if nt == 2 else 0
+    if shape == 5:
+        return 3 if (nt == 2 and nv == 1) else 0
+    if shape == 6:
+        return nv
+    return 0
+
 
 def _sim(cmd):
-    """One Python model of Execute's observable traffic per set."""
+    """One Python model of Execute's observable traffic per set.
+
+    toks = the token store (field_24) ParseArgs would have filled, vals =
+    the value table (field_10); calls = the handler calls the dispatcher
+    makes ([key, args], ('t', i) = a copy of token i)."""
     s = cmd.decode('latin1')
-    out = dict(f0=0, vals=[], find=[], rights=[], cmp=None, dt=0, cnf=0,
-               cnt=[], hans=0, gold=0, eck=0, xp=0, lefts=[])
+    out = dict(f0=0, vals=[], toks=[], find=[], rights=[], cmp=None, dt=0,
+               cnf=0, cnt=[], calls=[], lefts=[])
     colon = s.find(':')
     out['find'].append(colon)
     if len(s) == 0:
@@ -143,34 +230,51 @@ def _sim(cmd):
     out['rights'].append(body[paren + 1:].encode('latin1'))
     name = body[:paren]
     args = body[paren + 1:]
-    ids = {'HANS': (0xD, 'hans'), 'ENABLECHEATKEYS': (0x18, 'eck'),
-           'ADDGOLD': (0x10, 'gold'), 'SETCURRENTXP': (0x1C, 'xp')}
-    out['f0'] = ids.get(name, (0, None))[0]
-    if name not in ids:
+    out['f0'] = CMDS.get(name, (0, 0, None))[0]
+    if name not in CMDS:
         return out
-    args = args.rstrip(')')
-    argv = [int(x) for x in args.split(',')] if args else []
-    out['vals'] = argv
-    out['cnt'].append(len(argv))
-    key = ids[name][1]
-    if key == 'hans':
-        out['hans'] = 1
-    elif key == 'eck':
-        if len(argv) == 0:
-            out['eck'] = 1  # EnableCheatKeys(1); arg patched in build
-        elif len(argv) == 1:
-            out['eck'] = 1
-            out['vals'] = argv
+    for tok in args.rstrip(')').split(','):
+        tok = tok.strip()
+        if not tok:
+            continue
+        if tok[0] == '"':
+            out['toks'].append(tok.strip('"').encode('latin1'))
         else:
-            out['f0'] = -2
-            out['cnf'] = 1
-    elif len(argv) != 1:
-        out['f0'] = -2
-        out['cnf'] = 1
-    elif key == 'gold':
-        out['gold'] = 1
-    else:
-        out['xp'] = 1
+            out['vals'].append(int(tok) & 0xFFFFFFFF)
+    nt, nv = len(out['toks']), len(out['vals'])
+    _, shape, key = CMDS[name]
+    if shape:
+        count = _count(shape, nt, nv)
+        out['cnt'].append(count)
+    c, v = out['calls'], out['vals']
+    if key in ('gold', 'xp') and count == 1:
+        c.append([key, v[0]])
+    elif key == 'mta' and count == 1:
+        c.append([key, ('t', 0)])
+    elif key == 'eck' and count == 0:
+        c.append(['eck', 1])
+    elif key == 'eck' and count == 1:
+        c.append(['eck', v[0]])
+    elif key == 'spell' and count == 2:
+        c.append(['spell', ('t', 0), v[0]])
+    elif key == 'spell' and count == 1:
+        c.append(['spell', ('t', 0), 10])
+    elif key == 'cvar' and count == 2:
+        c.append(['cvar', ('t', 0), ('t', 1)])
+    elif key == 'citem' and 1 <= count <= 4:
+        w = [1, 0, 0] if count == 1 else \
+            [x & 0xFFFF for x in v[:count - 1]] + [0] * (4 - count)
+        c.append(['citem', ('t', 0)] + w)
+    elif key == 'sglob' and count == 3:
+        c.append(['sglob', ('t', 0), ('t', 1), v[0]])
+    elif key == 'schap' and count == 0:
+        c.append(['schap', 0xFFFFFFFF])
+    elif key == 'schap' and count == 1:
+        c.append(['schap', v[0]])
+    elif key in ('pack', 'hans', 'gold500', 'expl', 'jka', 'jkd'):
+        c.append([key])
+    elif key != 'eck':  # eck: any other count is the bare fall-through
+        out['f0_end'] = -2  # the dispatcher's own store; the id stays planted
     return out
 
 
@@ -184,6 +288,38 @@ SETS = {
     'set7-addgold': dict(cmd=b'CTRLALTDELETE:ADDGOLD(500)'),
     'set8-xp': dict(cmd=b'CTRLALTDELETE:SETCURRENTXP(123456)'),
     'set9-badcount': dict(cmd=b'CTRLALTDELETE:ADDGOLD(1,2)'),
+    # Every dispatcher arm (task 260). Text arguments fill the token store,
+    # numbers the value table; CountArgs is scripted from its shape arm.
+    's10-firstaid': dict(cmd=b'CTRLALTDELETE:FIRSTAID()'),
+    's11-midas': dict(cmd=b'CTRLALTDELETE:MIDAS()'),
+    's12-addspell-1': dict(cmd=b'CTRLALTDELETE:ADDSPELL("SPWI304")'),
+    's13-addspell-2': dict(cmd=b'CTRLALTDELETE:ADDSPELL("SPWI304",3)'),
+    's14-addspell-0': dict(cmd=b'CTRLALTDELETE:ADDSPELL()'),
+    's15-addspell-3': dict(cmd=b'CTRLALTDELETE:ADDSPELL("SPWI304",3,4)'),
+    's16-checkvar': dict(cmd=b'CTRLALTDELETE:CHECKVAR("ORC","GLOBAL")'),
+    's17-checkvar-1': dict(cmd=b'CTRLALTDELETE:CHECKVAR("ORC")'),
+    's18-createitem-1': dict(cmd=b'CTRLALTDELETE:CREATEITEM("SW1H01")'),
+    's19-createitem-2': dict(cmd=b'CTRLALTDELETE:CREATEITEM("SW1H01",7)'),
+    's20-createitem-3': dict(cmd=b'CTRLALTDELETE:CREATEITEM("POTN52",65537,70000)'),
+    's21-createitem-4': dict(cmd=b'CTRLALTDELETE:CREATEITEM("POTN52",1,65538,131073)'),
+    's22-createitem-5': dict(cmd=b'CTRLALTDELETE:CREATEITEM("SW1H01",1,2,3,4)'),
+    's23-createitem-0': dict(cmd=b'CTRLALTDELETE:CREATEITEM()'),
+    's24-createitem-2text': dict(cmd=b'CTRLALTDELETE:CREATEITEM("SW1H01","x")'),
+    's25-eck-1': dict(cmd=b'CTRLALTDELETE:ENABLECHEATKEYS(0)'),
+    's26-eck-2vals': dict(cmd=b'CTRLALTDELETE:ENABLECHEATKEYS(1,2)'),
+    's27-explorearea': dict(cmd=b'CTRLALTDELETE:EXPLOREAREA()'),
+    's28-movetoarea': dict(cmd=b'CTRLALTDELETE:MOVETOAREA("AR1000")'),
+    's29-movetoarea-0': dict(cmd=b'CTRLALTDELETE:MOVETOAREA()'),
+    's30-movetoarea-val': dict(cmd=b'CTRLALTDELETE:MOVETOAREA(5)'),
+    's31-setglobal': dict(cmd=b'CTRLALTDELETE:SETGLOBAL("X","GLOBAL",7)'),
+    's32-setglobal-2vals': dict(cmd=b'CTRLALTDELETE:SETGLOBAL("X","GLOBAL",7,8)'),
+    's33-setchapter-0': dict(cmd=b'CTRLALTDELETE:SETCHAPTER()'),
+    's34-setchapter-1': dict(cmd=b'CTRLALTDELETE:SETCHAPTER(4)'),
+    's35-setchapter-2': dict(cmd=b'CTRLALTDELETE:SETCHAPTER(4,5)'),
+    's36-jeffk-attacks': dict(cmd=b'CTRLALTDELETE:JEFFKATTACKS()'),
+    's37-jeffk-defends': dict(cmd=b'CTRLALTDELETE:JEFFKDEFENDS()'),
+    's38-id-out-of-range': dict(cmd=b'CTRLALTDELETE:NOSUCHCMD()', f0=40),
+    's39-xp-0': dict(cmd=b'CTRLALTDELETE:SETCURRENTXP()'),
 }
 
 
@@ -192,11 +328,14 @@ def build(side, inp, pe, addrs, ctx):
     BLK_PTR[0] = BLK_LO
     this = blk_alloc(0x40)
     sim = _sim(inp['cmd'])
+    sim['f0'] = inp.get('f0', sim['f0'])
     n = len(inp['cmd'])
     blob = blk_alloc(25 + n)
     leftp = [blk_alloc(25 + len(d)) for d in sim['lefts']]
     rightp = [blk_alloc(25 + len(d)) for d in sim['rights']]
     encp = blk_alloc(27)
+    tokp = [blk_alloc(25 + len(t)) for t in sim['toks']]
+    tokarr = blk_alloc(4 * max(1, len(tokp)))
     scratch = LIST_SCRATCH
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x40,
                 [('sInput', blob + 12, 4, 'ref')])
@@ -222,9 +361,14 @@ def build(side, inp, pe, addrs, ctx):
     if sim['vals']:
         m.uc.mem_write(scratch, struct.pack('<%dI' % len(sim['vals']),
                                             *sim['vals']))
-    # eck count-0 arm pushes the literal 1 (exe 0x583CA6: push 1).
-    eck_arg = 1 if (sim['eck'] and not sim['vals']) else (
-        sim['vals'][0] if sim['eck'] else 0)
+    # Token store (CStringArray at this+0x24): m_pData / m_nSize and the
+    # CString data pointers. Always planted, as after any earlier text
+    # command (a count of 0 then reads stale entries instead of faulting).
+    for t, p in zip(sim['toks'], tokp):
+        plant(p, t)
+    m.uc.mem_write(this + 0x28, struct.pack('<II', tokarr, len(tokp)))
+    if tokp:
+        m.uc.mem_write(tokarr, struct.pack('<%dI' % len(tokp), *tokp))
 
     # --- inline_ok compiler traffic (temps; bodies never run) ---
     # opass deref per SITE: exe 0x7FCD07 receives &sret-slot (deref reads the
@@ -339,19 +483,33 @@ def build(side, inp, pe, addrs, ctx):
                 'arg_masks': [0], 'default': {'ret': 0}})
 
     # Handlers: exe thiscall-on-lane vs ours cdecl free fn -> cdecl on
-    # both, per-side pop; arg values compare natively.
-    m.add_stub({'name': 'hans', 'kind': 'code',
-                'addr': addrs['hans_' + side], 'conv': 'cdecl',
-                'nargs': 0, 'pop': 0, 'default': {'ret': 0}})
-    for nm, key, arg in (('gold', 'gold', sim['vals'][0] if sim['gold'] else 0),
-                         ('xp', 'xp', sim['vals'][0] if sim['xp'] else 0),
-                         ('eck', 'eck', eck_arg)):
-        spec = {'name': nm, 'kind': 'code', 'addr': addrs[key + '_' + side],
-                'conv': 'cdecl', 'nargs': 1,
-                'pop': 4 if side == 'orig' else 0}
-        if arg or nm == 'eck':
-            spec['rets'] = [arg]
-        else:
+    # both, per-side pop (the exe callee pops its arguments); arg values
+    # compare natively. Every handler is stubbed on both sides, also where
+    # the model makes no call, so a call ours makes on its own shows up as
+    # a recorded call instead of running the real body.
+    # A by-value CString argument is a stack temp: arg_dwords records the
+    # token data pointer it holds (same planted address on both sides). The
+    # exe reads the tokens through 0x65F8F0 natively and copies each with
+    # 0x7FC98F ('ccb'); ours inlines the read and copies with 'cc'.
+    modelled = {c[0]: c[1:] for c in sim['calls']}
+    for key in sorted({k for _i, _s, k in CMDS.values()}):
+        n = {'spell': 2, 'cvar': 2, 'citem': 4, 'sglob': 3}.get(
+            key, 1 if key in ('gold', 'xp', 'eck', 'mta', 'schap') else 0)
+        spec = {'name': key, 'kind': 'code', 'addr': addrs[key + '_' + side],
+                'conv': 'cdecl', 'nargs': n,
+                'pop': 4 * n if side == 'orig' else 0}
+        if key == 'citem':  # three WORD use counts
+            spec['arg_masks'] = [None, 0xFFFF, 0xFFFF, 0xFFFF]
+            spec['arg_dwords'] = {0: [0]}
+        elif key in ('spell', 'mta'):
+            spec['arg_masks'] = [None]
+            spec['arg_dwords'] = {0: [0]}
+        elif key in ('cvar', 'sglob'):
+            spec['arg_masks'] = [None] * n
+            spec['arg_dwords'] = {0: [0], 1: [0]}
+        elif key in ('gold', 'xp', 'eck', 'schap') and key in modelled:
+            spec['rets'] = [modelled[key][-1]]  # the value comes back in eax
+        elif 'arg_masks' not in spec:
             spec['default'] = {'ret': 0}
         m.add_stub(spec)
     return m

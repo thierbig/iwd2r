@@ -6480,7 +6480,11 @@ void CInfGame::StepAnimation(BYTE direction)
                         0);
                     pSprite->EquipAll(FALSE);
 
-                    for (SHORT nSequence = 0; nSequence <= 15; nSequence++) {
+                    // exe 5b5612 inits the sequence loop at 1 (mov ebp,0x1),
+                    // tail 5b573f inc / 5b5740 cmp bp,0xf / 5b5748 jle 0x5b561b:
+                    // sequences 1..15 minus 8 (5b561b cmp bp,0x8 je 0x5b573f),
+                    // never sequence 0.
+                    for (SHORT nSequence = 1; nSequence <= 15; nSequence++) {
                         if (nSequence != 8) {
                             pSprite->GetAnimation()->SetSequence(nSequence);
 
@@ -6504,7 +6508,11 @@ void CInfGame::StepAnimation(BYTE direction)
                         0);
                     pSprite->EquipAll(FALSE);
 
-                    for (SHORT nSequence = 0; nSequence <= 15; nSequence++) {
+                    // exe 5b57c9 inits this loop at 1 too (mov eax,0x1), tail
+                    // 5b58f2 inc / 5b58f3 cmp ax,0xf / 5b58fb jle 0x5b57d2, body
+                    // gated at 5b57d2 cmp ax,0x8 / jne 0x5b58f2: sequences 1..15,
+                    // only 8 animates.
+                    for (SHORT nSequence = 1; nSequence <= 15; nSequence++) {
                         if (nSequence == 8) {
                             pSprite->GetAnimation()->SetSequence(nSequence);
 
@@ -12197,7 +12205,13 @@ INT CInfGame::GetSpellLevel(const CResRef& resRef, BYTE nClass, DWORD nSpecializ
     if (nSpecialization != 0) {
         UINT nDomainIndex = GetSpellcasterDomainIndex(nSpecialization);
 
-        for (UINT nLevel = 0; nLevel < m_spellsByDomain[nDomainIndex].m_nHighestLevel; nLevel++) {
+        // NOTE: The exe walks the fixed nine levels (0x5cad64 cmp edi,0x9) and never
+        // reads the group's m_nHighestLevel (+0x48).
+        for (UINT nLevel = 0; nLevel < CSPELLLIST_MAX_LEVELS; nLevel++) {
+            // __FILE__: .\Include\InfGame.h
+            // __LINE__: 772
+            UTIL_ASSERT(nLevel < CSPELLLIST_MAX_LEVELS);
+
             CSpellList* pSpells = &(m_spellsByDomain[nDomainIndex].m_lists[nLevel]);
             for (UINT nIndex = 0; nIndex < pSpells->m_nCount; nIndex++) {
                 if (pSpells->m_pList[nIndex].m_nID == nID) {
@@ -12208,7 +12222,12 @@ INT CInfGame::GetSpellLevel(const CResRef& resRef, BYTE nClass, DWORD nSpecializ
     } else {
         UINT nClassIndex = GetSpellcasterIndex(nClass);
 
-        for (UINT nLevel = 0; nLevel < m_spellsByClass[nClassIndex].m_nHighestLevel; nLevel++) {
+        // NOTE: Same fixed bound (0x5cad28 cmp edi,0x9).
+        for (UINT nLevel = 0; nLevel < CSPELLLIST_MAX_LEVELS; nLevel++) {
+            // __FILE__: .\Include\InfGame.h
+            // __LINE__: 772
+            UTIL_ASSERT(nLevel < CSPELLLIST_MAX_LEVELS);
+
             CSpellList* pSpells = &(m_spellsByClass[nClassIndex].m_lists[nLevel]);
             for (UINT nIndex = 0; nIndex < pSpells->m_nCount; nIndex++) {
                 if (pSpells->m_pList[nIndex].m_nID == nID) {

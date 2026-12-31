@@ -2364,6 +2364,130 @@ TEST_CASE("Cleave (0x4B9AA0) turns on the next enemy in reach", "[effects][check
     ClearMessages();
 }
 
+// Turn undead (opcode 280, 0x566080) as the spell Undead Ward (SPPR516)
+// brings it: flags 4, and 0 where the turn undead ability writes the turner,
+// which is the number of the game's own script object. The caster turns.
+TEST_CASE("Turn undead (0x566080) from Undead Ward is turned by its caster", "[effects][checksave][data]")
+{
+    PROBE_OR_SKIP(pProbe);
+    CGameArea* pArea = pProbe->GetArea();
+    REQUIRE(pArea != NULL);
+    CGameSprite* pGoblin = MakeGoblin();
+    pGoblin->AddToArea(pArea, CPoint(pProbe->GetPos().x + 30, pProbe->GetPos().y + 10), 0, CGameObject::LIST_FRONT);
+    pArea->SortLists();
+    pGoblin->GetDerivedStats()->m_nLevel = 1;
+
+    CGameObject* pFirst;
+    REQUIRE(g_pBaldurChitin->GetObjectGame()->GetObjectArray()->GetShare(0, CGameObjectArray::THREAD_ASYNCH, &pFirst, INFINITE) == CGameObjectArray::SUCCESS);
+    REQUIRE(pFirst->GetObjectType() != CGameObject::TYPE_SPRITE);
+
+    const BYTE nOldAlignment = pProbe->m_typeAI.m_nAlignment;
+    pProbe->m_derivedStats.SetClassLevel(CAIOBJECTTYPE_C_CLERIC, 20);
+    for (int evil = 0; evil < 2; evil++) {
+        INFO((evil ? "evil " : "good ") << "caster");
+        pProbe->m_typeAI.m_nAlignment = evil ? CAIObjectType::CHAOTIC_EVIL : CAIObjectType::NEUTRAL_GOOD;
+        ClearMessages();
+
+        std::unique_ptr<CGameEffect> pWard = Decode(ICEWIND_CGAMEEFFECT_TURNUNDEAD, 4, 0, pProbe->GetId());
+        pWard->m_numDice = 0;
+        pWard->m_casterLevel = 20;
+        pWard->m_secondaryType = 1;
+        CHECK(pWard->ApplyEffect(pGoblin) == TRUE);
+        // Commanded by an evil caster, destroyed by a good one.
+        CHECK(pWard->m_dwFlags == (evil ? 0 : 2));
+        std::vector<LONG> sources;
+        for (CMessage* pMessage : Messages()) {
+            CMessageAddEffect* pAdd = dynamic_cast<CMessageAddEffect*>(pMessage);
+            if (pAdd != nullptr) {
+                sources.push_back(pAdd->m_effect->m_sourceID);
+            }
+        }
+        CHECK(sources == std::vector<LONG>(1, pProbe->GetId()));
+    }
+    pProbe->m_typeAI.m_nAlignment = nOldAlignment;
+
+    // One too strong is immune, and the caster can be asked any number of
+    // times: a share kept each time asserts at 255.
+    pGoblin->GetDerivedStats()->m_nLevel = 100;
+    for (int cnt = 0; cnt < 300; cnt++) {
+        std::unique_ptr<CGameEffect> pTry = Decode(ICEWIND_CGAMEEFFECT_TURNUNDEAD, 4, 0, pProbe->GetId());
+        pTry->m_numDice = 0;
+        REQUIRE(pTry->ApplyEffect(pGoblin) == TRUE);
+        REQUIRE(pTry->m_done == TRUE);
+        REQUIRE(pTry->m_dwFlags == 4);
+        ClearMessages();
+    }
+    pGoblin->GetDerivedStats()->m_nLevel = 1;
+
+    // A caster who is gone turns nobody.
+    std::unique_ptr<CGameEffect> pWard = Decode(ICEWIND_CGAMEEFFECT_TURNUNDEAD, 4, 0, CGameObjectArray::INVALID_INDEX);
+    pWard->m_numDice = 0;
+    CHECK(pWard->ApplyEffect(pGoblin) == FALSE);
+    ClearMessages();
+}
+
+// StartCutScene (0x462F90): a scene whose end hangs on someone who is gone, or
+// on the words of someone dead, gives the player the control back. In
+// 62cSaabG Saablic Tan speaks to the party and the dialog ends the scene; in
+// 62cHlyW1 Mdarfein ends it with EndCutSceneMode.
+TEST_CASE("A cut scene that nobody is left to end does not hold the player", "[cutscene][checksave][data]")
+{
+    PROBE_OR_SKIP(pProbe);
+    CGameArea* pArea = pProbe->GetArea();
+    REQUIRE(pArea != NULL);
+
+    // How often a scene switches the cut scene mode off as it starts.
+    auto ended = [pProbe](const char* scene) {
+        ClearMessages();
+        pProbe->m_curAction.m_actionID = 120;
+        pProbe->m_curAction.m_string1 = scene;
+        CHECK(pProbe->StartCutScene() == CGameAIBase::ACTION_DONE);
+        int count = 0;
+        for (CMessage* pMessage : Messages()) {
+            CMessageCutSceneModeStatus* pStatus = dynamic_cast<CMessageCutSceneModeStatus*>(pMessage);
+            if (pStatus != nullptr) {
+                CHECK(pStatus->m_cutSceneMode == FALSE);
+                count++;
+            }
+        }
+        ClearMessages();
+        return count;
+    };
+    while (!pProbe->m_queuedActions.IsEmpty()) {
+        delete pProbe->m_queuedActions.RemoveHead();
+    }
+
+    // Nobody of that name.
+    CHECK(ended("62cSaabG") == 1);
+    CHECK(ended("62cHlyW1") == 1);
+
+    // Unless the caller goes on to end it.
+    pProbe->m_queuedActions.AddTail(new CAIAction(122, CPoint(-1, -1), 0, -1));
+    CHECK(ended("62cSaabG") == 0);
+    delete pProbe->m_queuedActions.RemoveHead();
+
+    // No part of this scene ends it: others do.
+    CHECK(ended("50cTwin3") == 0);
+
+    for (const char* scene : { "62cSaabG", "62cHlyW1" }) {
+        INFO(scene);
+        const bool bTalks = strcmp(scene, "62cSaabG") == 0;
+        CGameSprite* pGoblin = MakeGoblin();
+        // Actors are found by the area's list of names.
+        CVariable name;
+        name.SetName(CString(bTalks ? "SAABLIC_TAN" : "MDARFEIN"));
+        name.m_intValue = pGoblin->GetId();
+        pArea->GetNamedCreatures()->AddKey(name);
+        pGoblin->AddToArea(pArea, CPoint(pProbe->GetPos().x + 30, pProbe->GetPos().y + 10), 0, CGameObject::LIST_FRONT);
+        pArea->SortLists();
+
+        CHECK(ended(scene) == 0);
+        // The dead still act, but do not talk.
+        pGoblin->m_baseStats.m_generalState |= STATE_DEAD;
+        CHECK(ended(scene) == (bTalks ? 1 : 0));
+    }
+}
+
 // Animation change (opcode 53, 0x4B31D0) to an animation the game does not
 // have (IWD2EE's "Limha's Mink Drain" asks for 0x7F20): the effect is over,
 // the look and the creature's own animation stay.
@@ -2460,5 +2584,45 @@ TEST_CASE("Polymorph (0x4BB110) gives a goblin a wolf's shape", "[effects][check
     CHECK(pEnd->ApplyEffect(pGoblin) == TRUE);
     CHECK(pEnd->m_done == TRUE);
     CHECK(pEnd->m_forceRepass == TRUE);
+    ClearMessages();
+}
+
+// CGameEffect::DecodeEffect (0x48C800) and ApplyEffect of 22 classes. The exe
+// ends the game at each of these numbers.
+TEST_CASE("Effects that Icewind Dale II does not have do nothing", "[effects][data]")
+{
+    PROBE_OR_SKIP(pProbe);
+    CGameSprite* pGoblin = MakeGoblin();
+
+    const WORD ids[] = {
+        // refused by DecodeEffect
+        84, 85, 115, 127, 137, 155, 156, 234, 237, 240, 242, 243, 245, 246, 248,
+        250, 251, 252, 253, 257, 259, 262, 277, 289,
+        // refused by ApplyEffect
+        100, 110, 175, 194, 201, 204, 205, 209, 210, 211, 212, 213, 217, 219,
+        223, 225, 226, 227, 228, 229, 230, 231,
+        // no such number
+        299, 398, 458, 20000
+    };
+    for (WORD id : ids) {
+        INFO("effect " << id);
+        std::unique_ptr<CGameEffect> pEffect = Decode(id, 1, 7, pProbe->GetId());
+        REQUIRE(pEffect != NULL);
+        CHECK(pEffect->m_effectID == id);
+        std::unique_ptr<CGameEffect> pCopy(pEffect->Copy());
+        REQUIRE(pCopy != NULL);
+        CHECK(pCopy->m_effectID == id);
+        CHECK(pCopy->m_effectAmount == 7);
+        CHECK(pCopy->ApplyEffect(pGoblin) == TRUE);
+        CHECK(pCopy->m_done == TRUE);
+
+        // A creature with the effect loses it and is as it was.
+        const INT nHitPoints = pGoblin->m_baseStats.m_hitPoints;
+        const INT nEffects = pGoblin->m_timedEffectList.GetCount();
+        pGoblin->AddEffect(pEffect.release(), CGameAIBase::EFFECT_LIST_TIMED, FALSE, TRUE);
+        pGoblin->ProcessEffectList();
+        CHECK(pGoblin->m_timedEffectList.GetCount() == nEffects);
+        CHECK(pGoblin->m_baseStats.m_hitPoints == nHitPoints);
+    }
     ClearMessages();
 }

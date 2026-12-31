@@ -5,7 +5,12 @@ Exe 0x7ADD80 (this = CVidCell, ret 0x10): explicit nSequence/nFrame args
 -> [this+0xC6] (0x7ADD98); nFrame==-1 -> nFrame=[this+0xC4] AND nSequence
 reloaded from [this+0xC6] (0x7ADDA9/B0 -- the explicit nSequence arg is
 discarded on this arm). pRes (this+0xA8) NULL hits the UTIL_ASSERT call
-(0x7ADDC1, line 1258) -- not driven, kept non-NULL in every set.
+(0x7ADDC1, line 1258): set L (second read 2026-12-29, whole listing
+against the source = same; sets L-P are new, 16 sets A-P in all -- the
+commit title before this one wrongly said 11).
+NOT TESTED: the helper bodies of ours (GetResBamHeader/GetResSequences/
+GetResFrame/Release are stubbed here; read by eye against the exe's
+inline code: same offsets, ours' Release keeps its NULL guard).
 Demand(&bDemanded) (0x7AD490) FALSE -> return 0 without touching the out.
 Then exe-only CResRef::operator!= (0x78AB40) against the empty global picks
 the [this+0xB8] header/sequences blocks (resdiff) or pRes+0x54/0x58 (dbl at
@@ -54,6 +59,8 @@ CASE = {
         'hdrgf_orig': 0x77FDA0,
         'cellrel_orig': 0x77F820,
         'hdrrel_orig': 0x77FE40,
+        'uasrt_orig': 0x780C00,
+        'uasrt_ours': ('map', '?UtilAssert@CUtil@@SAXHPBD00@Z'),
         'gbam_ours': ('map', '?GetResBamHeader@CVidCell@@QAEPAUbamHeader_st@@XZ'),
         'gseq_ours': ('map', '?GetResSequences@CVidCell@@QAEPAUsequenceTableEntry_st@@XZ'),
         'gfrm_ours': ('map', '?GetResFrame@CVidCell@@QAEPAUframeTableEntry_st@@GG@Z'),
@@ -107,6 +114,10 @@ def build(side, inp, pe, addrs, ctx):
                 'addr': addrs['demand_' + side], 'conv': 'thiscall',
                 'nargs': 1, 'pop': 4, 'arg_masks': [None],
                 'default': {'ret': inp['demand']}})
+    m.add_stub({'name': 'CUtil::UtilAssert', 'kind': 'code',
+                'addr': addrs['uasrt_' + side], 'conv': 'cdecl',
+                'nargs': 4, 'pop': 0, 'noreturn': True,
+                'arg_masks': [0, 0, 0, None]})
     if side == 'orig':
         m.add_stub({'name': 'CResRef::operator!=', 'kind': 'code',
                     'addr': addrs['rneq_orig'], 'conv': 'thiscall',
@@ -166,4 +177,15 @@ SETS = {
     'I-demand-false': _s(demand=0),
     'J-resdiff': _s(resdiff=1, dem=1),
     'K-extremes': _s(vx=-32768, vy=32767),
+    # pRes NULL -> UTIL_ASSERT line 1258 (0x7ADDC1), noreturn both sides
+    'L-pres-null-assert': _s(pres=None),
+    # nSequence == nSequences -> UTIL_ASSERT line 1271 (0x7ADE34)
+    'M-seq-oob-assert': _s(nseq=3, nfrm=0, dem=1),
+    # nFrame == nFrames[0] -> UTIL_ASSERT line 1272 (0x7ADE7A)
+    'N-frame-oob-assert': _s(nseq=0, nfrm=4, dem=1),
+    # pRes->m_bCacheHeader set: header from pRes+0x58 (0x7ADE22)
+    'O-dbl-flag': _s(dbl=1, dem=1),
+    # header resref differs AND nothing demanded: release through
+    # CResCellHeader::Release on [this+0xB8] (0x7ADF0A)
+    'P-resdiff-release': _s(resdiff=1, dem=0, ok=0),
 }

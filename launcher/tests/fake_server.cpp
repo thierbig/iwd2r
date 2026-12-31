@@ -103,6 +103,12 @@ std::string FakeServer::LastHead()
     return m_head;
 }
 
+std::string FakeServer::LastBody()
+{
+    const std::lock_guard<std::mutex> guard(m_mutex);
+    return m_body;
+}
+
 void FakeServer::Run()
 {
     while (!m_stop) {
@@ -128,7 +134,21 @@ void FakeServer::Answer(intptr_t client)
             return;
         head.append(block, static_cast<size_t>(got));
     }
-    const std::string path = head.substr(4, head.find(' ', 4) - 4);
+    const bool post = head.compare(0, 5, "POST ") == 0;
+    std::string body = head.substr(head.find("\r\n\r\n") + 4);
+    head.resize(head.size() - body.size());
+    const size_t length = head.find("Content-Length: ");
+    const size_t whole = length == std::string::npos ? 0 : std::strtoul(head.c_str() + length + 16, nullptr, 10);
+    while (body.size() < whole) {
+        if (Poll(client, 5000) <= 0)
+            return;
+        const auto got = ::recv(static_cast<Socket>(client), block, sizeof(block), 0);
+        if (got <= 0)
+            return;
+        body.append(block, static_cast<size_t>(got));
+    }
+    const size_t space = post ? 5 : 4;
+    const std::string path = head.substr(space, head.find(' ', space) - space);
     const size_t range = head.find("Range: bytes=");
     char* dash = nullptr;
     const uint64_t from = range == std::string::npos ? 0 : std::strtoull(head.c_str() + range + 13, &dash, 10);
@@ -139,7 +159,8 @@ void FakeServer::Answer(intptr_t client)
     {
         const std::lock_guard<std::mutex> guard(m_mutex);
         m_head = head;
-        m_asked.push_back(path + (from > 0 || to > 0 ? " from " + std::to_string(from) : std::string()) + (to > 0 ? " to " + std::to_string(to) : std::string()));
+        m_body = body;
+        m_asked.push_back((post ? "POST " : "") + path + (from > 0 || to > 0 ? " from " + std::to_string(from) : std::string()) + (to > 0 ? " to " + std::to_string(to) : std::string()));
         const auto it = m_files.find(path);
         if (it == m_files.end())
             served.status = 404;

@@ -157,6 +157,13 @@ public:
         platform::window::EnqueueMessage(WM_MOUSEWHEEL, static_cast<WPARAM>(static_cast<DWORD>(static_cast<WORD>(static_cast<short>(notches * 120))) << 16), 0);
     }
 
+    // The window's own keys (Ctrl+Shift+R and the like), which the engine's
+    // polling does not have.
+    void Pressed(int vk, const std::set<int>& down) override
+    {
+        platform::window::ScriptKey(vk, down.count(VK_CONTROL) != 0, down.count(VK_SHIFT) != 0, down.count(VK_MENU) != 0);
+    }
+
     void Quit(int) override
     {
         platform::window::EnqueueMessage(WM_CLOSE, 0, 0);

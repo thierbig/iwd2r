@@ -6,8 +6,10 @@ list (+0x4bf8, +0x4bfc).  With a specialization the deity's lists are searched
 of {id, level} pairs, the answer is the list's index 0..8 and 9 for a spell the
 class does not have.  A spell that is not in the master list asserts.
 
-Ours searches up to the group's highest filled level; the exe always nine, and
-a list past the highest is empty.
+The exe walks the fixed nine levels (0x5cad28/0x5cad64 cmp edi,0x9) and never
+reads the group's m_nHighestLevel (+0x48); each level carries the InfGame.h:772
+assert.  Ours once bounded the walk by m_nHighestLevel and returned 9 for an
+entry past it — set 'past-highest' decides (exe 5, ours was 9).
 """
 import struct
 
@@ -53,4 +55,5 @@ SETS = {
     'deity-has-not': ask('EE', 3, 0x80000, **FULL), 'deity-over-class': ask('BB', 11, 0x80000, **FULL),
     'lower-highest': ask('BB', 3, highest=3, cleric2='high'), 'no-lists': ask('AA', 11, highest=0),
     'not-a-spell': ask('ZZ', 11, **FULL),
+    'past-highest': ask('AA', 11, highest=1, wizard5='low'),
 }

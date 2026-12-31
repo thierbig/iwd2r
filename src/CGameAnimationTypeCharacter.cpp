@@ -1689,7 +1689,7 @@ void CGameAnimationTypeCharacter::ClearColorEffects(BYTE colorRange)
 void CGameAnimationTypeCharacter::ClearColorEffectsAll()
 {
     // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjAnimation.cpp
-    // __LINE__: 19694
+    // __LINE__: 19794
     UTIL_ASSERT(m_currentVidCell != NULL);
 
     if (m_falseColor) {

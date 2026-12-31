@@ -9,7 +9,10 @@
 //     "launcher": "1.0.0", "save_format": 1, "notes": [ "..." ],
 //     "systems": { "linux-x64": {
 //       "archive": { "name": "...zip", "size": 1, "sha256": "..." },
-//       "files": [ { "name": "iwd2r", "size": 1, "sha256": "..." } ] } } }
+//       "files": [ { "name": "program/iwd2r", "size": 1, "sha256": "..." } ] } } }
+//
+// The names are the archive's. In a version's folder, and in Release::files,
+// they are without "program/" (NameInVersion).
 //
 // The signature is over every byte after the first line.
 #pragma once

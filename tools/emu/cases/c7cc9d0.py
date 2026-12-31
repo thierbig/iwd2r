@@ -1,8 +1,11 @@
 # Emu case: CVidMosaic::BltMos8To32 (exe 0x7CC9D0).
 #
-# Body shape (exe, listing-verified 0x7CC9D0-0x7CCB11 this session):
-# width = right-left (sub ecx,edx 0x7CC9E6), height = bottom-top (sub
-# ebx,ecx 0x7CC9ED); width == 0 -> je 0x7CCB06 0x7CC9F3 returns TRUE
+# Body shape (exe, listing-verified 0x7CC9D0-0x7CCB11 this session;
+# CRect is L,T,R,B: [eax]=L [eax+4]=T [eax+8]=R [eax+0xC]=B):
+# height = B-T (sub ecx,edx 0x7CC9E6 -> [ebp-0x4]; becomes the ROW
+# counter edx, dec edx 0x7CCAEA), width = R-L (sub ebx,ecx 0x7CC9ED ->
+# [ebp+0x14]; becomes the PIXEL counter ecx at the loop head
+# 0x7CCA8B); width == 0 -> je 0x7CCB06 0x7CC9F3 returns TRUE
 # early (both sides: evidence decompile line 31 / ours
 # src/CVidMosaic.cpp:319 `if (width != 0)`). Palette chain: pRes =
 # [esi+0xA4]; call CResMosaic::GetTilePalette 0x780530 (1 arg, pop 4);

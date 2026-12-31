@@ -45,10 +45,12 @@
 #include "CUtil.h"
 #include "ScreenLayout.h"
 #include "resource.h"
+#include "platform/bug_report.h"
 #include "platform/fs.h"
 #include "platform/gamepad.h"
 #include "platform/hang_watch.h"
 #include "platform/replay.h"
+#include "render/smooth_motion.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #endif
@@ -871,6 +873,12 @@ CRes* CBaldurChitin::AllocResObject(int nType)
 // 0x4237A0
 void CBaldurChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD dw1, DWORD dw2)
 {
+    // DEVIATION: the game stands still while the bug report's panel is open
+    // (platform/bug_report.h), as it does behind another window.
+    if (platform::bug_report::HoldsGame()) {
+        return;
+    }
+
     if (!m_bReInitializing) {
         m_cMessageHandler.AsynchronousUpdate();
     }
@@ -1167,6 +1175,8 @@ void CBaldurChitin::MainAIThread(void* userInfo)
         }
 
         if (g_pChitin->m_bAIStale == TRUE) {
+            // DEVIATION: Smooth Motion, no extra frame beside the update.
+            const render::smooth_motion::Update update;
             g_pChitin->m_bInAsynchronousUpdate = TRUE;
             g_pChitin->AsynchronousUpdate(0, 0, 0, 0, 0);
             g_pChitin->m_bInAsynchronousUpdate = FALSE;
@@ -2243,6 +2253,9 @@ void CBaldurChitin::SynchronousUpdate()
 
     CChitin::SynchronousUpdate();
 
+    // iwd2r: Smooth Motion's extra frames in a replay, IWD2R_SMOOTH_FRAMES.
+    render::smooth_motion::ReplayFrames();
+
     // iwd2r: the frame's timers fire after its render, as the recorder's
     // FrameTrampoline fires them; a no-op unless IWD2R_STATE_DUMP is set.
     platform::replay::OnFrameEnd();
@@ -2472,7 +2485,8 @@ WORD CBaldurChitin::GetMultiplayerDirectPlayPort()
 // 0x426EE0
 WORD CBaldurChitin::GetMultiplayerGameSpyPort()
 {
-    if (GetPrivateProfileIntA("GameSpy", "Enabled", 0, GetIniFileName()) != 1) {
+    // 0x426F01 compares the low word only.
+    if (static_cast<WORD>(GetPrivateProfileIntA("GameSpy", "Enabled", 0, GetIniFileName())) != 1) {
         return 0;
     }
 

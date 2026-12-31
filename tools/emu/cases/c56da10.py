@@ -35,9 +35,9 @@ Shape, verified instruction-by-instruction on both listings:
      (exe 0x56DAB8 jbe skips 0x7F9AC2) never fires for valid sets.
   6. End paths (identical structure both sides): m_pData NULL ->
      plain shrink (m_nLen=newlen, m_pData[newlen]=0; Grow 0x44BE10
-     first only if m_nRes < newlen, unreachable with planted
-     capacity); frozen rc==0/0xFF -> same shrink, and newlen == 0
-     instead zeroes m_nLen and m_pData[0]; exclusive rc in 1..0xFE ->
+     first only if m_nRes < newlen); frozen rc==0/0xFF -> same
+     shrink, and newlen == 0 instead zeroes m_nLen and m_pData[0];
+     exclusive rc in 1..0xFE ->
      rc--, Tidy(FALSE) -- UNREACHABLE after a detach because Grow's
      fresh block always carries rc byte 0 (pBuf[0]=0), so this arm
      needs a non-detached buffer with a live count, which no
@@ -49,9 +49,10 @@ PrepareAssign, SetLength, Grow, Tidy); only the allocator primitives
 are stubbed, exactly per the c44bd40 precedent: operator new[]
 bump_new inline_ok both sides (exe 0x7FC95B, ours ??2@YAPAXI@Z),
 operator delete[] 'free' both sides (exe 0x7FC984, ours ??_V@YAXPAX@Z,
-NOT inline_ok -- it must never fire in these sets: every Tidy(TRUE) on
-the detach path sees m_pData == NULL after Detach's Tidy(FALSE), so a
-one-sided delete[] would be a visible finding).  ours-only inline_ok
+NOT inline_ok).  It only fires in the grow-shrink set (Grow's Tidy(TRUE)
+frees the frozen old block, symmetric on both sides); every Tidy(TRUE)
+on the detach path sees m_pData == NULL after Detach's Tidy(FALSE).
+ours-only inline_ok
 one-sided: IAT memcpy (Detach's copy + Grow's keep-copy; exe copies
 with inline rep movs) and a WATCH on TString::Tidy (exe's Tidy runs
 real unwatched; the watch shows ours' bDealloc argument).
@@ -61,7 +62,13 @@ frozen rc=0xFF erase in place, frozen rc=0 with a clamped count,
 erase-to-empty through the Tidy(FALSE) end arm (rc=1, detach gives a
 rc=0 fresh block so it takes the frozen-empty shrink), frozen rc=0xFF
 erase-to-empty (m_nLen=0, m_pData[0]=0, buffer kept), and
-pos == m_nLen (newCount clamps to 0: Detach runs, memmove does NOT).
+pos == m_nLen (newCount clamps to 0: Detach runs, memmove does NOT),
+and grow-shrink: a FROZEN (rc=0xFF) buffer whose planted m_nRes=1 is
+smaller than newlen=3 -- Detach is skipped so m_nRes survives, and
+Delete's tail takes the Grow arm (exe 0x56db05 -> 0x56db0d call
+0x44BE10) with both Grow implementations running real (bump_new,
+keep-copy, rc-aware free of the frozen block through delete[],
+m_nLen=min(old,nCap), m_nRes=nCap).
 
 Preseed: one 0x21 heap block per set (rc byte + 'abcdef', NUL-padded),
 m_pData/m_nLen=6/m_nRes=0x1f planted at the same offsets both sides.
@@ -134,8 +141,8 @@ def build(side, inp, pe, addrs, ctx):
     return m
 
 
-def _ps(rc):
-    return dict(size=0x21, content=b'abcdef', refcount=rc, len=6, res=0x1F)
+def _ps(rc, res=0x1F):
+    return dict(size=0x21, content=b'abcdef', refcount=rc, len=6, res=res)
 
 
 SETS = {
@@ -146,4 +153,5 @@ SETS = {
     'detach-to-empty': dict(preseed=_ps(1), pos=0, count=6),
     'frozen-ff-to-empty': dict(preseed=_ps(0xFF), pos=0, count=6),
     'pos-eq-len': dict(preseed=_ps(1), pos=6, count=2),
+    'grow-shrink': dict(preseed=_ps(0xFF, 1), pos=0, count=3),
 }

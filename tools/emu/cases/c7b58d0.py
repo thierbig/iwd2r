@@ -54,6 +54,17 @@ Stub notes:
    entry.  Entry-body writes are 'blk+0x..' on both sides; the exe's
    ebx flag accumulator lives on its stack and drops (non-strict
    keep), ours' lives in edx.
+
+Second read (listing 0x7B58D0-0x7B59F2 against src/CTlkFileOverride.cpp):
+same.  The two gates, the FindKey and the inlined Remove (flags |= 0x8000,
+then RemoveString only when the text bit is set), the entry made with new,
+strId at +0, the two flags gathered in a register and stored once, the sound
+resref copied, volume from +0x54 then pitch from +0x50, the text compare a
+second time before AddString, AddKey last.  New sets: each gate closed
+alone, each flag alone, neither, and an old entry with the sound bit only or
+the 0x8000 bit only (no RemoveString call).  11 sets EQUAL, 25 of 25 blocks.
+Not tested: the bodies of the callees (FindKey's second answer is the
+stub's), the lock ours takes and the exe does not (deviation, 7B5690).
 """
 
 import struct
@@ -145,8 +156,8 @@ def build(side, inp, pe, addrs, ctx):
                 (('strId', argb, 4, 'val'), ('strRes', sres, SRES_SIZE, 'ref')))
     m.uc.mem_write(argb, struct.pack('<I', inp['strId'] & 0xFFFFFFFF))
     # gates: m_header.m_bOpen / m_text.m_bOpen
-    m.uc.mem_write(this + gate_h, bytes([inp['open']]))
-    m.uc.mem_write(this + gate_t, bytes([inp['open']]))
+    m.uc.mem_write(this + gate_h, bytes([inp.get('open_h', inp['open']) & 0xFF]))
+    m.uc.mem_write(this + gate_t, bytes([inp.get('open_t', inp['open']) & 0xFF]))
     # STR_RES: szText CString (first dword = buffer ptr, read by the compare),
     # cSound blob (read only by stubbed helpers), volume/pitch (real loads on
     # both sides) -- each at that side's own offsets.
@@ -223,4 +234,19 @@ SETS = {
                     have_text=0, addstr=0x1234),
     'existing-key': dict(strId=0x2A31, open=1, fk=1, cmp_text=1, cmp_sound=1,
                          have_text=1, addstr=0x1234),
+    # second read: each gate alone, each flag alone, the old entry without text
+    'header-closed': dict(strId=0x2A31, open=1, open_h=0, fk=1, cmp_text=1, cmp_sound=1,
+                          have_text=1, addstr=0x1234),
+    'text-closed': dict(strId=0x2A31, open=1, open_t=0, fk=1, cmp_text=1, cmp_sound=1,
+                        have_text=1, addstr=0x1234),
+    'text-only': dict(strId=0, open=1, fk=0, cmp_text=1, cmp_sound=0, have_text=1,
+                      addstr=0),
+    'sound-only': dict(strId=0xFFFFFFFF, open=1, fk=0, cmp_text=0, cmp_sound=1,
+                       have_text=0, addstr=0x1234),
+    'neither': dict(strId=0x7FFFFFFF, open=1, fk=0, cmp_text=0, cmp_sound=0,
+                    have_text=0, addstr=0x1234),
+    'existing-key-no-text': dict(strId=0x2A31, open=1, fk=1, cmp_text=1, cmp_sound=1,
+                                 have_text=1, entry_flags=2, addstr=0x1234),
+    'existing-key-tombstone': dict(strId=0x2A31, open=1, fk=1, cmp_text=0, cmp_sound=1,
+                                   have_text=0, entry_flags=0x8000, addstr=0x1234),
 }

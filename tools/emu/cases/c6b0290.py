@@ -2,9 +2,10 @@
 
 SetColorRange(colorRange, rangeValue): gated on m_falseColor; switch on
 colorRange & 0xF0: case 0x00 asserts m_currentVidCell then
-m_charPalette.SetRange(range, value, *master bitmap); Monster case 0x10
-gates on m_currentVidCellWeapon -> m_weaponPalette.SetRange; 0x20/0x30
-no-op; 0x40 default assert (only when m_falseColor).
+m_charPalette.SetRange(range, value, *master bitmap); cases 0x10/0x20/0x30
+are no-ops (exe jump table sends all three to the early-return epilogue
+0x6b032f -- there is no weapon arm in MonsterOld); default (e.g. 0x40)
+asserts (only when m_falseColor).
 Fixture mirrors c6eda20 (MonsterIcewindNew::ClearColorEffects): the entry and
 default UTIL_ASSERT arms stop both sides at the same noreturn UtilAssert stub
 (masked args); every CVidCell colour method (DeleteRangeAffects, UnsuppressTint,
@@ -106,9 +107,6 @@ def build(side, inp, pe, addrs, ctx):
     m.set_this(off['m_currentVidCell'],
                pack('<I', 0 if inp.get('gate_null') else 1))
     m.set_this(off['m_falseColor'], pack('<I', 1 if inp.get('fc') else 0))
-    if 'm_currentVidCellWeapon' in off:
-        m.set_this(off['m_currentVidCellWeapon'],
-                   pack('<I', 0 if inp.get('weapon_null') else 1))
     m.uc.mem_write(addrs['mirror_' + side], pack('<I', inp.get('mirror', 0)))
 
     # fake vtable: same address both sides, per-side target addresses
@@ -145,7 +143,7 @@ def build(side, inp, pe, addrs, ctx):
              arg_masks=[None, 0xFFFF, None, 0xFF], default={'ret': 0}),
         dict(name='CVidPalette::SetRange', kind='code',
              addr=addrs['palrange_' + side], conv='thiscall', nargs=3, pop=12,
-             arg_masks=[0, 0xFFFF, 0xFFFF, None], default={'ret': 0}),
+             arg_masks=[None, 0xFFFF, 0xFFFF, None], default={'ret': 0}),
         dict(name='CUtil::UtilAssert', kind='code',
              addr=addrs['assert_' + side], conv='cdecl', nargs=4, pop=0,
              noreturn=True, arg_masks=[0, 0, 0, 0], default={'ret': 0}),

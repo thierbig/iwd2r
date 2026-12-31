@@ -34,6 +34,7 @@
 #include <list>
 #include <math.h>
 #include <new>
+#include "render/smooth_motion.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #endif
@@ -5289,6 +5290,8 @@ void IcewindCProjectileScorcher::AIUpdate()
 // 0x57B780
 void IcewindCProjectileScorcher::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectiles.cpp
     // __LINE__: 207
     if (pVidMode == NULL) {
@@ -6412,6 +6415,7 @@ CProjectileWallOfMoonlight::CProjectileWallOfMoonlight()
     m_targetMap.m_pOwner = this;
     m_targetMap.m_maxStrikesPerTarget = 1;
     m_targetMap.m_nRange = 70;
+    m_targetMap.field_34 = 0; // 0x58033A stores the range as one dword: its high half
     m_targetMap.field_36 = 20;
     m_targetMap.m_servicePeriod = 5;
     m_visualEffect.sub_586A90(TRUE); // re-lint: disable RE004 (address-named in this tree; rename is Ghidra-first)
@@ -6866,6 +6870,8 @@ void CProjectile8515DC::AIUpdate()
 // The Scorcher's Render (0x57B780) again, for this class.
 void CProjectile8515DC::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurface)
 {
+    // DEVIATION: Smooth Motion, drawn where it glides.
+    const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     // __FILE__: C:\Projects\Icewind2\src\Baldur\IcewindCProjectiles.cpp
     // __LINE__: 3167
     if (pVidMode == NULL) {
@@ -6873,11 +6879,13 @@ void CProjectile8515DC::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurfac
     }
 
     CInfinity* pInfinity = m_pArea->GetInfinity();
+    // 0x581559, 0x5816AA: compared signed.
+    const SHORT nDirection = static_cast<SHORT>(field_1DA);
     DWORD flags = 0x200;
-    if (CGameSprite::DIR_N < field_1DA) {
+    if (CGameSprite::DIR_N < nDirection) {
         flags |= CInfinity::MIRROR_FX;
     }
-    if (CGameSprite::DIR_W < field_1DA && field_1DA < CGameSprite::DIR_E) {
+    if (CGameSprite::DIR_W < nDirection && nDirection < CGameSprite::DIR_E) {
         flags |= CInfinity::MIRROR_FX_UPDOWN;
     }
     CRect viewport(pInfinity->nCurrentX, pInfinity->nCurrentY,
@@ -6898,10 +6906,10 @@ void CProjectile8515DC::Render(CGameArea* pArea, CVidMode* pVidMode, int nSurfac
             continue;
         }
         CRect gcBounds;
-        gcBounds.left = CGameSprite::DIR_N < field_1DA
+        gcBounds.left = CGameSprite::DIR_N < nDirection
             ? reference.x - bounds.right + point.x + bounds.left
             : point.x - reference.x;
-        gcBounds.top = CGameSprite::DIR_W < field_1DA && field_1DA < CGameSprite::DIR_E
+        gcBounds.top = CGameSprite::DIR_W < nDirection && nDirection < CGameSprite::DIR_E
             ? bounds.top - bounds.bottom + reference.y + point.y
             : point.y - reference.y;
         gcBounds.right = gcBounds.left + bounds.Width();
@@ -6980,6 +6988,12 @@ void __stdcall SpawnCorcatCreature(CGameArea* pArea, const CPoint& pt, SHORT nDi
 
     CCreatureFile creatureFile;
     creatureFile.SetResRef(CResRef(s_corcat), TRUE, TRUE);
+
+    // DEVIATION: neither game has the creature, and the exe stops at it
+    // (0x581B25, the assertion in CGameSprite::Unmarshal 0x70CF90).
+    if (creatureFile.pRes == NULL) {
+        return;
+    }
 
     CGameSprite* pNewSprite = new CGameSprite(creatureFile.GetData(),
         creatureFile.GetDataSize(),

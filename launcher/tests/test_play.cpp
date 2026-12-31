@@ -178,3 +178,64 @@ TEST_CASE("the unattended run")
     CHECK(result.second.find("result: bad-answers") != std::string::npos);
     CHECK(Snapshot(game) == before);
 }
+
+TEST_CASE("the game program lies in a folder beside the launcher, or beside it")
+{
+    TempFolder temp;
+    CHECK(BundledProgram(temp.Path()).empty());
+    Write(temp.Path() / kProgramName, "a build");
+    CHECK(BundledProgram(temp.Path()) == temp.Path() / kProgramName);
+    Write(temp.Path() / "program" / kProgramName, "unpacked");
+    CHECK(BundledProgram(temp.Path()) == temp.Path() / "program" / kProgramName);
+}
+
+TEST_CASE("the launcher's folder lies beside it, or where it was before")
+{
+    // The tests' folders are temporary ones, which never count as a place to
+    // stay, so this one lies beside the tests.
+    const stdfs::path base = OwnProgram().parent_path() / "choose root";
+    stdfs::remove_all(base);
+    const stdfs::path own = base / "unpacked";
+    const stdfs::path usual = base / "usual";
+    stdfs::create_directories(own);
+    CHECK(ChooseRoot(own, usual) == own / "iwd2r data");
+    CHECK(ListNames(own).empty());
+    SECTION("used before")
+    {
+        Write(own / "iwd2r data" / "state.json", "{}");
+        Write(usual / "state.json", "{}");
+        CHECK(ChooseRoot(own, usual) == own / "iwd2r data");
+    }
+    SECTION("an earlier installation in the usual place")
+    {
+        Write(usual / "state.json", "{}");
+        CHECK(ChooseRoot(own, usual) == usual);
+    }
+    SECTION("another launcher's folder")
+    {
+        stdfs::create_directories(base / "other" / "iwd2r data");
+        Write(usual / "location.json", Json::Object().Set("folder", ToUtf8(base / "other" / "iwd2r data")).Write());
+        CHECK(ChooseRoot(own, usual) == base / "other" / "iwd2r data");
+        stdfs::remove_all(base / "other");
+        CHECK(ChooseRoot(own, usual) == own / "iwd2r data");
+    }
+    SECTION("inside a game")
+    {
+        Write(base / "CHITIN.KEY", "key");
+        CHECK(ChooseRoot(own, usual) == usual);
+    }
+    SECTION("a temporary folder")
+    {
+        TempFolder temp;
+        CHECK(ChooseRoot(temp.Path(), usual) == usual);
+    }
+#ifndef _WIN32
+    SECTION("no right to write")
+    {
+        stdfs::permissions(own, stdfs::perms::owner_read | stdfs::perms::owner_exec);
+        CHECK(ChooseRoot(own, usual) == usual);
+        stdfs::permissions(own, stdfs::perms::owner_all);
+    }
+#endif
+    stdfs::remove_all(base);
+}

@@ -33,13 +33,14 @@ value is two pushes: pt_x/pt_y, same ascending x,y layout as the exe's
 a clean dword.
 
 Stub waivers, none hiding a ported-logic diff:
-- CAIObjectType 11-param ctor stubbed BOTH sides (exe 0x40AE80 / ours
-  ??0CAIObjectType@@QAE@EEEEEEEEHEH@Z), NOT inline_ok: the 6-vs-6 call
-  stream matches in order (3 on this, then 3 on the dead temp -- ours'
-  implicit member inits run before the body, exe inlines them first
-  too).  arg_masks[0]=0 hides the per-side stack/temp receiver
-  addresses; the 11 literal args (0, 0, -1, 0*8) compare in full
-  (c403a40 recipe).  Stubbing leaves the members sentinel on both sides.
+- CAIObjectType 11-param ctor runs REAL on both sides (exe 0x40AE80,
+  inlined at each of its six call sites; ours
+  ??0CAIObjectType@@QAE@EEEEEEEEHEH@Z, called three times from the body
+  and three more through the real default ctor of the dead temp): what
+  it stores into this's three members (+2/+0x3E/+0x7A) compares in the
+  final state.  Until task 260 it was a stub with the 11 literal args
+  (0, 0, -1, 0*8) compared in full, so nothing the ctor writes was
+  ever looked at.
 - op=(const char*) stubbed BOTH sides (exe 0x7FCD57 / ours
   ??4CString@@QAEAAV0@PBD@Z) with action assign_ecx deref False +
   arg_cstr [None, True]: the 2-vs-2 dead-temp "" assigns compare their
@@ -75,6 +76,20 @@ Expected verdict EQUAL(state), not EQUAL: the scalar store ORDER differs
 spec1) like c403a40; the final kept state is identical.  Sets drive every
 scalar and the string from the arguments (three arms: varied, all-zero,
 negative/word-wrapping) so no store can pass as a constant.
+
+The a5 arms run the same three inputs over an object filled with 0xA5
+after the snapshot (operator new hands out whatever the heap held).
+There the stores of 0 show in the final state: m_specificID3 +0xBE
+(exe 0x5bc419), m_internalFlags +0xD2 (0x5bc41f), the empty m_string2
+pointer +0xC6, and in each CAIObjectType m_nEnemyAlly..m_nAlignment,
+m_nLocationType and m_SpecialCase[5]; on the zeroed block none of them
+could be told from a store ours drops.  One kept difference is planted
+away: our CPoint/CRect default ctors zero m_ptCenter (+0x20) and m_rect
+(+0x2C) of each CAIObjectType where the exe's ctor leaves the bytes
+alone (compat/mfc_geometry.h), so those 24 bytes per object start at 0
+on both sides.  m_nRadius (+0x28) is written by neither side and stays
+0xA5.  Still behind stubs: op=(const char*), the CString copy ctor,
+SetString1 (own case c41cd60) and the destructors.
 """
 import struct
 
@@ -91,8 +106,6 @@ CASE = {
     'field_mapped': False,
     'vptr_norm': True,
     'extra': {
-        'objctor_orig': 0x40AE80,   # frozen: exe CAIObjectType 11-param ctor
-        'objctor_ours': ('map', '??0CAIObjectType@@QAE@EEEEEEEEHEH@Z'),
         'assign_orig': 0x7FCD57,    # exe CString::operator=(const char*)
         'assign_ours': ('map', '??4CString@@QAEAAV0@PBD@Z'),
         'cc_orig': 0x7FC98F,        # exe CString copy ctor (SetString1 temp)
@@ -137,6 +150,23 @@ def build(side, inp, pe, addrs, ctx):
     m.uc.mem_write(pt, struct.pack('<ii', inp['x'], inp['y']))
     m.uc.mem_write(s1, struct.pack('<i', inp['s1']))
     m.uc.mem_write(s2, struct.pack('<i', inp['s2']))
+    if inp.get('a5'):
+        # the object comes from operator new: a byte no ctor writes keeps
+        # what the heap held.  Filled after Machine() took its snapshot, so
+        # the snapshot is taken again -- else a store of 0 (m_specificID3,
+        # m_internalFlags, the two empty m_string pointers) over the zeroed
+        # block cannot be told from a store ours drops.
+        m.uc.mem_write(this, b'\xa5' * size)
+        # the three embedded CAIObjectType (+2/+0x3E/+0x7A) start their
+        # m_ptCenter (+0x20, 8 bytes) and m_rect (+0x2C, 16 bytes) at 0 on
+        # ours only: our CPoint/CRect default ctors zero where the exe's
+        # ctor leaves the bytes alone (compat/mfc_geometry.h, kept).
+        # Planted 0 on both sides so those stores are not a difference;
+        # every other byte (m_nRadius +0x28 included) stays 0xA5.
+        for base in (2, 0x3E, 0x7A):
+            m.uc.mem_write(this + base + 0x20, b'\0' * 8)
+            m.uc.mem_write(this + base + 0x2C, b'\0' * 16)
+        m.this_init = bytes(m.uc.mem_read(m.this_addr, m.this_size))
 
     def stub(name, addr, conv, nargs, pop, masks=None, **kw):
         d = {'name': name, 'kind': 'code', 'addr': addr, 'conv': conv,
@@ -147,8 +177,6 @@ def build(side, inp, pe, addrs, ctx):
         m.add_stub(d)
 
     which = 'orig' if side == 'orig' else 'ours'
-    stub('CAIObjectType::ctor', addrs['objctor_' + which], 'thiscall',
-         11, 44, masks=[0] + [0xFFFFFFFF] * 11, default={'ret': 0})
     stub('CString::op=char', addrs['assign_' + which], 'thiscall', 1, 4,
          action='assign_ecx', deref=False, arg_cstr=[None, True],
          masks=[0, 0xFFFFFFFF])
@@ -175,4 +203,9 @@ SETS = {
     'plain': dict(aid=0x80, name='Fireball', x=13, y=-7, s1=5, s2=0x2A),
     'zeroes': dict(aid=0, name='', x=0, y=0, s1=0, s2=0),
     'negatives': dict(aid=0xFFFF, name='Cry', x=-1, y=-2, s1=-1, s2=-5),
+    # the same over a 0xA5-filled object: the zero stores and the empty
+    # m_string2 pointer show in the final state
+    'a5': dict(aid=0x80, name='Fireball', x=13, y=-7, s1=5, s2=0x2A, a5=1),
+    'a5-zeroes': dict(aid=0, name='', x=0, y=0, s1=0, s2=0, a5=1),
+    'a5-negatives': dict(aid=0xFFFF, name='Cry', x=-1, y=-2, s1=-1, s2=-5, a5=1),
 }

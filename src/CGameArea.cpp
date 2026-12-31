@@ -32,6 +32,7 @@
 #include "msvc_atol.h"
 #include "platform/replay.h"
 #include "render/hd_map.h"
+#include "render/smooth_motion.h"
 
 #include <vector>
 #ifdef IWD2R_IWD2EE
@@ -6152,7 +6153,7 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
     // draws over the first, so only that one looks for the pack's tiles.
     render::hd_map::SkipPass();
 
-    if (m_nKeyScrollState != 0) {
+    if (m_nKeyScrollState != 0 && !render::smooth_motion::Extra()) {
         m_cInfinity.Render(pVidMode, nSurface, m_nKeyScrollState, &m_visibility);
         m_nKeyScrollState = 0;
     } else {

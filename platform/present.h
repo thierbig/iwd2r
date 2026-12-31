@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace platform::present {
@@ -59,6 +60,8 @@ const char* BackendKindName(BackendKind kind);
 void SetBackend(BackendKind kind);
 // The backend drawing now: Gpu or Classic (Classic before a window).
 BackendKind ActiveBackend();
+// What draws for it, "vulkan <graphics card>" or SDL's renderer; for people.
+std::string Device();
 // Switches between gpu and classic (the Ctrl+Shift+R hotkey) and returns
 // the backend now active (classic again when gpu cannot start, the probe
 // included).
@@ -165,6 +168,9 @@ void PresentIfDirty();
 uint64_t HashPrimary();
 
 int PresentedFrames();
+// Frames presented while this is set are not counted: an extra one between two
+// ticks (platform/smooth_motion.h), which no script should wait for.
+void SetUncounted(bool uncounted);
 
 // A flip: exchanges the primary's pixels with the back buffer's.
 void SwapPrimary(std::vector<uint32_t>& front, std::vector<uint32_t>& back);

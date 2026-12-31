@@ -68,7 +68,12 @@
 # off.
 #
 # FLIP: GetStringLength rets (48 vs 320/512) drive bFits through the real
-# jge; 'empty' drives the GetLength guard.
+# jge; 'empty' drives the GetLength guard.  'wrap4' drives the four-band
+# render loop end (asLines[0..3] TextOut y 16/32/48/64 - the deepest band
+# arm); 'negwidth' pins the compare sign: w = -1 with ret 48 takes the
+# SIGNED jge (bFits FALSE), every prefix then overflows the signed jg and
+# all four bands DROP (zero SetColor/TextOut) - a side reading the width
+# unsigned would take the fits arm and render one band.
 
 CASE = {
     'name': 'CProjectorSubtitles::Render',
@@ -135,6 +140,29 @@ SETS = {
     # nLineCount = 0 -> NO SetColor/TextOut at all.
     'drop': {'text': b'abcdefgh', 'w': 320, 'color': 0x40C080, 'fh': 16,
              'gsl': [512] + [1, 2, 3, 4, 5, 6, 7, 400] * 4},
+    # four bands: bands 0-2 overflow and split at the spaces at 3/9/18
+    # (esi=7/10/19 walk straight onto the space), band 3 rest-fits at
+    # esi=25 -> nLineCount = 4 -> four SetColor + four TextOut bands
+    # (asLines[0..3] slot addressing, y 16/32/48/64 via GetFontHeight).
+    'wrap4': {'text': b'abc defgh ijklmnop qrstuv', 'w': 320,
+              'color': 0x40C080, 'fh': 16,
+              'gsl': [512]
+                      + [1, 2, 3, 4, 5, 6, 400]
+                      + [1, 2, 3, 4, 5, 6, 7, 8, 9, 400]
+                      + list(range(1, 19)) + [400]
+                      + list(range(1, 26))},
+    # negative clip width: the bFits compare is the SIGNED jge at
+    # 0x43fa28 (cmp ebp,edi = GetStringLength ret vs width; bFits TRUE
+    # only when len < width, then jne 0x43fa7b skips the band loop).
+    # At w=-1 ret 48 the jge is taken -> bFits FALSE -> the wrap loop
+    # at 0x43fa83 runs, every prefix length (exhausted rets -> 0)
+    # overflows the signed jg (0 > -1), the walk-back dec esi/jns
+    # finds no space in 'Hello', all four bands DROP, nLineCount = 0,
+    # no SetColor/TextOut.  A side whose compare treats the width as
+    # unsigned (48 < 0xFFFFFFFF -> fits arm) would render one band and
+    # DIFF on call counts.  Decides the compare sign.
+    'negwidth': {'text': b'Hello', 'w': -1, 'color': 0x40C080, 'fh': 16,
+                 'gsl': [48]},
     # empty text: GetLength guard early-out, zero calls.
     'empty': {'text': b'', 'w': 320, 'color': 0x40C080, 'fh': 16,
               'gsl': []},
