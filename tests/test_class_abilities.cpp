@@ -280,6 +280,10 @@ TEST_CASE("class abilities: a spell file of an older version does nothing", "[sp
     CHECK(spell.GetAbility(0) == NULL);
     CHECK(spell.GetAbilityEffect(0, 0, pSprite, 0, 0, 0) == NULL);
     CHECK(spell.GetCastingEffectNo() == 0);
+    // Casters with such a spell: SetCurrAction, Spell and SpellPoint stop the
+    // game at one that is no wizard's, priest's or innate spell.
+    CHECK(spell.GetCasterType() == 1);
+    CHECK(spell.GetLevel() == 1);
     CHECK(spell.GetGenericName() == static_cast<STRREF>(-1));
 
     pData[5] = '2';

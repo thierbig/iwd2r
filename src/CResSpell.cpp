@@ -142,6 +142,11 @@ BOOL CResSpell::Parse(void* pData)
         emptySpell.genericDescription = -1;
         emptySpell.identifiedDescription = -1;
 
+        // A wizard's spell of level 1: an action with a spell of no kind stops
+        // the game as well (SetCurrAction 0x7338E0, Spell 0x740270, SpellPoint 0x742840).
+        emptySpell.itemType = 1;
+        emptySpell.spellLevel = 1;
+
         m_pHeader = &emptySpell;
         m_pAbilities = NULL;
         m_pEffects = NULL;
