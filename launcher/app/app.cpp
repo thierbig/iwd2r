@@ -1961,7 +1961,7 @@ void App::DrawSettings()
         BeginPanel("look", column);
         Heading("Updates");
         ImGui::Checkbox("Look for a newer version at the start", &m_settings.lookForUpdates);
-        Small("The launcher then asks " + (m_pictures ? OurReleases() : m_launcher->Releases()).page + (m_packs == Packs::None ? "" : " and the HD pack's page") + " and says nothing about you. New parts of an HD pack you have come by themselves; a new version of iwd2r waits for you.");
+        Small("It asks our page on GitHub and sends nothing about you." + std::string(m_packs == Packs::None ? "" : " New HD pictures are downloaded by themselves.") + " A new version of iwd2r waits until you press Update.");
         EndPanel();
     }
     ImGui::EndGroup();
