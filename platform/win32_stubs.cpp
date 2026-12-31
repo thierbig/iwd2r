@@ -20,8 +20,8 @@ char g_moduleSentinel;
 
 }
 
-// The movie library is the HD pack's player (platform/movie.h) when there is
-// a pack with movies; nothing else can be loaded.
+// The movie library is our own player (platform/movie.h) when there are movies
+// to play; nothing else can be loaded.
 HMODULE LoadLibraryA(LPCSTR name)
 {
     static char library;

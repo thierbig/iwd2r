@@ -39,7 +39,8 @@ void RemoveDataView(const std::filesystem::path& view);
 // A view in a fresh temporary folder, removed by the destructor unless the
 // environment variable IWD2R_KEEP_DATA_VIEW is 1. Path() is what IWD2_DATA
 // should be for the engine. With Saves::None the view has no saves
-// (WithoutSaves).
+// (WithoutSaves). The game's own movies are off in it (Program Options/
+// Original Movies=0): recorded frames start at the main menu.
 class DataView {
 public:
     enum class Saves { FromInstall,

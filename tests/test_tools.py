@@ -192,17 +192,22 @@ class PlayArgsTest(unittest.TestCase):
         self.assertIsNone(a.frames)
         self.assertEqual(self.overrides(), [
             'Program Options/Resolution=800',
-            'Program Options/Full Screen=0'])
+            'Program Options/Full Screen=0',
+            'Program Options/Original Movies=0'])
 
     def test_flags_map_to_overrides(self):
         self.assertEqual(self.overrides('--fullscreen', '--resolution', '1024'), [
             'Program Options/Resolution=1024',
-            'Program Options/Full Screen=1'])
+            'Program Options/Full Screen=1',
+            'Program Options/Original Movies=0'])
         self.assertEqual(self.overrides('--windowed')[1],
                          'Program Options/Full Screen=0')
         self.assertEqual(self.overrides('--set', 'Game Options/Gore=0',
-                                        '--set', 'A/B=x=y')[2:],
+                                        '--set', 'A/B=x=y')[3:],
                          ['Game Options/Gore=0', 'A/B=x=y'])
+        # A later entry wins, so a caller can have the movies.
+        movies = 'Program Options/Original Movies=2'
+        self.assertEqual(self.overrides('--set', movies)[-1], movies)
 
     def test_iwd2ee(self):
         build = play.iwd2ee_windows()
@@ -278,7 +283,8 @@ class PlayArgsTest(unittest.TestCase):
                                               a.sets, a.scale), [
             'Program Options/Resolution=1366',
             'Program Options/Full Screen=0',
-            'Program Options/Scale=auto'])
+            'Program Options/Scale=auto',
+            'Program Options/Original Movies=0'])
         self.assertEqual(play.parse_args(['--resolution', 'Desktop'])
                          .resolution, 'desktop')
 
@@ -291,12 +297,14 @@ class PlayArgsTest(unittest.TestCase):
             'Program Options/Resolution=800',
             'Program Options/Full Screen=0',
             'Program Options/Scale=1',
-            'Program Options/Height=600'])
+            'Program Options/Height=600',
+            'Program Options/Original Movies=0'])
         self.assertEqual((g['width'], g['height'], g['scale']), (800, 600, 1))
         overrides, g = vm('--resolution', '1366', '--set',
                           'Program Options/Height=768', '--set', 'A/B=1')
         self.assertEqual(overrides[2:], ['Program Options/Scale=1',
                                          'Program Options/Height=768',
+                                         'Program Options/Original Movies=0',
                                          'A/B=1'])
         self.assertEqual((g['output_width'], g['output_height']), (1366, 768))
         overrides, g = vm('--resolution', '1920')
@@ -7235,7 +7243,8 @@ class OracleReplayCompareTest(unittest.TestCase):
         self.assertEqual(env['IWD2R_DUMP_EVERY'], '30')
         self.assertEqual(env['IWD2R_INI_OVERRIDE'],
                          'Program Options/Resolution=800;'
-                         'Program Options/Full Screen=0')
+                         'Program Options/Full Screen=0;'
+                         'Program Options/Original Movies=0')
         self.assertEqual(base['IWD2R_SMOKE_FRAMES'], '5')
 
     def test_our_outcome(self):

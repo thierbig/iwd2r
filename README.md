@@ -230,7 +230,7 @@ The gate, `tools/gates.sh --base first`, builds both Linux presets and runs thei
 What a player can notice; the full list, with the developer-facing ones, is in [docs/deviations.md](docs/deviations.md).
 
 - Multiplayer is removed permanently ([ADR 0002](docs/adr/0002-single-player-only.md)): the engine runs the original's single-player path, and the start screen is the original's connection screen without its multiplayer entry.
-- The original's movies are skipped; with `HD Pack` set, the HD pack's versions play instead.
+- The original's movies play from your game folder, except the three logos at the start (`Original Movies=2` shows those too, `0` skips all); with `HD Pack` set, the HD pack's versions play instead.
 - The OpenGL 3D video mode, IME text composition and GDI (TrueType) text are inert.
 - Fullscreen is a borderless window scaled to the desktop with the aspect preserved. Alt-tab works as in any borderless game: the window is not kept always-on-top and stays in place (the game pauses) instead of minimizing as the original's exclusive fullscreen did.
 - Positioned 3D sounds play centred, without distance attenuation.

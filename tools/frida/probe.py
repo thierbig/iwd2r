@@ -240,10 +240,11 @@ def ours_env(game_win, seed, dump_every=None):
     folder, which comes home) switches platform/replay.cpp's deterministic
     mode on -- the virtual clock and frame-locked AI the original runs under
     in the recorder -- and IWD2R_SEED is read only then; without it ours ran
-    on the real clock.  No IWD2R_INI_OVERRIDE: both sides read the copy's
-    prepared icewind2.ini."""
+    on the real clock.  Both sides read the copy's prepared icewind2.ini; the
+    one override skips the movies, which the recorder refuses the original."""
     env = {
         'IWD2_DATA': game_win,
+        'IWD2R_INI_OVERRIDE': 'Program Options/Original Movies=0',
         'IWD2R_SCRIPT': winsandbox.BOX_REPLAY_DIR + '\\scenario.txt',
         'IWD2R_STATE_DUMP': winsandbox.BOX_REPLAY_DIR,
         'IWD2R_SEED': str(seed),

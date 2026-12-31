@@ -1,14 +1,17 @@
-// The HD pack's movies (Program Options/HD Pack=<folder>, an iwd2r option):
-// <folder>/movies/<NAME>.mpg plays where the original plays <NAME>.mve.
+// The movies: the HD pack's (Program Options/HD Pack=<folder>, an iwd2r option:
+// <folder>/movies/<NAME>.mpg plays where the original plays <NAME>.mve), or
+// without a pack the original's own files (Program Options/Original Movies).
 //
 // The engine looks its movie library up by name (LoadLibraryA("binkw32"),
-// CBaldurProjector's constructor). With a pack, win32_stubs.cpp answers with
-// the entry points here, so the engine's own movie code runs unchanged. The
-// files are MPEG-1 with MP2 sound, decoded by pl_mpeg on a thread of their own.
+// CBaldurProjector's constructor). win32_stubs.cpp answers with the entry
+// points here, so the engine's own movie code runs unchanged. The pack's files
+// are MPEG-1 with MP2 sound, decoded by pl_mpeg; the original's are Bink,
+// decoded by platform/bink_video.h and bink_audio.h. Either runs on a thread
+// of its own.
 //
 // The engine takes frames at its timer's pace and at the size of its screen.
-// The presenter shows the same movie from the pack's picture, at the window's
-// resolution and on the movie's own clock (Current, TakeDue).
+// The presenter shows the same movie from the file's own picture, at the
+// window's resolution and on the movie's own clock (Current, TakeDue).
 #pragma once
 
 #include "compat/win_types.h"
@@ -30,6 +33,10 @@ struct Picture {
 // The pack's folder; empty (the default) for no pack. False, and no pack,
 // when it has no movies/*.mpg. Also lets go of a movie on hold.
 bool SetFolder(const std::string& folder);
+// Without a pack: 0 plays no movie (the default), 1 the game's own but for the
+// three logos of the start (BISLOGO, WOTC, NVIDIA), 2 those as well.
+void SetOriginals(int which);
+// Whether there is a movie library for the engine to find.
 bool Available();
 // The entry point a Bink import name stands for ("_BinkOpen@8"), or null.
 void (*Entry(const char* name))();
@@ -54,7 +61,7 @@ void FocusBack();
 // copied over it (a 16:9 picture covers the whole screen), so CopyToBuffer
 // keeps the band's text and the presenter draws it over the picture.
 void SetBand(int x, int y, int width, int height);
-// The subtitle clock: with a pack movie its picture's number, else counted.
+// The subtitle clock: with a movie its picture's number, else counted.
 int SubtitleFrame(int counted);
 // The band's text over an output of outW x outH; null when there is none.
 const text::Overlay* Subtitles(int outW, int outH, bool letterbox);

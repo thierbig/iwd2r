@@ -2547,9 +2547,11 @@ def replay_record(args):
 
 def our_overrides():
     """The INI overrides our engine runs a comparison with: the copy's
-    resolution, windowed, as the recorder runs the original."""
+    resolution, windowed and without movies, as the recorder runs the
+    original."""
+    import play
     return ['Program Options/Resolution=%s' % VANILLA_RESOLUTION,
-            'Program Options/Full Screen=0']
+            'Program Options/Full Screen=0', play.NO_MOVIES]
 
 
 def our_env(base, game, script, out_dir, seed, dump_every):

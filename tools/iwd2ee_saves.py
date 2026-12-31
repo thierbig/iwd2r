@@ -121,7 +121,8 @@ checkpoint saved
 shot 04_saved
 quit
 """
-OVERRIDES = ['Program Options/Resolution=800', 'Program Options/Full Screen=0']
+OVERRIDES = ['Program Options/Resolution=800', 'Program Options/Full Screen=0',
+             'Program Options/Original Movies=0']
 OWN = 'default'
 SAVE_SIGNATURE = b'GAMEV2.2'
 EFFECT_SIZE = 0x108

@@ -222,7 +222,8 @@ repository.
 
 State: the engine side is done, 2026-12-25 (`HD Pack=<folder>`, platform/movie.cpp). The movies are
 smeagolheart's 1080p versions, converted to MPEG-1 so that one small decoder plays them on every
-platform. The original low-resolution movies stay skipped without a pack.
+platform. Without a pack the original's own movies play (`Original Movies`, since 2026-12-31),
+through the same player and a small Bink decoder of our own (platform/bink_video.h).
 
 HD movies ship in the community HD pack ([iwd2r-hd-pack](https://github.com/thierbig/iwd2r-hd-pack)),
 alongside its upscaled art, and on the same terms: a fan work kept out of this repository and

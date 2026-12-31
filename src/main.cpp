@@ -5,6 +5,7 @@
 #include "Iwd2eeSeam.h"
 #endif
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -297,6 +298,12 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: HD Pack: " << hdPack << (maps ? factor != 0 ? ", maps" : ", maps (not shown at World Scale=1)" : ", no maps") << (movies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << (portraits ? ", portraits" : ", no portraits") << (ui ? ", interface" : ", no interface") << std::endl;
     }
 
+    // Program Options/Original Movies (0, 1, the default, or 2): without an HD
+    // pack the game's own movies play, with 2 the logos of the start as well
+    // (platform/movie.h). With a pack its movies are all there is.
+    const int originalMovies = GetPrivateProfileIntA("Program Options", "Original Movies", 1, ".\\Icewind2.ini");
+    platform::movie::SetOriginals(hdPack[0] != '\0' ? 0 : std::clamp(originalMovies, 0, 2));
+
     // Ruling R27: the window's client area is the engine's screen, so
     // GetSystemMetrics(SM_CXSCREEN) must report the game resolution before
     // CBaldurChitin's constructor reads it. The window is that screen times
@@ -339,7 +346,11 @@ int iwd2r_main(int argc, char** argv)
 
     // A movie the player quit from while another window had the focus.
     struct MovieGuard {
-        ~MovieGuard() { platform::movie::SetFolder(""); }
+        ~MovieGuard()
+        {
+            platform::movie::SetFolder("");
+            platform::movie::SetOriginals(0);
+        }
     } movieGuard;
 
     baldurChitin.Init(NULL);

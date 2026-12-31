@@ -1,7 +1,11 @@
 #define NOMINMAX
 #include "platform/movie.h"
 
+#include "platform/bink_audio.h"
+#include "platform/bink_file.h"
+#include "platform/bink_video.h"
 #include "platform/dsound_shim.h"
+#include "platform/fs.h"
 #include "platform/present.h"
 #include "platform/present_backend.h"
 
@@ -17,9 +21,11 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <thread>
+#include <utility>
 
 namespace platform::movie {
 
@@ -43,6 +49,7 @@ namespace {
     const uint32_t kRgb = 0xFFFFFFu;
 
     std::string g_folder;
+    int g_originals = 0; // SetOriginals
     IDirectSound* g_directSound = nullptr;
 
     std::string Upper(std::string s)
@@ -52,14 +59,20 @@ namespace {
         return s;
     }
 
-    // The pack's file for the engine's path (".../CD2/Data/Intro.mve"), or "".
+    // The file for the engine's path (".../CD2/Data/Intro.mve"): the pack's, or
+    // without a pack the game's own; "" for a movie that is skipped.
     std::string FileFor(const char* path)
     {
         std::string name = path ? path : "";
         const size_t slash = name.find_last_of("\\/:");
         if (slash != std::string::npos)
             name = name.substr(slash + 1);
-        name = Upper(name.substr(0, name.find('.'))) + ".MPG";
+        name = Upper(name.substr(0, name.find('.')));
+        if (g_folder.empty()) {
+            const bool logo = name == "BISLOGO" || name == "WOTC" || name == "NVIDIA";
+            return name.empty() || g_originals < (logo ? 2 : 1) ? "" : fs::Resolve(path);
+        }
+        name += ".MPG";
         std::error_code failed;
         const std::filesystem::path folder = std::filesystem::path(g_folder) / "movies";
         for (std::filesystem::directory_iterator at(folder, failed), end; !failed && at != end; at.increment(failed)) {
@@ -68,6 +81,153 @@ namespace {
         }
         return "";
     }
+
+    // A movie's file, read by the player's worker.
+    class Film {
+    public:
+        virtual ~Film() = default;
+        virtual bool Open(const std::string& file) = 0;
+        virtual int Width() const = 0;
+        virtual int Height() const = 0;
+        virtual double Rate() const = 0; // pictures a second
+        virtual int SoundRate() const = 0; // 0: silent
+        // The next picture and its time in seconds; null after the last.
+        virtual std::shared_ptr<Picture> NextPicture(double* time) = 0;
+        // The next samples, left and right in turn: how many of each, at most
+        // kSoundPiece; 0 after the last.
+        virtual unsigned int NextSound(const float** samples) = 0;
+    };
+
+    const unsigned int kSoundPiece = PLM_AUDIO_SAMPLES_PER_FRAME;
+
+    std::shared_ptr<Picture> EmptyPicture(int width, int height)
+    {
+        auto picture = std::make_shared<Picture>();
+        picture->width = width;
+        picture->height = height;
+        picture->pixels.resize(static_cast<size_t>(width) * static_cast<size_t>(height));
+        return picture;
+    }
+
+    // The HD pack's: MPEG-1 with MP2 sound.
+    class PackFilm : public Film {
+    public:
+        ~PackFilm() override
+        {
+            if (m_plm)
+                plm_destroy(m_plm);
+        }
+
+        bool Open(const std::string& file) override
+        {
+            m_plm = plm_create_with_filename(file.c_str());
+            if (!m_plm || !plm_has_headers(m_plm))
+                return false;
+            plm_set_loop(m_plm, FALSE);
+            return true;
+        }
+
+        int Width() const override { return plm_get_width(m_plm); }
+        int Height() const override { return plm_get_height(m_plm); }
+        double Rate() const override { return plm_get_framerate(m_plm); }
+        int SoundRate() const override { return plm_get_num_audio_streams(m_plm) > 0 ? plm_get_samplerate(m_plm) : 0; }
+
+        std::shared_ptr<Picture> NextPicture(double* time) override
+        {
+            plm_frame_t* const frame = plm_decode_video(m_plm);
+            if (!frame)
+                return nullptr;
+            auto picture = EmptyPicture(Width(), Height());
+            plm_frame_to_bgra(frame, reinterpret_cast<uint8_t*>(picture->pixels.data()), picture->width * 4);
+            *time = frame->time;
+            return picture;
+        }
+
+        unsigned int NextSound(const float** samples) override
+        {
+            const plm_samples_t* const in = plm_decode_audio(m_plm);
+            if (!in)
+                return 0;
+            *samples = in->interleaved;
+            return in->count;
+        }
+
+    private:
+        plm_t* m_plm = nullptr;
+    };
+
+    // The original game's: Bink. A damaged file ends at the damage.
+    class OriginalFilm : public Film {
+    public:
+        bool Open(const std::string& file) override
+        {
+            if (!m_file.Open(std::filesystem::path(file)))
+                return false;
+            m_name = file;
+            const bink::Header& head = m_file.Head();
+            m_video = std::make_unique<bink::VideoDecoder>(head.width, head.height, head.grey, head.alpha);
+            if (head.soundRate > 0)
+                m_audio = std::make_unique<bink::AudioDecoder>(head.soundRate, head.soundChannels);
+            return true;
+        }
+
+        int Width() const override { return m_file.Head().width; }
+        int Height() const override { return m_file.Head().height; }
+        double Rate() const override { return static_cast<double>(m_file.Head().rate) / m_file.Head().per; }
+        int SoundRate() const override { return m_file.Head().soundRate; }
+
+        std::shared_ptr<Picture> NextPicture(double* time) override
+        {
+            if (m_picture >= m_file.Frames())
+                return nullptr;
+            if (!m_file.ReadPicture(m_picture, &m_packet) || !m_video->Decode(m_packet.data(), m_packet.size())) {
+                std::fprintf(stderr, "iwd2r: %s is damaged at picture %d; the movie ends there\n", m_name.c_str(), m_picture);
+                m_picture = m_file.Frames();
+                return nullptr;
+            }
+            auto picture = EmptyPicture(Width(), Height());
+            bink::ToRgb(m_video->Current(), picture->pixels.data());
+            *time = m_picture++ / Rate();
+            return picture;
+        }
+
+        // The sound comes in the frames' packets, ahead of their pictures.
+        unsigned int NextSound(const float** samples) override
+        {
+            const size_t channels = static_cast<size_t>(m_file.Head().soundChannels);
+            if (!m_audio)
+                return 0;
+            while (m_decodedAt == m_decoded.size()) {
+                m_decoded.clear();
+                m_decodedAt = 0;
+                if (m_soundFrame >= m_file.Frames())
+                    return 0;
+                if (!m_file.ReadSound(m_soundFrame, &m_packet) || (!m_packet.empty() && !m_audio->Decode(m_packet.data(), m_packet.size(), &m_decoded)))
+                    m_soundFrame = m_file.Frames();
+                else
+                    m_soundFrame++;
+            }
+            const size_t count = std::min<size_t>((m_decoded.size() - m_decodedAt) / channels, kSoundPiece);
+            m_piece.resize(count * kChannels);
+            for (size_t i = 0; i < count * kChannels; i++)
+                m_piece[i] = m_decoded[m_decodedAt + i * channels / kChannels];
+            m_decodedAt += count * channels;
+            *samples = m_piece.data();
+            return static_cast<unsigned int>(count);
+        }
+
+    private:
+        std::string m_name;
+        bink::File m_file;
+        std::unique_ptr<bink::VideoDecoder> m_video;
+        std::unique_ptr<bink::AudioDecoder> m_audio;
+        std::vector<uint8_t> m_packet;
+        int m_picture = 0;
+        int m_soundFrame = 0;
+        std::vector<float> m_decoded;
+        size_t m_decodedAt = 0;
+        std::vector<float> m_piece;
+    };
 
     class Player {
     public:
@@ -84,26 +244,23 @@ namespace {
                 m_sound->Stop();
                 m_sound->Release();
             }
-            if (m_plm)
-                plm_destroy(m_plm);
         }
 
-        bool Open(const std::string& file)
+        bool Open(std::unique_ptr<Film> film, const std::string& file)
         {
-            m_plm = plm_create_with_filename(file.c_str());
-            if (!m_plm || !plm_has_headers(m_plm) || plm_get_width(m_plm) <= 0 || plm_get_height(m_plm) <= 0)
+            m_film = std::move(film);
+            if (!m_film->Open(file) || m_film->Width() <= 0 || m_film->Height() <= 0)
                 return false;
-            plm_set_loop(m_plm, FALSE);
-            m_width = plm_get_width(m_plm);
-            m_height = plm_get_height(m_plm);
-            m_rate = plm_get_framerate(m_plm);
+            const int width = m_film->Width();
+            const int height = m_film->Height();
+            m_rate = m_film->Rate();
             if (!(m_rate > 0.0))
                 return false;
             // The engine draws a movie no larger than its screen.
             const SIZE screen = present::ScreenSize();
-            const double fit = std::min(static_cast<double>(screen.cx) / m_width, static_cast<double>(screen.cy) / m_height);
-            bink.width = static_cast<unsigned int>(std::clamp<long>(std::lround(m_width * fit), 1, std::max<long>(screen.cx, 1)));
-            bink.height = static_cast<unsigned int>(std::clamp<long>(std::lround(m_height * fit), 1, std::max<long>(screen.cy, 1)));
+            const double fit = std::min(static_cast<double>(screen.cx) / width, static_cast<double>(screen.cy) / height);
+            bink.width = static_cast<unsigned int>(std::clamp<long>(std::lround(width * fit), 1, std::max<long>(screen.cx, 1)));
+            bink.height = static_cast<unsigned int>(std::clamp<long>(std::lround(height * fit), 1, std::max<long>(screen.cy, 1)));
             // Never reached by counting: the player sets frame_num to it at
             // the end, which is what the engine waits for.
             bink.frames = INT_MAX;
@@ -113,8 +270,9 @@ namespace {
             return true;
         }
 
-        // A movie the pack has no file for: over at once, so the engine goes on
-        // to the next in its list (the studio logos, then the intro).
+        // A movie that is skipped, or that the pack has no file for: over at
+        // once, so the engine goes on to the next in its list (the studio
+        // logos, then the intro).
         void OpenEmpty()
         {
             const SIZE screen = present::ScreenSize();
@@ -243,9 +401,9 @@ namespace {
 
         void OpenSound()
         {
-            if (!g_directSound || plm_get_num_audio_streams(m_plm) <= 0 || plm_get_samplerate(m_plm) <= 0)
+            if (!g_directSound || m_film->SoundRate() <= 0)
                 return;
-            m_soundRate = static_cast<DWORD>(plm_get_samplerate(m_plm));
+            m_soundRate = static_cast<DWORD>(m_film->SoundRate());
             WAVEFORMATEX format = {};
             format.wFormatTag = WAVE_FORMAT_PCM;
             format.nChannels = static_cast<WORD>(kChannels);
@@ -314,16 +472,17 @@ namespace {
                 gain = m_gain;
             }
             const DWORD want = static_cast<DWORD>(kSoundAhead * m_soundRate) * kFrameBytes;
-            short out[PLM_AUDIO_SAMPLES_PER_FRAME * 2];
+            short out[kSoundPiece * 2];
             while (m_soundHeld < want) {
-                const plm_samples_t* in = plm_decode_audio(m_plm);
-                if (!in) {
+                const float* in = nullptr;
+                const unsigned int count = m_film->NextSound(&in);
+                if (count == 0) {
                     WriteSound(nullptr, want - m_soundHeld);
                     return;
                 }
-                for (unsigned int i = 0; i < in->count * kChannels; i++)
-                    out[i] = static_cast<short>(std::lround(std::clamp(in->interleaved[i] * gain, -1.0f, 1.0f) * 32767.0f));
-                WriteSound(out, in->count * kFrameBytes);
+                for (unsigned int i = 0; i < count * kChannels; i++)
+                    out[i] = static_cast<short>(std::lround(std::clamp(in[i] * gain, -1.0f, 1.0f) * 32767.0f));
+                WriteSound(out, count * kFrameBytes);
             }
         }
 
@@ -340,26 +499,17 @@ namespace {
                         continue;
                     }
                 }
-                plm_frame_t* frame = plm_decode_video(m_plm);
-                std::shared_ptr<Picture> picture;
-                if (frame) {
-                    picture = std::make_shared<Picture>();
-                    picture->width = m_width;
-                    picture->height = m_height;
-                    picture->pixels.resize(static_cast<size_t>(m_width) * static_cast<size_t>(m_height));
-                    plm_frame_to_bgra(frame, reinterpret_cast<uint8_t*>(picture->pixels.data()), m_width * 4);
-                }
+                double time = 0.0;
+                std::shared_ptr<Picture> picture = m_film->NextPicture(&time);
                 std::lock_guard<std::mutex> lock(m_mutex);
                 if (picture)
-                    m_queue.push_back({ frame->time, std::move(picture) });
+                    m_queue.push_back({ time, std::move(picture) });
                 else
                     m_decoded = true;
             }
         }
 
-        plm_t* m_plm = nullptr; // the worker's, once it runs
-        int m_width = 0;
-        int m_height = 0;
+        std::unique_ptr<Film> m_film; // the worker's, once it runs
         double m_rate = 0.0;
 
         std::mutex m_mutex;
@@ -448,10 +598,16 @@ namespace {
         }
         held.reset();
         auto player = std::make_shared<Player>();
+        const bool pack = !g_folder.empty();
+        std::unique_ptr<Film> film;
+        if (pack)
+            film = std::make_unique<PackFilm>();
+        else
+            film = std::make_unique<OriginalFilm>();
         if (file.empty()) {
             player->OpenEmpty();
-        } else if (!player->Open(file)) {
-            std::fprintf(stderr, "iwd2r: HD Pack: %s is not a movie iwd2r can play\n", file.c_str());
+        } else if (!player->Open(std::move(film), file)) {
+            std::fprintf(stderr, "iwd2r: %s%s is not a movie iwd2r can play\n", pack ? "HD Pack: " : "", file.c_str());
             player = std::make_shared<Player>();
             player->OpenEmpty();
         } else {
@@ -594,7 +750,9 @@ bool SetFolder(const std::string& folder)
     return false;
 }
 
-bool Available() { return !g_folder.empty(); }
+void SetOriginals(int which) { g_originals = which; }
+
+bool Available() { return !g_folder.empty() || g_originals > 0; }
 
 void (*Entry(const char* name))()
 {

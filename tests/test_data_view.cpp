@@ -3,6 +3,7 @@
 
 #include "data_view.h"
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -185,6 +186,17 @@ TEST_CASE("a data view without saves has empty save folders", "[dataview]")
 }
 
 #ifndef _WIN32
+// The view's INI is the text and, after it, only the key that keeps the
+// game's own movies out of the tests.
+static void CheckViewIni(const DataView& view, const std::string& text)
+{
+    std::string ini = Read(fs::path(view.Path()) / "Icewind2.INI");
+    REQUIRE(ini.compare(0, text.size(), text) == 0);
+    ini.erase(0, text.size());
+    ini.erase(std::remove(ini.begin(), ini.end(), '\r'), ini.end());
+    CHECK(ini == "\n[Program Options]\nOriginal Movies=0\n");
+}
+
 TEST_CASE("a data view redirects an absolute POSIX HD0 only in its own INI", "[dataview]")
 {
     const fs::path tmp = TempFolder();
@@ -194,14 +206,14 @@ TEST_CASE("a data view redirects an absolute POSIX HD0 only in its own INI", "[d
     Write(data / "Icewind2.INI", original);
     {
         DataView view(data.string());
-        CHECK(Read(fs::path(view.Path()) / "Icewind2.INI") == "[Alias]\r\nhD0:=C:/IWD2/\r\n" + cd);
+        CheckViewIni(view, "[Alias]\r\nhD0:=C:/IWD2/\r\n" + cd);
     }
     CHECK(Read(data / "Icewind2.INI") == original);
     for (const char* path : { "D:/Games/IWD2/", "./", "//server/share/" }) {
         const std::string ini = std::string("[Alias]\nHD0:=") + path + "\n";
         Write(data / "Icewind2.INI", ini);
         DataView view(data.string());
-        CHECK(Read(fs::path(view.Path()) / "Icewind2.INI") == ini);
+        CheckViewIni(view, ini);
     }
     fs::remove_all(tmp);
 }
