@@ -323,6 +323,32 @@ TEST_CASE("changes one at a time give the picture made at once", "[ui_layer]")
     }
 }
 
+TEST_CASE("the world's place does not draw over panels shown larger", "[ui_layer]")
+{
+    // The world at 2 on the whole window, the frame's lowest rows over it at 3.
+    ui_layer::Layer layer;
+    Screen s;
+    text::Placement panel;
+    panel.frame = { 0, 28, 40, 40 };
+    panel.x = 10;
+    panel.y = 44;
+    panel.sx = panel.sy = 3.0f;
+    panel.clip = { 10, 44, 130, 80 };
+    panel.ui = true;
+    s.at.push_back(panel);
+    Put(layer, s, { 0, 28, 20, 40 }, 0x204060u, 0x223344u);
+    REQUIRE(s.Compose(layer) != nullptr);
+    // A button changes. At 2 it would be at 40..56, 60..68.
+    Put(layer, s, { 20, 30, 28, 34 }, 0x806040u, 0x443322u);
+    const text::Overlay* const o = s.Compose(layer);
+    REQUIRE(o != nullptr);
+    CHECK(Of(*o, 45, 64) == 0xFF204060u); // the panel's, at 3
+    CHECK(Of(*o, 80, 55) == 0xFF806040u); // the button, at 3
+    CHECK(Of(*o, 110, 64) == 0u);
+    // Beside the panel the world's own.
+    CHECK(Of(*o, 4, 60) == 0xFF204060u);
+}
+
 TEST_CASE("an interface pack gives the pieces it has", "[ui_pack]")
 {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / ("iwd2r_ui_pack_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));

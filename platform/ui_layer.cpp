@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 namespace platform::ui_layer {
 
@@ -443,8 +444,9 @@ void Layer::Put(const Draw& draw, const uint32_t* frame, int frameW, int frameH,
         PutOver(plane, draw, part, frame, pitch);
 }
 
-void Layer::Render(const RECT& part, const text::Placement& at, const uint32_t* frame, int pitch)
+void Layer::Render(const RECT& part, size_t placement, const uint32_t* frame, int pitch)
 {
+    const text::Placement& at = m_placements[placement];
     const RECT view = Meet(at.frame, { 0, 0, m_w, m_h });
     // An output pixel at the edge of a changed one reaches into its neighbour.
     const RECT r = Meet({ part.left - 1, part.top - 1, part.right + 1, part.bottom + 1 }, view);
@@ -520,6 +522,7 @@ void Layer::Render(const RECT& part, const text::Placement& at, const uint32_t* 
         }
     }
 
+    std::vector<std::pair<LONG, LONG>> above;
     std::vector<uint32_t> line(ow);
     std::vector<uint32_t> rb(ow);
     std::vector<uint32_t> g(ow);
@@ -538,7 +541,17 @@ void Layer::Render(const RECT& part, const text::Placement& at, const uint32_t* 
         for (size_t x = 0; x < ow; x++)
             line[x] = 0xFF000000u | (rb[x] >> 8 & 0xFF00FF) | (g[x] & 0xFF00);
         uint32_t* const to = m_overlay.pixels.data() + static_cast<size_t>(y) * static_cast<size_t>(m_overlay.width) + out.left;
+        // What a later region lies over is that one's: the world goes on under
+        // panels that are shown larger than it.
+        above.clear();
+        for (size_t i = placement + 1; i < m_placements.size(); i++) {
+            const RECT& clip = m_placements[i].clip;
+            if (y >= clip.top && y < clip.bottom)
+                above.push_back({ clip.left - out.left, clip.right - out.left });
+        }
         for (size_t x = 0; x < ow; x++) {
+            if (std::any_of(above.begin(), above.end(), [x](const std::pair<LONG, LONG>& span) { return static_cast<LONG>(x) >= span.first && static_cast<LONG>(x) < span.second; }))
+                continue;
             const int fx = columns[x].owner;
             const bool shown = fx >= 0 && fx < m_w && c.owner >= 0 && c.owner < m_h
                 && (m_seen[static_cast<size_t>(c.owner / kBlock * m_across + fx / kBlock)].shown[static_cast<size_t>(c.owner % kBlock)] >> (fx % kBlock) & 1) != 0;
@@ -614,10 +627,10 @@ const text::Overlay* Layer::Compose(const uint32_t* frame, int frameW, int frame
         }
     }
     for (const RECT& part : parts) {
-        for (const text::Placement& p : placements) {
+        for (size_t i = 0; i < m_placements.size(); i++) {
             // At one output pixel a frame pixel there is nothing finer to show.
-            if (p.sx > 1.001f && p.sy > 1.001f)
-                Render(part, p, frame, pitch);
+            if (m_placements[i].sx > 1.001f && m_placements[i].sy > 1.001f)
+                Render(part, i, frame, pitch);
         }
     }
 

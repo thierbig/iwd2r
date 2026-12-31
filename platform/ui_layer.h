@@ -134,7 +134,7 @@ private:
     void PutOpaque(Plane& plane, const Draw& draw, const RECT& part, const uint32_t* frame, int pitch);
     void PutOver(Plane& plane, const Draw& draw, const RECT& part, const uint32_t* frame, int pitch);
     void CopyPixel(const Plane& from, size_t fromBlock, size_t fromPixel, Plane& to, LONG x, LONG y);
-    void Render(const RECT& part, const text::Placement& at, const uint32_t* frame, int pitch);
+    void Render(const RECT& part, size_t placement, const uint32_t* frame, int pitch);
 
     mutable std::mutex m_mutex; // the loading screen draws on its own thread
     int m_w = 0;
