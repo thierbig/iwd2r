@@ -58,13 +58,24 @@ more closely than the English ones by their volume over time. Offline
 speech recognition also identified French. This samples the opening.
 Of the 593 WAV resources in `SNDvo.bif`, 586 differed between languages.
 
-### Open question
+### Comparing the French original with iwd2r
 
-The file timestamp still shows English day and month abbreviations with
-`LC_ALL=fr_FR.UTF-8`. The in-game chapter and time are in French. Both
-original screens push the same date format at 0x63CEAA and 0x65C253
-(string at 0x8B42EC). Check the original on French Windows before changing
-how the port formats file dates.
+I also replayed the adjusted save test on the French GOG executable under
+Wine 11.23 (GDI, `fr-FR`) and on Linux with the extended replay recorder
+and engine from `566b9ff9f`. Use the same volume settings on both sides.
+The recorder mutes the game, and leaving the port unmuted changed the AI
+random state from world entry onwards.
+
+With both muted, the replay comparison matched all 12 checkpoints and
+137 periodic dumps for each gender. The two runs ended at frame 4127.
+In each pair, 13 of 16 screenshots matched pixel for pixel, including
+the chapter and all six dialogue screens. The three remaining differences
+were confined to the clock in the save and load lists.
+
+Both showed English day and month abbreviations, with the in-game chapter
+and time in French. The original screens use the same date format at
+0x63CEAA and 0x65C253 (string at 0x8B42EC). Native French Windows remains
+untested.
 
 ## French IWD2EE
 
@@ -80,20 +91,26 @@ entries. All 33 indices in the French correction block changed in both
 files. The engine started the IWD2EE rules runtime and passed the start
 screen and 20 character creation checkpoints with the core installed.
 
-### Missing chapter 4 speech
+### Chapter 4 voice correction and its TLK reference
 
-The core copies the French `NARR004.wav` into `override`. The file matches
-the mod's copy byte for byte. However, `STRING_SET 14450 @57025` replaces
-the text in both TLKs and leaves the sound name empty. The original entry
-named `NARR004`.
+The prologue is row 0 in `CHAPTERS.2DA`. Row 3 uses string 19435
+(`NARR003`), and row 4 uses title 16206 and narration 14450 (`NARR004`).
+
+IWD2EE replaces the original narration to remove a redundant expression
+about 19 seconds in. The French text and audio make the same correction.
+The core copies the corrected `NARR004.wav` into `override`, byte for byte.
+
+The issue is the link between the two. The original TLK entry at 14450
+names `NARR004`. After `STRING_SET 14450 @57025`, both TLKs have the
+corrected text but an empty sound name. The replacement WAV is present.
 
 To reproduce, enable cheats in a test copy, finish Hedron's conversation,
 open the console with Ctrl+Tab and enter `CTRLALTDELETE:SETCHAPTER(4)`.
 The chapter text appeared in French, but the game never read the override.
-With music, ambients and effects muted, the last 13 seconds of the audio
-capture were silent.
+With music, ambients and effects muted, the last 30 seconds of the audio
+capture were silent. The same test played the original voice on stock data.
 
 On a second copy, I reapplied the same translation at 14450 with
-`[NARR004]` after its closing delimiter. The same run read the override
-and played the French narration. This isolates the missing reference to
-the mod's translation entry. The engine and the WAV were unchanged.
+`[NARR004]` after the closing delimiter of `@57025` in the French
+`typo.tra` entry. The same run read the override and played the corrected
+French narration. The engine and the WAV were unchanged.
