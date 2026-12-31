@@ -579,6 +579,7 @@ TEST_CASE("an installer's questions")
     CHECK(asked[0].text == "How much gold?");
     CHECK(asked[1].text == "How much gold? Once more:");
     CHECK(asked[0].choiceName == "Gold");
+    CHECK(world.launcher->Mods().Took("asks") < 0); // mostly the player's time
     CHECK(world.Order() == "asks 1 50;60;\n");
     CHECK_FALSE(world.launcher->PlanMods(Game::Vanilla).needed);
     // The next time it answers itself.
@@ -1065,6 +1066,8 @@ TEST_CASE("mods on the Enhanced Edition")
     INFO(result.message);
     INFO(world.report.words);
     REQUIRE(result.Good());
+    CHECK(world.launcher->Mods().Took(":patch") >= 0);
+    CHECK(world.launcher->PlanMods(Game::Iwd2ee).seconds >= world.launcher->Mods().Took(":patch"));
     // The patch for mods comes last, also with one more mod.
     CHECK(Read(modded / "override" / "order.2da") == "one 0 \niwd2ee_mod_compatibility_patch 0 \n");
     CHECK(world.report.mods.size() == 1);

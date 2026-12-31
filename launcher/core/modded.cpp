@@ -211,6 +211,10 @@ ModPlan Launcher::PlanMods(Game game) const
     }
     plan.needed = there ? plan.baseIsNew || plan.damaged || plan.moved || !plan.added.empty() || !plan.removed.empty() || !plan.changed.empty() : !wanted.empty();
     plan.seconds = m_shelf.Took(IsIwd2ee(game) ? ":iwd2ee" : ":vanilla");
+    if (TakesPatch(GameFolder(WithoutMods(game)))) {
+        const double took = m_shelf.Took(":patch");
+        plan.seconds = took < 0 || plan.seconds < 0 ? -1 : plan.seconds + took;
+    }
     for (const ListedMod& mod : wanted) {
         const double took = m_shelf.Took(mod.id);
         plan.seconds = took < 0 || plan.seconds < 0 ? -1 : plan.seconds + took;
@@ -443,7 +447,14 @@ Result Launcher::InstallMods(const ApplyRequest& request, size_t from, const Fil
         install.tools = tools;
         install.log = m_root / "logs" / FromUtf8("mods-" + stamp + "-" + std::to_string(i + 1) + "-" + mod->id + ".log");
         install.lock = &lock;
-        install.ask = request.ask;
+        // The time the player takes to answer says nothing about the mod.
+        bool typed = false;
+        if (request.ask) {
+            install.ask = [&](const ModQuestion* question) {
+                typed = typed || question != nullptr;
+                return request.ask(question);
+            };
+        }
         install.doing = "Installing " + mod->name + (wanted.size() > 1 ? " (" + std::to_string(i + 1) + " of " + std::to_string(wanted.size()) + ")" : std::string());
         const double began = Seconds();
         ModResult one;
@@ -470,9 +481,16 @@ Result Launcher::InstallMods(const ApplyRequest& request, size_t from, const Fil
             }
             return result;
         }
-        m_shelf.NoteTime(mod->id, Seconds() - began);
+        if (!typed)
+            m_shelf.NoteTime(mod->id, Seconds() - began);
     }
-    return TakesPatch(NewFolder(WithMods(base))) ? PatchForMods(base, weidu, lock, job, report) : Result();
+    if (!TakesPatch(NewFolder(WithMods(base))))
+        return {};
+    const double began = Seconds();
+    const Result result = PatchForMods(base, weidu, lock, job, report);
+    if (result.Good())
+        m_shelf.NoteTime(":patch", Seconds() - began);
+    return result;
 }
 
 Result Launcher::PatchForMods(Game game, const stdfs::path& weidu, const FileLock& lock, Job& job, ApplyReport& report)
