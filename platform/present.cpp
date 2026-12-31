@@ -639,12 +639,18 @@ bool FrameSize(int* w, int* h)
     return true;
 }
 
+void CountFrame()
+{
+    State& s = S();
+    if (!s.uncounted)
+        s.frames++;
+}
+
 void Present(const uint32_t* xrgb, int width, int height, int pitchBytes)
 {
     State& s = S();
     s.dirty = false;
-    if (!s.uncounted)
-        s.frames++;
+    CountFrame();
 
     if (!s.backend || width <= 0 || height <= 0)
         return;

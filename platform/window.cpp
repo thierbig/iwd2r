@@ -483,10 +483,12 @@ void PumpEvents()
     platform::os_pointer::Pump();
     platform::bug_report::Pump(S().current ? S().current->window : nullptr);
     platform::classic_look::Pump();
-    const bool chapterDue = platform::backdrop::TakeDue();
+    // The classic look shows none of the film.
+    const bool chapterDue = platform::backdrop::TakeDue() && !platform::classic_look::Shown();
     if (platform::movie::TakeDue() || chapterDue)
         platform::present::MarkPrimaryDirty();
-    platform::present::PresentIfDirty();
+    if (chapterDue || !platform::backdrop::Paces() || platform::classic_look::Shown())
+        platform::present::PresentIfDirty();
     CheckSmoke();
     // The control channel and the script run once per presented frame (the
     // replay mode advances the script from its own frame instead); the

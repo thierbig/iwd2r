@@ -150,6 +150,10 @@ bool FrameSize(int* w, int* h);
 // classic.
 void Present(const uint32_t* xrgb, int width, int height, int pitchBytes);
 
+// Counts a frame that isn't presented by itself: the next picture of a chapter's
+// film shows it (platform/backdrop.h, Paces).
+void CountFrame();
+
 // Frames Present counted but the backend skipped.
 int SkippedFrames();
 

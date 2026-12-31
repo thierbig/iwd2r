@@ -38,6 +38,11 @@ bool Shown();
 void VoiceStarts();
 // Main thread: whether the film has a new picture since the last call.
 bool TakeDue();
+// Main thread: whether the film sets the pace now. The screen then gets one
+// picture for each of the film's and none for the engine's own frames, which
+// show with the next. Two streams of 30 a second at changing distances make a
+// screen with a variable refresh rate (G-Sync, FreeSync) flicker.
+bool Paces();
 
 // The picture as the engine's screen of width x height shows it, XRGB8888.
 const std::vector<uint32_t>& Coarse(int width, int height);

@@ -175,10 +175,13 @@ TEST_CASE("a chapter's film stands until the voice starts, and starts again with
     const std::vector<uint32_t> first = shown();
     CHECK(first[0] != 0xFF204060u);
     CHECK_FALSE(due(300ms));
+    CHECK_FALSE(backdrop::Paces()); // it stands: the engine's frames are shown
 
     backdrop::VoiceStarts();
     REQUIRE(due(5s));
+    CHECK(backdrop::Paces());
     while (due(500ms)) { }
+    CHECK_FALSE(backdrop::Paces()); // over
     const std::vector<uint32_t> last = shown(); // stays when the film is over
     CHECK(last != first);
 
@@ -186,7 +189,10 @@ TEST_CASE("a chapter's film stands until the voice starts, and starts again with
     REQUIRE(due(5s));
     while (due(500ms)) { }
     CHECK(shown() == last);
+    backdrop::VoiceStarts();
+    REQUIRE(due(5s));
     backdrop::Hide();
+    CHECK_FALSE(backdrop::Paces());
     CHECK_FALSE(backdrop::TakeDue());
 
     // A file that is no film leaves the picture alone.

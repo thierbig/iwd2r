@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -48,6 +49,7 @@ namespace {
         std::shared_ptr<const movie::Picture> finePicture; // of the film; null: the still one
         std::vector<int> columns;
         text::Overlay overlay;
+        std::optional<Reel::Clock::time_point> due; // the film's last new picture
     };
 
     State& S()
@@ -196,6 +198,7 @@ namespace {
         s.fine.clear();
         s.fineW = 0;
         s.finePicture.reset();
+        s.due.reset();
     }
 
 }
@@ -289,7 +292,18 @@ void VoiceStarts()
 bool TakeDue()
 {
     const std::shared_ptr<Reel> reel = Running();
-    return reel && reel->TakeDue(Reel::Clock::now());
+    const Reel::Clock::time_point now = Reel::Clock::now();
+    if (!reel || !reel->TakeDue(now))
+        return false;
+    S().due = now;
+    return true;
+}
+
+bool Paces()
+{
+    // Longer without one: it is over, or late.
+    const State& s = S();
+    return Shown() && s.due && Reel::Clock::now() - *s.due < std::chrono::milliseconds(80);
 }
 
 bool Shown() { return !S().art.empty(); }

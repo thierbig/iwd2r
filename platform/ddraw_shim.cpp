@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "platform/ddraw_shim.h"
 
+#include "platform/backdrop.h"
 #include "platform/classic_look.h"
 #include "platform/present.h"
 #include "platform/world_view.h"
@@ -167,6 +168,10 @@ public:
         platform::classic_look::NewFrame();
         if (!platform::present::OnPresentThread()) {
             platform::present::MarkPrimaryDirty();
+            return DD_OK;
+        }
+        if (platform::backdrop::Paces() && !platform::classic_look::Shown()) {
+            platform::present::CountFrame();
             return DD_OK;
         }
         platform::present::Present(m_pixels.data(), m_width, m_height, Pitch());
