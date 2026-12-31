@@ -18,10 +18,12 @@
 //   downloads/           IWD2EE and its installer, as fetched from their pages
 //   logs/, reports/      what the game printed, saved crash reports
 //   settings.json        the choices made
+//   facts.json           whether the player shares facts (facts.h)
 //   state.json           how far the installation is, the last run
 #pragma once
 
 #include "launcher/core/copy.h"
+#include "launcher/core/facts.h"
 #include "launcher/core/game_check.h"
 #include "launcher/core/github.h"
 #include "launcher/core/iwd2ee.h"
@@ -254,6 +256,19 @@ public:
     // The game "Play" starts: with mods where there are some.
     Game ToPlay() const;
 
+    // Facts for us (facts.h). Without an address there is no question, no
+    // switch and nothing is sent.
+    void SetFactsAddress(const std::string& url) { m_factsAddress = url; } // the tests have their own
+    const std::string& FactsGoTo() const { return m_factsAddress; }
+    bool HasFacts() const { return IsFactsAddress(m_factsAddress); }
+    FactsAnswer SharesFacts() const { return m_facts.answer; }
+    const std::string& FactsNumber() const { return m_facts.number; }
+    Result AnswerFacts(bool yes);
+    FactsSource CollectFacts() const;
+    // Whether they are to be sent now. It counts as today's try, however it
+    // ends.
+    bool BeginFacts();
+
     // Writes the last run's report to reports/ and says where.
     Result SaveReport(std::string& path);
     void CrashSeen();
@@ -345,6 +360,8 @@ private:
     ReleaseSource m_releases = OurReleases();
     PackSource m_packSource = OurPack();
     std::string m_github = kGitHub;
+    std::string m_factsAddress = FactsAddress();
+    FactsNote m_facts;
     HdPack m_pack;
 
     Copy m_vanilla;

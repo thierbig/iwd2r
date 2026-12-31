@@ -21,13 +21,21 @@ if (NOT pack_key)
     set(pack_key "${IWD2R_RELEASE_KEY}")
 endif()
 
+# Where the facts go that a player agreed to share (core/facts.h,
+# docs/telemetry.md, server/facts/). Empty: the launcher has no question about
+# it, no switch, and sends nothing.
+set(IWD2R_FACTS_URL "" CACHE STRING "The address of our server for facts, https only")
+if (IWD2R_FACTS_URL AND NOT IWD2R_FACTS_URL MATCHES "^(https://|http://127\\.0\\.0\\.1:)")
+    message(FATAL_ERROR "IWD2R_FACTS_URL has to begin with https://")
+endif()
+
 # Monocypher (third_party/monocypher, unmodified, BSD-2-Clause or CC0)
 # verifies the signature. Third-party code, so not held to our warnings.
 add_library(iwd2r_monocypher STATIC "${PROJECT_SOURCE_DIR}/third_party/monocypher/monocypher.c" "${PROJECT_SOURCE_DIR}/third_party/monocypher/monocypher-ed25519.c")
 target_include_directories(iwd2r_monocypher SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/monocypher")
 
 add_library(iwd2r_launcher_core STATIC
-    core/copy.cpp core/download.cpp core/files.cpp core/game_check.cpp core/github.cpp core/handover.cpp core/http.cpp core/ini.cpp core/iwd2ee.cpp core/job.cpp core/json.cpp core/launcher.cpp core/lock.cpp core/mod_info.cpp core/mod_install.cpp core/mod_share.cpp core/modded.cpp core/mods.cpp core/oggdec.cpp core/pack.cpp core/process.cpp core/release.cpp
+    core/copy.cpp core/download.cpp core/facts.cpp core/files.cpp core/game_check.cpp core/github.cpp core/handover.cpp core/http.cpp core/ini.cpp core/iwd2ee.cpp core/job.cpp core/json.cpp core/launcher.cpp core/lock.cpp core/mod_info.cpp core/mod_install.cpp core/mod_share.cpp core/modded.cpp core/mods.cpp core/oggdec.cpp core/pack.cpp core/process.cpp core/release.cpp
     core/result.cpp core/settings.cpp core/sha256.cpp core/signed.cpp core/system.cpp core/unattended.cpp core/uninstall.cpp core/unzip.cpp core/update.cpp core/version.cpp core/weidu.cpp)
 target_include_directories(iwd2r_launcher_core PUBLIC "${PROJECT_SOURCE_DIR}")
 find_package(Threads REQUIRED)
@@ -39,7 +47,8 @@ endif()
 target_compile_definitions(iwd2r_launcher_core PRIVATE UNICODE _UNICODE
     "IWD2R_LAUNCHER_VERSION=\"${PROJECT_VERSION}\""
     "IWD2R_RELEASE_PAGE=\"${IWD2R_RELEASE_PAGE}\"" "IWD2R_RELEASE_URL=\"${IWD2R_RELEASE_URL}\"" "IWD2R_RELEASE_KEY=\"${IWD2R_RELEASE_KEY}\""
-    "IWD2R_PACK_PAGE=\"${IWD2R_PACK_PAGE}\"" "IWD2R_PACK_URL=\"${IWD2R_PACK_URL}\"" "IWD2R_PACK_KEY=\"${pack_key}\"")
+    "IWD2R_PACK_PAGE=\"${IWD2R_PACK_PAGE}\"" "IWD2R_PACK_URL=\"${IWD2R_PACK_URL}\"" "IWD2R_PACK_KEY=\"${pack_key}\""
+    "IWD2R_FACTS_URL=\"${IWD2R_FACTS_URL}\"")
 # The commit in it changes often; only this file is built again for it.
 set_property(SOURCE core/launcher.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "IWD2R_VERSION_STRING=\"${IWD2R_VERSION_STRING}\"")

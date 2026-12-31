@@ -34,9 +34,11 @@ public:
 
     void Serve(const std::string& path, const Served& served);
     std::string Url(const std::string& path) const { return "http://127.0.0.1:" + std::to_string(m_port) + path; }
-    // What was asked for: "/file", "/file from 1000", "/file from 0 to 99".
+    // What was asked for: "/file", "/file from 1000", "/file from 0 to 99",
+    // "POST /file".
     std::vector<std::string> Asked();
     std::string LastHead(); // the last question as it came
+    std::string LastBody(); // and what was sent with it
 
 private:
     void Run();
@@ -50,6 +52,7 @@ private:
     std::map<std::string, Served> m_files;
     std::vector<std::string> m_asked;
     std::string m_head;
+    std::string m_body;
 };
 
 }

@@ -148,6 +148,7 @@ Result Launcher::Open()
     }
     m_shelf.Open(m_root);
     m_pack.Open(m_root / "packs");
+    m_facts = ReadFactsNote(m_root / "facts.json");
     return {};
 }
 
@@ -982,6 +983,77 @@ void Launcher::CrashSeen()
 {
     m_last.seen = true;
     SaveState();
+}
+
+Result Launcher::AnswerFacts(bool yes)
+{
+    FactsNote note = m_facts;
+    note.answer = yes ? FactsAnswer::Yes : FactsAnswer::No;
+    if (!yes)
+        note.number.clear();
+    else if (note.number.empty())
+        note.number = NewFactsNumber();
+    // A no counts at once, also when the disk is full.
+    if (!yes)
+        m_facts = note;
+    if (!WriteFactsNote(m_root / "facts.json", note))
+        return { Code::WriteFailed, "Can't write " + ToUtf8(m_root / "facts.json") + "." };
+    m_facts = note;
+    return {};
+}
+
+FactsSource Launcher::CollectFacts() const
+{
+    FactsSource source;
+    source.number = m_facts.number;
+    const std::optional<InstalledVersion> version = PlayedVersion();
+    source.version = (version ? version->version : OwnVersion()).Text();
+    for (const Game game : kGames) {
+        if (!Ready(game))
+            continue;
+        const std::string name = std::string(IsIwd2ee(game) ? "enhanced" : "original") + (HasMods(game) ? "-mods" : "");
+        source.games.push_back({ name, GameFolder(game) });
+        if (!HasMods(game))
+            continue;
+        for (const ModResult& result : Of(game).results) {
+            FactsSource::Mod mod { name, result.id, result.version, {} };
+            for (const ChoiceResult& choice : result.choices) {
+                if (choice.kind == ChoiceResult::Kind::Installed || choice.kind == ChoiceResult::Kind::Warned)
+                    mod.parts.push_back(choice.number);
+            }
+            if (mod.parts.empty())
+                continue;
+            // Only one the launcher fetched from its page is known to be
+            // public. What a file says about itself proves nothing.
+            const Mod* const known = m_shelf.Find(result.id);
+            if (known != nullptr && ReadGitHub(known->from))
+                source.mods.push_back(mod);
+            else
+                ++source.otherMods;
+        }
+    }
+    if (Ready(Game::Iwd2ee) && !m_iwd2ee.parts.empty()) {
+        source.enhancedVersion = m_iwd2ee.revision == m_sources.revision ? m_sources.release : m_iwd2ee.revision;
+        source.enhancedParts = m_iwd2ee.parts;
+    }
+    for (const InstalledPart& part : m_pack.Installed())
+        source.pack.emplace_back(part.part.id, part.part.version);
+    return source;
+}
+
+bool Launcher::BeginFacts()
+{
+    const std::string today = TimeStamp().substr(0, 8);
+    const bool anything = std::any_of(std::begin(kGames), std::end(kGames), [this](Game game) { return Ready(game); });
+    if (!HasFacts() || m_facts.answer != FactsAnswer::Yes || m_facts.day == today || !anything)
+        return false;
+    // First the note: when it can't be written, every start would send.
+    FactsNote note = m_facts;
+    note.day = today;
+    if (!WriteFactsNote(m_root / "facts.json", note))
+        return false;
+    m_facts = note;
+    return true;
 }
 
 Result Launcher::SaveReport(std::string& path)

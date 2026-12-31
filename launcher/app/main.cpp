@@ -333,6 +333,29 @@ void SomeResults(App& app)
     app.m_modReport.mods = { one, two };
 }
 
+void SomeFacts(App& app, launcher::FactsAnswer answer)
+{
+    app.m_ready[1] = app.m_ready[3] = true;
+    app.m_modCount[1] = 3;
+    app.m_updates = App::Updates::Current;
+    app.m_factsCan = true;
+    app.m_factsAnswer = answer;
+    launcher::FactsSource source;
+    source.number = "a random one, made when you say yes";
+    if (answer == launcher::FactsAnswer::Yes)
+        source.number = app.m_factsNumber = "5e0c1f7a93b24d68a1c7e2f0946bd385";
+    source.version = "0.1.0";
+    source.games = { { "original", {} }, { "enhanced", {} }, { "enhanced-mods", {} } };
+    source.enhancedVersion = "3.4.2";
+    source.enhancedParts = launcher::RecommendedParts();
+    source.pack = { { "maps", 3 }, { "creatures", 2 } };
+    source.mods = { { "enhanced-mods", "repairs", "1.14", { 11, 22, 24 } } };
+    source.otherMods = 1;
+    app.m_factsText = launcher::FactsText(source);
+    const std::string none = "\"newest_saves\": []";
+    app.m_factsText.replace(app.m_factsText.find(none), none.size(), "\"newest_saves\": [\n    {\n      \"game\": \"enhanced-mods\",\n      \"chapter\": 2,\n      \"hours\": 412,\n      \"difficulty\": 3,\n      \"heroes\": [\n        { \"fighter\": 6 },\n        { \"cleric\": 5, \"rogue\": 1 },\n        { \"wizard\": 6 }\n      ]\n    }\n  ]");
+}
+
 // Without a window nobody answers a message box.
 int FailQuietly(const std::string& what)
 {
@@ -430,6 +453,12 @@ int DrawPictures(const std::string& where, float scale)
         { "8-changes-iwd2ee", [](App& app) { app.m_page = App::Page::Changes; app.m_ready[1] = true; } },
         { "8-settings-updates", [](App& app) { app.m_page = App::Page::Settings; app.m_updates = App::Updates::Current; } },
         { "8-settings", [](App& app) { app.m_page = App::Page::Settings; app.m_settings.pause = { { true, true, false, true, true, false, false, false, false, true } }; } },
+        { "20-facts-home", [](App& app) { app.m_page = App::Page::Home; SomeFacts(app, launcher::FactsAnswer::Open); app.m_notice = "Everything is in place. Have fun."; } },
+        { "20-facts-home-update", [](App& app) { app.m_page = App::Page::Home; SomeFacts(app, launcher::FactsAnswer::Open); NewVersion(app); } },
+        { "20-facts-view", [](App& app) { app.m_page = App::Page::Facts; SomeFacts(app, launcher::FactsAnswer::Open); } },
+        { "20-facts-view-yes", [](App& app) { app.m_page = App::Page::Facts; SomeFacts(app, launcher::FactsAnswer::Yes); } },
+        { "20-facts-settings", [](App& app) { app.m_page = App::Page::Settings; SomeFacts(app, launcher::FactsAnswer::Yes); app.m_factsOn = true; } },
+        { "20-facts-settings-no", [](App& app) { app.m_page = App::Page::Settings; SomeFacts(app, launcher::FactsAnswer::No); } },
         { "9-repairing", [](App& app) { app.m_page = App::Page::Repairing; app.m_progress = { "Checking every file", "Data/ANMchar.bif", 212000000, 1390000000 }; } },
         { "9-repaired", [](App& app) {
              app.m_page = App::Page::Repaired;

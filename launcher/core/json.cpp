@@ -1,5 +1,6 @@
 #include "launcher/core/json.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -415,8 +416,29 @@ Json& Json::Set(const std::string& key, Json value)
     return *this;
 }
 
-void Json::WriteTo(std::string& out, int depth) const
+void Json::WriteTo(std::string& out, int depth, bool tidy) const
 {
+    const auto plain = [](const Json& one) { return one.m_kind != Kind::List && one.m_kind != Kind::Object; };
+    if (tidy && (m_kind == Kind::List || m_kind == Kind::Object) && std::all_of(m_items.begin(), m_items.end(), plain) && std::all_of(m_members.begin(), m_members.end(), [&](const auto& member) { return plain(member.second); })) {
+        const bool list = m_kind == Kind::List;
+        out += list ? "[" : "{";
+        const char* between = " ";
+        for (const Json& item : m_items) {
+            out += between;
+            item.WriteTo(out, depth, tidy);
+            between = ", ";
+        }
+        for (const auto& member : m_members) {
+            out += between;
+            WriteText(out, member.first);
+            out += ": ";
+            member.second.WriteTo(out, depth, tidy);
+            between = ", ";
+        }
+        out += m_items.empty() && m_members.empty() ? "" : " ";
+        out += list ? "]" : "}";
+        return;
+    }
     const std::string indent(static_cast<size_t>(depth + 1) * 2, ' ');
     const std::string outdent(static_cast<size_t>(depth) * 2, ' ');
     switch (m_kind) {
@@ -446,7 +468,7 @@ void Json::WriteTo(std::string& out, int depth) const
         out += '[';
         for (size_t i = 0; i < m_items.size(); ++i) {
             out += (i == 0 ? "\n" : ",\n") + indent;
-            m_items[i].WriteTo(out, depth + 1);
+            m_items[i].WriteTo(out, depth + 1, tidy);
         }
         out += m_items.empty() ? "]" : "\n" + outdent + "]";
         break;
@@ -456,17 +478,17 @@ void Json::WriteTo(std::string& out, int depth) const
             out += (i == 0 ? "\n" : ",\n") + indent;
             WriteText(out, m_members[i].first);
             out += ": ";
-            m_members[i].second.WriteTo(out, depth + 1);
+            m_members[i].second.WriteTo(out, depth + 1, tidy);
         }
         out += m_members.empty() ? "}" : "\n" + outdent + "}";
         break;
     }
 }
 
-std::string Json::Write() const
+std::string Json::Write(bool tidy) const
 {
     std::string out;
-    WriteTo(out, 0);
+    WriteTo(out, 0, tidy);
     out += '\n';
     return out;
 }

@@ -33,7 +33,8 @@ public:
 
     // Nothing, with why set, when text is not one JSON value.
     static std::optional<Json> Parse(const std::string& text, std::string* why = nullptr);
-    std::string Write() const;
+    // tidy: a list or an object without others in it stands on one line.
+    std::string Write(bool tidy = false) const;
 
     Kind kind() const { return m_kind; }
     bool IsObject() const { return m_kind == Kind::Object; }
@@ -57,7 +58,7 @@ public:
     Json& Set(const std::string& key, Json value);
 
 private:
-    void WriteTo(std::string& out, int depth) const;
+    void WriteTo(std::string& out, int depth, bool tidy) const;
 
     Kind m_kind = Kind::Null;
     bool m_bool = false;

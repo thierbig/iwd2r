@@ -36,6 +36,7 @@ public:
         Changing, // parts go in or out
         Settings,
         Changes, // what is different from the original
+        Facts, // what is sent to us, when the player agrees
         Repairing,
         Repaired,
         Updating,
@@ -63,7 +64,7 @@ public:
     // The window should be out of the way.
     bool Hidden() const { return m_page == Page::Running; }
     // Something moves on the page, so it needs new frames without input.
-    bool Moving() const { return m_worker.Running() || m_packer.Running(); }
+    bool Moving() const { return m_worker.Running() || m_packer.Running() || m_factsReader.Running(); }
     // Something moves on the page itself.
     bool Showing() const { return m_page == Page::Copying || m_page == Page::ModBuild || (m_page == Page::Home && m_lively); }
 
@@ -153,6 +154,11 @@ public:
     std::string m_otherVersion; // the one to go back or forward to; empty for none
     bool m_otherOlder = false;
     bool m_savesMayNotLoad = false; // in that one
+    bool m_factsCan = false; // this build has an address for them
+    FactsAnswer m_factsAnswer = FactsAnswer::Open;
+    bool m_factsOn = false; // in Settings
+    std::string m_factsNumber;
+    std::string m_factsText; // the page about them; empty while it is read
     RepairReport m_repair;
     Result m_repairResult;
     bool m_brokenIwd2ee = false; // only its installer can mend it
@@ -210,6 +216,8 @@ private:
     void DrawHome();
     void DrawSettings();
     void DrawChanges();
+    void DrawFacts();
+    void DrawFactsQuestion();
     void DrawRepairing();
     void DrawRepaired();
     void DrawTiles();
@@ -268,6 +276,9 @@ private:
     void OpenRoot(const stdfs::path& root);
     void AfterOpen();
     void GoHome();
+    void NoteFacts();
+    void OpenFacts();
+    void AnswerFacts(bool yes);
 
     // A folder in a text field with a Browse button; true when it changed.
     bool FolderField(const char* id, std::string& folder);
@@ -284,6 +295,11 @@ private:
     Worker m_packLooker;
     // Fetches the HD pack, also while the game runs.
     Worker m_packer;
+    // Sends the facts, and reads them for their page. Both only use what they
+    // were given.
+    Worker m_factsSender;
+    Worker m_factsReader;
+    Page m_afterFacts = Page::Home;
     Pace m_pace;
     bool m_placeWanted = false; // something came that has to be put in place
     bool m_choosingPack = false; // the HD page belongs to question 3

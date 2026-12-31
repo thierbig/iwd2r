@@ -175,6 +175,48 @@ void App::AfterOpen()
     LookForUpdate();
     LookForPack();
     m_placeWanted = m_launcher->PackWaits();
+    NoteFacts();
+    if (m_launcher->BeginFacts()) {
+        m_factsSender.Start([this, source = m_launcher->CollectFacts(), url = m_launcher->FactsGoTo()](Job& job) {
+            SendFacts(FactsText(source), url, m_system.Web(), job);
+            return Result();
+        },
+            nullptr);
+    }
+}
+
+void App::NoteFacts()
+{
+    m_factsCan = m_launcher->HasFacts();
+    m_factsAnswer = m_launcher->SharesFacts();
+    m_factsNumber = m_launcher->FactsNumber();
+}
+
+void App::OpenFacts()
+{
+    m_afterFacts = m_page;
+    m_page = Page::Facts;
+    if (m_pictures)
+        return;
+    m_factsText.clear();
+    FactsSource source = m_launcher->CollectFacts();
+    if (source.number.empty())
+        source.number = "a random one, made when you say yes";
+    auto text = std::make_shared<std::string>();
+    m_factsReader.Start([source, text](Job&) {
+        *text = FactsText(source);
+        return Result(); },
+        [this, text](const Result& result) { m_factsText = result.Good() ? *text : result.message; });
+}
+
+void App::AnswerFacts(bool yes)
+{
+    if (!yes)
+        m_factsSender.Stop();
+    const Result result = m_launcher->AnswerFacts(yes);
+    if (!result.Good())
+        m_message = result.message;
+    NoteFacts();
 }
 
 void App::LookForPack()
@@ -645,6 +687,8 @@ void App::ChangeRoot(const std::string& folder)
     m_looker.Finish();
     m_packLooker.Finish();
     m_packer.Finish();
+    m_factsSender.Finish();
+    m_factsReader.Finish();
     m_offer = PackOffer();
     m_packRows.clear();
     m_launcher.reset();
@@ -683,6 +727,8 @@ void App::Poll()
     m_looker.Poll();
     m_packLooker.Poll();
     m_packer.Poll();
+    m_factsSender.Poll();
+    m_factsReader.Poll();
     m_packBusy = m_packer.Running();
     if (m_packBusy) {
         m_packProgress = m_packer.Now();
@@ -830,6 +876,9 @@ void App::Draw(float width, float height)
         break;
     case Page::Changes:
         DrawChanges();
+        break;
+    case Page::Facts:
+        DrawFacts();
         break;
     case Page::Repairing:
         DrawRepairing();
@@ -1514,8 +1563,12 @@ void App::DrawHome()
     }
     if (!m_notice.empty())
         Say(m_notice, kGood);
+    // Trouble comes first; the question can wait.
+    const bool asks = m_factsCan && m_factsAnswer == FactsAnswer::Open && !m_crashed && m_report.empty() && m_message.empty();
+    if (asks)
+        DrawFactsQuestion();
 
-    const bool crowded = m_crashed || !m_report.empty() || !m_message.empty();
+    const bool crowded = m_crashed || !m_report.empty() || !m_message.empty() || asks;
     Gap(6);
     const bool both = m_ready[0] && m_ready[1];
     const bool old = mods && m_modsOld[At(playing)];
@@ -1596,6 +1649,7 @@ void App::DrawHome()
         m_notice.clear();
         m_settings = m_pictures ? m_settings : m_launcher->CurrentSettings();
         m_packOn = m_settings.usePack;
+        m_factsOn = m_factsAnswer == FactsAnswer::Yes;
         m_page = Page::Settings;
     }
     ImGui::SameLine(0, U(10) * squeeze);
@@ -1606,6 +1660,36 @@ void App::DrawHome()
     ImGui::SameLine(0, U(10) * squeeze);
     if (Button("Quit", usualSize))
         m_quit = true;
+}
+
+void App::DrawFactsQuestion()
+{
+    BeginPanel("facts");
+    // The words at the left, the answers at the right: the page is short of
+    // height.
+    const float buttons = ButtonWidth("Yes, share it") + ButtonWidth("No, thanks") + U(10);
+    const float words = ImGui::GetContentRegionAvail().x - buttons - U(24);
+    const ImVec2 top = ImGui::GetCursorPos();
+    ImGui::BeginChild("words", ImVec2(words, 0), ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_NavFlattened);
+    Say("May iwd2r tell us what you play with?");
+    Small("It shows us what to fix and test first. Once a day at most: versions, parts, mods and how far your newest save is. Never your name, your files or where they are.");
+    ImGui::EndChild();
+    const float bottom = ImGui::GetCursorPosY();
+    // The same buttons for both: it is a question.
+    ImGui::SetCursorPos(ImVec2(top.x + words + U(24), top.y));
+    if (Button("Yes, share it")) {
+        AnswerFacts(true);
+        if (m_factsAnswer == FactsAnswer::Yes)
+            m_notice = "Thank you. Settings can switch it off at any time.";
+    }
+    ImGui::SameLine(0, U(10));
+    if (Button("No, thanks"))
+        AnswerFacts(false);
+    ImGui::SetCursorPosX(top.x + words + U(24));
+    if (Link("See what is sent"))
+        OpenFacts();
+    ImGui::SetCursorPosY(std::max(bottom, ImGui::GetCursorPosY()));
+    EndPanel();
 }
 
 Tile App::GameTile() const
@@ -2191,6 +2275,18 @@ void App::DrawSettings()
         Small("It asks our page on GitHub and sends nothing about you." + std::string(m_packs == Packs::None ? "" : " New HD pictures are downloaded by themselves.") + " A new version of iwd2r waits until you press Update.");
         EndPanel();
     }
+    if (m_factsCan) {
+        BeginPanel("facts", column);
+        Heading("Sharing");
+        ImGui::Checkbox("Tell us once a day what you play with", &m_factsOn);
+        if (Link("See what is sent"))
+            OpenFacts();
+        if (!m_factsNumber.empty())
+            Small("What came from here is kept under the number " + m_factsNumber + ". It is gone when you switch this off, so note it first if you want us to delete what we have.");
+        EndPanel();
+        if (m_pictures)
+            ImGui::SetScrollHereY(1);
+    }
     ImGui::EndGroup();
 
     ImGui::SameLine(0, gap);
@@ -2243,6 +2339,9 @@ void App::DrawSettings()
         const Result result = m_launcher->SaveSettings(m_settings);
         m_message = result.message;
         if (result.Good()) {
+            // Left alone, it isn't an answer.
+            if (m_factsCan && m_factsOn != (m_factsAnswer == FactsAnswer::Yes))
+                AnswerFacts(m_factsOn);
             if (look != (m_updates != Updates::Off))
                 LookForUpdate();
             if (look != (m_packs != Packs::Off))
@@ -2294,6 +2393,30 @@ void App::DrawChanges()
     FocusIfNew();
     if (Button("Back", WideButton(), Kind::Green))
         GoHome();
+}
+
+void App::DrawFacts()
+{
+    BeginPage("What is sent", nullptr, U(kFooter));
+    Say(m_factsAnswer == FactsAnswer::Yes ? "Once a day at most, when you start iwd2r, this text goes to our server. This is how it looks now, word for word:" : "Nothing is sent as long as you don't say yes. After that, once a day at most when you start iwd2r, it would be this text, word for word:");
+    Small("\"hours\" is time in the game, as the load screen shows it. Mods that didn't come from a public page on GitHub are only counted.");
+    Gap(4);
+    BeginPanel("text");
+    Small(m_factsText.empty() ? "One moment..." : m_factsText, kText);
+    EndPanel();
+    if (m_pictures && m_factsAnswer == FactsAnswer::Yes)
+        ImGui::SetScrollHereY(1);
+    StartFooter(U(170));
+    const ImVec2 back = ImGui::GetCursorPos();
+    ImGui::SetCursorPos(ImVec2(0, back.y + (U(44) - ImGui::GetTextLineHeight()) / 2));
+    if (Link("More about it"))
+        OpenLink("https://github.com/thierbig/iwd2r/blob/main/docs/telemetry.md");
+    ImGui::SetCursorPos(back);
+    FocusIfNew();
+    if (Button("Back", WideButton(), Kind::Green)) {
+        m_factsReader.Finish();
+        m_page = m_afterFacts;
+    }
 }
 
 void App::DrawRepairing()

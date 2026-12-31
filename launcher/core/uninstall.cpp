@@ -162,7 +162,7 @@ Result Launcher::Uninstall(bool keepSaves, Job& job, UninstallReport& report)
         lock.Release();
     for (const char* game : kGameNames)
         Remove(m_root / "games" / (std::string(game) + ".lock"));
-    for (const char* name : { "settings.json", "settings.json.new", "mods.json", "mods.json.new", "launcher-try.json", "launcher-try.json.new", "state.json.new", "state.json" }) {
+    for (const char* name : { "settings.json", "settings.json.new", "mods.json", "mods.json.new", "facts.json", "facts.json.new", "launcher-try.json", "launcher-try.json.new", "state.json.new", "state.json" }) {
         if (!Remove(m_root / name))
             return { Code::WriteFailed, "Can't remove " + ToUtf8(m_root / name) + "." };
     }

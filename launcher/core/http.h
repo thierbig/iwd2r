@@ -35,6 +35,9 @@ public:
     // server may send the whole file all the same. Follows redirections, ends
     // early when job is asked to stop.
     virtual HttpEnd Get(const std::string& url, uint64_t from, HttpSink& sink, const Job& job, uint64_t count = 0) = 0;
+    // Sends a JSON text. Only the answer's status counts; no redirection is
+    // followed, no cookie kept, and it takes some seconds at most.
+    virtual HttpEnd Post(const std::string& url, const std::string& json, const Job& job) = 0;
 };
 
 std::unique_ptr<Http> RealHttp();
