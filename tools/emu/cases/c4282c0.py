@@ -16,7 +16,7 @@ trio); case 4 spellbook 0x1C80, case 7 map 0x1C74, case 8 character
 (CScreenInventory::UnPauseGame, LAST); case 6 journal 0x1C6C -- clamp
 chapter via helper 0x428620 called 2/2/4 times at the clamps/mid path
 (`test eax,eax` lower clamp, `cmp ecx,[0x84C4E4]-1` upper, NUM_CHAPTERS
-read FROM MEMORY), store `mov [journal+0x442],eax` (CGameJournal::
+read FROM MEMORY), store `mov [journal+0x442],eax` (CScreenJournal::
 m_nChapter), then the trio; the clamp ORDER is exe min(max(0,f),NUM-1)
 (fixed in ours -- the old max(min(f,NUM-1),0) called the getter a
 different number of times and stored a different chapter under VC6's
@@ -42,40 +42,21 @@ Player was ruled DROP in survey-159:99 (ADR trimming), ours carries no
 m_pEngineMultiPlayer member.  Provider is planted == SERV_PROV_NULL in
 every set, so the branch is never entered on either side.
 
-Fixture shape -- synthetic vtable page V: the exe/ours engines dispatch
-SelectEngine/GetSelectedCharacter/OnPortraitLClick through vptr slots
-at DIFFERENT RVAs (exe +0x2C/+0xD0/+0xE0, ours +0x24/+0xC8/+0xD8), so
-one zeroed 0x100 page allocated FIRST (identical address both sides)
-gets all six slot values written pre-start; every engine + screen
-object is planted vptr=V.  The six slot values are the stub triggers.
+A shared 0x100-byte synthetic vtable holds the stub triggers for
+SelectEngine, GetSelectedCharacter and OnPortraitLClick. Both sides
+use the same slots at +0x2C, +0xD0 and +0xE0.
 
-Base shifts (heap is ONE flat compare region; blk_alloc is
-deterministic across sides and rounds each base to 8, so UNEQUAL sizes
-would shift every later base -- instead both journal blks are the same
-0x462 and the two field drifts are compensated by the planted OBJECT
-pointers): CScreenJournal drift (exe m_nChapter 0x442, ours 0x440) ->
-exe journal object at blk base J, ours at J+2, so both chapter stores
-land at J+0x442; CScreenSinglePlayer drift the other way (exe field_45C
-0x45C, ours 0x46C) -> with equal journal sizes the SP base S is equal
-too, so exe SP object at S+0x10, ours at S, and both field stores land
-at S+0x46C.  All other offsets equal the exe absolutes (PDB-probed
-0x3c4/0x1c54/0x1c60-0x1c88/0x96e/0xe92) but are still resolved LIVE via
-layout.our_offsets/nested_offset -- no ours-side hard-coding.  The exe
-literals are frozen from the listing.
+The heap is compared as one flat region. Both screen objects now use
+the same base on each side. Check their PDB offsets against the stores
+at [journal+0x442] and [single+0x45C] before comparing the writes.
 
 Stubs -- six seams, 'code' kind (EIP hook at the entry; ours-side stubs
 target the map-resolved REAL bodies, ours' calls go through bare-jmp
 ILT thunks so the hook sees the handler's return address and ECX
-exactly -- c7acc40 precedent).  ECX/arg mask matrix (arg_masks[0]=ECX,
-None=compared, 0=masked): GetCurrentChapter [None] (ECX = m_pObjectGame
-both sides -- exe inline load, ours live GetObjectGame); UnPauseGame
-[None] (ECX = inventory screen, unshifted); StartSinglePlayer [0, None]
-(ECX = SP screen, base-shifted; stack arg 2 compared); SelectEngine
-[None, 0] (ECX = active engine compared; arg = target screen masked --
-shifted in the journal/SP arms); GetSelectedCharacter [None] (ECX =
-active engine); OnPortraitLClick [0, None] (ECX = screen masked; arg =
-GSC's return, compared).  Exe-side SelectEngine/GSC/OPC triggers are
-the 12 padding bytes 0x428614-0x42861F between the jump table and the
+exactly -- c7acc40 precedent). All six stubs compare ECX and every stack
+argument, including the journal and single-player screen pointers.
+Exe-side SelectEngine/GSC/OPC triggers are the 12 padding bytes
+0x428614-0x42861F between the jump table and the
 helper 0x428620 -- never executed by the exe itself (the table jump and
 the ja both bypass them), safe hook addresses; ours' triggers are the
 real CBaldurEngine method bodies the vtable slots point at.
@@ -124,9 +105,9 @@ EXE_ENGINE_SINGLE = 0x1C94      # CBaldurChitin::m_pEngineSinglePlayer
 EXE_NETPROV = 0x96E             # &CChitin::cNetwork.m_nServiceProvider (getter inlined)
 EXE_NUM_CHAPTERS = 0x84C4E4     # CGameJournal::NUM_CHAPTERS (read FROM MEMORY)
 EXE_SERV_PROV_NULL = 0x85E65C   # CNetwork::SERV_PROV_NULL (read FROM MEMORY)
-EXE_JOURNAL_CHAPTER = 0x442     # CScreenJournal::m_nChapter (drift +2)
+EXE_JOURNAL_CHAPTER = 0x442     # CScreenJournal::m_nChapter
 EXE_OPTIONS_FROMMAIN = 0xE92    # CScreenOptions::m_bFromMainMenu (byte)
-EXE_SP_FIELD45C = 0x45C         # CScreenSinglePlayer field_45C (drift -0x10)
+EXE_SP_FIELD45C = 0x45C         # CScreenSinglePlayer field_45C
 EXE_CURRENT_CHAPTER = 0x428620  # the clamp helper the exe calls 2-4x
 EXE_UNPAUSE = 0x62CAA0          # CScreenInventory::UnPauseGame
 EXE_START_SINGLE = 0x663C90     # CScreenSinglePlayer::StartSinglePlayer
@@ -135,17 +116,12 @@ EXE_START_SINGLE = 0x663C90     # CScreenSinglePlayer::StartSinglePlayer
 EXE_SEL_TRIGGER = 0x428614      # [vt+0x2C] SelectEngine
 EXE_GSC_TRIGGER = 0x428618      # [vt+0xD0] GetSelectedCharacter
 EXE_OPC_TRIGGER = 0x42861C      # [vt+0xE0] OnPortraitLClick
-# ours vtable slot RVAs differ: +0x24/+0xC8/+0xD8 (vs exe +0x2C/+0xD0/+0xE0)
 OURS_SEL_SLOT = 0x2C
 OURS_GSC_SLOT = 0xD0
 OURS_OPC_SLOT = 0xE0
 EXE_SEL_SLOT = 0x2C
 EXE_GSC_SLOT = 0xD0
 EXE_OPC_SLOT = 0xE0
-# base-shift arithmetic (docstring): journal exe object at J, ours at
-# J+2; SP exe object at S+0x10, ours at S.
-JOURNAL_SHIFT = 2
-SP_SHIFT = 0x10
 
 CASE = {
     'name': 'CBaldurEngine::OnLeftPanelButtonClick',
@@ -191,9 +167,6 @@ def build(side, inp, pe, addrs, ctx):
     BLK_PTR[0] = BLK_LO
     pdb = Path(pe.path).with_suffix('.pdb')
 
-    # identical size/sequence both sides -> identical addresses; the two
-    # field drifts are compensated by the j_obj/sp_obj pointer plants
-    # (docstring base shifts), NOT by size shifts
     vpage = blk_alloc(0x100)
     chitin = blk_alloc(0x2000)
     this = blk_alloc(0x40)
@@ -206,10 +179,8 @@ def build(side, inp, pe, addrs, ctx):
     char_ = blk_alloc(0x40)
     opt = blk_alloc(0x40)
     btn = blk_alloc(8)
-    journal = blk_alloc(0x462)
-    sp = blk_alloc(0x490 if side == 'orig' else 0x480)  # last alloc
-    j_obj = journal if side == 'orig' else journal + JOURNAL_SHIFT
-    sp_obj = sp + SP_SHIFT if side == 'orig' else sp
+    j_obj = blk_alloc(0x462)
+    sp_obj = blk_alloc(0x480)
 
     m = Machine(side, pe, addrs[side], 'thiscall', this, 0x40,
                 [('dwButtonId', btn, 4, 'val')])
@@ -252,6 +223,9 @@ def build(side, inp, pe, addrs, ctx):
         o_frommain = layout.our_offsets(pdb, 'CScreenOptions')['m_bFromMainMenu'][0]
         sp_field = layout.our_offsets(pdb, 'CScreenSinglePlayer')['field_45C'][0]
         sel_slot, gsc_slot, opc_slot = OURS_SEL_SLOT, OURS_GSC_SLOT, OURS_OPC_SLOT
+
+    assert j_chapter == EXE_JOURNAL_CHAPTER
+    assert sp_field == EXE_SP_FIELD45C
 
     # both chitin globals -> the chitin blk (CBaldurChitin derives from
     # CChitin; the exe arms load 0x8CF6DC for engine slots and case 13
@@ -302,17 +276,17 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 0, 'pop': 0, 'arg_masks': [None]})
     m.add_stub({'name': 'CScreenSinglePlayer::StartSinglePlayer', 'kind': 'code',
                 'addr': addrs['ssplayer_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'arg_masks': [0, None]})
+                'nargs': 1, 'pop': 4, 'arg_masks': [None, None]})
     m.add_stub({'name': 'CBaldurEngine::SelectEngine', 'kind': 'code',
                 'addr': addrs['sel_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'arg_masks': [None, 0]})
+                'nargs': 1, 'pop': 4, 'arg_masks': [None, None]})
     m.add_stub({'name': 'CBaldurEngine::GetSelectedCharacter', 'kind': 'code',
                 'addr': addrs['gsc_' + side], 'conv': 'thiscall',
                 'nargs': 0, 'pop': 0, 'arg_masks': [None],
                 'default': {'ret': 5}})
     m.add_stub({'name': 'CBaldurEngine::OnPortraitLClick', 'kind': 'code',
                 'addr': addrs['opc_' + side], 'conv': 'thiscall',
-                'nargs': 1, 'pop': 4, 'arg_masks': [0, None]})
+                'nargs': 1, 'pop': 4, 'arg_masks': [None, None]})
     return m
 
 
