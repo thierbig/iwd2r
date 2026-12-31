@@ -10,7 +10,7 @@ We can't test every mix of game version, parts and mods. What people really play
 
 ## What is sent
 
-One short text, at most once a day, when the launcher starts. It looks like this:
+One short text, at most once a day: right after you say yes, and then when the launcher starts. It looks like this:
 
 ```json
 {

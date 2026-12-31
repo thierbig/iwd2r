@@ -176,6 +176,11 @@ void App::AfterOpen()
     LookForPack();
     m_placeWanted = m_launcher->PackWaits();
     NoteFacts();
+    ShareFacts();
+}
+
+void App::ShareFacts()
+{
     if (m_launcher->BeginFacts()) {
         m_factsSender.Start([this, source = m_launcher->CollectFacts(), url = m_launcher->FactsGoTo()](Job& job) {
             SendFacts(FactsText(source), url, m_system.Web(), job);
@@ -217,6 +222,8 @@ void App::AnswerFacts(bool yes)
     if (!result.Good())
         m_message = result.message;
     NoteFacts();
+    if (yes)
+        ShareFacts();
 }
 
 void App::LookForPack()
@@ -2505,7 +2512,7 @@ void App::DrawChanges()
 void App::DrawFacts()
 {
     BeginPage("What is sent", nullptr, U(kFooter));
-    Say(m_factsAnswer == FactsAnswer::Yes ? "Once a day at most, when you start iwd2r, this text goes to our server. This is how it looks now, word for word:" : "Nothing is sent as long as you don't say yes. After that, once a day at most when you start iwd2r, it would be this text, word for word:");
+    Say(m_factsAnswer == FactsAnswer::Yes ? "Once a day at most, right after your yes and then when you start iwd2r, this text goes to our server. This is how it looks now, word for word:" : "Nothing is sent as long as you don't say yes. With a yes this text is sent right away, and then once a day at most when you start iwd2r, word for word:");
     Small("\"hours\" is time in the game, as the load screen shows it. Mods that didn't come from a public page on GitHub are only counted.");
     Gap(4);
     BeginPanel("text");

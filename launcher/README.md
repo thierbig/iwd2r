@@ -105,7 +105,7 @@ Why it is done this way is on one page, [docs/launcher-hd-pack.md](../docs/launc
 A player can let us know once a day what he plays with: versions, parts, mods, and how far the newest saves are. [docs/telemetry.md](../docs/telemetry.md) says it for players, [server/facts](../server/facts) takes it in.
 
 - `IWD2R_FACTS_URL` is the address, https only. It is empty by default, and then there is no question, no switch and no sending. `http://127.0.0.1:<port>/facts` works too, for a try with `npx wrangler dev` or a server of your own.
-- `Launcher::BeginFacts` sends once a day at most and only after a yes, from the start after it on. The day is noted before the sending, so a failure waits for the next day too. It runs on a thread of its own, gives up after 10 seconds and says nothing. `--unattended` never asks and never sends.
+- `Launcher::BeginFacts` sends once a day at most and only after a yes: right after it, and then at the starts. The day is noted before the sending, so a failure waits for the next day too. It runs on a thread of its own, gives up after 10 seconds and says nothing. `--unattended` never asks and never sends.
 - `core/facts` makes the text, and the window shows the same one. It reads chapter, hours, classes and levels from a save's `ICEWIND2.GAM` with every offset checked, and never the names. The difficulty isn't in a save; it comes from that copy's `icewind2.ini`.
 - A mod is named only when the launcher fetched it from its page on GitHub itself. All others are counted.
 - `tests/test_facts.cpp` lists every field: a new one fails there until it is added, and the server refuses fields it doesn't know.

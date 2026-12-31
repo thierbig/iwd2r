@@ -180,7 +180,7 @@ TEST_CASE("facts: after the yes once a day, after the no never again")
 {
     World world;
     REQUIRE(world.launcher->AnswerFacts(true).Good());
-    CHECK(world.server.Asked().empty()); // only at a start
+    CHECK(world.server.Asked().empty()); // the window sends, right after it
     const std::string number = world.launcher->FactsNumber();
     CHECK(number.size() == 32);
     CHECK(number.find_first_not_of("0123456789abcdef") == std::string::npos);
@@ -203,6 +203,20 @@ TEST_CASE("facts: after the yes once a day, after the no never again")
     CHECK(world.launcher->FactsNumber() != number);
     CHECK(!world.Start());
     CHECK(world.server.Asked().size() == 2);
+}
+
+TEST_CASE("facts: right after the yes, and then not at the next start of that day")
+{
+    World world;
+    CHECK(!world.launcher->BeginFacts());
+    REQUIRE(world.launcher->AnswerFacts(true).Good());
+    CHECK(world.launcher->BeginFacts());
+    CHECK(!world.launcher->BeginFacts());
+    CHECK(!world.Start());
+    // Nothing to tell without a game.
+    World empty(false);
+    REQUIRE(empty.launcher->AnswerFacts(true).Good());
+    CHECK(!empty.launcher->BeginFacts());
 }
 
 TEST_CASE("facts: a failure is silent and waits for the next day")

@@ -290,6 +290,7 @@ private:
     void NoteFacts();
     void OpenFacts();
     void AnswerFacts(bool yes);
+    void ShareFacts(); // once a day at most, and only after a yes
 
     // A folder in a text field with a Browse button; true when it changed.
     bool FolderField(const char* id, std::string& folder);
