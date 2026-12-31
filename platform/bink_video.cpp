@@ -596,6 +596,9 @@ namespace {
         bool DrawDouble(size_t x, size_t y)
         {
             std::array<uint8_t, kPixels> pixels;
+            // In a last column on its own only a damaged file has one.
+            if ((x + 2) * kSide > m_plane.stride)
+                return false;
             if (m_doubled.Left() == 0 || !DrawAlone(m_doubled.Next(), pixels.data()))
                 return false;
             uint8_t* const to = At(x, y);

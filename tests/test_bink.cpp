@@ -469,6 +469,20 @@ TEST_CASE("a damaged picture is refused and the last whole one stays", "[bink]")
     CHECK(whole <= 12); // the padding of three planes
 }
 
+TEST_CASE("a block of twice the size has to fit in the picture", "[bink]")
+{
+    // The last column of the last two rows: half of it would be outside.
+    PlaneScript plane = Filled(90, 4);
+    plane.kinds = { 6, 1, 6, 1, 0 };
+    plane.doubled = { 6, 0 };
+    plane.colours = { 90, 91, 92, 93 };
+    bink::VideoDecoder video(16, 16, true, false);
+    BitWriter to;
+    to.Put(0, 32);
+    plane.Write(to, 16);
+    CHECK_FALSE(video.Decode(to.Data().data(), to.Data().size()));
+}
+
 TEST_CASE("the sound is cosine waves, blocks faded into each other", "[bink]")
 {
     const size_t length = 1024;
