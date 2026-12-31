@@ -154,7 +154,7 @@ if(MSVC)
     target_link_options(iwd2r PRIVATE /MAP)
 endif()
 iwd2r_strict_warnings(iwd2r)
-iwd2r_windows_resources(iwd2r "iwd2r, the game")
+iwd2r_windows_resources(iwd2r "Icewind Dale II Resurrected")
 add_subdirectory(oracle)
 add_subdirectory(tests)
 

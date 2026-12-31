@@ -1,6 +1,6 @@
-# iwd2r
+# Icewind Dale II Resurrected
 
-iwd2r (Icewind Dale 2 Resurrected) is a source recovery of the Icewind Dale II engine: the original `iwd2.exe` (v2.01) turned back into C++ that builds natively on Linux, Windows and macOS (Apple silicon). The recovered code is checked against the original exe function by function: oracle cases call the original's code and ours with the same inputs, replays compare both games' state at every checkpoint, Frida traces and an x86 emulator run the two side by side. It contains no game data; you bring your own copy of the game.
+Icewind Dale II Resurrected, iwd2r for short, is a source recovery of the Icewind Dale II engine: the original `iwd2.exe` (v2.01) turned back into C++ that builds natively on Linux, Windows and macOS (Apple silicon). The recovered code is checked against the original exe function by function: oracle cases call the original's code and ours with the same inputs, replays compare both games' state at every checkpoint, Frida traces and an x86 emulator run the two side by side. It contains no game data; you bring your own copy of the game.
 
 **[Website](https://thierbig.github.io/iwd2r/)** · **[Discord](https://discord.gg/Mx89wss4ZY)** (the `iwd2r` channel)
 

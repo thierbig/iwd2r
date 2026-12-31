@@ -74,7 +74,7 @@ int RunWindow(const std::string& folder)
         if (launcher::HandOver(*newer, root))
             return 0;
     }
-    SDL_SetAppMetadata("iwd2r launcher", launcher::OwnVersion().Text().c_str(), "io.github.thierbig.iwd2r.launcher");
+    SDL_SetAppMetadata("Icewind Dale II Resurrected", launcher::OwnVersion().Text().c_str(), "io.github.thierbig.iwd2r.launcher");
     if (!SDL_Init(SDL_INIT_VIDEO))
         return Fail("No window can be opened");
     float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());

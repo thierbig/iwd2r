@@ -84,6 +84,6 @@ target_link_libraries(iwd2r-launcher PRIVATE iwd2r_launcher_core iwd2r_imgui)
 # Beside iwd2r, where the launcher looks for the game program.
 set_target_properties(iwd2r-launcher PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 iwd2r_strict_warnings(iwd2r-launcher)
-iwd2r_windows_resources(iwd2r-launcher "iwd2r launcher")
+iwd2r_windows_resources(iwd2r-launcher "Icewind Dale II Resurrected, the launcher")
 
 add_subdirectory(tests)
