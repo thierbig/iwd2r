@@ -93,4 +93,43 @@ The numbers below are WeiDU component IDs. Across the Mac runs, 91 configuration
 - **Comparisons.** We used unmodded controls, scripted input, prepared saves, console grants and accelerated travel. Detailed Windows comparisons ran under emulation on Windows 11 on Arm. The Windows Deep Gnome and 120-arrow comparisons came from earlier tests. Some checks measured only text, graphics or saved values. A reload could precede the action or use another character.
 - **Additional runs.** Both engines ran on native Windows 11 on Intel, and iwd2r ran headless on Ubuntu 26.04.1 x86-64 under WSL2. All three runs used the same 104 Mac-prepared configurations. Each reached gameplay and saved in all 104, with 102 reloads at the intended point. Only `#2390` and `#2400` needed an earlier level-five reload. Linux matched selected Windows x64 reload fields and reproduced all three crashes, including the separate Tower Shield purchase. These totals don't establish identical behavior in every case.
 
-We didn't test full campaigns, combinations of mods or rendering on physical GPUs.
+The 104 configurations above covered one mod at a time. That batch didn't test full campaigns or rendering on physical GPUs.
+
+## Combined mod testing
+
+**For stacks of 120 arrows, use Tweaks Anthology `#3083` without Ease of Use `#1` (Infinite Stacking).** With Ease first, WeiDU skipped `#3083`. With Tweaks first, both installed but Ease overrode the 120-arrow limit.
+
+Both orders merged 121 arrows into one stack in all four environments. Only iwd2r on Windows x64 and Linux x86-64 was tested with 10,000 arrows. Both orders gave 9,999 + 1.
+
+Tested the same 22 cases in four environments. WeiDU 251 installed the mods on fresh copies of English GOG Complete 2.01 on macOS, using the FFmpeg workaround above. Windows and Linux used the same data without running installers. All iwd2r runs in this batch used `fa537ac9a` with IWD2EE off.
+
+| Game | Environment | Result |
+| --- | --- | --- |
+| iwd2r | macOS on Apple silicon (arm64) | 22/22 checks passed |
+| iwd2r | Windows 11 on Intel (x64) | 22/22 checks passed |
+| iwd2r | Ubuntu x86-64 under WSL 2 | 22/22 checks passed |
+| Original GOG 2.01 (x86) | Emulated on Windows 11 Arm in Parallels | 22/22 checks passed |
+
+Each check covered saving and reloading one configuration and verifying the applicable effects listed below. The count excludes timed combat and the extra arrow stack limit tests.
+
+### Install orders
+
+- **12 pair orders.** Tested each pair in both directions.
+  - Ease of Use `#6` with Bonus Merchant `#0`, Tweaks Anthology `#3083` or IWD2 NPC Project `#0`
+  - Bonus Merchant `#0` with Tweaks Anthology `#3083` or IWD2 NPC Project `#0`
+  - Tweaks Anthology `#3083` with IWD2 NPC Project `#0`
+- **Two four-mod orders.**
+  1. IWD2 NPC Project `#0` → Bonus Merchant `#0` → Ease of Use `#6` → Tweaks Anthology `#3083`
+  2. Ease of Use `#6` → Bonus Merchant `#0` → IWD2 NPC Project `#0` → Tweaks Anthology `#3083`
+- **Two overlap orders.** Ease of Use `#1` and Tweaks Anthology `#3083` in both directions.
+- **Six controls.** The unmodded game and each of the five components alone.
+
+### What survived reload
+
+The checks below matched the original game wherever the component applied. Both four-mod orders retained all four effects together.
+
+- **XP and arrows.** The Deep Gnome fighter kept 9,000 XP with Ease `#6` (5,000 unmodded). Without Ease `#1`, Tweaks `#3083` split 121 arrows into 120 + 1, compared with 40 + 40 + 40 + 1 unmodded.
+- **Shop.** In all nine Merchant cases, The Equalizer stayed equipped and Ribald no longer offered it. Starting gold varied, but the purchase cost 250,204 GP each time.
+- **Companions.** All nine NPC cases kept five companions, one sword and one ring from Sir Nord, and one Sir Roederic journal entry. Nikosh and Jaemal spoke at the inn with the party together. The exchange didn't immediately repeat after quickload.
+
+On Windows and Linux, iwd2r also completed 21 follow-ups and three stack limit checks per platform. Console commands supplied gold and arrows and moved the party. Timed combat ran only in iwd2r, and kill counts varied even in the controls. These results cover only the listed choices and orders.

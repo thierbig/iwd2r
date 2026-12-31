@@ -15,7 +15,7 @@ set(IWD2R_RELEASE_KEY "49cbc02b348687221d1e8dfc7346c5bc684bd09635fcc7e02096112db
 # the pack is signed with the releases' key; without either the launcher
 # doesn't look for it.
 set(IWD2R_PACK_PAGE "github.com/thierbig/iwd2r-hd-pack" CACHE STRING "The page with the HD pack")
-set(IWD2R_PACK_URL "https://hd-pack.invalid/releases" CACHE STRING "The address the HD pack's index and files lie below")
+set(IWD2R_PACK_URL "https://${IWD2R_PACK_PAGE}/releases" CACHE STRING "The address the HD pack's index and files lie below")
 set(IWD2R_PACK_KEY "" CACHE STRING "The public key of the HD pack; empty for the releases' key")
 set(pack_key "${IWD2R_PACK_KEY}")
 if (NOT pack_key)

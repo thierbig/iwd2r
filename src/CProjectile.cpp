@@ -6989,6 +6989,12 @@ void __stdcall SpawnCorcatCreature(CGameArea* pArea, const CPoint& pt, SHORT nDi
     CCreatureFile creatureFile;
     creatureFile.SetResRef(CResRef(s_corcat), TRUE, TRUE);
 
+    // DEVIATION: neither game has the creature, and the exe stops at it
+    // (0x581B25, the assertion in CGameSprite::Unmarshal 0x70CF90).
+    if (creatureFile.pRes == NULL) {
+        return;
+    }
+
     CGameSprite* pNewSprite = new CGameSprite(creatureFile.GetData(),
         creatureFile.GetDataSize(),
         0,

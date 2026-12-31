@@ -514,9 +514,8 @@ SETS = {
     # times) -- both products compared as exact dwords (arg_dwords).
     'wrap-scale': dict(x=0x11111111, y=0xd5556ac1, dir=5, res=1),
     'zero-point': dict(x=0, y=0, dir=0xFFFD, res=1),
-    # null GetResObject -> pRes = NULL, resref = "" by operator=(const
-    # char*), no Request
-    'null-res-plain-assign': dict(x=0x2A, y=0x13, dir=0x7FFF, res=0),
+    # Sets that end without a resource are left out: the exe goes on to
+    # CGameSprite::Unmarshal, which asserts, ours returns (DEVIATION).
     'negative-far': dict(x=0xFFFF, y=0xFFFF, dir=0x8000, res=1),
     # products above 16 bits and with no zero byte anywhere
     'full32-products': dict(x=0x11111111, y=0x11111111, dir=1, res=1),   # 0x11111110 / 0xCCCCCCCC
@@ -524,12 +523,8 @@ SETS = {
     'high-word-only': dict(x=0x0000FFFF, y=0x0000FFFF, dir=3, res=1),    # 0x000FFFF0 / 0x000BFFF4
     'y-above-16-bits': dict(x=0, y=0x2000, dir=4, res=1),                # 0 / 0x00018000
     # the arms the sets above never take
-    'same-resref-skip': dict(x=3, y=4, dir=5, res=1, same=1),            # nothing of the block
-    'empty-new-resref': dict(x=3, y=4, dir=5, res=1, empty=1),           # assign "", ask nobody
     'stale-request-cancelled': dict(x=3, y=4, dir=5, res=1, seed=1),     # CancelRequest, then Request
-    'stale-and-empty': dict(x=3, y=4, dir=5, res=1, seed=1, empty=1),    # CancelRequest, no GetResObject
     'stale-and-same': dict(x=3, y=4, dir=5, res=1, seed=1, same=1),      # neither
-    'stale-null-res': dict(x=3, y=4, dir=5, res=0, seed=1),              # CancelRequest, then pRes = NULL
     'stale-old-resref-empty': dict(x=3, y=4, dir=5, res=1, seed=1,
                                    oldempty=1),                           # no CancelRequest
     'stale-not-loading': dict(x=3, y=4, dir=5, res=1, seed=1, bloading=0),   # no CancelRequest
@@ -546,6 +541,6 @@ SETS = {
     'dir-dirty-high-word': dict(x=3, y=4, dir=0x12340005, res=1),
     'deny-failed': dict(x=3, y=4, dir=5, res=1, deny=1),                 # body skipped
     'deny-low-byte-zero': dict(x=3, y=4, dir=5, res=1, deny=0x100),      # body runs
-    'deny-high-statuses': dict(x=0x10000, y=0x10000, dir=0xFFFF, res=0,
+    'deny-high-statuses': dict(x=0x10000, y=0x10000, dir=0xFFFF, res=1,
                                deny=0x23),                                # body skipped
 }
