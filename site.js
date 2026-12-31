@@ -3,7 +3,21 @@ const $ = id => document.getElementById(id);
 
 // The comparison.
 const cmp = $('cmp'), line = $('line');
-line.addEventListener('input', () => cmp.style.setProperty('--x', line.value + '%'));
+const place = x => { line.value = x; cmp.style.setProperty('--x', x + '%'); };
+line.addEventListener('input', () => { cmp.classList.remove('flip'); delete cmp.dataset.look; place(line.value); });
+
+// The game's own key, here on the picture: all original, all HD.
+const cap = $('cap'), KEY = cap.textContent.trim().toLowerCase();
+const flip = () => {
+  const look = cmp.dataset.look === 'old' ? 'hd' : 'old';
+  cmp.classList.add('flip'); cmp.dataset.look = look; place(look === 'old' ? 100 : 0);
+};
+cap.addEventListener('click', flip);
+addEventListener('keydown', e => {
+  if (e.key.toLowerCase() !== KEY || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  cap.classList.add('down'); flip();
+});
+addEventListener('keyup', () => cap.classList.remove('down'));
 $('scenes').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;

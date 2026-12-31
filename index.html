@@ -16,6 +16,7 @@
 <style>
 @font-face{font-family:Marcellus;src:url(fonts/Marcellus-Regular.ttf);font-display:swap}
 @font-face{font-family:"Crimson Pro";src:url(fonts/CrimsonPro.ttf);font-weight:200 900;font-display:swap}
+@property --x{syntax:"<percentage>";inherits:true;initial-value:50%}
 :root{--moss:#1b3a32;--deep:#122822;--stone:#1f211d;--edge:#5d5a45;--text:#eef0e6;--soft:#c3cec3;--gold:#e3c67c;--go:#3c8068;--go2:#28604d}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:24px;scroll-behavior:smooth}
@@ -56,7 +57,17 @@ nav .home{display:flex;align-items:center;gap:10px;font-size:24px;margin-right:a
 .cmp span:nth-of-type(1){left:max(5vw,18px,(100vw - 1240px)/2)}.cmp span:nth-of-type(2){right:max(5vw,18px,(100vw - 1240px)/2)}
 .cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
 .cmp:focus-within{outline:3px solid var(--gold);outline-offset:-3px}
+.cmp.flip{transition:--x .28s ease-out}
+.cmp span{transition:opacity .2s}
+.cmp[data-look=hd] span:nth-of-type(1),.cmp[data-look=old] span:nth-of-type(2),.cmp[data-look] b{opacity:0}
 .under{background:var(--deep);padding:14px max(5vw,18px)}
+/* the key: a stone cap that goes down when pressed */
+.one{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 clamp(20px,2.4vw,34px);align-items:center;background:var(--deep);padding-top:clamp(16px,1.6vw,22px);padding-bottom:clamp(18px,1.8vw,26px);padding-left:max(5vw,18px,(100vw - 1240px)/2);padding-right:max(5vw,18px,(100vw - 1240px)/2)}
+.one h2,.one p{margin:0}.one p{color:var(--soft);font-size:19px;margin-top:4px;max-width:92ch}
+.cap{width:92px;height:92px;font:48px/1 Marcellus,Georgia,serif;color:var(--gold);background:linear-gradient(#4c4a38,#2d2c24);border:2px solid #8d8869;border-radius:12px;box-shadow:0 9px 0 #17180f,0 9px 0 2px #5d5a45,inset 0 0 0 6px #3a392d;cursor:pointer;transform:translateY(-4px);touch-action:manipulation}
+.cap:hover{color:#fff}
+.cap:active,.cap.down{transform:translateY(4px);box-shadow:0 1px 0 #17180f,0 1px 0 2px #5d5a45,inset 0 0 0 6px #3a392d}
+kbd{font:inherit;font-family:Marcellus,Georgia,serif;color:var(--gold);padding:0 8px;border:1px solid #8d8869;border-radius:5px;background:#2d2c24}
 .scenes{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .scenes button{font-size:18px;min-height:46px;padding:6px 18px;color:var(--text);background:none;border:1px solid var(--edge);cursor:pointer}
 .scenes button:hover{border-color:var(--gold)}
@@ -85,8 +96,8 @@ footer{background:var(--stone);border-top:7px solid #38382c;font-size:17px;color
 footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:32px}
 footer ul{list-style:none;margin:0;padding:0}footer li a{display:inline-block;padding:7px 0}
 @media(max-width:860px){.top,ol,footer .in,.plain,.row,.row:nth-of-type(even){grid-template-columns:minmax(0,1fr)}.row:nth-of-type(even)>div:first-child{order:0}.also{grid-template-columns:repeat(2,minmax(0,1fr))}ol{gap:36px}.scenes small{margin:4px 0;width:100%}}
-@media(max-width:680px){.ask,.also,.duo.two{grid-template-columns:minmax(0,1fr)}nav{gap:0 20px}nav .home{width:100%}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:680px){.cap{width:72px;height:72px;font-size:38px}.one{align-items:start}.ask,.also,.duo.two{grid-template-columns:minmax(0,1fr)}nav{gap:0 20px}nav .home{width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cmp.flip,.cmp span{transition:none}}
 </style>
 </head>
 <body>
@@ -106,6 +117,11 @@ footer ul{list-style:none;margin:0;padding:0}footer li a{display:inline-block;pa
     <p id="get-note">Version 0.1.0 for Windows and Linux is planned for January 2027. The download will be here.</p>
   </div>
 </div>
+<div class="band one">
+  <button type="button" class="cap" id="cap" aria-label="Switch the picture between HD and the original">H</button>
+  <div><h2>One key between 2002 and today</h2>
+  <p>Press <kbd>H</kbd> while you play and the whole game turns back to its original look: maps, creatures, portraits, menus and text, even in the middle of a fight. Press it again for HD. Try it here.</p></div>
+</div>
 <div class="cmp" id="cmp">
   <img class="hd" src="img/dragon-hd.webp" width="1940" height="950" alt="A party facing a white dragon in the snow, with the HD pack">
   <img class="old" src="img/dragon-old.webp" width="1940" height="950" alt="The same moment with the original art">
@@ -118,14 +134,14 @@ footer ul{list-style:none;margin:0;padding:0}footer li a{display:inline-block;pa
   <button type="button" data-s="wreck" data-t="The crashed airship in the snow" aria-pressed="false">Airship wreck</button>
   <button type="button" data-s="kuldahar" data-t="Kuldahar" aria-pressed="false">Kuldahar</button>
   <button type="button" data-s="jungle" data-t="The jungle of Chult" aria-pressed="false">Chult</button>
-  <small>Drag the line. Both sides are the running game.</small>
+  <small>Or drag the line. Both sides are the running game.</small>
 </div></div>
 
 <section class="band deep" id="in-it"><div class="in">
   <h2>What's in it</h2>
   <p class="lead">The story and the rules are the original's. What changes is how it looks and how it runs.</p>
 
-  <div class="row"><div><h3>The whole game in HD</h3><p>Every area, with the portraits, menus, films, people and monsters at up to four times the detail. It comes as a separate pack of several gigabytes. Add it or leave it out whenever you like: without it you see the original art.</p></div>
+  <div class="row"><div><h3>The whole game in HD</h3><p>Every area, with the portraits, menus, films, people and monsters at up to four times the detail. It comes as a separate pack of several gigabytes. Leave it out if you like: without it you see the original art.</p></div>
   <figure><img class="pic" src="img/inventory.webp" width="1334" height="996" loading="lazy" alt="The inventory with the HD pack: a painted portrait, stone frames and items in fine detail"><figcaption>The inventory with the HD pack</figcaption></figure></div>
 
   <div class="row wide"><div><h3>A camera that zooms</h3><p>Turn the mouse wheel to step back and plan the battle, or move in close and watch it.</p></div>
