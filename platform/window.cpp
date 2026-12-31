@@ -384,6 +384,7 @@ void Translate(const SDL_Event& e, bool& displayChanged)
             break;
         }
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            platform::movie::FocusBack();
             EnqueueMessage(WM_ACTIVATEAPP, 1, 0);
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:

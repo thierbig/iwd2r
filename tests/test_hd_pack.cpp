@@ -363,9 +363,16 @@ TEST_CASE("a movie closed on hold goes on where it was, any other starts over", 
     REQUIRE(left >= 10);
     movie::Hold();
     const int held = movie::SubtitleFrame(0);
+    const auto picture = movie::Current();
+    REQUIRE(picture != nullptr);
     close(bink);
-    CHECK(movie::Current() == nullptr);
+    // It stays on screen while the focus is away and until the engine opens
+    // the movie again.
+    CHECK(movie::Current() == picture);
     std::this_thread::sleep_for(std::chrono::milliseconds(400)); // ten pictures
+    CHECK(movie::Current() == picture);
+    movie::FocusBack();
+    CHECK(movie::Current() == picture);
     bink = open("INTRO.mve", 0);
     CHECK(movie::SubtitleFrame(0) == held);
     CHECK(movie::Current() != nullptr);
@@ -380,9 +387,17 @@ TEST_CASE("a movie closed on hold goes on where it was, any other starts over", 
     REQUIRE(until(5) >= 5);
     // Closed without a hold.
     close(bink);
+    CHECK(movie::Current() == nullptr);
     bink = open("END.mve", 0);
     CHECK(movie::SubtitleFrame(0) == 0);
+    REQUIRE(until(5) >= 5);
+    // On hold, and the engine never opens it again.
+    movie::Hold();
     close(bink);
+    movie::FocusBack();
+    CHECK(movie::Current() != nullptr);
+    std::this_thread::sleep_for(std::chrono::milliseconds(2100));
+    CHECK(movie::Current() == nullptr);
 }
 
 namespace {
