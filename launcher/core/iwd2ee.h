@@ -94,6 +94,7 @@ struct Iwd2eeInstall {
     stdfs::path downloads;
     stdfs::path game; // a clean copy, with iwd2.exe; it is changed
     std::vector<int> parts; // in order
+    int language = 0; // WeiDU language index in iwd2ee.tp2
     stdfs::path log; // everything WeiDU prints
     const FileLock* lock = nullptr; // WeiDU keeps it as long as it runs
 };

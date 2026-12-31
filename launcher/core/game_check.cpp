@@ -1,5 +1,6 @@
 #include "launcher/core/game_check.h"
 
+#include "launcher/core/copy.h"
 #include "launcher/core/sha256.h"
 
 #include <algorithm>
@@ -167,12 +168,29 @@ namespace {
         return given == size && at <= fileSize;
     }
 
+    // GOG 2.01 French ships the English CHITIN.KEY. Two localized BIFFs
+    // are shorter than it says. Accept only the known replacements, even
+    // after WeiDU has rewritten the language ID in dialog.tlk.
+    bool FrenchArchive(const stdfs::path& path, const KeyArchive& archive, uint64_t fileSize, bool thorough)
+    {
+        const char* expected = nullptr;
+        if (archive.size == 26991200 && fileSize == 26991004 && EqualsNoCase(archive.name, "data/GUImos.bif"))
+            expected = "9e0686afee307f6798c31c1e5601831c1ced56ee37e64910af52684a7907ccb6";
+        else if (archive.size == 102721547 && fileSize == 91648108 && EqualsNoCase(archive.name, "data/SNDvo.bif"))
+            expected = "52867e85d63d90ed0bd06f4ab0e97eaf395e3600e04d292c307a2c1327491623";
+        if (!expected)
+            return false;
+        std::string hash;
+        return !thorough || (HashFile(path, hash) && hash == expected);
+    }
+
     // Whether the archive is whole. size is what CHITIN.KEY says, which is the
     // unpacked size of a compressed one; a mod that rebuilds CHITIN.KEY may
     // leave old sizes in it, so then only a plain archive that is too short
     // counts as broken.
-    bool ArchiveIsWhole(const stdfs::path& path, uint32_t size, bool exact, bool thorough)
+    bool ArchiveIsWhole(const stdfs::path& path, const KeyArchive& archive, bool exact, bool thorough)
     {
+        const uint32_t size = archive.size;
         std::error_code ec;
         const uint64_t fileSize = stdfs::file_size(path, ec);
         std::string head(12, '\0');
@@ -183,7 +201,8 @@ namespace {
             const uint32_t plain = Read32(head, 8);
             return (!exact || plain == size) && (!thorough || BlocksFit(file.get(), fileSize, plain));
         }
-        return head.compare(0, 4, "BIFF") == 0 && (exact ? fileSize == size : fileSize >= size);
+        return head.compare(0, 4, "BIFF") == 0
+            && ((exact ? fileSize == size : fileSize >= size) || FrenchArchive(path, archive, fileSize, thorough));
     }
 
     void CheckArchives(Folder& game, const std::vector<KeyArchive>& archives, bool vanillaKey, bool thorough, const Job* job, GameReport& report)
@@ -198,7 +217,7 @@ namespace {
                 path = game.Find("CD" + std::to_string(cd) + "/" + archive.name);
             if (!path)
                 missing.push_back(archive.name);
-            else if (!ArchiveIsWhole(*path, archive.size, vanillaKey, thorough))
+            else if (!ArchiveIsWhole(*path, archive, vanillaKey, thorough))
                 wrong.push_back(archive.name);
         }
         if (!missing.empty())
@@ -222,6 +241,7 @@ namespace {
             report.problems.push_back("Damaged: dialog.tlk (all of the game's text).");
             return;
         }
+        report.tlkLanguage = Read16(head, 8);
         const uint32_t lines = Read32(head, 10);
         if (lines > kVanillaLines)
             report.mods.push_back("dialog.tlk has " + std::to_string(lines - kVanillaLines) + " lines more than the original.");

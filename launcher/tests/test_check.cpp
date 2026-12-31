@@ -81,6 +81,28 @@ TEST_CASE("missing and damaged files are named")
     CHECK(report.problems[0].find("2DA.bif") != std::string::npos);
 }
 
+TEST_CASE("the French GOG archive sizes are recognised and their contents checked before copying")
+{
+    const TempFolder temp;
+    MakeGame(temp.Path());
+    WriteKey(temp.Path(), { { "data\\GUImos.bif", 26991200 }, { "data\\SNDvo.bif", 102721547 } });
+    const auto gui = temp.Path() / "Data" / "GUImos.bif";
+    const auto voices = temp.Path() / "CD2" / "Data" / "SNDvo.bif";
+    Write(gui, "BIFFV1  ");
+    Write(voices, "BIFFV1  ");
+    stdfs::resize_file(gui, 26991004);
+    stdfs::resize_file(voices, 91648108);
+    CHECK(CheckGame(temp.Path()).code == Code::Ok);
+    // Both stand-ins have the French sizes but the wrong contents.
+    const GameReport checked = CheckGame(temp.Path(), true);
+    REQUIRE(checked.code == Code::Incomplete);
+    REQUIRE(checked.problems.size() == 1);
+    CHECK(checked.problems[0].find("GUImos.bif") != std::string::npos);
+    CHECK(checked.problems[0].find("SNDvo.bif") != std::string::npos);
+    stdfs::resize_file(gui, 26991003);
+    CHECK(CheckGame(temp.Path()).code == Code::Incomplete);
+}
+
 TEST_CASE("a compressed archive cut short is found by the thorough check")
 {
     const TempFolder temp;

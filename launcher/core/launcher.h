@@ -328,7 +328,7 @@ private:
     void DropOldVersions() const;
     Result InstallVanilla(const GameReport& report, const InstallRequest& request, Job& job);
     Result InstallIwd2ee(const GameReport& report, const InstallRequest& request, Job& job);
-    Result FillStaging(const InstallRequest& request, const FileLock& lock, Job& job);
+    Result FillStaging(const GameReport& report, const InstallRequest& request, const FileLock& lock, Job& job);
     Result KeepPlayersFiles();
     Result KeepSaves(Game game, stdfs::path& kept) const;
     // Gives iwd2ee.new its name; also after an interruption in the middle.

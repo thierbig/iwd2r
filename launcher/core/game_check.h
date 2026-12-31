@@ -32,6 +32,7 @@ struct GameReport {
     Code code = Code::NotAGame; // Ok when it can be copied and played
     std::string folder; // the game's folder, which may lie above or below the one asked for
     std::string version; // "2.01", or empty when the exe does not tell
+    uint32_t tlkLanguage = 0; // language ID in dialog.tlk
     bool modded = false;
     bool iwd2ee = false;
     std::string summary; // one sentence for the player
