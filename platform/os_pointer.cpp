@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "platform/os_pointer.h"
 
+#include "platform/classic_look.h"
 #include "platform/gamepad.h"
 #include "platform/present.h"
 #include "platform/replay.h"
@@ -62,10 +63,17 @@ namespace {
 
 void SetOn(bool on) { g_on = on; }
 
+bool Toggle()
+{
+    g_on = !g_on;
+    return g_on;
+}
+
 bool Ready(SDL_Window* window)
 {
     POINT point;
-    return g_on && window && SDL_GetMouseFocus() == window && !replay::Active() && !script::InjectedCursor(&point) && !gamepad::VirtualCursor(&point);
+    // The original's moves with its frames (platform/classic_look.h).
+    return g_on && !classic_look::Drawn() && window && SDL_GetMouseFocus() == window && !replay::Active() && !script::InjectedCursor(&point) && !gamepad::VirtualCursor(&point);
 }
 
 bool Show(const Image& image)

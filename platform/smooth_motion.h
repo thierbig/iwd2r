@@ -122,6 +122,13 @@ private:
     bool m_alone = true; // the tick before had none
 };
 
+// Program Options/Smooth Motion, and the Ctrl+Shift+S hotkey (Toggle returns
+// the new state). On says whether it runs: not in the classic look, which
+// moves as the original does (platform/classic_look.h). Any thread.
+void SetOn(bool on);
+bool Toggle();
+bool On();
+
 // What keeps an extra frame and a logic update apart: the frame starts only
 // if none is under way (try), an update waits for the frame's end.
 std::mutex& Gate();

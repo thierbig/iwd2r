@@ -45,6 +45,7 @@ bool ParseFilter(const char* text, Filter* filter);
 // A Sharpness value: a number from 0 to 1; false for anything else.
 bool ParseSharpness(const char* text, float* sharpness);
 const char* BackendKindName(BackendKind kind);
+const char* FilterName(Filter filter);
 
 // Chooses the backend. With a target window it switches now: a gpu (or
 // auto) choice that cannot start falls back to classic with one stderr line
@@ -75,6 +76,8 @@ BackendKind ToggleBackend();
 int RunGpuProbe();
 void SetFilter(Filter filter);
 Filter CurrentFilter();
+// The next one (Ctrl+Shift+F), which it returns.
+Filter NextFilter();
 // How much the fsr and nis filters sharpen (Program Options/Sharpness),
 // 0 (none) to 1 (most), clamped; 0.5 until set. fsr: RCAS's linear amount
 // (0 off, 1 its maximum, 0.5 one stop below it); nis: the SDK's sharpness.
@@ -85,6 +88,9 @@ float CurrentSharpness();
 // screen's own (Program Options/V-Sync); off until set. For the next window.
 void SetVSync(bool on);
 bool VSync();
+// Switches it while the game runs (Ctrl+Shift+V) and returns the new state:
+// the backend starts anew.
+bool ToggleVSync();
 // What V-Sync is when the INI does not say. On where the presenter is Metal:
 // there a picture shown at once is often cut in two.
 #ifdef __APPLE__

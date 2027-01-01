@@ -515,6 +515,23 @@ const char* BackendKindName(BackendKind kind)
     return "classic";
 }
 
+const char* FilterName(Filter filter)
+{
+    switch (filter) {
+    case Filter::Nearest:
+        return "nearest";
+    case Filter::Sharp:
+        return "sharp";
+    case Filter::Smooth:
+        return "smooth";
+    case Filter::Fsr:
+        return "fsr";
+    case Filter::Nis:
+        return "nis";
+    }
+    return "nearest";
+}
+
 void SetBackend(BackendKind kind)
 {
     State& s = S();
@@ -537,6 +554,16 @@ void SetFilter(Filter filter) { S().filter = filter; }
 
 Filter CurrentFilter() { return S().filter; }
 
+Filter NextFilter()
+{
+    constexpr Filter kAll[] = { Filter::Sharp, Filter::Fsr, Filter::Nis, Filter::Smooth, Filter::Nearest };
+    size_t at = 0;
+    while (at < std::size(kAll) && kAll[at] != S().filter)
+        at++;
+    SetFilter(kAll[(at + 1) % std::size(kAll)]);
+    return S().filter;
+}
+
 void SetSharpness(float sharpness)
 {
     S().sharpness = sharpness > 1.0f ? 1.0f : sharpness >= 0.0f ? sharpness
@@ -548,6 +575,14 @@ float CurrentSharpness() { return S().sharpness; }
 void SetVSync(bool on) { S().vsync = on; }
 
 bool VSync() { return S().vsync; }
+
+bool ToggleVSync()
+{
+    State& s = S();
+    s.vsync = !s.vsync;
+    SetBackend(s.requested);
+    return s.vsync;
+}
 
 void SetPresentTarget(SDL_Window* window)
 {

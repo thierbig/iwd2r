@@ -1,6 +1,7 @@
 // One key for the whole picture (Program Options/Classic Look Key, Insert):
 // everything as the original drew it, and back to what was on. Only the picture
-// changes; the options stay as they are.
+// changes; the options stay as they are. Smooth Motion and the system's pointer
+// rest as well, so things move as often as the original moved them.
 //
 // The engine's frame holds the original's pixels under the HD art, so the
 // presenter just leaves the art out (Shown). What goes into the frame itself
@@ -16,6 +17,7 @@
 #include <SDL3/SDL.h>
 
 #include <functional>
+#include <string>
 
 namespace platform::classic_look {
 
@@ -53,8 +55,12 @@ void Pump();
 void Hint();
 void SetHintWhen(std::function<bool()> free);
 
-// "HD" or "Classic" for a second after the key, or the hint; null for none. The
-// presenter's.
+// Names what another of the picture's keys switched, for two seconds. Main
+// thread.
+void Say(const std::string& text);
+
+// "HD" or "Classic" for a second after the key, the hint, or what Say was
+// given; null for none. The presenter's.
 const text::Overlay* Note(int width, int height);
 
 }

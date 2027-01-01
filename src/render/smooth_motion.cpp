@@ -46,8 +46,6 @@ namespace {
     // What moves this near the view counts as in it.
     constexpr LONG kMargin = 300;
 
-    std::atomic<bool> g_on { false };
-
     // The ticks: the AI thread begins them, the main thread reads them.
     std::mutex g_clockLock;
     motion::TickClock g_clock;
@@ -175,13 +173,13 @@ bool ParseOption(const std::string& text, bool* on)
 
 void SetOn(bool on)
 {
-    g_on = on;
+    motion::SetOn(on);
     g = {};
     g_moved = nullptr;
 }
 
 // Off, nothing but the option is looked at.
-bool Drawing() { return g_on && t_drawing; }
+bool Drawing() { return t_drawing; }
 
 Spot Drawn(const CGameObject& object)
 {
@@ -220,7 +218,7 @@ CPoint Lag(const CGameObject& object)
 
 Frame::Frame()
 {
-    if (!g_on) {
+    if (!motion::On()) {
         return;
     }
     m_mine = true;
@@ -241,6 +239,8 @@ Frame::Frame(double tau)
 Frame::~Frame()
 {
     if (!m_mine) {
+        // Switched off while playing: this frame has set the tiles up again.
+        g_moved = nullptr;
         return;
     }
     t_drawing = false;
@@ -311,10 +311,8 @@ bool Moved(const CInfinity& infinity) { return g_moved.load() == &infinity; }
 
 Update::Update()
 {
-    if (!g_on) {
-        return;
-    }
-    m_held = true;
+    // Held with the option off too: it can be switched on while this update is
+    // under way, and no extra frame may run beside it then.
     const double now = Now();
     motion::Gate().lock();
     const std::lock_guard<std::mutex> lock(g_clockLock);
@@ -323,9 +321,7 @@ Update::Update()
 
 Update::~Update()
 {
-    if (m_held) {
-        motion::Gate().unlock();
-    }
+    motion::Gate().unlock();
 }
 
 // CScreenWorld::TimerSynchronousUpdate's drawing once more, without what it
@@ -362,7 +358,7 @@ void Draw(double tau)
 
 void Between()
 {
-    if (!g_on || g.until <= g.tau || platform::replay::Active()) {
+    if (!motion::On() || g.until <= g.tau || platform::replay::Active()) {
         return;
     }
     const motion::TickClock clock = Clock();
@@ -382,7 +378,7 @@ void Between()
 
 void ReplayFrames()
 {
-    if (!g_on || !platform::replay::Active()) {
+    if (!motion::On() || !platform::replay::Active()) {
         return;
     }
     static const int frames = EnvNumber("IWD2R_SMOOTH_FRAMES", 16);

@@ -19,6 +19,7 @@
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/script.h"
+#include "platform/smooth_motion.h"
 #include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/win32_api.h"
@@ -312,9 +313,27 @@ bool ReplayDrops(const SDL_Event& e)
     }
 }
 
+// Names a switch on stderr and on the screen.
+void Switched(const char* what, const char* state)
+{
+    std::fprintf(stderr, "%s: %s\n", what, state);
+    std::string text = std::string(what) + ": " + state;
+    text[0] = static_cast<char>(SDL_toupper(text[0]));
+    platform::classic_look::Say(text);
+}
+
+// The presenter and its filter decide whether the menus fill another part of
+// the frame (Fit Menus), which needs its stone.
+void Placed()
+{
+    platform::window::RefreshRegions();
+    platform::classic_look::Redraw();
+}
+
 // The keys that change only the picture; none is a key press for the engine.
 bool LookKey(const SDL_KeyboardEvent& key)
 {
+    namespace present = platform::present;
     const bool pressed = !key.repeat;
     // The original's picture and back (platform/classic_look.h).
     if (platform::classic_look::IsKey(key)) {
@@ -326,23 +345,36 @@ bool LookKey(const SDL_KeyboardEvent& key)
         return false;
     switch (key.scancode) {
     case SDL_SCANCODE_R:
-        // The presenter, gpu or classic. The menus may fill another part of
-        // the frame then (Fit Menus), which needs its stone.
+        // The presenter, gpu or classic.
         if (pressed) {
-            std::fprintf(stderr, "presenter: %s\n", platform::present::BackendKindName(platform::present::ToggleBackend()));
-            platform::window::RefreshRegions();
-            platform::classic_look::Redraw();
+            Switched("presenter", present::BackendKindName(present::ToggleBackend()));
+            Placed();
         }
+        return true;
+    case SDL_SCANCODE_F:
+        // The gpu presenter's filter.
+        if (pressed && present::ActiveBackend() != present::BackendKind::Gpu) {
+            Switched("filter", "only with the gpu presenter");
+        } else if (pressed) {
+            Switched("filter", present::FilterName(present::NextFilter()));
+            Placed();
+        }
+        return true;
+    case SDL_SCANCODE_V:
+        if (pressed && present::ActiveBackend() != present::BackendKind::Gpu)
+            Switched("V-Sync", "only with the gpu presenter");
+        else if (pressed)
+            Switched("V-Sync", present::ToggleVSync() ? "on" : "off");
         return true;
     case SDL_SCANCODE_T:
         // The text: the bitmap fonts or the scalable faces (platform/text_layer.h).
         if (pressed)
-            std::fprintf(stderr, "text: %s\n", platform::text::Toggle() ? "scalable" : "classic");
+            Switched("text", platform::text::Toggle() ? "scalable" : "classic");
         return true;
     case SDL_SCANCODE_C:
         // The smooth creatures (platform/sprite_layer.h).
         if (pressed) {
-            std::fprintf(stderr, "creatures: %s\n", platform::sprites::Toggle() ? "smooth" : "classic");
+            Switched("creatures", platform::sprites::Toggle() ? "smooth" : "classic");
             if (platform::creature_pack::HasFolder())
                 std::fprintf(stderr, "%s\n", platform::creature_pack::Report().c_str());
         }
@@ -350,7 +382,17 @@ bool LookKey(const SDL_KeyboardEvent& key)
     case SDL_SCANCODE_M:
         // The HD pack's maps (platform/map_layer.h).
         if (pressed)
-            std::fprintf(stderr, "maps: %s\n", platform::map_layer::Toggle() ? "HD" : "original");
+            Switched("maps", platform::map_layer::Toggle() ? "HD" : "original");
+        return true;
+    case SDL_SCANCODE_S:
+        // Smooth Motion (platform/smooth_motion.h).
+        if (pressed)
+            Switched("smooth motion", platform::smooth_motion::Toggle() ? "on" : "off");
+        return true;
+    case SDL_SCANCODE_P:
+        // The system's pointer or the one in the frame (platform/os_pointer.h).
+        if (pressed)
+            Switched("smooth pointer", platform::os_pointer::Toggle() ? "on" : "off");
         return true;
     default:
         return false;

@@ -6,8 +6,8 @@
 // The engine's own drawing of the world runs once more between two ticks. What
 // moves is drawn where it glides (Drawn, View); the game's own places are only
 // read. The game's state stays as it is, and an extra frame never runs beside a
-// logic update (Update). With the option off every function here answers at
-// once and the original's path is the one that runs.
+// logic update (Update). With the option off, or in the classic look, every
+// function here answers at once and the original's path is the one that runs.
 #ifndef IWD2R_RENDER_SMOOTH_MOTION_H_
 #define IWD2R_RENDER_SMOOTH_MOTION_H_
 
@@ -77,9 +77,6 @@ public:
     ~Update();
     Update(const Update&) = delete;
     Update& operator=(const Update&) = delete;
-
-private:
-    bool m_held = false;
 };
 
 // The message loop, while no frame is asked for: draws an extra one when it is
