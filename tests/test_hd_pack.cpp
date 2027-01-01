@@ -1174,6 +1174,70 @@ TEST_CASE("the zoomed world's picture holds the finer pixels, or their averages"
     CHECK(layer.Empty());
 }
 
+TEST_CASE("a large picture drawn on several threads is the one a single thread draws", "[hd_pack][zoom]")
+{
+    namespace map = platform::map_layer;
+    constexpr int w = 440;
+    constexpr int h = 300;
+    const int factor = 4;
+    const size_t f = static_cast<size_t>(factor);
+    std::minstd_rand random(5);
+    const auto colour = [&random] { return static_cast<uint32_t>(random()) & 0xFFFFFF; };
+    const auto at = [](LONG x, LONG y) { return static_cast<size_t>(y) * w + static_cast<size_t>(x); };
+    std::vector<uint32_t> frame(static_cast<size_t>(w) * h);
+    std::generate(frame.begin(), frame.end(), colour);
+
+    // Most of the frame is the map's, with holes in it.
+    map::Layer layer;
+    layer.SetFactor(factor);
+    layer.BeginFrame(w, h, Half());
+    for (int y = 10; y + 64 <= h; y += 64) {
+        for (int x = 20; x + 64 <= w; x += 64) {
+            auto tile = std::make_shared<platform::area_pack::Tile>();
+            tile->factor = factor;
+            tile->pixels.resize(64 * 64 * f * f);
+            std::generate(tile->pixels.begin(), tile->pixels.end(), colour);
+            std::vector<uint32_t> drawn(64 * 64);
+            std::generate(drawn.begin(), drawn.end(), colour);
+            for (int p = 0; p < 64 * 64; p++)
+                frame[at(x + p % 64, y + p / 64)] = p % 11 == 0 ? 0x010203 : drawn[static_cast<size_t>(p)];
+            layer.Add(x, y, { 0, 0, w, h }, drawn.data(), tile, frame.data(), w);
+        }
+    }
+    // Two creatures, one partly over the other, and a line over all.
+    platform::sprites::Layer sprites(factor);
+    sprites.SetMap(&layer);
+    sprites.BeginFrame();
+    for (const RECT& rect : { RECT { 60, 40, 220, 200 }, RECT { 150, 120, 380, 290 } }) {
+        std::vector<uint32_t> before;
+        std::vector<uint32_t> after;
+        for (LONG y = rect.top; y < rect.bottom; y++) {
+            for (LONG x = rect.left; x < rect.right; x++) {
+                before.push_back(frame[at(x, y)]);
+                if ((x * 3 + y) % 7 < 3)
+                    frame[at(x, y)] = 0xC08040u + static_cast<uint32_t>(rect.left);
+                after.push_back(frame[at(x, y)]);
+            }
+        }
+        sprites.Add(w, h, rect, before, after);
+    }
+    for (LONG x = 0; x < w; x++)
+        frame[at(x, 150)] = 0xFF00FF;
+
+    const RECT part = { 3, 2, 437, 299 };
+    for (const int detail : { 4, 2 }) {
+        INFO("detail " << detail);
+        const int across = (part.right - part.left) * detail;
+        std::vector<uint32_t> whole(static_cast<size_t>(across) * static_cast<size_t>(part.bottom - part.top) * static_cast<size_t>(detail));
+        std::vector<uint32_t> rows = whole;
+        sprites.Picture(frame.data(), w, h, w, part, detail, whole.data(), across);
+        // Too few rows at a time for more than one thread.
+        for (LONG y = part.top; y < part.bottom; y += 7)
+            sprites.Picture(frame.data(), w, h, w, { part.left, y, part.right, std::min(y + 7, part.bottom) }, detail, rows.data() + static_cast<size_t>(y - part.top) * static_cast<size_t>(detail) * static_cast<size_t>(across), across);
+        CHECK(whole == rows);
+    }
+}
+
 TEST_CASE("the widest zooms put the same averages into the world itself", "[hd_pack][zoom]")
 {
     namespace map = platform::map_layer;

@@ -2,6 +2,7 @@
 #include "platform/sprite_layer.h"
 
 #include "platform/classic_look.h"
+#include "platform/parallel.h"
 #include "platform/pixel_rows.h"
 
 #include <algorithm>
@@ -105,6 +106,9 @@ namespace {
         }
         return span;
     }
+
+    // A picture with fewer pixels is made sooner than the other threads begin.
+    constexpr int64_t kAlone = 500'000;
 
     bool Inside(const RECT& r, LONG x, LONG y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 
@@ -574,15 +578,34 @@ RECT Layer::Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels,
 void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out, int outPitch) const
 {
     static const map_layer::Layer kNone;
-    (m_map != nullptr ? *m_map : kNone).Picture(frame, frameW, frameH, pitchPixels, part, detail, out, outPitch);
-    if (frameW != m_w || frameH != m_h)
-        return;
+    const map_layer::Layer& map = m_map != nullptr ? *m_map : kNone;
+    map.PrepareTiles(part, detail);
+    // Each band has whole rows of the picture, so nobody writes where another
+    // does.
+    const LONG rows = part.bottom - part.top;
+    const int64_t pixels = static_cast<int64_t>(part.right - part.left) * rows * detail * detail;
+    const int bands = pixels < kAlone ? 1 : parallel::Width() * 2;
+    parallel::For(bands, [&](int i) {
+        const RECT band = { part.left, part.top + static_cast<LONG>(static_cast<int64_t>(rows) * i / bands), part.right, part.top + static_cast<LONG>(static_cast<int64_t>(rows) * (i + 1) / bands) };
+        uint32_t* const to = out + static_cast<ptrdiff_t>(band.top - part.top) * detail * outPitch;
+        map.Picture(frame, frameW, frameH, pitchPixels, band, detail, to, outPitch);
+        if (frameW == m_w && frameH == m_h)
+            PictureCreatures(frame, pitchPixels, band, detail, to, outPitch);
+    });
+}
+
+void Layer::PictureCreatures(const uint32_t* frame, int pitchPixels, const RECT& part, int detail, uint32_t* out, int outPitch) const
+{
     const size_t f = static_cast<size_t>(m_factor);
     const size_t d = static_cast<size_t>(detail);
     const size_t n = f / d;
     const uint32_t count = static_cast<uint32_t>(n * n);
     const size_t outRow = static_cast<size_t>(outPitch);
+    const uint32_t first = static_cast<uint32_t>(std::max<LONG>(part.top, 0)) * static_cast<uint32_t>(m_w);
+    const uint32_t end = static_cast<uint32_t>(std::max<LONG>(part.bottom, 0)) * static_cast<uint32_t>(m_w);
     for (const uint32_t index : m_touched) {
+        if (index < first || index >= end)
+            continue;
         const LONG x = static_cast<LONG>(index % static_cast<uint32_t>(m_w));
         const LONG y = static_cast<LONG>(index / static_cast<uint32_t>(m_w));
         if (m_stamps[index] != m_stamp || !Inside(part, x, y) || (frame[static_cast<ptrdiff_t>(y) * pitchPixels + x] & kRgb) != m_expected[index])

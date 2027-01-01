@@ -110,6 +110,9 @@ public:
     // the map where it shows, else the frame. out has detail times part's
     // size, outPitch pixels a row; it is written only.
     void Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out, int outPitch) const;
+    // Makes what Picture keeps of part's tiles, so that several threads may
+    // then each draw some rows of it.
+    void PrepareTiles(const RECT& part, int detail) const;
 
 private:
     // A tile of the view, kept while the view stays; what the light made of

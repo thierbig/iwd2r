@@ -684,6 +684,14 @@ void Layer::Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixe
     }
 }
 
+void Layer::PrepareTiles(const RECT& part, int detail) const
+{
+    for (const Cell& cell : m_cells) {
+        if (!IsEmpty(Cut(cell.rect, part)))
+            Averaged(*cell.lit, detail);
+    }
+}
+
 Layer& World()
 {
     static Layer layer;

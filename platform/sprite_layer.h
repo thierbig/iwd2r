@@ -82,7 +82,7 @@ public:
     // rectangle it drew in.
     RECT Draw(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements, text::Overlay* out) const;
     // The picture of part of the frame, as map_layer::Layer::Picture, with the
-    // creatures.
+    // creatures; a large one on several threads.
     void Picture(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const RECT& part, int detail, uint32_t* out, int outPitch) const;
 
     // The averages of one creature's finer pixels, over before: what after
@@ -98,6 +98,8 @@ public:
         const std::vector<uint8_t>& cover, uint32_t colour, int w);
 
 private:
+    // Picture's creatures.
+    void PictureCreatures(const uint32_t* frame, int pitchPixels, const RECT& part, int detail, uint32_t* out, int outPitch) const;
     void Fit(int frameW, int frameH);
     // Whether finer pixels are behind frame pixel p, which holds was: an
     // earlier creature's, left where they are, or the map's, put there.
