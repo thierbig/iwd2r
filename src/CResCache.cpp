@@ -312,6 +312,7 @@ BOOL CResCache::CopyFile(UINT nIndex, const CString& sName, const CString& sSrcF
                     field_118 = 1;
 
                     delete[] pCompressedBuffer;
+                    // DEVIATION: the exe leaks pBuffer on this return (0x78C7C9).
                     delete[] pBuffer;
 
                     return FALSE;

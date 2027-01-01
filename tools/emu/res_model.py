@@ -18,7 +18,10 @@ STUBS = {
     'GetUnusedSize': (0x78CF60, '?GetUnusedSize@CResCache@@QAEHXZ', 'thiscall', 0),
     'FlushCache': (0x78CD90, '?FlushCache@CResCache@@QAEXH@Z', 'thiscall', 1),
     'AddFileToCache': (0x78C350, '?AddFileToCache@CResCache@@QAEXIABVCTime@@I@Z', 'thiscall', 3),
-    'Now': (0x7FB1A6, '?GetTickCount@CTime@@SA?AV1@XZ', 'cdecl', 1),
+    # VC6 pops the CTime result pointer (ret 4), leaving the size already
+    # pushed for AddFileToCache at 0x78CA0B. In ours hook the clock itself,
+    # as in c78c130, so inlining GetTickCount does not bypass the stub.
+    'Now': (0x7FB1A6, '?iwd2r_time@@YA_JPA_J@Z', SC, 1),
     'getcwd': (0x7E9BF7, ('import', '_getcwd'), 'cdecl', 2),
     'chdir': (0x7E9D2A, ('import', '_chdir'), 'cdecl', 1),
     'Enter': (None, '?EnterCriticalSection@@YAXPAUCRITICAL_SECTION@@@Z', 'cdecl', 1),
@@ -86,8 +89,16 @@ class World:
             return self.clock, None
 
         def now(out):
-            g.write(out, 'I', 0x5555)
-            return out, None
+            stamp = 0x5555
+            if side == 'orig':
+                g.write(out, 'I', stamp)
+                return out, None
+            # iwd2r_time returns a 64-bit time_t in EDX:EAX.
+            from unicorn.x86_const import UC_X86_REG_EDX
+            if out:
+                g.write(out, 'Q', stamp)
+            g.m.uc.reg_write(UC_X86_REG_EDX, 0)
+            return stamp, None
 
         def sleep(ms, alert):
             for n in ('m_bInSynchronousUpdate', 'm_bDisplayStale'):
