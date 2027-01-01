@@ -1,7 +1,9 @@
 // Where a frame's time goes: with IWD2R_FRAME_TIMES set, the time of each part
 // of drawing and presenting the world, a line of middle values (medians) over
-// the frames that drew the world on stderr every that many of them. Main
-// thread only; without the variable a scope is one test of a bool.
+// the frames that drew the world on stderr every that many of them, how many
+// pictures and game ticks a second there were, and the slowest of them by part
+// (a middle value does not show a hitch). Main thread only but for
+// Logic; without the variable a scope is one test of a bool.
 #pragma once
 
 #include <cstdint>
@@ -22,6 +24,8 @@ enum class Part {
     Compose, // the interface, the text and what lies over the world
     Picture, // the finer world put together for the presenter
     Show, // the rest of the presenter's own work
+    Frame, // all the main thread does for a tick's picture, World and Present in it
+    Logic, // the game's update, on the AI thread; it does not wait for a slow frame
     Count,
 };
 

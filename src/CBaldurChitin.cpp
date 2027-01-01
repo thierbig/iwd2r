@@ -46,6 +46,7 @@
 #include "ScreenLayout.h"
 #include "resource.h"
 #include "platform/bug_report.h"
+#include "platform/frame_times.h"
 #include "platform/fs.h"
 #include "platform/gamepad.h"
 #include "platform/hang_watch.h"
@@ -1178,7 +1179,11 @@ void CBaldurChitin::MainAIThread(void* userInfo)
             // DEVIATION: Smooth Motion, no extra frame beside the update.
             const render::smooth_motion::Update update;
             g_pChitin->m_bInAsynchronousUpdate = TRUE;
-            g_pChitin->AsynchronousUpdate(0, 0, 0, 0, 0);
+            {
+                // iwd2r: measured with IWD2R_FRAME_TIMES.
+                const platform::frame_times::Scope timed(platform::frame_times::Part::Logic);
+                g_pChitin->AsynchronousUpdate(0, 0, 0, 0, 0);
+            }
             g_pChitin->m_bInAsynchronousUpdate = FALSE;
             g_pChitin->m_bDisplayStale = TRUE;
         }

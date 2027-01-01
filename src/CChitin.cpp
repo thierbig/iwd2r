@@ -15,6 +15,7 @@
 #include "CWarp.h"
 #include "msvc_atol.h"
 #include "platform/frame_gate.h"
+#include "platform/frame_times.h"
 #include "platform/hang_watch.h"
 #include "platform/test_knobs.h"
 #include "platform/window.h"
@@ -862,7 +863,11 @@ int CChitin::WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
                     std::atomic_thread_fence(std::memory_order_seq_cst);
                     m_bDisplayStale = FALSE;
 
-                    SynchronousUpdate();
+                    {
+                        // iwd2r: measured with IWD2R_FRAME_TIMES.
+                        const platform::frame_times::Scope timed(platform::frame_times::Part::Frame);
+                        SynchronousUpdate();
+                    }
                     m_bInSynchronousUpdate = FALSE;
                     platform::frame_gate::End();
 
