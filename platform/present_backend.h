@@ -91,9 +91,10 @@ struct Backend {
     std::string error; // why Init failed or the frame was lost
 };
 
-// The compiled SPIR-V of platform/shaders/<name> (e.g. "quad.vert"),
-// embedded at configure time; false for an unknown name.
-bool ShaderCode(const char* name, const unsigned char** code, size_t* size);
+// platform/shaders/<name> (e.g. "quad.vert") as SPIR-V, or as Metal source
+// for SDL_GPU_SHADERFORMAT_MSL, embedded at configure time; false for an
+// unknown name.
+bool ShaderCode(const char* name, SDL_GPUShaderFormat format, const unsigned char** code, size_t* size);
 
 // NVIDIA Image Scaling's coefficient tables in nis.frag's Coefficients
 // block layout (present_nis.cpp).
@@ -106,6 +107,21 @@ std::unique_ptr<Backend> MakeGpuBackend();
 // Where the whole frame lands in an output of outW x outH pixels, the way
 // SDL's logical presentation places it (stretched, or letterboxed centred).
 SDL_FRect WholeFrameRect(int frameW, int frameH, int outW, int outH, bool letterbox);
+
+// A whole frame as it was drawn, for the mouse: window points to frame pixels
+// and back. False while there is no frame or output.
+struct FramePlacement {
+    int frameW = 0;
+    int frameH = 0;
+    int outW = 0; // the output, in pixels
+    int outH = 0;
+    float pixelsX = 1.0f; // output pixels per window point
+    float pixelsY = 1.0f;
+    bool letterbox = false;
+
+    bool ToFrame(float x, float y, float* fx, float* fy) const;
+    bool ToWindow(float fx, float fy, float* x, float* y) const;
+};
 
 namespace testing {
 

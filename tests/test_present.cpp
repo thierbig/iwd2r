@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "gpu_video.h"
 #include "platform/gpu_probe.h"
 #include "platform/portraits.h"
 #include "platform/present.h"
@@ -55,8 +56,8 @@ struct ScopedEnv {
     }
 };
 
-// SDL's offscreen video driver: windows without a display, and Vulkan
-// through VK_EXT_headless_surface (lavapipe on CI) for the gpu backend.
+// The driver of gpu_video.h: hidden windows, and a device for the gpu backend
+// (lavapipe on CI, Metal on a Mac).
 // The tests create the device in-process (IWD2R_GPU_PROBE=skip) unless a
 // test sets the probe up itself.
 struct OffscreenVideo {
@@ -64,8 +65,7 @@ struct OffscreenVideo {
     ScopedEnv probe { "IWD2R_GPU_PROBE", "skip" };
     OffscreenVideo()
     {
-        SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "offscreen", SDL_HINT_OVERRIDE);
-        ok = SDL_Init(SDL_INIT_VIDEO);
+        ok = InitGpuVideo();
         present::testing::ForgetGpuLoss();
     }
     ~OffscreenVideo()
@@ -160,7 +160,7 @@ platform::compose::Region MakeRegion(RECT frame, LONG wx, LONG wy, LONG ww, LONG
 }
 
 // A gpu backend without a window, rendering into outW x outH; nullptr when
-// this machine has no Vulkan device (the caller skips).
+// this machine has no GPU device (the caller skips).
 std::unique_ptr<present::Backend> OffscreenGpu(int outW, int outH, std::string& why)
 {
     std::unique_ptr<present::Backend> b = present::MakeGpuBackend();
@@ -986,6 +986,139 @@ TEST_CASE("whole frame rect follows SDL's logical presentation", "[present]")
     CHECK(r.h == 1000.0f);
 }
 
+TEST_CASE("the mouse maps through the placement the frame was drawn at", "[present]")
+{
+    float x = 0.0f;
+    float y = 0.0f;
+    present::FramePlacement p;
+    CHECK_FALSE(p.ToFrame(1.0f, 1.0f, &x, &y));
+    CHECK_FALSE(p.ToWindow(1.0f, 1.0f, &x, &y));
+
+    // An 800x600 frame filling an 800x600 point window of 1600x1200 pixels.
+    p = { 800, 600, 1600, 1200, 2.0f, 2.0f, false };
+    REQUIRE(p.ToFrame(100.0f, 50.0f, &x, &y));
+    CHECK(x == 100.0f);
+    CHECK(y == 50.0f);
+    REQUIRE(p.ToFrame(799.5f, 599.5f, &x, &y));
+    CHECK(x == 799.5f);
+    CHECK(y == 599.5f);
+
+    // Full screen on a notched 1470x956 point, 2940x1912 pixel screen:
+    // letterboxed, with bars left and right.
+    p = { 800, 600, 2940, 1912, 2.0f, 2.0f, true };
+    const SDL_FRect r = present::WholeFrameRect(800, 600, 2940, 1912, true);
+    REQUIRE(r.x > 0.0f);
+    REQUIRE(p.ToFrame(r.x / 2.0f, r.y / 2.0f, &x, &y));
+    CHECK(std::fabs(x) < 0.001f);
+    CHECK(std::fabs(y) < 0.001f);
+    REQUIRE(p.ToFrame(0.0f, 0.0f, &x, &y));
+    CHECK(x < 0.0f); // in the bar: GetCursorPos clamps it
+
+    // Output and window disagree, by another ratio each way (a swapchain that
+    // has not followed a resize yet): the ratio drawn with counts.
+    p = { 800, 600, 1200, 1500, 1.5f, 2.5f, false };
+    REQUIRE(p.ToFrame(400.0f, 300.0f, &x, &y));
+    CHECK(std::fabs(x - 400.0f) < 0.001f);
+    CHECK(std::fabs(y - 300.0f) < 0.001f);
+    for (bool letterbox : { false, true }) {
+        p.letterbox = letterbox;
+        float fx = 0.0f;
+        float fy = 0.0f;
+        REQUIRE(p.ToFrame(123.0f, 234.0f, &fx, &fy));
+        REQUIRE(p.ToWindow(fx, fy, &x, &y));
+        CHECK(std::fabs(x - 123.0f) < 0.001f);
+        CHECK(std::fabs(y - 234.0f) < 0.001f);
+    }
+}
+
+TEST_CASE("a high density window shows every pixel and maps the mouse in points", "[present]")
+{
+    OffscreenVideo video;
+    REQUIRE(video.ok);
+    const std::vector<uint32_t> px = Distinct(320, 240);
+    present::SetPrimary(&px, 320, 240);
+    for (BackendKind kind : { BackendKind::Classic, BackendKind::Gpu }) {
+        INFO("presenter " << present::BackendKindName(kind));
+        SDL_Window* window = SDL_CreateWindow("present density", 320, 240, SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        REQUIRE(window != nullptr);
+        int pw = 0;
+        int ph = 0;
+        REQUIRE(SDL_GetWindowSizeInPixels(window, &pw, &ph));
+        present::SetBackend(kind);
+        present::SetPresentTarget(window);
+        if (present::ActiveBackend() == kind) {
+            present::Present(px.data(), 320, 240, 320 * 4);
+            std::vector<uint32_t> out;
+            int w = 0;
+            int h = 0;
+            REQUIRE(present::ReadbackPresented(&out, &w, &h));
+            CHECK(w == pw);
+            CHECK(h == ph);
+            // On a screen of whole density the frame is enlarged exactly.
+            if (pw % 320 == 0 && ph == pw / 320 * 240)
+                CHECK(Mismatches(out, Upscaled(px, 320, 240, pw / 320)) == 0);
+            float x = 0.0f;
+            float y = 0.0f;
+            present::WindowToFrame(100.0f, 50.0f, &x, &y);
+            CHECK(std::fabs(x - 100.0f) < 0.001f);
+            CHECK(std::fabs(y - 50.0f) < 0.001f);
+            present::FrameToWindow(200.0f, 150.0f, &x, &y);
+            CHECK(std::fabs(x - 200.0f) < 0.001f);
+            CHECK(std::fabs(y - 150.0f) < 0.001f);
+        } else {
+            WARN("no gpu presenter with a window here");
+        }
+        present::SetPresentTarget(nullptr);
+        SDL_DestroyWindow(window);
+    }
+}
+
+TEST_CASE("gpu_and_classic_show_the_same_at_scale_1", "[present]")
+{
+    OffscreenVideo video;
+    REQUIRE(video.ok);
+    const std::vector<uint32_t> px = Picture(800, 600);
+    present::SetPrimary(&px, 800, 600);
+    std::vector<uint32_t> shown[2];
+    for (BackendKind kind : { BackendKind::Classic, BackendKind::Gpu }) {
+        SDL_Window* window = SDL_CreateWindow("present both", 800, 600, SDL_WINDOW_HIDDEN);
+        REQUIRE(window != nullptr);
+        present::SetBackend(kind);
+        present::SetPresentTarget(window);
+        const bool started = present::ActiveBackend() == kind;
+        if (started) {
+            present::Present(px.data(), 800, 600, 800 * 4);
+            int w = 0;
+            int h = 0;
+            REQUIRE(present::ReadbackPresented(&shown[kind == BackendKind::Gpu ? 1 : 0], &w, &h));
+        }
+        present::SetPresentTarget(nullptr);
+        SDL_DestroyWindow(window);
+        if (!started)
+            SKIP("no SDL GPU device: " << present::testing::LastFallbackReason());
+    }
+    CHECK(Mismatches(shown[0], px) == 0);
+    CHECK(Mismatches(shown[1], shown[0]) == 0);
+}
+
+TEST_CASE("every shader is there for Vulkan and for Metal", "[present]")
+{
+    for (const char* name : { "quad.vert", "nearest.frag", "sharp.frag", "smooth.frag", "fsr_easu.frag", "fsr_rcas.frag", "nis.frag", "overlay.frag" }) {
+        INFO(name);
+        const unsigned char* code = nullptr;
+        size_t size = 0;
+        REQUIRE(present::ShaderCode(name, SDL_GPU_SHADERFORMAT_SPIRV, &code, &size));
+        REQUIRE(size > 4);
+        CHECK((code[0] == 0x03 && code[1] == 0x02 && code[2] == 0x23 && code[3] == 0x07));
+        REQUIRE(present::ShaderCode(name, SDL_GPU_SHADERFORMAT_MSL, &code, &size));
+        const std::string text(reinterpret_cast<const char*>(code), size);
+        CHECK(text.find(" main0(") != std::string::npos);
+    }
+    const unsigned char* code = nullptr;
+    size_t size = 0;
+    CHECK_FALSE(present::ShaderCode("none.frag", SDL_GPU_SHADERFORMAT_MSL, &code, &size));
+}
+
 TEST_CASE("probe_fail_falls_back_to_classic", "[present]")
 {
     OffscreenVideo video;
@@ -1026,10 +1159,11 @@ TEST_CASE("probe_skip_starts_gpu", "[present]")
 
 TEST_CASE("probe_exe_reports_the_device", "[present]")
 {
-    // The real executable's --probe-gpu: ok on a Vulkan device (lavapipe
-    // through the offscreen driver), unavailable without Vulkan (dummy).
+    // The real executable's --probe-gpu: ok on a Vulkan or Metal device
+    // (gpu_video.h's driver), unavailable without one (dummy).
     {
-        ScopedEnv driver("SDL_VIDEO_DRIVER", "offscreen");
+        ScopedEnv driver("SDL_VIDEO_DRIVER", kGpuVideoDriver);
+        ScopedEnv background("SDL_MAC_BACKGROUND_APP", "1");
         const platform::gpu_probe::Result r = platform::gpu_probe::Run(IWD2R_EXE, 10000);
         INFO("line: " << r.line << "; reason: " << r.reason);
         CHECK(r.outcome != platform::gpu_probe::Outcome::Crashed);
@@ -1037,7 +1171,7 @@ TEST_CASE("probe_exe_reports_the_device", "[present]")
         if (r.outcome == platform::gpu_probe::Outcome::Ok)
             CHECK(r.line.rfind("probe-gpu: ok ", 0) == 0);
         else
-            WARN("no Vulkan device for the probe here: " << r.reason);
+            WARN("no GPU device for the probe here: " << r.reason);
     }
     {
         ScopedEnv driver("SDL_VIDEO_DRIVER", "dummy");

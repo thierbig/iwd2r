@@ -3,6 +3,7 @@
 #include "platform/present_backend.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace platform::present {
@@ -57,6 +58,7 @@ namespace {
             textureWidth_ = 0;
             textureHeight_ = 0;
             window_ = nullptr;
+            shown_ = {};
         }
 
         bool BeginFrame() override
@@ -90,7 +92,7 @@ namespace {
                     letterbox ? SDL_LOGICAL_PRESENTATION_LETTERBOX : SDL_LOGICAL_PRESENTATION_STRETCH);
                 // A composition region leaves the texture nearest (below);
                 // the whole frame is drawn with the mode it was made with.
-                SDL_SetTextureScaleMode(texture_, textureScaleMode_);
+                SDL_SetTextureScaleMode(texture_, Doubled() ? SDL_SCALEMODE_NEAREST : textureScaleMode_);
                 Clear();
                 SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
                 int ow = 0;
@@ -110,16 +112,9 @@ namespace {
             const SDL_FRect src = { static_cast<float>(f.left), static_cast<float>(f.top),
                 static_cast<float>(f.right - f.left), static_cast<float>(f.bottom - f.top) };
             // Regions are in window points, the renderer's output in pixels.
-            float px = 1.0f;
-            float py = 1.0f;
-            int ow = 0;
-            int oh = 0;
-            int ww = 0;
-            int wh = 0;
-            if (SDL_GetRenderOutputSize(renderer_, &ow, &oh) && SDL_GetWindowSize(window_, &ww, &wh) && ww > 0 && wh > 0) {
-                px = static_cast<float>(ow) / static_cast<float>(ww);
-                py = static_cast<float>(oh) / static_cast<float>(wh);
-            }
+            const FramePlacement now = Now();
+            const float px = now.pixelsX;
+            const float py = now.pixelsY;
             const float s = region.scale;
             const SDL_FRect dst = { static_cast<float>(region.window.left) * px, static_cast<float>(region.window.top) * py,
                 src.w * s * px, src.h * s * py };
@@ -253,6 +248,8 @@ namespace {
 
         void EndFrame() override
         {
+            if (frameReady_)
+                shown_ = Now();
             if (frameReady_ && !offscreen)
                 SDL_RenderPresent(renderer_);
         }
@@ -287,11 +284,15 @@ namespace {
 
         bool WindowToFrame(float x, float y, float* fx, float* fy) override
         {
+            if (Dense())
+                return shown_.ToFrame(x, y, fx, fy);
             return renderer_ && texture_ && SDL_RenderCoordinatesFromWindow(renderer_, x, y, fx, fy);
         }
 
         bool FrameToWindow(float fx, float fy, float* x, float* y) override
         {
+            if (Dense())
+                return shown_.ToWindow(fx, fy, x, y);
             return renderer_ && texture_ && SDL_RenderCoordinatesToWindow(renderer_, fx, fy, x, y);
         }
 
@@ -305,6 +306,40 @@ namespace {
         }
 
     private:
+        // The whole frame in the output as both are now.
+        FramePlacement Now() const
+        {
+            FramePlacement p;
+            p.frameW = textureWidth_;
+            p.frameH = textureHeight_;
+            p.letterbox = letterbox;
+            int ww = 0;
+            int wh = 0;
+            if (SDL_GetRenderOutputSize(renderer_, &p.outW, &p.outH) && SDL_GetWindowSize(window_, &ww, &wh) && ww > 0 && wh > 0) {
+                p.pixelsX = static_cast<float>(p.outW) / static_cast<float>(ww);
+                p.pixelsY = static_cast<float>(p.outH) / static_cast<float>(wh);
+            }
+            return p;
+        }
+
+        // The last frame went to a window with more pixels than points
+        // (Retina). SDL maps the mouse through the logical presentation, which
+        // is off while an overlay is drawn and after a Readback; one point is
+        // one frame pixel then only where points are pixels.
+        bool Dense() const { return shown_.pixelsX > 1.0f || shown_.pixelsY > 1.0f; }
+
+        // Whether such a window shows the frame at a whole scale, where its
+        // pixels can stay hard at Scale 1 too.
+        bool Doubled() const
+        {
+            const FramePlacement p = Now();
+            if (p.pixelsX <= 1.0f || p.frameW <= 0 || p.frameH <= 0)
+                return false;
+            const SDL_FRect d = WholeFrameRect(p.frameW, p.frameH, p.outW, p.outH, p.letterbox);
+            const float s = d.w / static_cast<float>(p.frameW);
+            return s == std::floor(s) && d.h == s * static_cast<float>(p.frameH);
+        }
+
         bool EnsureTexture(int width, int height)
         {
             if (!renderer_) {
@@ -372,6 +407,7 @@ namespace {
         // The scale mode texture_ was made with (EnsureTexture).
         SDL_ScaleMode textureScaleMode_ = SDL_SCALEMODE_LINEAR;
         bool frameReady_ = false;
+        FramePlacement shown_; // the last frame's, for the mouse (Dense)
         bool cleared_ = false;
         // The world under the camera zoom: the texture only grows, the picture
         // is its top left part.

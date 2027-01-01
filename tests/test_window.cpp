@@ -389,6 +389,14 @@ TEST_CASE("window places the popup on the desktop", "[window]")
     CHECK(wr.top == (desktop.cy - 200) / 2);
 }
 
+#ifdef __APPLE__
+TEST_CASE("window asks for every pixel of a Retina display", "[window]")
+{
+    TestWindow w;
+    CHECK((SDL_GetWindowFlags(w.Sdl()) & SDL_WINDOW_HIGH_PIXEL_DENSITY) != 0);
+}
+#endif
+
 TEST_CASE("window cursor position is window-relative and clamped to the client area", "[window]")
 {
     TestWindow w;

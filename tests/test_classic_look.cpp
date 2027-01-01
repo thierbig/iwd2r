@@ -2,6 +2,7 @@
 // and every layer it leaves out.
 #define NOMINMAX
 #include "data_view.h"
+#include "gpu_video.h"
 #include "platform/backdrop.h"
 #include "platform/classic_look.h"
 #include "platform/ddraw_shim.h"
@@ -214,8 +215,7 @@ struct Offscreen {
     SDL_Window* window = nullptr;
     explicit Offscreen(int scale)
     {
-        SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "offscreen", SDL_HINT_OVERRIDE);
-        REQUIRE(SDL_Init(SDL_INIT_VIDEO));
+        REQUIRE(InitGpuVideo());
         present::SetBackend(present::BackendKind::Classic);
         present::SetWindowScale(scale);
         window = SDL_CreateWindow("look", kW * scale, kH * scale, SDL_WINDOW_HIDDEN);

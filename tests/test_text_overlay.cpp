@@ -5,6 +5,7 @@
 
 #include "compat/ini.h"
 #include "data_view.h"
+#include "gpu_video.h"
 #include "main.h"
 #include "noon_time_zone.h"
 #include "platform/compose.h"
@@ -340,15 +341,13 @@ TEST_CASE("text_overlay_follows_regions_and_scale_changes", "[text]")
 
 namespace {
 
-// SDL's offscreen video driver (windows without a display; Vulkan through
-// VK_EXT_headless_surface for the gpu backend), as test_present.cpp uses it.
+// The driver of gpu_video.h, as test_present.cpp uses it.
 struct OffscreenVideo {
     bool ok = false;
     OffscreenVideo()
     {
         SetEnv("IWD2R_GPU_PROBE", "skip");
-        SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "offscreen", SDL_HINT_OVERRIDE);
-        ok = SDL_Init(SDL_INIT_VIDEO);
+        ok = InitGpuVideo();
         present::testing::ForgetGpuLoss();
     }
     ~OffscreenVideo()

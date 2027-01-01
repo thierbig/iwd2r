@@ -432,6 +432,30 @@ SDL_FRect WholeFrameRect(int frameW, int frameH, int outW, int outH, bool letter
     return r;
 }
 
+bool FramePlacement::ToFrame(float x, float y, float* fx, float* fy) const
+{
+    if (frameW <= 0 || frameH <= 0 || outW <= 0 || outH <= 0)
+        return false;
+    const SDL_FRect r = WholeFrameRect(frameW, frameH, outW, outH, letterbox);
+    if (r.w <= 0.0f || r.h <= 0.0f)
+        return false;
+    *fx = (x * pixelsX - r.x) * static_cast<float>(frameW) / r.w;
+    *fy = (y * pixelsY - r.y) * static_cast<float>(frameH) / r.h;
+    return true;
+}
+
+bool FramePlacement::ToWindow(float fx, float fy, float* x, float* y) const
+{
+    if (frameW <= 0 || frameH <= 0 || outW <= 0 || outH <= 0)
+        return false;
+    const SDL_FRect r = WholeFrameRect(frameW, frameH, outW, outH, letterbox);
+    if (r.w <= 0.0f || r.h <= 0.0f)
+        return false;
+    *x = (r.x + fx * r.w / static_cast<float>(frameW)) / pixelsX;
+    *y = (r.y + fy * r.h / static_cast<float>(frameH)) / pixelsY;
+    return true;
+}
+
 bool ParseBackendKind(const char* text, BackendKind* kind)
 {
     const std::string s = Lower(text);

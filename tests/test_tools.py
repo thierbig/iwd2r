@@ -432,6 +432,41 @@ class ShadersTest(unittest.TestCase):
             for name in new:
                 self.assertIn('%s.spv does not match its source' % name, stale.stdout)
 
+    def test_metal_check_detects_stale_files(self):
+        # Needs neither glslang nor spirv-cross.
+        src = os.path.join(ROOT, 'platform', 'shaders')
+        self.assertEqual(shaders.check_msl(src), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            def restore():
+                for name in os.listdir(src):
+                    shutil.copyfile(os.path.join(src, name), os.path.join(tmp, name))
+
+            def path(name):
+                return os.path.join(tmp, name)
+
+            restore()
+            self.assertEqual(shaders.check_msl(tmp), [])
+            # The SPIR-V was compiled again, the .msl was not.
+            with open(path('sharp.frag.spv'), 'ab') as f:
+                f.write(bytes(4))
+            stale = ['sharp.frag.msl does not match sharp.frag.spv']
+            self.assertEqual(shaders.check_msl(tmp), stale)
+            # Edited by hand.
+            restore()
+            with open(path('sharp.frag.msl'), 'ab') as f:
+                f.write(b'// more\n')
+            self.assertEqual(shaders.check_msl(tmp), stale)
+            restore()
+            os.remove(path('sharp.frag.msl'))
+            self.assertEqual(shaders.check_msl(tmp), ['sharp.frag.msl is missing'])
+            restore()
+            with open(path('sharp.frag.msl'), 'wb'):
+                pass
+            self.assertEqual(shaders.check_msl(tmp), stale)
+            restore()
+            shutil.copyfile(path('sharp.frag.msl'), path('gone.frag.msl'))
+            self.assertEqual(shaders.check_msl(tmp), ['gone.frag.msl has no source'])
+
     def test_pinned_release_has_checksums(self):
         with open(os.path.join(ROOT, 'tools', 'shaders_versions.json')) as f:
             pin = json.load(f)['glslang']
