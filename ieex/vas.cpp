@@ -141,9 +141,7 @@ private:
 using Guard = std::lock_guard<std::recursive_mutex>;
 
 Vas::Entry::Entry(Vas& v, int state)
-    : vas_(v)
-    , saved_(t_state)
-    , state_(state)
+    : saved_(t_state)
 {
     if (t_state != state) {
         Guard lock(v.mutex_);

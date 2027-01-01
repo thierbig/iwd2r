@@ -36,6 +36,20 @@ set(IWD2R_LUAJIT_HOST_FLAGS "${CMAKE_C_FLAGS}" CACHE STRING
 set(IWD2R_LUAJIT_HOST_LDFLAGS "${CMAKE_EXE_LINKER_FLAGS}" CACHE STRING
     "Linker flags for LuaJIT's build-time tools")
 
+# LuaJIT's Makefile stops on macOS without MACOSX_DEPLOYMENT_TARGET: the one
+# the rest of the build has, else this system's version, clang's own default.
+set(luajit_env "")
+if(APPLE)
+    set(luajit_macos "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    if(NOT luajit_macos)
+        execute_process(COMMAND sw_vers -productVersion
+            OUTPUT_VARIABLE luajit_macos
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            COMMAND_ERROR_IS_FATAL ANY)
+    endif()
+    set(luajit_env "${CMAKE_COMMAND}" -E env "MACOSX_DEPLOYMENT_TARGET=${luajit_macos}")
+endif()
+
 set(luajit_tree "${CMAKE_CURRENT_BINARY_DIR}/tree")
 set(luajit_lib "${luajit_tree}/src/libluajit.a")
 cmake_host_system_information(RESULT luajit_jobs QUERY NUMBER_OF_LOGICAL_CORES)
@@ -48,7 +62,7 @@ ExternalProject_Add(iwd2r_luajit_build
     UPDATE_COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${CMAKE_CURRENT_SOURCE_DIR}" "${luajit_tree}"
     CONFIGURE_COMMAND ""
     BUILD_IN_SOURCE 1
-    BUILD_COMMAND "${IWD2R_MAKE}" -C src -j${luajit_jobs} libluajit.a
+    BUILD_COMMAND ${luajit_env} "${IWD2R_MAKE}" -C src -j${luajit_jobs} libluajit.a
         BUILDMODE=static
         "CC=${CMAKE_C_COMPILER}"
         "HOST_CC=${IWD2R_LUAJIT_HOST_CC}"
