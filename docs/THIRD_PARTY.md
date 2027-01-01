@@ -60,6 +60,10 @@ The fonts are embedded unmodified under their original names (the OFL allows bun
 
 The original game's own movies (Bink 1, revision `i`) are decoded by our code (platform/bink_*.h, .cpp), written from descriptions of the format: MultimediaWiki's [Bink Container](https://wiki.multimedia.cx/index.php/Bink_Container), [Bink Video](https://wiki.multimedia.cx/index.php/Bink_Video) and [Bink Audio](https://wiki.multimedia.cx/index.php/Bink_Audio), and Konstantin Shishkov's [articles](https://codecs.multimedia.cx/category/game-video/bink/). No code is taken from another decoder. The format's constant tables (platform/bink_tables.h: code lengths, scan orders, coefficient weights) were read as numbers from the data of the game's own `binkw32.dll`, which iwd2r neither ships nor loads. Details those descriptions leave out were filled in from general knowledge of the format and confirmed by comparing our output with FFmpeg's.
 
+## GOG's installer on a Mac
+
+The Mac download has [innoextract](https://constexpr.org/innoextract/) 1.9 (Copyright Daniel Scharrer, zlib licence) as a program of its own, with Boost (Boost Software License) and liblzma (0BSD) linked into it. `tools/innoextract.sh` builds it from their releases, with three of innoextract's own later fixes; nothing of it is in the tree. Its licence and theirs lie in `licences/innoextract-LICENSE.txt` of the download.
+
 ## The launcher's window
 
 The launcher (`launcher/`, built only with `-DIWD2R_LAUNCHER=ON`) draws its window with Dear ImGui. The game itself doesn't use it.

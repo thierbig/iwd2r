@@ -400,6 +400,7 @@ int DrawPictures(const std::string& where, float scale, const launcher::ScreenSi
         { "1-looking", [](App& app) { app.m_page = App::Page::Looking; app.m_progress.doing = "Looking for Icewind Dale II"; } },
         { "2-game", [](App& app) { app.m_page = App::Page::Game; SomeGames(app); } },
         { "2-game-none", [](App& app) { app.m_page = App::Page::Game; } },
+        { "2-game-none-mac", [](App& app) { app.m_page = App::Page::Game; app.m_canUnpack = true; } },
         { "2-game-mods", [](App& app) {
              app.m_page = App::Page::Game;
              SomeGames(app);

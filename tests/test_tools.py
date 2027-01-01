@@ -29737,9 +29737,11 @@ class ReleasePackTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which('xcrun'), 'needs a compiler for the Mac')
     def test_a_mac_app(self):
         # strip, codesign and the image need real programs.
-        for name in ('iwd2r', 'Icewind Dale II Resurrected'):
+        for name in ('iwd2r', 'Icewind Dale II Resurrected', 'innoextract'):
             self.write('say.c', '#include <stdio.h>\nint main(void) { puts("iwd2r %s abc %s"); }\n' % (self.version, self.public))
             subprocess.run(['xcrun', 'clang', '-arch', 'arm64', '-o', os.path.join(self.build, name), os.path.join(self.dir, 'say.c')], check=True)
+        self.assertIn('innoextract.sh', self.run_tool('pack', '--system', 'macos', '--build', self.build, '--out', self.out).stderr)
+        self.write('build/innoextract-LICENSE.txt', 'zlib')
         done = self.run_tool('pack', '--system', 'macos', '--build', self.build, '--out', self.out)
         self.assertEqual(done.returncode, 0, done.stderr)
         with zipfile.ZipFile(os.path.join(self.out, 'iwd2r-%s-macos.zip' % self.version)) as archive:
@@ -29758,8 +29760,9 @@ class ReleasePackTest(unittest.TestCase):
             self.assertEqual(os.listdir(os.path.join(inside, 'MacOS')), ['Icewind Dale II Resurrected'])
             for name in ('icon.icns', 'program/iwd2ee/iwd2r/iwd2r_Boot.lua', 'program/LICENSE.md'):
                 self.assertTrue(os.path.isfile(os.path.join(inside, 'Resources', name)), name)
-            said = subprocess.run([os.path.join(inside, 'Resources', 'program', 'iwd2r')], capture_output=True, text=True)
-            self.assertIn(self.version, said.stdout)
+            for name in ('iwd2r', 'innoextract'):
+                said = subprocess.run([os.path.join(inside, 'Resources', 'program', name)], capture_output=True, text=True)
+                self.assertIn(self.version, said.stdout)
         finally:
             subprocess.run(['hdiutil', 'detach', '-quiet', mount], check=True)
 

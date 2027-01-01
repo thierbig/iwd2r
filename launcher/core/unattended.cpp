@@ -446,6 +446,11 @@ namespace {
             request.source = Source();
             if (request.source.empty())
                 return { Code::NotAGame, "No Icewind Dale II was found on this computer. Name its folder in \"game\"." };
+            if (IsGogInstaller(FromUtf8(request.source))) {
+                if (const Result result = m_launcher.UnpackGogInstaller(FromUtf8(request.source), m_job); !result.Good())
+                    return result;
+                request.source = ToUtf8(m_launcher.UnpackedGame());
+            }
             request.withSaves = m_answers["bring_saves"].AsBool();
             request.allowMods = m_answers["allow_mods"].AsBool();
             request.again = m_answers["again"].AsBool();
