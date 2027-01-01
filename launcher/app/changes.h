@@ -23,6 +23,7 @@ inline const ChangeGroup kLooks {
         "Walking, projectiles and the camera glide instead of moving 30 times a second. The game itself is not faster.",
         "Settings has V-Sync, for a picture that looks cut in two when the view moves.",
         "The mouse pointer follows your hand at once. Before, it moved 30 times a second.",
+        "Ctrl+Shift+O opens a small panel in the game with a switch for each of these.",
         "The letters are sharp at every size, and the tips on the loading screen are no longer cut off.",
     }
 };
@@ -35,6 +36,7 @@ inline const ChangeGroup kPlays {
         "A new game pauses by itself only when an enemy is sighted or a trap is found. More reasons are in Settings.",
         "Settings has the game's speed and the cheat console. Before, both needed a change in a file.",
         "There is no multiplayer.",
+        "The keys W, A, S and D can move the view of the world. Ctrl+Shift+W turns that on.",
         "You can switch to other programs with Alt+Tab; the game waits.",
         "Areas full of creatures open faster. The original waited a moment for each of them.",
         "Ctrl+Shift+B saves a report when you find a bug.",
