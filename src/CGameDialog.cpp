@@ -1,5 +1,8 @@
 #include "CGameDialog.h"
 
+#include <cstdio>
+#include <string>
+
 #include "CAIScriptFile.h"
 #include "CBaldurChitin.h"
 #include "CCreatureFile.h"
@@ -16,11 +19,17 @@
 #include "CUtil.h"
 #include "CVidPalette.h"
 #include "ScreenLayout.h"
+#include "platform/fs.h"
+#include "platform/voices.h"
 #include "render/speaker_portrait.h"
 #include "render/world_zoom.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #endif
+
+// The dialogue file whose line CGameDialogEntry::Handle shows, for AddPackVoice;
+// both run on the AI thread.
+static std::string g_sSpeaking;
 
 // NOTE: Inlined.
 CGameDialogSprite::CGameDialogSprite()
@@ -649,6 +658,7 @@ BOOL CGameDialogSprite::EnterDialog(DWORD index, CGameSprite* pSprite, int a3)
     m_responseMarker = -1;
     // DEVIATION: a mod's portrait of the speaker (render/speaker_portrait.h).
     render::speaker_portrait::Show(pSprite);
+    g_sSpeaking = m_file.GetResRefStr();
     pEntry->Handle(pSprite, m_playerColor, a3);
     return TRUE;
 }
@@ -921,6 +931,30 @@ static void PlayDialogSpeech(STR_RES& strRes)
     }
 }
 
+// DEVIATION: the HD pack's voice for a line that has no sound of its own, or only
+// the silent C0BLANK (platform/voices.h).
+static void AddPackVoice(DWORD strLine, STR_RES& strRes)
+{
+    if (!platform::voices::Available() || (strLine & 0xFF000000) != 0) {
+        return;
+    }
+    if (strRes.cSound.GetRes() != NULL && strRes.cSound.cResRef != "C0BLANK") {
+        return;
+    }
+
+    CString sTlk;
+    if (!g_pChitin->lAliases.ResolveFileName(CString("hd0:\\dialog.tlk"), sTlk)) {
+        return;
+    }
+    const std::string sText = platform::voices::TextIn(platform::fs::Resolve(sTlk), strLine);
+    const std::string sSound = platform::voices::SoundOf(g_sSpeaking, sText);
+    if (!sSound.empty()) {
+        strRes.cSound.SetResRef(CResRef(sSound.c_str()), FALSE, TRUE);
+        // For reports of a wrong voice.
+        std::fprintf(stderr, "iwd2r: voice %s for %s, line %lu%s\n", sSound.c_str(), g_sSpeaking.c_str(), static_cast<unsigned long>(strLine), strRes.cSound.GetRes() != NULL ? "" : " (its file is missing)");
+    }
+}
+
 // 0x484900
 void CGameDialogEntry::Handle(CGameSprite* pSprite, COLORREF playerColor, int a3)
 {
@@ -930,6 +964,7 @@ void CGameDialogEntry::Handle(CGameSprite* pSprite, COLORREF playerColor, int a3
     DWORD nMode = g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_mode;
 
     g_pBaldurChitin->GetTlkTable().Fetch(m_dialogText, strRes);
+    AddPackVoice(m_dialogText, strRes);
     strRes.cSound.SetChannel(6, reinterpret_cast<DWORD_PTR>(pSprite->GetArea()));
 
     CPoint ptSpeaker = pSprite->GetPos();

@@ -61,6 +61,7 @@ namespace {
         part.name = json["name"].AsText();
         part.about = json["about"].AsText();
         part.folder = json["folder"].AsText();
+        part.optional = json["optional"].AsBool();
         part.list.name = json["list"]["name"].AsText();
         part.list.sha256 = json["list"]["sha256"].AsText();
         if (!GoodId(part.id) || part.name.empty() || !GoodFolder(part.folder) || !game || !ReadNumber(json["version"], 1, 1000000, version))
@@ -76,6 +77,8 @@ namespace {
         Json json = Json::Object();
         json.Set("id", part.id).Set("name", part.name).Set("about", part.about).Set("folder", part.folder);
         json.Set("version", part.version).Set("game", part.game.Text());
+        if (part.optional)
+            json.Set("optional", true);
         json.Set("files", part.files).Set("bytes", part.bytes).Set("download", part.download);
         json.Set("list", Json::Object().Set("name", part.list.name).Set("size", part.list.size).Set("sha256", part.list.sha256));
         return json;

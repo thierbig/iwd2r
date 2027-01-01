@@ -68,6 +68,7 @@ struct PackPart {
     Version game; // the oldest iwd2r that can show it
     uint64_t files = 0;
     uint64_t bytes = 0; // on the disk
+    bool optional = false; // only for who marks it, not for who takes the pack
     uint64_t download = 0; // the same, but for files that are there twice
     ReleaseFile list; // its name is the way below PackSource::url
 };

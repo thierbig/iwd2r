@@ -281,6 +281,20 @@ TEST_CASE("the HD pack comes in parts, and the game is told about it")
     CHECK_FALSE(world.launcher->PackWaits());
 }
 
+TEST_CASE("a part of the HD pack may be for those who ask for it")
+{
+    World world;
+    PackIndex index;
+    Job job;
+    world.pack.parts["maps"].entry.Set("optional", true);
+    world.pack.Send(world.pack.key.Sign(world.pack.Index()));
+    REQUIRE(world.packs.Look(world.pack.source, job, index).Good());
+    REQUIRE(index.Find("maps"));
+    CHECK(index.Find("maps")->optional);
+    for (const PackPart& part : index.parts)
+        CHECK((part.id == "maps") == part.optional);
+}
+
 TEST_CASE("without a key or an address nobody is asked for the HD pack")
 {
     World world;

@@ -270,10 +270,10 @@ void App::NotePack()
             row = m_packRows.insert(m_packRows.end(), { there.part, false, false, 0 });
         row->here = true;
     }
-    // At first: what is here or on its way, or everything.
+    // At first: what is here or on its way, or everything but what is optional.
     const std::vector<std::string> coming = m_launcher->Pack().Unfinished();
     for (PackRow& row : m_packRows) {
-        row.want = row.here || (installed.empty() && coming.empty()) || std::find(coming.begin(), coming.end(), row.part.id) != coming.end();
+        row.want = row.here || (installed.empty() && coming.empty() && !row.part.optional) || std::find(coming.begin(), coming.end(), row.part.id) != coming.end();
         for (const PackRow& old : before) {
             if (old.part.id == row.part.id)
                 row.want = old.want;
@@ -1395,7 +1395,7 @@ void App::DrawPack()
         uint64_t all = 0;
         uint64_t chosen = 0;
         for (const PackRow& row : m_packRows) {
-            all += row.part.download;
+            all += row.part.optional ? 0 : row.part.download;
             chosen += row.want ? row.part.download : 0;
         }
         // The pack belongs to the game unless the player says otherwise.
@@ -1405,7 +1405,7 @@ void App::DrawPack()
             m_getPack = true;
             if (chosen == 0) {
                 for (PackRow& row : m_packRows)
-                    row.want = true;
+                    row.want = !row.part.optional;
             }
         }
         if (m_getPack) {
@@ -2115,9 +2115,14 @@ Tile App::HdTile(HdOffer& offer) const
     uint64_t update = 0;
     size_t here = 0;
     std::string names;
+    std::string without; // the optional ones
+    bool whole = true;
     for (const PackRow& row : m_packRows) {
-        if (!row.here)
+        if (!row.here) {
+            whole = whole && row.part.optional;
+            without += (without.empty() ? "" : ", ") + row.part.name;
             continue;
+        }
         ++here;
         update += row.bytes;
         names += (names.empty() ? "" : ", ") + row.part.name;
@@ -2174,7 +2179,9 @@ Tile App::HdTile(HdOffer& offer) const
         // Which parts: a pack without its maps looks like none.
         tile.mark = Mark::Done;
         tile.line = "Up to date";
-        tile.more = here == m_packRows.size() ? "All " + std::to_string(here) + " parts." : names + ".";
+        tile.more = here == m_packRows.size() ? "All " + std::to_string(here) + " parts."
+            : whole                            ? "All parts but " + without + "."
+                                               : names + ".";
     }
     // The pack's own page, always: its parts, and switching it off. As a button
     // when there is nothing more pressing to press.

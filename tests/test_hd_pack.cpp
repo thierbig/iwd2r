@@ -11,6 +11,7 @@
 #include "platform/portraits.h"
 #include "platform/present.h"
 #include "platform/sprite_layer.h"
+#include "platform/voices.h"
 #include "render/hd_map.h"
 
 #include <algorithm>
@@ -40,6 +41,7 @@ struct Pack {
         std::filesystem::create_directories(root / "movies");
         std::filesystem::create_directories(root / "areas");
         std::filesystem::create_directories(root / "portraits");
+        std::filesystem::create_directories(root / "voices");
     }
     ~Pack()
     {
@@ -47,6 +49,7 @@ struct Pack {
         platform::movie::SetFolder("");
         platform::area_pack::SetFolder("");
         platform::portraits::SetFolder("");
+        platform::voices::SetFolder("");
         std::error_code ignored;
         std::filesystem::remove_all(root, ignored);
     }
@@ -331,6 +334,55 @@ TEST_CASE("a portrait file that is not a 24-bit BMP of its size is refused", "[h
         CHECK(refused(bad));
     }
     CHECK_FALSE(portraits::ReadBmp((pack.root / "none.bmp").string(), portraits::kLarge, &pixels));
+}
+
+TEST_CASE("the pack's voice for a line goes by who says it and its text", "[hd_pack][voices]")
+{
+    namespace voices = platform::voices;
+    Pack pack;
+    CHECK(voices::Hash("a", 1) == 0xAF63DC4C8601EC8Cu); // FNV-1a's own example
+    CHECK_FALSE(voices::SetFolder(pack.root.string())); // no list
+
+    const std::string yes = "Yes?";
+    char hash[17];
+    std::snprintf(hash, sizeof(hash), "%016llx", static_cast<unsigned long long>(voices::Hash(yes.data(), yes.size())));
+    std::ofstream(pack.root / "voices" / "voices.txt") << "# who, what, sound\n10screed " << hash << " TS00012C\n10JON " << hash << " TS00012D\n10JON " << hash << " TOOLONGNAME\n10CAT\n";
+    REQUIRE(voices::SetFolder(pack.root.string()));
+    CHECK(voices::SoundOf("10SCREED", yes) == "TS00012C");
+    CHECK(voices::SoundOf("10jon", yes) == "TS00012D");
+    CHECK(voices::SoundOf("10CAT", yes).empty()); // others say it too, and stay silent
+    CHECK(voices::SoundOf("10SCREED", "Yes.").empty());
+    CHECK(voices::SoundOf("10SCREED", "").empty());
+    CHECK(std::filesystem::path(voices::SoundFolder()) == pack.root / "voices" / "");
+
+    // A dialog.tlk of two lines; the second has no text.
+    std::string tlk = "TLK V1  ";
+    const auto number = [&](uint32_t value) {
+        for (int i = 0; i < 4; i++)
+            tlk += static_cast<char>(value >> (8 * i));
+    };
+    tlk += std::string(2, '\0');
+    number(2);
+    number(18 + 2 * 26);
+    for (const int flags : { 1, 0 }) {
+        tlk += static_cast<char>(flags);
+        tlk += std::string(17, '\0');
+        number(0);
+        number(4);
+    }
+    const std::string file = (pack.root / "dialog.tlk").string();
+    std::ofstream(file, std::ios::binary) << tlk << yes;
+    CHECK(voices::TextIn(file, 0) == yes);
+    CHECK(voices::TextIn(file, 1).empty());
+    CHECK(voices::TextIn(file, 2).empty());
+    CHECK(voices::TextIn(file, 0xFFFFFFFFu).empty());
+    std::ofstream(file, std::ios::binary) << tlk << "Ye"; // cut short
+    CHECK(voices::TextIn(file, 0).empty());
+    CHECK(voices::TextIn((pack.root / "none.tlk").string(), 0).empty());
+
+    CHECK_FALSE(voices::SetFolder(""));
+    CHECK_FALSE(voices::Available());
+    CHECK(voices::SoundOf("10SCREED", yes).empty());
 }
 
 TEST_CASE("the pack's picture of a creature that speaks", "[hd_pack][portraits]")

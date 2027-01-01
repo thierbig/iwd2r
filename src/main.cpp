@@ -31,6 +31,7 @@
 #include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/ui_pack.h"
+#include "platform/voices.h"
 #include "platform/window.h"
 #include "render/smooth_motion.h"
 #include "render/text_capture.h"
@@ -306,10 +307,11 @@ int iwd2r_main(int argc, char** argv)
         const bool portraits = platform::portraits::SetFolder(hdPack);
         const bool maps = platform::area_pack::SetFolder(hdPack);
         const bool ui = platform::ui_pack::SetFolder(hdPack);
+        const bool voices = platform::voices::SetFolder(hdPack);
         platform::map_layer::World().SetFactor(factor);
         platform::sprites::WorldLayer().SetMap(&platform::map_layer::World());
         platform::map_layer::SetEnabled(maps && factor != 0);
-        std::cerr << "iwd2r: HD Pack: " << hdPack << (maps ? factor != 0 ? ", maps" : ", maps (not shown at World Scale=1)" : ", no maps") << (movies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << (portraits ? ", portraits" : ", no portraits") << (ui ? ", interface" : ", no interface") << std::endl;
+        std::cerr << "iwd2r: HD Pack: " << hdPack << (maps ? factor != 0 ? ", maps" : ", maps (not shown at World Scale=1)" : ", no maps") << (movies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << (portraits ? ", portraits" : ", no portraits") << (ui ? ", interface" : ", no interface") << (voices ? ", voices" : ", no voices") << std::endl;
     }
 
     // Program Options/Original Movies (0, 1, the default, or 2): without an HD
