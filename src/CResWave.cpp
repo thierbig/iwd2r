@@ -3,6 +3,8 @@
 #include "CUtil.h"
 #include "music/adecode.h"
 
+#include "platform/vorbis.h"
+
 typedef struct FileReaderContext {
     unsigned char* bytes;
     unsigned char* current_bytes;
@@ -98,6 +100,9 @@ BOOL CResWave::Parse(void* pData)
     } else if (memcmp(pData, "RIFF", 4) == 0) {
         m_bCompressed = FALSE;
         m_bParsed = ParseNormalWave(pData);
+    } else if (platform::vorbis::IsOgg(pData)) {
+        m_bParsed = ParseVorbis(pData);
+        m_bCompressed = m_bParsed;
     } else {
         m_bParsed = FALSE;
     }
@@ -203,6 +208,31 @@ BOOL CResWave::ParseCompressedWave(void* pData)
     return TRUE;
 }
 
+// DEVIATION: the original plays no Ogg Vorbis (Parse, in 0x77E790, knows WAVC
+// and RIFF only). Mods made for the Enhanced Editions have such sounds.
+BOOL CResWave::ParseVorbis(void* pData)
+{
+    platform::vorbis::Info info;
+    if (!platform::vorbis::Look(pData, m_nResSizeActual, &info)) {
+        return FALSE;
+    }
+
+    m_pWaveFormatEx = new WAVEFORMATEX();
+    m_pWaveFormatEx->wFormatTag = WAVE_FORMAT_PCM;
+    m_pWaveFormatEx->nChannels = static_cast<WORD>(info.channels);
+    m_pWaveFormatEx->nSamplesPerSec = info.rate;
+    m_pWaveFormatEx->nBlockAlign = static_cast<WORD>(2 * info.channels);
+    m_pWaveFormatEx->nAvgBytesPerSec = m_pWaveFormatEx->nSamplesPerSec * m_pWaveFormatEx->nBlockAlign;
+    m_pWaveFormatEx->wBitsPerSample = 16;
+    m_pWaveFormatEx->cbSize = 0;
+
+    m_nWaveNormalSize = info.bytes;
+    m_nWaveCompressedSize = m_nResSizeActual;
+    m_pWaveData = reinterpret_cast<BYTE*>(pData);
+
+    return TRUE;
+}
+
 // 0x77EA60
 int CResWave::CopyWaveData(BYTE* pWaveData)
 {
@@ -212,7 +242,14 @@ int CResWave::CopyWaveData(BYTE* pWaveData)
         return FALSE;
     }
 
-    if (m_bCompressed) {
+    if (m_bCompressed && platform::vorbis::IsOgg(m_pWaveData)) {
+        platform::vorbis::Info info;
+        info.channels = m_pWaveFormatEx->nChannels;
+        info.rate = m_pWaveFormatEx->nSamplesPerSec;
+        info.bytes = m_nWaveNormalSize;
+        platform::vorbis::Decode(m_pWaveData, m_nWaveCompressedSize, info, pWaveData);
+        nBytesRead = m_nWaveNormalSize;
+    } else if (m_bCompressed) {
         FileReaderContext ctx;
         ctx.bytes = m_pWaveData;
         ctx.current_bytes = m_pWaveData;

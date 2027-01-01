@@ -54,13 +54,7 @@ set_property(SOURCE core/launcher.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "IWD2R_VERSION_STRING=\"${IWD2R_VERSION_STRING}\"")
 iwd2r_strict_warnings(iwd2r_launcher_core)
 
-# The Ogg decoder that comes with miniaudio (extras/stb_vorbis.c, unmodified,
-# MIT or public domain), for mods' installers (core/oggdec.cpp). Third-party
-# code, so not held to our warnings.
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c.in" "#define STB_VORBIS_NO_STDIO\n#include \"extras/stb_vorbis.c\"\n")
-configure_file("${CMAKE_CURRENT_BINARY_DIR}/vorbis.c.in" "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c" COPYONLY)
-add_library(iwd2r_vorbis STATIC "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c")
-target_include_directories(iwd2r_vorbis SYSTEM PUBLIC "${miniaudio_SOURCE_DIR}")
+# The Ogg decoder (platform/CMakeLists.txt), for mods' installers (core/oggdec.cpp).
 target_link_libraries(iwd2r_launcher_core PRIVATE iwd2r_vorbis)
 
 # Dear ImGui (third_party/imgui, unmodified, MIT) draws the window's controls

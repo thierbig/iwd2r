@@ -142,6 +142,10 @@ Two games built by the launcher were played further, headless and driven by a sc
 
 Two things showed up. Sir Nord of the NPC mod says the names of items: the mod uses fixed text numbers that belong to its author's own `dialog.tlk`. And the Enhanced Edition printed one line, `[ASSERT FAILED] Not in Async THREAD`, once per session, with and without mods and without a visible effect. The two games with overlapping orders were only built, not played.
 
+## Ogg sounds
+
+A mod's sounds may be Ogg Vorbis files that are named `.wav`, as the Enhanced Editions of the other games take them: for lines of dialogue (the sound of a text in `dialog.tlk`) and for every other sound, but not for music. One or two channels, any sample rate; they need about an eighth of the room of a plain WAV. This works from iwd2r 0.1.3 on. The original program is silent for them.
+
 ## Portraits for speaking creatures
 
 iwd2r shows the portrait of whoever speaks in the dialogue window. A mod only has to:

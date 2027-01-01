@@ -1,0 +1,119 @@
+// Ogg Vorbis sounds (platform/vorbis) and CResWave, which plays them under the
+// name of a WAV file. The fixtures are ours: a quarter second of 440 Hz, once in
+// one channel at 22050 Hz, once in three (the tone, nothing, and the tone at half
+// its strength) at 44100 Hz, where it takes half the time.
+#include "CResWave.h"
+#include "platform/vorbis.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+namespace {
+
+std::vector<unsigned char> Fixture(const char* name)
+{
+    std::vector<unsigned char> bytes;
+    if (std::FILE* file = std::fopen((std::string(IWD2R_SOURCE_DIR "/tests/fixtures/") + name).c_str(), "rb")) {
+        unsigned char block[4096];
+        for (size_t got = 0; (got = std::fread(block, 1, sizeof(block), file)) > 0;)
+            bytes.insert(bytes.end(), block, block + got);
+        std::fclose(file);
+    }
+    return bytes;
+}
+
+int Loudest(const std::vector<int16_t>& samples)
+{
+    int most = 0;
+    for (const int16_t sample : samples)
+        if (std::abs(static_cast<int>(sample)) > most)
+            most = std::abs(static_cast<int>(sample));
+    return most;
+}
+
+}
+
+TEST_CASE("vorbis: a sound is decoded whole, and a damaged one ends in silence", "[sound][vorbis]")
+{
+    const std::vector<unsigned char> ogg = Fixture("mono.ogg");
+    REQUIRE(ogg.size() > 1000);
+    platform::vorbis::Info info;
+    REQUIRE(platform::vorbis::Look(ogg.data(), ogg.size(), &info));
+    CHECK(info.channels == 1);
+    CHECK(info.rate == 22050);
+    REQUIRE(info.bytes == 2 * (22050 / 4));
+
+    std::vector<int16_t> samples(info.bytes / 2 + 2, 77);
+    platform::vorbis::Decode(ogg.data(), ogg.size(), info, samples.data());
+    CHECK(samples[samples.size() - 2] == 77); // nothing behind the end
+    samples.resize(samples.size() - 2);
+    CHECK(Loudest(samples) > 14000);
+    CHECK(Loudest(samples) < 19000);
+    int ups = 0;
+    for (size_t i = 1; i < samples.size(); ++i)
+        ups += samples[i - 1] < 0 && samples[i] >= 0 ? 1 : 0;
+    CHECK(std::abs(ups - 110) <= 2); // 440 Hz for a quarter second
+
+    // Cut off anywhere: no crash, and never more than asked for.
+    for (size_t size = 0; size < ogg.size(); size += 97) {
+        platform::vorbis::Info cut;
+        if (platform::vorbis::Look(ogg.data(), size, &cut))
+            CHECK(cut.bytes <= info.bytes);
+        std::fill(samples.begin(), samples.end(), static_cast<int16_t>(77));
+        platform::vorbis::Decode(ogg.data(), size, info, samples.data());
+        if (size < ogg.size() / 2)
+            CHECK(samples.back() == 0);
+    }
+    // And damaged anywhere.
+    for (size_t at = 0; at < ogg.size(); at += 31) {
+        std::vector<unsigned char> bad = ogg;
+        bad[at] ^= 0x55;
+        platform::vorbis::Info other;
+        if (platform::vorbis::Look(bad.data(), bad.size(), &other)) {
+            REQUIRE(other.bytes <= platform::vorbis::kLargest);
+            std::vector<unsigned char> to(other.bytes);
+            platform::vorbis::Decode(bad.data(), bad.size(), other, to.data());
+        }
+    }
+    CHECK_FALSE(platform::vorbis::Look("OggS", 4, &info));
+    CHECK_FALSE(platform::vorbis::Look("RIFF....WAVE", 12, &info));
+}
+
+TEST_CASE("sound: a WAV resource may hold Ogg Vorbis", "[sound][vorbis]")
+{
+    for (const char* name : { "mono.ogg", "three.ogg" }) {
+        INFO(name);
+        std::vector<unsigned char> ogg = Fixture(name);
+        REQUIRE(ogg.size() > 1000);
+        CResWave wave;
+        wave.m_nResSizeActual = static_cast<DWORD>(ogg.size());
+        REQUIRE(wave.Parse(ogg.data()) == TRUE);
+        const WAVEFORMATEX* const format = wave.GetWaveFormatPtr();
+        REQUIRE(format != nullptr);
+        const bool mono = name[0] == 'm';
+        CHECK(format->wFormatTag == WAVE_FORMAT_PCM);
+        CHECK(format->nChannels == (mono ? 1 : 2));
+        CHECK(format->nSamplesPerSec == (mono ? 22050u : 44100u));
+        CHECK(format->wBitsPerSample == 16);
+        CHECK(format->nAvgBytesPerSec == format->nSamplesPerSec * format->nBlockAlign);
+        REQUIRE(wave.GetWaveSize() == 22050 / 4 * (mono ? 2u : 4u));
+        std::vector<int16_t> samples(wave.GetWaveSize() / 2);
+        CHECK(wave.CopyWaveData(reinterpret_cast<BYTE*>(samples.data())) == static_cast<int>(wave.GetWaveSize()));
+        CHECK(Loudest(samples) > 6000);
+        delete wave.m_pWaveFormatEx;
+        wave.m_pWaveFormatEx = nullptr;
+
+        // Nothing is left of it when the next one is broken.
+        wave.m_nResSizeActual = 40;
+        CHECK(wave.Parse(ogg.data()) == FALSE);
+        CHECK(wave.GetWaveFormatPtr() == nullptr);
+        CHECK(wave.m_bCompressed == FALSE);
+    }
+}
