@@ -2,6 +2,8 @@
 // the decoder that comes with miniaudio (Sean Barrett's stb_vorbis).
 #include "launcher/core/weidu.h"
 
+#include "platform/vorbis_comments.h"
+
 #include <climits>
 #include <cstdint>
 #include <cstdio>
@@ -32,7 +34,7 @@ namespace {
     bool Decode(const stdfs::path& from, const stdfs::path& to)
     {
         std::string ogg;
-        if (!ReadWholeFile(from, ogg) || ogg.empty() || ogg.size() > static_cast<size_t>(INT_MAX))
+        if (!ReadWholeFile(from, ogg) || ogg.empty() || ogg.size() > static_cast<size_t>(INT_MAX) || !platform::vorbis::CommentsFit(ogg.data(), ogg.size()))
             return false;
         int channels = 0;
         int rate = 0;

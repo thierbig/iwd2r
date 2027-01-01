@@ -90,6 +90,38 @@ TEST_CASE("vorbis: a sound is decoded whole, and a damaged one ends in silence",
     CHECK_FALSE(platform::vorbis::Look("RIFF....WAVE", 12, &info));
 }
 
+// Numbers that made the decoder write behind its buffer or free what it never
+// allocated (platform/vorbis_comments.h).
+TEST_CASE("vorbis: comments that do not fit their packet are refused", "[sound][vorbis]")
+{
+    const std::vector<unsigned char> ogg = Fixture("mono.ogg");
+    const std::string head = "\x03vorbis";
+    const auto found = std::search(ogg.begin(), ogg.end(), head.begin(), head.end());
+    REQUIRE(found != ogg.end());
+    const size_t at = static_cast<size_t>(found - ogg.begin()) + head.size();
+
+    // Replaces the numbers from the encoder's name on; the page keeps its size.
+    const auto opens = [&](const std::vector<uint32_t>& numbers) {
+        std::vector<unsigned char> bad = ogg;
+        // The encoder's name with its length, and the count of comments.
+        std::fill_n(bad.begin() + static_cast<std::ptrdiff_t>(at), 60, static_cast<unsigned char>(0));
+        for (size_t i = 0; i < numbers.size(); ++i)
+            for (size_t byte = 0; byte < 4; ++byte)
+                bad[at + 4 * i + byte] = static_cast<unsigned char>(numbers[i] >> (8 * byte));
+        platform::vorbis::Info info;
+        return platform::vorbis::Look(bad.data(), bad.size(), &info);
+    };
+    CHECK_FALSE(opens({ 0, 0x20000001u })); // 8 bytes for every pointer: 8 in all
+    CHECK_FALSE(opens({ 0, 0x40000001u }));
+    CHECK_FALSE(opens({ 0, 4, 0xFFFFFFF0u }));
+    CHECK_FALSE(opens({ 0, 2, 0, 0x7FFFFFFFu }));
+    CHECK_FALSE(opens({ 0xFFFFFFFFu, 0 }));
+    // 82 bytes of comments and a flag: one comment up to the flag, and one that
+    // ends behind the packet.
+    CHECK(opens({ 0, 1, 70 }));
+    CHECK_FALSE(opens({ 0, 1, 72 }));
+}
+
 TEST_CASE("sound: a WAV resource may hold Ogg Vorbis", "[sound][vorbis]")
 {
     // A resource's destructor tells the engine's cache.

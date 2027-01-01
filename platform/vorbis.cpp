@@ -1,5 +1,7 @@
 #include "platform/vorbis.h"
 
+#include "platform/vorbis_comments.h"
+
 #include <algorithm>
 #include <climits>
 #include <cstring>
@@ -28,7 +30,7 @@ namespace {
 
     File Open(const void* data, size_t size)
     {
-        if (data == nullptr || size < 4 || size > static_cast<size_t>(INT_MAX) || !IsOgg(data))
+        if (data == nullptr || size < 4 || size > static_cast<size_t>(INT_MAX) || !IsOgg(data) || !CommentsFit(data, size))
             return nullptr;
         int error = 0;
         return File(stb_vorbis_open_memory(static_cast<const unsigned char*>(data), static_cast<int>(size), &error, nullptr));
