@@ -3,6 +3,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <utility>
+
 using namespace launcher;
 using namespace launcher_tests;
 
@@ -67,6 +69,8 @@ TEST_CASE("settings go to the ini and back")
     settings.smoothCreatures = false;
     settings.smoothMotion = false;
     settings.heartOfFury = true;
+    settings.cheats = true;
+    settings.gameSpeed = 40;
     settings.volumes = { { 10, 20, 30, 40, 50 } };
     settings.pause[0] = true;
     settings.pause[9] = true;
@@ -74,6 +78,8 @@ TEST_CASE("settings go to the ini and back")
     settings.ToIni(ini, {});
     CHECK(ini.Get("Program Options", "Smooth Motion") == std::string("off"));
     CHECK(ini.Get("Game Options", "Nightmare Mode") == std::string("1"));
+    CHECK(ini.Get("Game Options", "Cheats") == std::string("1"));
+    CHECK(ini.Get("Program Options", "Maximum Frame Rate") == std::string("40"));
     CHECK(ini.Get("Movies", "INTRO") == std::string("1")); // may be skipped
     Settings read;
     read.FromIni(ini);
@@ -88,6 +94,20 @@ TEST_CASE("settings go to the ini and back")
     Json c;
     json.ToJson(c);
     CHECK(a.Write() == c.Write());
+}
+
+TEST_CASE("a game speed the engine refuses is the usual one")
+{
+    Settings settings;
+    CHECK(settings.gameSpeed == 30);
+    CHECK_FALSE(settings.cheats);
+    for (const auto& [text, speed] : { std::pair("45", 45), std::pair("60", 60), std::pair("61", 30), std::pair("0", 30), std::pair("fast", 30) }) {
+        INFO(text);
+        IniFile ini;
+        ini.Parse(std::string("[Program Options]\nMaximum Frame Rate=") + text + "\n");
+        settings.FromIni(ini);
+        CHECK(settings.gameSpeed == speed);
+    }
 }
 
 TEST_CASE("sound off keeps the volumes for later")

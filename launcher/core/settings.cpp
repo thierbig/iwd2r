@@ -105,6 +105,8 @@ void Settings::FromJson(const Json& json)
     smoothMotion = json["smooth_motion"].AsBool(smoothMotion);
     zoom = json["zoom"].AsBool(zoom);
     heartOfFury = json["heart_of_fury"].AsBool(heartOfFury);
+    cheats = json["cheats"].AsBool(cheats);
+    gameSpeed = InRange(json["game_speed"].AsInt(gameSpeed), 10, 60);
     sound = json["sound"].AsBool(sound);
     lookForUpdates = json["look_for_updates"].AsBool(lookForUpdates);
     for (size_t i = 0; i < volumes.size(); ++i)
@@ -131,6 +133,8 @@ void Settings::ToJson(Json& json) const
     json.Set("smooth_motion", smoothMotion);
     json.Set("zoom", zoom);
     json.Set("heart_of_fury", heartOfFury);
+    json.Set("cheats", cheats);
+    json.Set("game_speed", gameSpeed);
     json.Set("sound", sound);
     json.Set("look_for_updates", lookForUpdates);
     Json loud = Json::Object();
@@ -175,6 +179,10 @@ void Settings::FromIni(const IniFile& ini)
         volumes = loud;
 
     heartOfFury = ini.GetInt(kGame, "Nightmare Mode", heartOfFury ? 1 : 0) == 1;
+    cheats = ini.GetInt(kGame, "Cheats", cheats ? 1 : 0) != 0;
+    // The engine takes 30 for a value it refuses.
+    const int speed = ini.GetInt(kProgram, "Maximum Frame Rate", gameSpeed);
+    gameSpeed = speed >= 10 && speed <= 60 ? speed : 30;
 
     // A reason the player never chose stays at our default.
     const std::optional<std::string> state = ini.Get(kGame, "Auto Pause State");
@@ -256,6 +264,8 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
         ini.Set(kProgram, kVolumeKeys[i], std::to_string(sound ? volumes[i] : 0));
 
     SetFlag(ini, kGame, "Nightmare Mode", heartOfFury);
+    SetFlag(ini, kGame, "Cheats", cheats);
+    ini.Set(kProgram, "Maximum Frame Rate", std::to_string(gameSpeed));
 
     // Bits the launcher has no name for stay as they are.
     unsigned state = static_cast<unsigned>(ini.GetInt(kGame, "Auto Pause State", 0));

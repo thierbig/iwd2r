@@ -2437,8 +2437,21 @@ void App::DrawSettings()
     }
     ImGui::EndDisabled();
     EndPanel();
-    BeginPanel("difficulty", column);
-    Heading("Difficulty");
+    BeginPanel("game", column);
+    Heading("Game");
+    std::vector<std::string> speeds { "Normal", "Faster (a third more)", "Double" };
+    std::vector<int> steps { 30, 40, 60 };
+    if (std::find(steps.begin(), steps.end(), m_settings.gameSpeed) == steps.end()) {
+        speeds.push_back("Your own (" + std::to_string(m_settings.gameSpeed) + " steps a second)"); // set by hand
+        steps.push_back(m_settings.gameSpeed);
+    }
+    int speed = static_cast<int>(std::find(steps.begin(), steps.end(), m_settings.gameSpeed) - steps.begin());
+    Row("Game speed", at);
+    if (Combo("##speed", speeds, speed))
+        m_settings.gameSpeed = steps[static_cast<size_t>(speed)];
+    Small("A higher speed is for everything in the game, fights too.");
+    ImGui::Checkbox("Cheat console", &m_settings.cheats);
+    Small("Ctrl+Tab opens it in the game.");
     ImGui::Checkbox("Heart of Fury for new games", &m_settings.heartOfFury);
     Small("Much stronger enemies, meant for a party that has finished the game. A saved game keeps the mode it was started in.");
     EndPanel();

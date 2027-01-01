@@ -31,6 +31,7 @@ inline const ChangeGroup kPlays {
         "Escape or a click skips the intro, also the first time.",
         "Closing the window closes the game. The original asked if you were sure.",
         "A new game pauses by itself only when an enemy is sighted or a trap is found. More reasons are in Settings.",
+        "Settings has the game's speed and the cheat console. Before, both needed a change in a file.",
         "There is no multiplayer.",
         "You can switch to other programs with Alt+Tab; the game waits.",
         "Areas full of creatures open faster. The original waited a moment for each of them.",

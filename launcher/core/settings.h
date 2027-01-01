@@ -46,6 +46,11 @@ struct Settings {
     bool zoom = true; // with the mouse wheel over the world
     // A new game starts in Heart of Fury mode; a saved one keeps its own.
     bool heartOfFury = false;
+    // Ctrl+Tab opens the console for cheats.
+    bool cheats = false;
+    // The game's steps a second, 10 to 60: at 60 everything in it goes twice
+    // as fast as at the usual 30.
+    int gameSpeed = 30;
     bool sound = true;
     // Music, voices, ambients, effects, movies; kept while the sound is off.
     std::array<int, 5> volumes { { 100, 100, 100, 100, 85 } };
