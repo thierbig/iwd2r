@@ -25,6 +25,8 @@ inline constexpr char kDefaultKey[] = "Insert";
 // As bug_report::SetKey.
 bool SetKey(const char* text);
 bool IsKey(const SDL_KeyboardEvent& event);
+// As a player reads it, "" when it is off.
+std::string KeyName();
 
 // What makes the engine draw its panels anew (CChitin::RedrawScreen); null for
 // nothing.

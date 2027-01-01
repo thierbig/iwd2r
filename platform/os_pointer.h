@@ -22,6 +22,7 @@ struct Image {
 void SetOn(bool on);
 // The Ctrl+Shift+P hotkey. Returns the new state.
 bool Toggle();
+bool On();
 
 // Whether the pointer in window is the player's own mouse, over the window:
 // not a script's, a replay's or a controller's, and not outside. Main thread.

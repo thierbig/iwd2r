@@ -8,6 +8,7 @@
 #include "platform/ddraw_shim.h"
 #include "platform/hotkey.h"
 #include "platform/map_layer.h"
+#include "platform/options_panel.h"
 #include "platform/png.h"
 #include "platform/portraits.h"
 #include "platform/present.h"
@@ -182,6 +183,104 @@ TEST_CASE("Ctrl+Shift and a letter switch Smooth Motion, the filter and V-Sync, 
         CHECK(std::count(names.begin(), names.end(), name) == 1);
     }
     present::SetFilter(filter);
+    SDL_Quit();
+    SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+}
+
+TEST_CASE("the options' panel: a click on a row does what its key does, and the game gets no click on it", "[look][window]")
+{
+    namespace panel = platform::options_panel;
+    namespace motion = platform::smooth_motion;
+    const Hd hd;
+    SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
+    REQUIRE(SDL_Init(SDL_INIT_VIDEO));
+    platform::window::PumpEvents();
+    const auto push = [](SDL_Event e) {
+        REQUIRE(SDL_PushEvent(&e));
+        platform::window::PumpEvents();
+    };
+    const auto key = [&push](SDL_Keycode code) {
+        SDL_Event e;
+        SDL_zero(e);
+        e.key = Key(code, static_cast<SDL_Keymod>(SDL_KMOD_LCTRL | SDL_KMOD_LSHIFT));
+        push(e);
+    };
+    const auto mouse = [&push](Uint32 type, float x, float y) {
+        SDL_Event e;
+        SDL_zero(e);
+        e.type = type;
+        if (type == SDL_EVENT_MOUSE_MOTION) {
+            e.motion.x = x;
+            e.motion.y = y;
+        } else {
+            e.button.button = SDL_BUTTON_LEFT;
+            e.button.x = x;
+            e.button.y = y;
+        }
+        push(e);
+    };
+    // The middle of a row, as a player finds it.
+    const auto row = [](SDL_Scancode code) {
+        float first = -1;
+        float last = -1;
+        for (int y = 0; y < 600; y++) {
+            if (panel::At(60, static_cast<float>(y)) != code)
+                continue;
+            first = first < 0 ? static_cast<float>(y) : first;
+            last = static_cast<float>(y);
+        }
+        REQUIRE(first >= 0);
+        return (first + last) / 2;
+    };
+
+    motion::SetOn(false);
+    CHECK(panel::Compose(800, 600) == nullptr);
+    key(SDLK_O);
+    REQUIRE(panel::IsOpen());
+    const platform::text::Overlay* shown = panel::Compose(800, 600);
+    REQUIRE(shown != nullptr);
+    CHECK_FALSE(shown->empty);
+    const uint64_t version = shown->version;
+    CHECK(panel::Compose(800, 600)->version == version); // drawn once
+
+    GetAsyncKeyState(VK_LBUTTON);
+    const float smooth = row(SDL_SCANCODE_S);
+    mouse(SDL_EVENT_MOUSE_MOTION, 60, smooth);
+    CHECK(panel::HasMouse());
+    CHECK(panel::Compose(800, 600)->version > version); // the row is lit
+    mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, 60, smooth);
+    CHECK(motion::On());
+    CHECK(GetAsyncKeyState(VK_LBUTTON) == 0);
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP, 60, smooth);
+
+    // The original look rests Smooth Motion; its row turns it on and off.
+    REQUIRE(panel::Compose(800, 600) != nullptr);
+    const float original = row(SDL_SCANCODE_H);
+    mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, 60, original);
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP, 60, original);
+    CHECK(look::Drawn());
+    CHECK_FALSE(motion::On());
+    CHECK(motion::Chosen());
+    mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, 60, original);
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP, 60, original);
+    CHECK_FALSE(look::Drawn());
+
+    // Beside the panel the click is the game's.
+    mouse(SDL_EVENT_MOUSE_MOTION, 790, 590);
+    CHECK_FALSE(panel::HasMouse());
+    mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, 790, 590);
+    CHECK(GetAsyncKeyState(VK_LBUTTON) != 0);
+
+    // The last row closes it. The click stays the panel's until it ends.
+    REQUIRE(panel::Compose(800, 600) != nullptr);
+    const float close = row(SDL_SCANCODE_O);
+    mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, 60, close);
+    CHECK_FALSE(panel::IsOpen());
+    CHECK(panel::HasMouse());
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP, 60, close);
+    CHECK_FALSE(panel::HasMouse());
+    CHECK(panel::Compose(800, 600) == nullptr);
+    motion::SetOn(false);
     SDL_Quit();
     SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
 }

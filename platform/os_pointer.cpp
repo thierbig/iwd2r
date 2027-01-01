@@ -69,6 +69,8 @@ bool Toggle()
     return g_on;
 }
 
+bool On() { return g_on; }
+
 bool Ready(SDL_Window* window)
 {
     POINT point;

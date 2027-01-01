@@ -106,6 +106,8 @@ bool SetKey(const char* text) { return ParseHotkey(text, &S().key); }
 
 bool IsKey(const SDL_KeyboardEvent& event) { return IsHotkey(S().key, event); }
 
+std::string KeyName() { return HotkeyName(S().key); }
+
 void SetRedraw(std::function<void()> redraw) { S().redraw = std::move(redraw); }
 
 void Redraw()

@@ -140,6 +140,8 @@ bool Toggle()
     return g_on;
 }
 
+bool Chosen() { return g_on; }
+
 bool On() { return g_on && !classic_look::Drawn(); }
 
 std::mutex& Gate()
