@@ -37,6 +37,7 @@ inline const ChangeGroup kPlays {
         "Areas full of creatures open faster. The original waited a moment for each of them.",
         "Ctrl+Shift+B saves a report when you find a bug.",
         "The option for 3D sound changes nothing: every sound comes from the middle.",
+        "A mod's sounds may be Ogg files, as in the Enhanced Editions of the other games.",
     }
 };
 
