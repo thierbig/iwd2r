@@ -44,6 +44,8 @@ namespace {
         int coarseW = 0;
         int coarseH = 0;
         Rect coarseArt;
+        RECT coarseFrame {}; // the region it was made for, all 0 without one
+        RECT coarseWindow {};
         // The output's, the same way.
         std::vector<uint32_t> fine;
         int fineW = 0;
@@ -334,11 +336,20 @@ const std::vector<uint32_t>& Coarse(int width, int height)
         area.x = (r->window.left + r->window.right) / 2.0 - area.w / 2.0;
         area.y = (r->window.top + r->window.bottom) / 2.0 - area.h / 2.0;
     }
-    if (s.coarseW == width && s.coarseH == height && s.coarseArt == area)
+    const RECT frame = r ? r->frame : RECT {};
+    const RECT window = r ? r->window : RECT {};
+    if (s.coarseW == width && s.coarseH == height && s.coarseArt == area && EqualRect(&frame, &s.coarseFrame) && EqualRect(&window, &s.coarseWindow))
         return s.coarse;
+    // The regions follow a change of screens a little later: what was drawn for
+    // the former ones, maybe in one of the two swapped buffers only, no longer
+    // counts as the picture and would cover the film.
+    if (s.coarseW != 0)
+        s.uneven = true;
     s.coarseW = width;
     s.coarseH = height;
     s.coarseArt = area;
+    s.coarseFrame = frame;
+    s.coarseWindow = window;
     s.coarse.assign(static_cast<size_t>(std::max(width, 0)) * static_cast<size_t>(std::max(height, 0)), 0u);
     if (s.art.empty())
         return s.coarse;

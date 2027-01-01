@@ -9,6 +9,7 @@
 #include "platform/movie.h"
 #include "platform/png.h"
 #include "platform/portraits.h"
+#include "platform/present.h"
 #include "platform/sprite_layer.h"
 #include "render/hd_map.h"
 
@@ -233,6 +234,35 @@ TEST_CASE("two buffers that show different amounts of the chapter picture are no
     CHECK_FALSE(backdrop::TakeUneven());
     show(whole);
     CHECK(backdrop::TakeUneven());
+    backdrop::Hide();
+}
+
+TEST_CASE("a chapter picture drawn before its screen's regions came is drawn again", "[platform]")
+{
+    namespace backdrop = platform::backdrop;
+    namespace present = platform::present;
+    Pack pack;
+    std::vector<uint32_t> art(32 * 18);
+    for (size_t i = 0; i < art.size(); i++)
+        art[i] = static_cast<uint32_t>(i) * 0x0107u;
+    REQUIRE(platform::WritePng((pack.root / "chapters" / "GUICHP0B.png").string().c_str(), art.data(), 32, 18, 32 * 4));
+    REQUIRE(backdrop::SetFolder(pack.root.string()));
+    present::SetRegions({}); // the world screen's, still
+    REQUIRE(backdrop::Show("GUICHP0B"));
+    const std::vector<uint32_t> early = backdrop::Coarse(16, 9);
+    CHECK_FALSE(backdrop::TakeUneven());
+    CHECK(backdrop::Coarse(16, 9) == early);
+    CHECK_FALSE(backdrop::TakeUneven());
+    present::SetRegions({ platform::compose::Region { { 2, 1, 14, 8 }, { 0, 0, 16, 9 }, 1.2f, true } });
+    CHECK_FALSE(backdrop::Coarse(16, 9) == early);
+    CHECK(backdrop::TakeUneven());
+    // Another part of the frame over the same part of the window.
+    present::SetRegions({ platform::compose::Region { { 4, 2, 12, 7 }, { 0, 0, 16, 9 }, 2.0f, true } });
+    const std::vector<uint32_t> late = backdrop::Coarse(16, 9);
+    CHECK(backdrop::TakeUneven());
+    CHECK(backdrop::Coarse(16, 9) == late);
+    CHECK_FALSE(backdrop::TakeUneven());
+    present::SetRegions({});
     backdrop::Hide();
 }
 
