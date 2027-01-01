@@ -1542,7 +1542,8 @@ class World:
             base = re.sub(r'\bconst\b', '', p).strip()
             if f'{name}:{j}' in (self.case.get('pointed') or ()) and vals[0] > 0x10000:   # what it points to is compared too
                 rec[-1] += self.pointed(base, vals[0])
-            if (name, j) in IN_ONLY or 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
+            if (name, j) in IN_ONLY or f'{name}:{j}' in (self.case.get('no_fill') or ()) \
+                    or 'const' in p.split() or p.startswith('const ') or not base.endswith(('*', '&')) \
                     or not vals or not vals[0]:
                 continue
             outs.append((f'{tag}.out{j}', base[:-1].strip(), vals[0], base[-1]))
@@ -2977,7 +2978,7 @@ def write_case(table, args, keep, plain, blocks, seen, cover_of):
         table['real'] = tuple(dict.fromkeys(table['real']))
     if table.get('range'):                     # only the bounds that bound something here
         table['range'] = {k: v for k, v in table['range'].items() if k in _NOW.get('ranged', ())}
-    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range', 'structs', 'pointed') if table.get(k))
+    more = ''.join(f', {k}={table[k]!r}' for k in ('real', 'skip', 'pure', 'low', 'deref', 'mute', 'slots', 'stub', 'ret', 'wide', 'self', 'clean', 'plain', 'range', 'structs', 'pointed', 'no_fill', 'add_stubs') if table.get(k))
     if len(our_functions(table['map']).get(table['name'], ())) > 1:      # an overload: by its mangled name
         at = signatures(str(_NOW['exe_path']), table['map'])[va].ours
         more = f", ours=('map', {next(k for k, v in _publics(table['map']).items() if v + 0x400000 == at)!r})" + more
