@@ -74,7 +74,7 @@ In this order, because each step is what makes the next one verifiable:
 1. **The engine runs the game correctly.** Project 3 to its end, with the recovered functions moved from readings to cases that run against the original. This goes on alongside everything below.
 2. **IWD2EE as an optional build**, in the phases above. The default build stays vanilla.
 3. **The GPU renderer.** A port of WillScarlettOhara's renderer into iwd2r. His renderer is built on IEex, which is why it follows the IWD2EE work. [docs/hd-plan.md](hd-plan.md) is the earlier plan for this work and predates the grant.
-4. **A player release**: 0.1.3, a beta with a launcher, for Windows and Linux.
+4. **A player release**: 0.1.4, a beta with a launcher, for Windows and Linux.
 5. **Later:** fixes to original bugs, 3e rule corrections and additions, and quality-of-life features, each a switchable option so vanilla stays available for comparison.
 
 ## Verification

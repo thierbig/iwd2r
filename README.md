@@ -10,9 +10,9 @@ The 2002 classic, at home on today's computers. Icewind Dale II Resurrected, iwd
 
 ## Play it
 
-**Version 0.1.3 is a beta.** The game plays from the prologue to the ending; expect some bugs, and tell us about them.
+**Version 0.1.4 is a beta.** The game plays from the prologue to the ending; expect some bugs, and tell us about them.
 
-You need Windows or Linux (64-bit) and your own **Icewind Dale II**, version 2.01, for example [from GOG](https://www.gog.com/en/game/icewind_dale_2).
+You need Windows or Linux (64-bit) and your own **Icewind Dale II**, version 2.01 in English, for example [from GOG](https://www.gog.com/en/game/icewind_dale_2). Other languages do not work yet.
 
 1. **[Download iwd2r](https://github.com/thierbig/iwd2r/releases/latest)** for your system and unpack it anywhere.
 2. **Start Icewind Dale II Resurrected.** It finds your game and asks what you want to play. Your own install is only read: you play on a copy, and your saved games can come along.

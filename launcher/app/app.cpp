@@ -1070,7 +1070,7 @@ void App::DrawGame()
 {
     BeginPage("Your game", m_adding ? nullptr : "Question 1 of 3", U(kFooter));
     Say(m_games.empty() ? "No Icewind Dale II was found on this computer. Where is it?" : "Which Icewind Dale II should be used?");
-    Small("iwd2r needs the game you own, version 2.01. It is only read: you play on a copy of it, and your install stays as it is.");
+    Small("iwd2r needs the game you own, version 2.01 in English. It is only read: you play on a copy of it, and your install stays as it is.");
     Gap(4);
     const bool busy = m_worker.Running();
     bool again = false;
