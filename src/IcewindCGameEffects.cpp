@@ -71,7 +71,7 @@ const char RESREF_UMBER_HULK_GAZE[] = "SpIn994";
 // 10 gives the row's string; otherwise 19534.
 // NOTE: Ruling M3-12: on the fold list; it moves into CRuleTables.
 // 0x5466F0
-static STRREF RuleTables_GetTrackingString5466F0(const CRuleTables& ruleTables, CGameSprite* pSprite, CString& sAreaName)
+STRREF RuleTables_GetTrackingString5466F0(const CRuleTables& ruleTables, CGameSprite* pSprite, CString& sAreaName)
 {
     STRREF strTracks = 19534;
 

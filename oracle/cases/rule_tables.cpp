@@ -65,23 +65,35 @@
 #pragma warning(push)
 #pragma warning(disable : 4121 4201)
 #endif
+#include "CGameSprite.h"
 #include "CRuleTables.h"
 #include "FileFormat.h"
+#include "msvc_rand.h"
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
 
+#include "oracle/cases/oracle_hooks.h"
 #include "oracle/runner/compare.h"
 #include "oracle/runner/generators.h"
 #include "oracle/runner/registry.h"
+#include "vanilla_config.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <memory>
 #include <new>
+#include <stdexcept>
 #include <string>
 #include <vector>
+
+// 0x5466F0 RuleTables_GetTrackingString5466F0 is exposed (no longer
+// file-static) so this oracle case can call our port directly beside the
+// original's __thiscall body at 0x5466F0.
+STRREF RuleTables_GetTrackingString5466F0(
+    const CRuleTables& ruleTables, CGameSprite* pSprite, CString& sAreaName);
 
 namespace {
 
@@ -882,6 +894,240 @@ void RuleTablesSkillDescription(CaseContext& ctx)
     }
 }
 
+// ---------------------------------------------------------------------------
+// 0x5466F0 RuleTables_GetTrackingString5466F0
+//
+// __thiscall with the game (CRuleTables base, whose m_tTracking sits at
+// +0x1300) in ecx and (sprite, CString& areaName) on the stack, ret 8.
+// Reads the sprite's signed wilderness-lore byte at +0xA73; when > 0 it
+// calls CGameSprite_GetSkillBase(15) (0x763E40, result dropped), looks up
+// column 1 (Mod) for the difficulty / 5, draws one rand() % 20 + 1, calls
+// CGameSprite::FeedBack(FEEDBACK_ROLL, roll + skill, difficulty / 5 + 10,
+// skill, 40285, 0, 0) (0x7349A0) and returns column 0 (StrRef) when
+// roll + skill reaches difficulty / 5 + 10, else 19534. Both engine methods
+// are entry-patched to recording stubs on both sides so the sprite needs no
+// game state. A column-label match ("StrRef"/"Mod") makes Find return with
+// y == -1, the deterministic 19534 early exit (a truly missing area name is
+// not driven: the original reads the uninitialized point it never set --
+// the deviation noted in docs/evidence/5466F0.md; ours starts it at -1).
+// ---------------------------------------------------------------------------
+
+constexpr uintptr_t kTracking5466F0 = 0x5466F0;
+constexpr uintptr_t kTrackingSkillBase = 0x763E40;
+constexpr uintptr_t kTrackingFeedBack = 0x7349A0;
+constexpr size_t kTrackingTableOffset = 0x1300;
+constexpr size_t kTrackingSpriteSkillOffset = 0xA73;
+constexpr size_t kTrackingSpriteSize = 0x8000;
+
+using OriginalSrandFn = void(__cdecl*)(unsigned int);
+using OriginalRandFn = int(__cdecl*)();
+
+void OriginalSrand(unsigned int seed)
+{
+    reinterpret_cast<OriginalSrandFn>(static_cast<uintptr_t>(kVanillaSrand))(seed);
+}
+
+// The rand() after the call, compared so a wrong draw count shows.
+int OriginalNextRand()
+{
+    return reinterpret_cast<OriginalRandFn>(static_cast<uintptr_t>(kVanillaRand))();
+}
+
+const char* const kTracking2da = "2DA V1.0\n"
+                                 "19534\n"
+                                 " StrRef Mod\n"
+                                 "AR1000 27838 5\n"
+                                 "AR2000 27743 50\n"
+                                 "AR4001 29063 40\n"
+                                 "AR5000 27758 0\n"
+                                 "AR6000 -7 100\n"
+                                 "AR7000 12345 25\n";
+
+volatile int g_trackingProbeSink = 0;
+volatile uintptr_t g_trackingExpectedSprite = 0;
+std::vector<std::string> g_trackingLog;
+
+void TrackingLog(const std::string& line)
+{
+    g_trackingLog.push_back(line);
+}
+
+std::string TrackingJoin()
+{
+    std::string out;
+    for (const std::string& line : g_trackingLog) {
+        if (!out.empty()) {
+            out += " | ";
+        }
+        out += line;
+    }
+    return out;
+}
+
+__declspec(noinline) INT ProbeTrackingSkillBase(CGameSprite* self)
+{
+    const INT result = self->sub_763E40(CGAMESPRITE_SKILL_WILDERNESS_LORE);
+    g_trackingProbeSink = result;
+    return result;
+}
+
+__declspec(noinline) void ProbeTrackingFeedBack(CGameSprite* self)
+{
+    self->FeedBack(CGameSprite::FEEDBACK_ROLL, 1, 2, 3, 40285, 0, 0);
+    g_trackingProbeSink = 1;
+}
+
+struct TrackingOurAddresses {
+    uintptr_t skillBase;
+    uintptr_t feedBack;
+};
+
+const TrackingOurAddresses& GetTrackingOurAddresses()
+{
+    static const TrackingOurAddresses addresses = [] {
+        TrackingOurAddresses a {};
+        a.skillBase = oracle_test::ResolveProbeCall(
+            reinterpret_cast<const void*>(&ProbeTrackingSkillBase));
+        a.feedBack = oracle_test::ResolveProbeCall(
+            reinterpret_cast<const void*>(&ProbeTrackingFeedBack));
+        if (a.skillBase == 0 || a.feedBack == 0) {
+            throw std::runtime_error("rule_tables: could not resolve tracking hook addresses");
+        }
+        return a;
+    }();
+    return addresses;
+}
+
+INT __fastcall TrackingSkillBaseStub(void* self, void* edx, UINT skill)
+{
+    (void)edx;
+    TrackingLog(std::string("skillBase self=")
+        + (reinterpret_cast<uintptr_t>(self) == g_trackingExpectedSprite ? "ok" : "bad")
+        + " skill=" + std::to_string(skill));
+    return 0;
+}
+
+void __fastcall TrackingFeedBackStub(void* self, void* edx, WORD id, LONG a2, LONG a3, LONG a4,
+    LONG a5, LONG a6, LONG a7)
+{
+    (void)edx;
+    char line[192];
+    std::snprintf(line, sizeof(line),
+        "feedBack self=%s id=%u a2=%ld a3=%ld a4=%ld a5=%ld a6=%ld a7=%ld",
+        reinterpret_cast<uintptr_t>(self) == g_trackingExpectedSprite ? "ok" : "bad",
+        static_cast<unsigned>(id), a2, a3, a4, a5, a6, a7);
+    TrackingLog(line);
+}
+
+using TrackingFn = uint32_t(__fastcall*)(const void* self, void* edx, const void* sprite,
+    const void* areaNameCell);
+
+struct TrackingCase {
+    OurRules rules;
+    uint8_t* originalRules = nullptr;
+    uint8_t* originalSprite = nullptr;
+    std::unique_ptr<unsigned char[]> oursSpriteStorage;
+    CGameSprite* oursSprite = nullptr;
+};
+
+void CheckTracking(CaseContext& ctx, TrackingCase& fixture, const std::string& area, int skill,
+    unsigned int seed)
+{
+    const std::string label = "area \"" + area + "\", skill " + std::to_string(skill)
+        + ", srand(" + std::to_string(seed) + ")";
+    fixture.originalSprite[kTrackingSpriteSkillOffset] = static_cast<uint8_t>(static_cast<int8_t>(skill));
+    fixture.oursSprite->m_derivedStats.m_nSkills[CGAMESPRITE_SKILL_WILDERNESS_LORE]
+        = static_cast<signed char>(skill);
+
+    g_trackingLog.clear();
+    g_trackingExpectedSprite = reinterpret_cast<uintptr_t>(fixture.originalSprite);
+    uint32_t originalResult = 0;
+    int originalNextRand = 0;
+    ctx.SetInputs(label + ": original");
+    ctx.CallOriginal([&] {
+        uint32_t areaCell[4] = {};
+        reinterpret_cast<OriginalCStringFn>(kOriginalCString)(
+            areaCell, nullptr, area.c_str());
+        OriginalSrand(seed);
+        originalResult = reinterpret_cast<TrackingFn>(kTracking5466F0)(
+            fixture.originalRules, nullptr, fixture.originalSprite, areaCell);
+        originalNextRand = OriginalNextRand();
+    });
+    const std::string originalLog = TrackingJoin();
+
+    CString oursArea(area.c_str());
+    iwd2r_srand(seed);
+    const INT oursResult = RuleTables_GetTrackingString5466F0(
+        *fixture.rules.rules, fixture.oursSprite, oursArea);
+    const int oursNextRand = iwd2r_rand();
+    const std::string oursLog = TrackingJoin();
+
+    ctx.SetInputs(label);
+    ctx.CountInputs(1);
+    oracle::Compare(ctx, originalResult, static_cast<uint32_t>(oursResult));
+    oracle::Compare(ctx, originalNextRand, oursNextRand);
+    oracle::Compare(ctx, originalLog, oursLog);
+}
+
+void RuleTablesTracking(CaseContext& ctx)
+{
+    TrackingCase fixture;
+    C2DArray* oursTable = LoadOursTable(&fixture.rules.rules->m_tTracking, kTracking2da);
+    const TableData data = DataOf(*oursTable);
+
+    ctx.SetInputs("building the original's tracking table and sprite");
+    ctx.CallOriginal([&] {
+        fixture.originalRules = NewOriginalRules();
+        FillOriginalRuleTables(fixture.originalRules, { { kTrackingTableOffset, &data } });
+        fixture.originalSprite = static_cast<uint8_t*>(
+            reinterpret_cast<OriginalNewFn>(kOriginalNew)(kTrackingSpriteSize));
+        std::memset(fixture.originalSprite, 0, kTrackingSpriteSize);
+    });
+    fixture.oursSpriteStorage.reset(new unsigned char[sizeof(CGameSprite)]());
+    fixture.oursSprite = reinterpret_cast<CGameSprite*>(fixture.oursSpriteStorage.get());
+
+    ctx.SetInputs("building the tracking hook patches");
+    const TrackingOurAddresses& addresses = GetTrackingOurAddresses();
+    oracle_test::EntryPatch origSkillBase(
+        kTrackingSkillBase, reinterpret_cast<const void*>(&TrackingSkillBaseStub));
+    oracle_test::EntryPatch origFeedBack(
+        kTrackingFeedBack, reinterpret_cast<const void*>(&TrackingFeedBackStub));
+    oracle_test::EntryPatch ourSkillBase(
+        addresses.skillBase, reinterpret_cast<const void*>(&TrackingSkillBaseStub));
+    oracle_test::EntryPatch ourFeedBack(
+        addresses.feedBack, reinterpret_cast<const void*>(&TrackingFeedBackStub));
+
+    const struct {
+        const char* area;
+        int skill;
+    } combos[] = {
+        { "AR1000", 0 },
+        { "AR1000", -3 },
+        { "AR1000", 1 },
+        { "AR1000", 5 },
+        { "AR1000", 10 },
+        { "AR1000", 25 },
+        { "AR2000", 1 },
+        { "AR2000", 5 },
+        { "AR2000", 12 },
+        { "AR2000", 25 },
+        { "AR4001", 1 },
+        { "AR4001", 10 },
+        { "AR5000", 1 },
+        { "AR5000", 10 },
+        { "AR6000", 25 },
+        { "AR7000", 10 },
+        { "ar1000", 5 },
+        { "Mod", 10 },
+        { "StrRef", 10 },
+    };
+    for (const auto& combo : combos) {
+        for (unsigned int seed = 1; seed <= 12; ++seed) {
+            CheckTracking(ctx, fixture, combo.area, combo.skill, seed);
+        }
+    }
+}
+
 } // namespace
 
 ORACLE_CASE("rule_tables-543770", RuleTablesDruidShifts);
@@ -890,6 +1136,7 @@ ORACLE_CASE("rule_tables-5457F0", RuleTablesSoundReverbMix);
 ORACLE_CASE("rule_tables-545890", RuleTablesSoundEnvironment);
 ORACLE_CASE("rule_tables-545D80", RuleTablesSkillId);
 ORACLE_CASE("rule_tables-545DD0", RuleTablesSkillDescription);
+ORACLE_CASE("rule_tables-5466F0", RuleTablesTracking);
 ORACLE_CASE_PENDING("rule_tables-5468B0", nullptr,
     "walks the sprite's item slots through CGameSprite and CItem resrefs, "
     "which a case cannot set up");
