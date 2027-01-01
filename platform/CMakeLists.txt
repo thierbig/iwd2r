@@ -87,3 +87,8 @@ iwd2r_strict_warnings(iwd2r_platform)
 
 set_property(SOURCE win32_stubs.cpp bug_report.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "IWD2R_VERSION_STRING=\"${IWD2R_VERSION_STRING}\"")
+# Where a notched Mac's screen can be used (mac_screen.h).
+if(APPLE)
+    target_sources(iwd2r_platform PRIVATE mac_screen.mm)
+    target_link_libraries(iwd2r_platform PRIVATE "-framework AppKit")
+endif()
