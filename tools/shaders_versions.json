@@ -11,5 +11,8 @@
       "sha256": "82bf434e69b9bb4829de7e2b4bc2c5e7a7861e53d66cf75e5cc70f5f694a8d9b",
       "exe": "bin/glslang.exe"
     }
+  },
+  "spirv-cross": {
+    "version": "1.4.363.0"
   }
 }

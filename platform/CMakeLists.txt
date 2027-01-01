@@ -15,29 +15,34 @@ add_library(iwd2r_vorbis STATIC "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c" vorbis_co
 target_include_directories(iwd2r_vorbis PRIVATE "${PROJECT_SOURCE_DIR}")
 target_include_directories(iwd2r_vorbis SYSTEM PUBLIC "${miniaudio_SOURCE_DIR}")
 target_link_libraries(iwd2r_miniaudio PUBLIC Threads::Threads miniaudio ${CMAKE_DL_LIBS})
-# The presenter's SPIR-V blobs (platform/shaders/*.spv, made by
-# tools/shaders.py and committed) as byte arrays, so builds never need glslang.
+# The presenter's shaders as SPIR-V and as Metal source (platform/shaders/*.spv
+# and *.msl, made by tools/shaders.py and committed) as byte arrays, so builds
+# never need glslang or spirv-cross.
 set(IWD2R_SHADERS quad.vert nearest.frag sharp.frag smooth.frag fsr_easu.frag fsr_rcas.frag nis.frag overlay.frag)
 set(shader_table "")
 set(shader_arrays "")
 foreach(name IN LISTS IWD2R_SHADERS)
-    set(spv "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${name}.spv")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${spv}")
-    file(READ "${spv}" hex HEX)
-    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," bytes "${hex}")
     string(MAKE_C_IDENTIFIER "${name}" id)
-    string(APPEND shader_arrays "const unsigned char k_${id}[] = { ${bytes} };\n")
-    string(APPEND shader_table "    { \"${name}\", k_${id}, sizeof(k_${id}) },\n")
+    foreach(format spv msl)
+        set(blob "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${name}.${format}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${blob}")
+        file(READ "${blob}" hex HEX)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," bytes "${hex}")
+        string(APPEND shader_arrays "const unsigned char k_${id}_${format}[] = { ${bytes} };\n")
+    endforeach()
+    string(APPEND shader_table "    { \"${name}\", { k_${id}_spv, sizeof(k_${id}_spv) }, { k_${id}_msl, sizeof(k_${id}_msl) } },\n")
 endforeach()
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/present_shaders.cpp.in"
-    "// Generated from platform/shaders/*.spv by platform/CMakeLists.txt.\n"
+    "// Generated from platform/shaders by platform/CMakeLists.txt.\n"
     "#include \"platform/present_backend.h\"\n\n#include <cstring>\n\n"
     "namespace platform::present {\n\nnamespace {\n\n${shader_arrays}\n"
-    "struct Entry {\n    const char* name;\n    const unsigned char* code;\n    size_t size;\n};\n\n"
+    "struct Blob {\n    const unsigned char* code;\n    size_t size;\n};\n\n"
+    "struct Entry {\n    const char* name;\n    Blob spv;\n    Blob msl;\n};\n\n"
     "const Entry kShaders[] = {\n${shader_table}};\n\n}\n\n"
-    "bool ShaderCode(const char* name, const unsigned char** code, size_t* size)\n{\n"
+    "bool ShaderCode(const char* name, SDL_GPUShaderFormat format, const unsigned char** code, size_t* size)\n{\n"
     "    for (const Entry& e : kShaders) {\n        if (std::strcmp(e.name, name) == 0) {\n"
-    "            *code = e.code;\n            *size = e.size;\n            return true;\n        }\n    }\n"
+    "            const Blob& blob = format == SDL_GPU_SHADERFORMAT_MSL ? e.msl : e.spv;\n"
+    "            *code = blob.code;\n            *size = blob.size;\n            return true;\n        }\n    }\n"
     "    return false;\n}\n\n}\n")
 configure_file("${CMAKE_CURRENT_BINARY_DIR}/present_shaders.cpp.in" "${CMAKE_CURRENT_BINARY_DIR}/present_shaders.cpp" COPYONLY)
 # The scalable text's TrueType faces (third_party/fonts, SIL OFL; see

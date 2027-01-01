@@ -722,6 +722,12 @@ HWND CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD style,
     // normal; an explicit SetWindowPos(HWND_TOPMOST) is still honoured.
     (void)exStyle;
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, false);
+#ifdef __APPLE__
+    // All of a Retina display's pixels; window sizes and the mouse stay in
+    // points. Elsewhere a window is as it was: on Windows and X11 points are
+    // pixels, and Wayland would change the size of the picture.
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+#endif
     SDL_Window* window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
     if (!window)

@@ -151,11 +151,13 @@ namespace {
                 return false;
             }
             const LooseThreads loose; // the driver's
-            device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, nullptr);
+            device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL, false, nullptr);
             if (!device_) {
-                error = std::string("no Vulkan device: ") + SDL_GetError();
+                error = std::string("no GPU device: ") + SDL_GetError();
                 return false;
             }
+            // Vulkan takes SPIR-V, Metal its own language.
+            format_ = (SDL_GetGPUShaderFormats(device_) & SDL_GPU_SHADERFORMAT_SPIRV) != 0 ? SDL_GPU_SHADERFORMAT_SPIRV : SDL_GPU_SHADERFORMAT_MSL;
             if (window) {
                 if (!SDL_ClaimWindowForGPUDevice(device_, window)) {
                     error = std::string("cannot claim the window: ") + SDL_GetError();
@@ -305,8 +307,8 @@ namespace {
             if (!UploadPicture(frame_, upload_, uploadSize_, xrgb, w, h, pitch))
                 return;
             uploaded_ = true;
-            lastFrameW_ = w;
-            lastFrameH_ = h;
+            shown_.frameW = w;
+            shown_.frameH = h;
         }
 
         bool Filters() const override { return true; }
@@ -498,9 +500,11 @@ namespace {
                 return;
             }
             if (!lost) {
-                lastOutW_ = outW_;
-                lastOutH_ = outH_;
-                lastLetterbox_ = letterbox;
+                shown_.outW = outW_;
+                shown_.outH = outH_;
+                shown_.pixelsX = pixelsX_;
+                shown_.pixelsY = pixelsY_;
+                shown_.letterbox = letterbox;
             }
         }
 
@@ -553,29 +557,10 @@ namespace {
             return ok;
         }
 
-        bool WindowToFrame(float x, float y, float* fx, float* fy) override
-        {
-            SDL_FRect r;
-            if (!Placement(&r))
-                return false;
-            const float density = window_ ? SDL_GetWindowPixelDensity(window_) : 1.0f;
-            *fx = (x * density - r.x) * static_cast<float>(lastFrameW_) / r.w;
-            *fy = (y * density - r.y) * static_cast<float>(lastFrameH_) / r.h;
-            return true;
-        }
+        bool WindowToFrame(float x, float y, float* fx, float* fy) override { return shown_.ToFrame(x, y, fx, fy); }
+        bool FrameToWindow(float fx, float fy, float* x, float* y) override { return shown_.ToWindow(fx, fy, x, y); }
 
-        bool FrameToWindow(float fx, float fy, float* x, float* y) override
-        {
-            SDL_FRect r;
-            if (!Placement(&r))
-                return false;
-            const float density = window_ ? SDL_GetWindowPixelDensity(window_) : 1.0f;
-            *x = (r.x + fx * r.w / static_cast<float>(lastFrameW_)) / density;
-            *y = (r.y + fy * r.h / static_cast<float>(lastFrameH_)) / density;
-            return true;
-        }
-
-        // The driver and the device's name, "vulkan <name>".
+        // The driver and the device's name, "vulkan <name>" or "metal <name>".
         std::string DeviceName() const override
         {
             const char* driver = device_ ? SDL_GetGPUDeviceDriver(device_) : nullptr;
@@ -585,10 +570,10 @@ namespace {
 
         bool FrameSize(int* w, int* h) override
         {
-            if (lastFrameW_ <= 0 || lastFrameH_ <= 0)
+            if (shown_.frameW <= 0 || shown_.frameH <= 0)
                 return false;
-            *w = lastFrameW_;
-            *h = lastFrameH_;
+            *w = shown_.frameW;
+            *h = shown_.frameH;
             return true;
         }
 
@@ -624,14 +609,6 @@ namespace {
                 SDL_CancelGPUCommandBuffer(cmd_);
             cmd_ = nullptr;
             swapchain_ = nullptr;
-        }
-
-        bool Placement(SDL_FRect* r) const
-        {
-            if (lastFrameW_ <= 0 || lastFrameH_ <= 0 || lastOutW_ <= 0 || lastOutH_ <= 0)
-                return false;
-            *r = WholeFrameRect(lastFrameW_, lastFrameH_, lastOutW_, lastOutH_, lastLetterbox_);
-            return r->w > 0.0f && r->h > 0.0f;
         }
 
         // FSR's first pass: every FSR region's EASU into easu_.
@@ -872,13 +849,14 @@ namespace {
         {
             const unsigned char* code = nullptr;
             size_t size = 0;
-            if (!ShaderCode(name, &code, &size))
+            if (!ShaderCode(name, format_, &code, &size))
                 return nullptr;
             SDL_GPUShaderCreateInfo info = {};
             info.code_size = size;
             info.code = code;
-            info.entrypoint = "main";
-            info.format = SDL_GPU_SHADERFORMAT_SPIRV;
+            // Metal allows no function called main: spirv-cross renames it.
+            info.entrypoint = format_ == SDL_GPU_SHADERFORMAT_MSL ? "main0" : "main";
+            info.format = format_;
             info.stage = stage;
             info.num_samplers = samplers;
             info.num_uniform_buffers = uniforms;
@@ -958,6 +936,7 @@ namespace {
         }
 
         SDL_GPUDevice* device_ = nullptr;
+        SDL_GPUShaderFormat format_ = SDL_GPU_SHADERFORMAT_SPIRV; // the device's
         SDL_Window* window_ = nullptr;
         SDL_GPUGraphicsPipeline* pipelines_[kPipelineCount] = {};
         SDL_GPUSampler* samplers_[2] = {}; // nearest, linear
@@ -995,11 +974,7 @@ namespace {
         float pixelsX_ = 1.0f; // output pixels per window point
         float pixelsY_ = 1.0f;
         // The last frame shown, for the whole-frame mouse mapping.
-        int lastFrameW_ = 0;
-        int lastFrameH_ = 0;
-        int lastOutW_ = 0;
-        int lastOutH_ = 0;
-        bool lastLetterbox_ = false;
+        FramePlacement shown_;
     };
 
 }

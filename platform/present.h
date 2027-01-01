@@ -16,7 +16,7 @@
 namespace platform::present {
 
 // Which backend draws the frames: classic (SDL_Renderer, the original
-// path), gpu (SDL3 GPU, Vulkan through SPIR-V shaders), or auto (the same
+// path), gpu (SDL3 GPU: Vulkan, or Metal on a Mac), or auto (the same
 // as gpu: gpu when the probe passes and a device can be made for the window,
 // else classic). Program Options/Presenter.
 enum class BackendKind {
