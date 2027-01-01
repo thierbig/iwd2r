@@ -1,0 +1,46 @@
+# Builds the Mac download and keeps it with the run for a week. It runs only
+# when someone starts it by hand (Actions, "Mac download", "Run workflow").
+#
+# It knows no secret: who makes the release fetches the files, signs the list
+# with them in it (tools/release_pack.py sign) and publishes. The steps are
+# release.yml's for macOS.
+name: Mac download
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      SDL_VIDEO_DRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: command -v ninja || brew install ninja
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Configure
+        run: cmake --preset macos-clang-iwd2ee -DIWD2R_LAUNCHER=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 -DIWD2R_FACTS_URL=https://iwd2r-facts.iwd2r.workers.dev/facts
+      - name: Build
+        run: cmake --build --preset macos-clang-iwd2ee --target iwd2r iwd2r-launcher iwd2r_launcher_tests
+      - name: Test the launcher
+        run: ctest --preset macos-clang-iwd2ee -R "^launcher" --output-on-failure
+      - name: Build innoextract
+        run: tools/innoextract.sh build/macos-clang-iwd2ee
+      - name: Pack
+        run: python tools/release_pack.py pack --system macos --build build/macos-clang-iwd2ee --out release
+      - name: Make the disk image
+        run: python tools/release_pack.py image --build build/macos-clang-iwd2ee --out release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            release/*.zip
+            release/*.dmg
+          if-no-files-found: error
+          retention-days: 7
