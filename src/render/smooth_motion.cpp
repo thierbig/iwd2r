@@ -46,6 +46,10 @@ namespace {
     // What moves this near the view counts as in it.
     constexpr LONG kMargin = 300;
 
+    // Whether a frame has glided since the start. It stays, so that a frame
+    // under way when the option goes off is drawn to its end as it began.
+    std::atomic<bool> g_everDrawn { false };
+
     // The ticks: the AI thread begins them, the main thread reads them.
     std::mutex g_clockLock;
     motion::TickClock g_clock;
@@ -125,6 +129,7 @@ namespace {
         g.viewed = false;
         g.spots.clear();
         g.began = Now();
+        g_everDrawn = true;
         t_drawing = true;
         if (std::FILE* const out = Trace()) {
             std::fprintf(out, "frame %s tick %lld tau %.3f ms %.2f\n", extra ? "extra" : "own", static_cast<long long>(tick), g.tau, g.began);
@@ -178,8 +183,8 @@ void SetOn(bool on)
     g_moved = nullptr;
 }
 
-// Off, nothing but the option is looked at.
-bool Drawing() { return t_drawing; }
+// Never switched on, nothing but that is looked at.
+bool Drawing() { return g_everDrawn && t_drawing; }
 
 Spot Drawn(const CGameObject& object)
 {
