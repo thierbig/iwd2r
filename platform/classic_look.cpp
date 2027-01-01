@@ -25,6 +25,7 @@ namespace {
 
     constexpr auto kWait = std::chrono::milliseconds(80);
     constexpr auto kNote = std::chrono::milliseconds(1000);
+    constexpr auto kSaid = std::chrono::milliseconds(2000);
     constexpr auto kHint = std::chrono::seconds(10);
     constexpr auto kFree = std::chrono::seconds(1);
 
@@ -42,6 +43,7 @@ namespace {
         bool note = false;
         bool noteDrawn = false;
         bool hint = false; // the note is the hint
+        std::string said; // the note is Say's
         text::Overlay overlay;
         uint64_t version = 1ull << 46; // far from the other overlays'
     };
@@ -67,8 +69,9 @@ namespace {
         text::Atlas atlas(text::FallbackFace(), cap);
         if (!atlas.Ok())
             return;
-        const std::string word = s.hint ? "Press the " + HotkeyName(s.key) + " key to see the original look, and again for HD" : g_drawn ? "Classic"
-                                                                                                                                         : "HD";
+        const std::string word = !s.said.empty() ? s.said : s.hint ? "Press the " + HotkeyName(s.key) + " key to see the original look, and again for HD"
+            : g_drawn                                              ? "Classic"
+                                                                   : "HD";
         float wide = 0;
         for (const char c : word)
             wide += atlas.Advance(static_cast<uint16_t>(c));
@@ -119,6 +122,7 @@ void Toggle()
     s.note = !replay::Active(); // whose pictures are compared
     s.noteDrawn = false;
     s.hint = false;
+    s.said.clear();
     g_hint = false;
     Redraw();
     std::fprintf(stderr, "look: %s\n", g_drawn ? "classic" : "HD");
@@ -131,6 +135,20 @@ void Reset()
     g_hint = false;
     S().note = false;
     S().hint = false;
+    S().said.clear();
+}
+
+void Say(const std::string& text)
+{
+    if (replay::Active())
+        return;
+    State& s = S();
+    s.pressed = Clock::now();
+    s.note = true;
+    s.noteDrawn = false;
+    s.hint = false;
+    s.said = text;
+    present::MarkPrimaryDirty();
 }
 
 void Hint() { g_hint = true; }
@@ -166,12 +184,15 @@ void Pump()
         s.note = true;
         s.noteDrawn = false;
         s.hint = true;
+        s.said.clear();
         std::fprintf(stderr, "look: the hint about the key is shown\n");
         present::MarkPrimaryDirty();
     }
-    if (s.note && now - s.pressed > (s.hint ? Clock::duration(kHint) : Clock::duration(kNote))) {
+    if (s.note && now - s.pressed > (s.hint ? Clock::duration(kHint) : s.said.empty() ? Clock::duration(kNote)
+                                                                                      : Clock::duration(kSaid))) {
         s.note = false;
         s.hint = false;
+        s.said.clear();
         s.overlay = {};
         present::MarkPrimaryDirty();
     }

@@ -20,6 +20,8 @@ struct Image {
 
 // Program Options/Smooth Pointer.
 void SetOn(bool on);
+// The Ctrl+Shift+P hotkey. Returns the new state.
+bool Toggle();
 
 // Whether the pointer in window is the player's own mouse, over the window:
 // not a script's, a replay's or a controller's, and not outside. Main thread.

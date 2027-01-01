@@ -11,6 +11,7 @@
 #include "platform/png.h"
 #include "platform/portraits.h"
 #include "platform/present.h"
+#include "platform/smooth_motion.h"
 #include "platform/sprite_layer.h"
 #include "platform/text_fonts.h"
 #include "platform/text_layer.h"
@@ -25,6 +26,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -120,6 +122,66 @@ TEST_CASE("the classic look's key switches once a press, and the engine never ge
     platform::window::ScriptKey(VK_INSERT, false, true, false);
     platform::window::PumpEvents();
     CHECK_FALSE(look::Drawn());
+    SDL_Quit();
+    SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+}
+
+TEST_CASE("Ctrl+Shift and a letter switch Smooth Motion, the filter and V-Sync, and the screen says so", "[look][window]")
+{
+    namespace motion = platform::smooth_motion;
+    const Hd hd;
+    SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
+    REQUIRE(SDL_Init(SDL_INIT_VIDEO));
+    const auto press = [](SDL_Keycode code, SDL_Keymod mod, bool repeat = false) {
+        SDL_Event e;
+        SDL_zero(e);
+        e.key = Key(code, mod);
+        e.key.repeat = repeat;
+        REQUIRE(SDL_PushEvent(&e));
+        platform::window::PumpEvents();
+    };
+    constexpr auto kBoth = static_cast<SDL_Keymod>(SDL_KMOD_LCTRL | SDL_KMOD_LSHIFT);
+
+    motion::SetOn(false);
+    press(SDLK_S, SDL_KMOD_LCTRL);
+    CHECK_FALSE(motion::On());
+    CHECK(look::Note(640, 480) == nullptr);
+    press(SDLK_S, kBoth);
+    CHECK(motion::On());
+    const platform::text::Overlay* const note = look::Note(640, 480);
+    REQUIRE(note != nullptr);
+    CHECK_FALSE(note->empty);
+    press(SDLK_S, kBoth, true);
+    CHECK(motion::On());
+
+    // The classic look moves as the original does and leaves the option alone.
+    look::Toggle();
+    CHECK_FALSE(motion::On());
+    look::Toggle();
+    CHECK(motion::On());
+    press(SDLK_S, kBoth);
+    CHECK_FALSE(motion::On());
+
+    // These two are the gpu presenter's; without it they change nothing.
+    REQUIRE(present::ActiveBackend() == present::BackendKind::Classic);
+    const present::Filter filter = present::CurrentFilter();
+    const bool vsync = present::VSync();
+    press(SDLK_F, kBoth);
+    press(SDLK_V, kBoth);
+    CHECK(present::CurrentFilter() == filter);
+    CHECK(present::VSync() == vsync);
+    CHECK(present::ToggleVSync() == !vsync);
+    CHECK(present::ToggleVSync() == vsync);
+    std::vector<std::string> names;
+    for (int i = 0; i < 5; i++)
+        names.emplace_back(present::FilterName(present::NextFilter()));
+    CHECK(present::CurrentFilter() == filter);
+    for (const std::string& name : names) {
+        present::Filter parsed;
+        CHECK(present::ParseFilter(name.c_str(), &parsed));
+        CHECK(std::count(names.begin(), names.end(), name) == 1);
+    }
+    present::SetFilter(filter);
     SDL_Quit();
     SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
 }

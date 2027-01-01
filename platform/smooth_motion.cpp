@@ -1,6 +1,10 @@
+#define NOMINMAX
 #include "platform/smooth_motion.h"
 
+#include "platform/classic_look.h"
+
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <iterator>
 
@@ -123,6 +127,20 @@ void Pacer::Extra(double began, double ended)
     m_done++;
     m_next = std::max(m_next + m_step, ended);
 }
+
+namespace {
+    std::atomic<bool> g_on { false };
+}
+
+void SetOn(bool on) { g_on = on; }
+
+bool Toggle()
+{
+    g_on = !g_on;
+    return g_on;
+}
+
+bool On() { return g_on && !classic_look::Drawn(); }
 
 std::mutex& Gate()
 {
