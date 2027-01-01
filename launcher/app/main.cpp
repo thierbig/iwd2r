@@ -38,6 +38,8 @@ using launcher::App;
 // The smallest page everything fits on, at 100%.
 constexpr float kLeastWidth = 860;
 constexpr float kLeastHeight = 600;
+// The version an update brought, for the launcher that starts after it.
+constexpr const char* kCame = "IWD2R_UPDATED_TO";
 
 int Fail(const char* what)
 {
@@ -112,9 +114,14 @@ int RunWindow(const std::string& folder)
     launcher::art::SetIcon(window);
 #endif
 
+    std::string again;
     const std::unique_ptr<launcher::System> system = launcher::RealSystem();
     {
         App app(*system);
+        // The launcher before this one updated iwd2r and started this one.
+        if (const char* const came = SDL_getenv_unsafe(kCame))
+            app.Greet("Version " + std::string(came) + " is in place.");
+        SDL_unsetenv_unsafe(kCame);
         app.Start(root, DesktopSize(), window);
         bool works = false;
         bool open = true;
@@ -181,6 +188,9 @@ int RunWindow(const std::string& folder)
                 launcher::LauncherWorks(root);
             }
         }
+        again = app.StartsAgain();
+        if (!again.empty())
+            SDL_setenv_unsafe(kCame, app.Came().c_str(), 1);
     }
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
@@ -189,7 +199,9 @@ int RunWindow(const std::string& folder)
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
-    return 0;
+    // The new launcher takes over as at any other start; this one comes back
+    // when it can't.
+    return again.empty() ? 0 : RunWindow(again);
 }
 
 struct Picture {

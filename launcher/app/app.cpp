@@ -3,6 +3,7 @@
 #include "launcher/app/changes.h"
 #include "launcher/app/page.h"
 #include "launcher/app/theme.h"
+#include "launcher/core/handover.h"
 
 #include <SDL3/SDL.h>
 
@@ -177,6 +178,9 @@ void App::AfterOpen()
     m_placeWanted = m_launcher->PackWaits();
     NoteFacts();
     ShareFacts();
+    if (m_page == Page::Home && m_notice.empty())
+        m_notice.swap(m_greeting);
+    m_greeting.clear();
 }
 
 void App::ShareFacts()
@@ -371,8 +375,21 @@ void App::ChangePack(const std::vector<std::string>& remove)
         });
 }
 
+void App::LookAgain()
+{
+    constexpr uint64_t kHour = 60 * 60 * 1000;
+    if (m_page != Page::Home || !m_settings.lookForUpdates || SDL_GetTicks() - m_lookedAt < kHour || m_worker.Running() || m_looker.Running()
+        || m_packLooker.Running() || m_packer.Running())
+        return;
+    m_lookedAt = SDL_GetTicks();
+    if (m_updates != Updates::Ready)
+        LookForUpdate();
+    LookForPack();
+}
+
 void App::LookForUpdate()
 {
+    m_lookedAt = SDL_GetTicks();
     m_looker.Finish();
     m_updateWords.clear();
     if (!m_launcher->HasReleases() || !m_settings.lookForUpdates) {
@@ -399,7 +416,10 @@ void App::Update()
     m_worker.Start([this](Job& job) { return m_launcher->Update(m_release, job); },
         [this](const Result& result) {
             if (result.Good()) {
-                m_notice = "Version " + m_release.version.Text() + " is in place. The launcher's new version takes over when you start it the next time.";
+                m_notice = "Version " + m_release.version.Text() + " is in place.";
+                m_restart = FindNewerLauncher(FromUtf8(m_root), OurReleases()).has_value();
+                if (m_restart && m_packer.Running())
+                    m_notice += " The launcher starts again by itself when the HD pack is there.";
                 m_updates = Updates::Current;
                 m_updateWords.clear();
             } else if (result.code != Code::Stopped) {
@@ -736,7 +756,11 @@ void App::Poll()
     m_packer.Poll();
     m_factsSender.Poll();
     m_factsReader.Poll();
+    LookAgain();
     m_packBusy = m_packer.Running();
+    // Not over a page the player is on.
+    if (m_restart && m_page == Page::Home && !m_packBusy && !m_placeWanted && !m_worker.Running())
+        m_quit = true;
     if (m_packBusy) {
         m_packProgress = m_packer.Now();
         m_pace.Note(m_packProgress, static_cast<double>(SDL_GetTicks()) / 1000);
@@ -2377,8 +2401,8 @@ void App::DrawSettings()
     if (m_updates != Updates::None || m_packs != Packs::None) {
         BeginPanel("look", column);
         Heading("Updates");
-        ImGui::Checkbox("Look for a newer version at the start", &m_settings.lookForUpdates);
-        Small("It asks our page on GitHub and sends nothing about you." + std::string(m_packs == Packs::None ? "" : " New HD pictures are downloaded by themselves.") + " A new version of iwd2r waits until you press Update.");
+        ImGui::Checkbox("Look for newer versions", &m_settings.lookForUpdates);
+        Small("At the start and once an hour. It asks our page on GitHub and sends nothing about you." + std::string(m_packs == Packs::None ? "" : " New HD pictures are downloaded by themselves.") + " A new version of iwd2r waits until you press Update.");
         EndPanel();
     }
     if (m_factsCan) {

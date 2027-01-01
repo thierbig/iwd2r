@@ -7,6 +7,7 @@
 #include "launcher/core/launcher.h"
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -62,6 +63,11 @@ public:
     // The player closed the window; true when the program can end now.
     bool Close();
     bool WantsToQuit() const { return m_quit; }
+    // After an update: the folder to start again with, empty for no such thing,
+    // and the version that came.
+    std::string StartsAgain() const { return m_restart && m_quit ? m_root : std::string(); }
+    std::string Came() const { return m_release.version.Text(); }
+    void Greet(const std::string& words) { m_greeting = words; }
     // The window should be out of the way.
     bool Hidden() const { return m_page == Page::Running; }
     // Something moves on the page, so it needs new frames without input.
@@ -272,6 +278,7 @@ private:
     void NoteState();
     void Repair();
     void LookForUpdate();
+    void LookAgain(); // once an hour, while nothing else goes on
     void Update();
     void SwitchVersion();
     void LookForPack();
@@ -320,6 +327,9 @@ private:
     SDL_Window* m_window = nullptr;
     Worker m_worker;
     bool m_quit = false;
+    std::string m_greeting; // once, when the start page opens
+    bool m_restart = false; // the new version's launcher is there
+    uint64_t m_lookedAt = 0; // when the last look for updates began
     int m_taskbar = -1; // percent shown there, or -1
     double m_homeSince = -1; // when the start page opened
     bool m_lively = false; // something moves on it

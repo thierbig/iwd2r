@@ -76,12 +76,12 @@ Any WeiDU mod for Icewind Dale II can be added: a `.zip`, an `.iemod`, its folde
 Each release brings one ZIP file per system and `iwd2r-release.txt`: the version, the save format, what changed, and every file with its size and SHA-256, signed with our key (Ed25519). `core/release.h` describes it. Nothing is read from it before the signature is verified, and nothing is used that isn't on it, byte for byte.
 
 - The public half of the key is `IWD2R_RELEASE_KEY` in `CMakeLists.txt`. The owner keeps the private half outside of the repository. A build without a key looks for nothing and says so.
-- At the start the launcher asks for `releases/latest/download/iwd2r-release.txt` on GitHub, on a thread of its own: Play works at once. The request holds nothing but the address. Settings can switch it off.
+- At the start the launcher asks for `releases/latest/download/iwd2r-release.txt` on GitHub, on a thread of its own: Play works at once. It asks again every hour while the start page is open and nothing else goes on, for the HD pack too. The request holds nothing but the address. Settings can switch it off.
 - A version older than the newest installed one is never offered, signed or not.
 - An update goes to `versions/<version>.new/`, is checked there, gets its name, and is played as soon as `state.json` names it. An end between any two of these steps leaves the old version. It needs the locks of both games, so nothing changes while one runs.
 - A released version is compared with its list before each start. A damaged one isn't started; it can be fetched again, or the player goes back. Repair checks it too.
 - **Go back** changes to the other version that is kept, and forward again. It warns when the two write different save formats: `kSaveFormat` in `core/save_format.h`, to be raised in the change that makes older versions unable to load the new saves.
-- The launcher never overwrites itself. A released version has a launcher in its folder; an older launcher that is started checks it and lets it take over (`core/handover`). When the new one opens no window twice in a row, the older one stays.
+- The launcher never overwrites itself. A released version has a launcher in its folder; an older launcher that is started checks it and lets it take over (`core/handover`). When the new one opens no window twice in a row, the older one stays. After an update the launcher starts again by itself, so the new one takes over at once; it waits for a download of the HD pack and for the start page.
 
 `tools/release_pack.py` packs and signs; its first lines say how. `.github/workflows/release.yml` runs it on GitHub and leaves a draft.
 
