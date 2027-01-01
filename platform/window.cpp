@@ -159,6 +159,24 @@ int Scale() { return platform::present::WindowScale(); }
 int ToEngine(int desktopPixels) { return desktopPixels / Scale(); }
 int ToDesktop(int enginePixels) { return enginePixels * Scale(); }
 
+// Between SDL's window points and the picture's count (present::WindowUnit).
+int FromPoints(int points) { return static_cast<int>(std::lround(static_cast<float>(points) * platform::present::WindowUnit())); }
+int ToPoints(int size) { return static_cast<int>(std::lround(static_cast<float>(size) / platform::present::WindowUnit())); }
+
+void WindowSize(SDL_Window* window, int* w, int* h)
+{
+    SDL_GetWindowSize(window, w, h);
+    *w = FromPoints(*w);
+    *h = FromPoints(*h);
+}
+
+void WindowPosition(SDL_Window* window, int* x, int* y)
+{
+    SDL_GetWindowPosition(window, x, y);
+    *x = FromPoints(*x);
+    *y = FromPoints(*y);
+}
+
 // UI scaling (InitScreen's uiScale): the UI panels' scale and where the
 // regions for the current screen come from.
 struct RegionState {
@@ -206,8 +224,14 @@ void RefreshDesktopSize()
     if (!VideoUp())
         return;
     const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
-    if (mode && mode->w > 0 && mode->h > 0)
-        platform::present::SetDesktopSize(mode->w, mode->h);
+    if (!mode || mode->w <= 0 || mode->h <= 0)
+        return;
+#ifdef __APPLE__
+    // A picture wider than the screen's points is meant for its pixels.
+    const bool pixels = mode->pixel_density > 1.0f && ToDesktop(platform::present::ScreenSize().cx) > mode->w;
+    platform::present::SetWindowUnit(pixels ? mode->pixel_density : 1.0f);
+#endif
+    platform::present::SetDesktopSize(FromPoints(mode->w), FromPoints(mode->h));
 }
 
 // Clamps one window coordinate so a size-long window starting there lies
@@ -367,10 +391,10 @@ void Translate(const SDL_Event& e, bool& displayChanged)
             break;
         case SDL_EVENT_WINDOW_RESIZED:
             platform::window::RefreshRegions();
-            EnqueueMessage(WM_SIZE, SIZE_RESTORED, MAKELONG(ToEngine(e.window.data1), ToEngine(e.window.data2)));
+            EnqueueMessage(WM_SIZE, SIZE_RESTORED, MAKELONG(ToEngine(FromPoints(e.window.data1)), ToEngine(FromPoints(e.window.data2))));
             break;
         case SDL_EVENT_WINDOW_MOVED:
-            EnqueueMessage(WM_MOVE, 0, MAKELONG(ToEngine(e.window.data1), ToEngine(e.window.data2)));
+            EnqueueMessage(WM_MOVE, 0, MAKELONG(ToEngine(FromPoints(e.window.data1)), ToEngine(FromPoints(e.window.data2))));
             break;
         case SDL_EVENT_WINDOW_MINIMIZED:
             rec->minimized = true;
@@ -381,7 +405,7 @@ void Translate(const SDL_Event& e, bool& displayChanged)
             rec->minimized = false;
             int w = 0;
             int h = 0;
-            SDL_GetWindowSize(rec->window, &w, &h);
+            WindowSize(rec->window, &w, &h);
             platform::window::RefreshRegions();
             EnqueueMessage(WM_SIZE, SIZE_RESTORED, MAKELONG(ToEngine(w), ToEngine(h)));
             break;
@@ -554,6 +578,11 @@ bool NativeDesktopSize(int* width, int* height)
         platform::mac_screen::Top(&safe, &menu);
         *height = platform::mac_screen::BelowNotch(mode->h, safe, menu);
     }
+    // All of a Retina display's pixels, as on any other system.
+    if (mode->pixel_density > 1.0f) {
+        *width = static_cast<int>(static_cast<float>(*width) * mode->pixel_density);
+        *height = static_cast<int>(static_cast<float>(*height) * mode->pixel_density);
+    }
 #endif
     return true;
 }
@@ -617,7 +646,7 @@ void RefreshRegions()
             return;
         int w = 0;
         int h = 0;
-        SDL_GetWindowSize(rec->window, &w, &h);
+        WindowSize(rec->window, &w, &h);
         if (w > 0 && h > 0) {
             window.cx = w;
             window.cy = h;
@@ -697,16 +726,16 @@ HWND CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD style,
         width = 640;
     if (height == CW_USEDEFAULT)
         height = 480;
-    width = ToDesktop(width);
-    height = ToDesktop(height);
+    width = ToPoints(ToDesktop(width));
+    height = ToPoints(ToDesktop(height));
     // The engine asks for a SM_CXSCREEN x SM_CYSCREEN popup: the virtual
     // screen, game-sized. It stays on the desktop; the origin (where the
     // engine's own clamp lands when the game fills the desktop) and
     // CW_USEDEFAULT centre it.
     const bool centred = x == CW_USEDEFAULT || y == CW_USEDEFAULT || (x == 0 && y == 0);
     if (!centred) {
-        x = ToDesktop(x);
-        y = ToDesktop(y);
+        x = ToPoints(ToDesktop(x));
+        y = ToPoints(ToDesktop(y));
         SDL_Rect bounds = {};
         if (SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &bounds) && bounds.w > 0 && bounds.h > 0) {
             x = ClampToDesktop(x, width, bounds.x, bounds.w);
@@ -764,8 +793,8 @@ HWND CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD style,
         int ch = 0;
         int wx = 0;
         int wy = 0;
-        SDL_GetWindowSize(window, &cw, &ch);
-        SDL_GetWindowPosition(window, &wx, &wy);
+        WindowSize(window, &cw, &ch);
+        WindowPosition(window, &wx, &wy);
         platform::window::EnqueueMessage(WM_SIZE, SIZE_RESTORED, MAKELONG(ToEngine(cw), ToEngine(ch)));
         platform::window::EnqueueMessage(WM_MOVE, 0, MAKELONG(ToEngine(wx), ToEngine(wy)));
     }
@@ -849,9 +878,9 @@ BOOL SetWindowPos(HWND hWnd, HWND insertAfter, int x, int y, int cx, int cy, UIN
     if (!rec)
         return FALSE;
     if ((flags & SWP_NOMOVE) == 0)
-        SDL_SetWindowPosition(rec->window, ToDesktop(x), ToDesktop(y));
+        SDL_SetWindowPosition(rec->window, ToPoints(ToDesktop(x)), ToPoints(ToDesktop(y)));
     if ((flags & SWP_NOSIZE) == 0)
-        SDL_SetWindowSize(rec->window, ToDesktop(cx), ToDesktop(cy));
+        SDL_SetWindowSize(rec->window, ToPoints(ToDesktop(cx)), ToPoints(ToDesktop(cy)));
     if ((flags & SWP_NOZORDER) == 0) {
         if (insertAfter == HWND_TOPMOST)
             SDL_SetWindowAlwaysOnTop(rec->window, true);
@@ -877,7 +906,7 @@ BOOL GetClientRect(HWND hWnd, LPRECT rect)
     }
     int w = 0;
     int h = 0;
-    SDL_GetWindowSize(rec->window, &w, &h);
+    WindowSize(rec->window, &w, &h);
     SetRect(rect, 0, 0, ToEngine(w), ToEngine(h));
     return TRUE;
 }
@@ -891,8 +920,8 @@ BOOL GetWindowRect(HWND hWnd, LPRECT rect)
     int y = 0;
     int w = 0;
     int h = 0;
-    SDL_GetWindowPosition(rec->window, &x, &y);
-    SDL_GetWindowSize(rec->window, &w, &h);
+    WindowPosition(rec->window, &x, &y);
+    WindowSize(rec->window, &w, &h);
     SetRect(rect, x, y, x + w, y + h);
     int top = 0;
     int left = 0;
@@ -900,10 +929,10 @@ BOOL GetWindowRect(HWND hWnd, LPRECT rect)
     int right = 0;
     if ((SDL_GetWindowFlags(rec->window) & SDL_WINDOW_BORDERLESS) == 0
         && SDL_GetWindowBordersSize(rec->window, &top, &left, &bottom, &right)) {
-        rect->left -= left;
-        rect->top -= top;
-        rect->right += right;
-        rect->bottom += bottom;
+        rect->left -= FromPoints(left);
+        rect->top -= FromPoints(top);
+        rect->right += FromPoints(right);
+        rect->bottom += FromPoints(bottom);
     }
     SetRect(rect, ToEngine(rect->left), ToEngine(rect->top), ToEngine(rect->right), ToEngine(rect->bottom));
     return TRUE;
@@ -1092,7 +1121,7 @@ BOOL GetCursorPos(LPPOINT point)
     int w = 0;
     int h = 0;
     if (!platform::present::FrameSize(&w, &h)) {
-        SDL_GetWindowSize(rec->window, &w, &h);
+        WindowSize(rec->window, &w, &h);
         w = ToEngine(w);
         h = ToEngine(h);
     }

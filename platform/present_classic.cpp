@@ -111,10 +111,10 @@ namespace {
             const RECT& f = region.frame;
             const SDL_FRect src = { static_cast<float>(f.left), static_cast<float>(f.top),
                 static_cast<float>(f.right - f.left), static_cast<float>(f.bottom - f.top) };
-            // Regions are in window points, the renderer's output in pixels.
+            // Regions count in WindowUnit, the renderer's output in pixels.
             const FramePlacement now = Now();
-            const float px = now.pixelsX;
-            const float py = now.pixelsY;
+            const float px = now.pixelsX / WindowUnit();
+            const float py = now.pixelsY / WindowUnit();
             const float s = region.scale;
             const SDL_FRect dst = { static_cast<float>(region.window.left) * px, static_cast<float>(region.window.top) * py,
                 src.w * s * px, src.h * s * py };
