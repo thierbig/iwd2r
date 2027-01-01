@@ -123,9 +123,7 @@ public:
         Entry& operator=(const Entry&) = delete;
 
     private:
-        Vas& vas_;
         int saved_;
-        int state_;
     };
 
     // The original exe's mapped image (section bytes at their RVAs). False

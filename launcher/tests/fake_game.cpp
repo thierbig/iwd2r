@@ -154,7 +154,7 @@ std::map<std::string, std::string> Snapshot(const stdfs::path& folder)
     for (const auto& entry : stdfs::recursive_directory_iterator(folder)) {
         const std::string name = launcher::ToUtf8Generic(entry.path().lexically_relative(folder));
         if (entry.is_regular_file())
-            files[name] = launcher::Sha256Of(Read(entry.path())) + " " + std::to_string(entry.last_write_time().time_since_epoch().count());
+            files[name] = launcher::Sha256Of(Read(entry.path())) + " " + std::to_string(static_cast<long long>(entry.last_write_time().time_since_epoch().count()));
         else
             files[name] = "folder";
     }

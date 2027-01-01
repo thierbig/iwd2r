@@ -325,7 +325,7 @@ TEST_CASE("an update of the HD pack fetches what changed and nothing else")
     CHECK(asked[0] == "hd-2/creatures.pack from 0 to 7299");
     CHECK(world.There("creatures"));
     CHECK(world.There("maps"));
-    CHECK(stdfs::last_write_time(world.Folder("creatures") / "CHMB20.I2C") == untouched);
+    CHECK((stdfs::last_write_time(world.Folder("creatures") / "CHMB20.I2C") == untouched)); // as in test_install.cpp
 
     // A part whose files only went away changes too, without a byte.
     creatures.files.erase("NEW.I2C");
