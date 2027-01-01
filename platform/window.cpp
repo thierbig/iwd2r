@@ -23,6 +23,7 @@
 #include "platform/smooth_motion.h"
 #include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
+#include "platform/wasd.h"
 #include "platform/win32_api.h"
 
 #include <SDL3/SDL.h>
@@ -386,6 +387,11 @@ bool Switch(SDL_Scancode key, bool pressed)
         // The system's pointer or the one in the frame (platform/os_pointer.h).
         if (pressed)
             Switched("smooth pointer", platform::os_pointer::Toggle() ? "on" : "off");
+        return true;
+    case SDL_SCANCODE_W:
+        // The view moves with W, A, S and D (platform/wasd.h).
+        if (pressed)
+            Switched("WASD panning", platform::wasd::Toggle() ? "on" : "off");
         return true;
     case SDL_SCANCODE_O:
         if (pressed)

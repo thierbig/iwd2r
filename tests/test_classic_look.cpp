@@ -19,6 +19,7 @@
 #include "platform/text_overlay.h"
 #include "platform/ui_layer.h"
 #include "platform/ui_pack.h"
+#include "platform/wasd.h"
 #include "platform/win32_api.h"
 #include "platform/window.h"
 #include "platform/world_view.h"
@@ -252,6 +253,16 @@ TEST_CASE("the options' panel: a click on a row does what its key does, and the 
     CHECK(motion::On());
     CHECK(GetAsyncKeyState(VK_LBUTTON) == 0);
     mouse(SDL_EVENT_MOUSE_BUTTON_UP, 60, smooth);
+
+    // Ctrl+Shift+W and its row are one switch.
+    platform::wasd::SetOn(false);
+    key(SDLK_W);
+    CHECK(platform::wasd::On());
+    REQUIRE(panel::Compose(800, 600) != nullptr);
+    const float wasd = row(SDL_SCANCODE_W);
+    mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, 60, wasd);
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP, 60, wasd);
+    CHECK_FALSE(platform::wasd::On());
 
     // The original look rests Smooth Motion; its row turns it on and off.
     REQUIRE(panel::Compose(800, 600) != nullptr);

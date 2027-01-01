@@ -58,7 +58,9 @@
 #include "engine_world.h"
 #include "object_ids.h"
 #include "platform/data_dir.h"
+#include "platform/wasd.h"
 #include "platform/window.h"
+#include "render/wasd_panning.h"
 
 #include <algorithm>
 #include <atomic>
@@ -1062,6 +1064,117 @@ TEST_CASE("world keys: Escape and the arrows act with game input only", "[uimisc
     CHECK(pGame->m_nState == 2);
 
     pGame->m_nState = 0;
+    pArea->m_nKeyScrollState = nScroll;
+    pGame->GetGameSave()->m_mode = nMode;
+}
+
+TEST_CASE("WASD Panning: the option, and the scroll state of the keys that are down", "[uimisc][worldkeys]")
+{
+    namespace wasd = platform::wasd;
+    bool on = false;
+    CHECK((wasd::ParseOption("On", &on) && on));
+    CHECK((wasd::ParseOption("0", &on) && !on));
+    CHECK_FALSE(wasd::ParseOption("maybe", &on));
+    CHECK_FALSE(on);
+
+    CHECK(wasd::Bit('W') == wasd::kUp);
+    CHECK(wasd::Bit('E') == 0);
+    CHECK(wasd::ScrollState(0) == 0);
+    CHECK(wasd::ScrollState(wasd::kUp) == 1);
+    CHECK(wasd::ScrollState(wasd::kUp | wasd::kRight) == 2);
+    CHECK(wasd::ScrollState(wasd::kRight) == 3);
+    CHECK(wasd::ScrollState(wasd::kDown | wasd::kRight) == 4);
+    CHECK(wasd::ScrollState(wasd::kDown) == 5);
+    CHECK(wasd::ScrollState(wasd::kDown | wasd::kLeft) == 6);
+    CHECK(wasd::ScrollState(wasd::kLeft) == 7);
+    CHECK(wasd::ScrollState(wasd::kUp | wasd::kLeft) == 8);
+    CHECK(wasd::ScrollState(wasd::kUp | wasd::kDown) == 0);
+    CHECK(wasd::ScrollState(wasd::kUp | wasd::kDown | wasd::kLeft) == 7);
+}
+
+// WASD Panning (render/wasd_panning.h): in the world the keys scroll and are no
+// hotkeys; with Shift or Ctrl, without game input or with the option off they
+// are what the keymap says.
+TEST_CASE("WASD Panning: the keys move the view and rest as hotkeys", "[uimisc][worldkeys][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    CGameSprite* pSprite = PartyMember();
+    if (pSprite == NULL) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    const DWORD nMode = pGame->GetGameSave()->m_mode;
+    CScreenWorld* pWorld = WorldWithInput(pSprite);
+    CGameArea* pArea = pGame->GetVisibleArea();
+    REQUIRE(pArea != NULL);
+    const LONG nScroll = pArea->m_nKeyScrollState;
+    BYTE savedKeys[CINFGAME_KEYMAP_SIZE];
+    BOOLEAN savedFlags[CINFGAME_KEYMAP_SIZE];
+    memcpy(savedKeys, pGame->m_pKeymap, sizeof(savedKeys));
+    memcpy(savedFlags, pGame->m_pKeymapFlags, sizeof(savedFlags));
+    // 'A' opens a list of the action bar (keymap 13, state 115).
+    memset(pGame->m_pKeymap, 0, sizeof(savedKeys));
+    pGame->m_pKeymap[13] = 'A';
+    pGame->m_pKeymapFlags[13] = FALSE;
+    CInfButtonArray* pButtonArray = pGame->GetButtonArray();
+    INT savedTypes[12];
+    memcpy(savedTypes, pButtonArray->m_buttonTypes, sizeof(savedTypes));
+    const auto reset = [&] {
+        pGame->SelectToolbar();
+        for (int n = 0; n < 12; n++) {
+            pButtonArray->m_buttonTypes[n] = 1;
+        }
+        pArea->m_nKeyScrollState = 0;
+    };
+    const auto press = [&] {
+        reset();
+        PressKey(pWorld, 'A');
+        render::wasd_panning::Update(*pWorld);
+    };
+
+    platform::wasd::SetOn(false);
+    press();
+    CHECK(pButtonArray->m_nState == 115);
+    CHECK(pArea->m_nKeyScrollState == 0);
+
+    platform::wasd::SetOn(true);
+    press();
+    CHECK(pButtonArray->m_nState != 115);
+    CHECK(pArea->m_nKeyScrollState == 7);
+    // One press, one step: nothing is held.
+    pArea->m_nKeyScrollState = 0;
+    render::wasd_panning::Update(*pWorld);
+    CHECK(pArea->m_nKeyScrollState == 0);
+    // Two keys at once.
+    PressKey(pWorld, 'A');
+    PressKey(pWorld, 'W');
+    render::wasd_panning::Update(*pWorld);
+    CHECK(pArea->m_nKeyScrollState == 8);
+
+    pWorld->m_bShiftKeyDown = TRUE;
+    press();
+    CHECK(pButtonArray->m_nState == 115);
+    CHECK(pArea->m_nKeyScrollState == 0);
+    pWorld->m_bShiftKeyDown = FALSE;
+
+    reset();
+    pGame->GetGameSave()->m_mode = 0;
+    PressKey(pWorld, 'A');
+    render::wasd_panning::Update(*pWorld);
+    CHECK(pArea->m_nKeyScrollState == 0);
+
+    platform::wasd::SetOn(false);
+    memcpy(pGame->m_pKeymap, savedKeys, sizeof(savedKeys));
+    memcpy(pGame->m_pKeymapFlags, savedFlags, sizeof(savedFlags));
+    memcpy(pButtonArray->m_buttonTypes, savedTypes, sizeof(savedTypes));
+    pGame->SelectToolbar();
     pArea->m_nKeyScrollState = nScroll;
     pGame->GetGameSave()->m_mode = nMode;
 }

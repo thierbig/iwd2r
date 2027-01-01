@@ -11,6 +11,7 @@
 #include "platform/text_atlas.h"
 #include "platform/text_fonts.h"
 #include "platform/text_layer.h"
+#include "platform/wasd.h"
 
 #include <algorithm>
 #include <atomic>
@@ -86,6 +87,7 @@ namespace {
         onOff(SDL_SCANCODE_R, "Presenter", gpu, "gpu", "classic", false);
         add(SDL_SCANCODE_F, "Scaling filter", gpu ? present::FilterName(present::CurrentFilter()) : "gpu only", kPlain, classic || !gpu);
         onOff(SDL_SCANCODE_V, "V-Sync", gpu && present::VSync(), "on", gpu ? "off" : "gpu only", !gpu);
+        onOff(SDL_SCANCODE_W, "WASD panning", wasd::On(), "on", "off", false);
         add(SDL_SCANCODE_O, "Close", "", kPlain, false);
         return rows;
     }
