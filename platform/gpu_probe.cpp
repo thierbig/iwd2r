@@ -246,7 +246,13 @@ Result Run(const std::string& exe, int timeoutMs, const std::vector<std::string>
 {
     Result r;
     int fds[2];
-    if (pipe2(fds, O_CLOEXEC) != 0) {
+#ifdef __APPLE__
+    // pipe2 is there from macOS 27 on.
+    const bool piped = pipe(fds) == 0 && fcntl(fds[0], F_SETFD, FD_CLOEXEC) == 0 && fcntl(fds[1], F_SETFD, FD_CLOEXEC) == 0;
+#else
+    const bool piped = pipe2(fds, O_CLOEXEC) == 0;
+#endif
+    if (!piped) {
         Finish(r, std::string(), Outcome::Failed, std::string("could not start: ") + std::strerror(errno));
         return r;
     }
