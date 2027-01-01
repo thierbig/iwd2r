@@ -22,6 +22,7 @@
 #include <iterator>
 #include <memory>
 #include <random>
+#include <set>
 #include <string>
 #include <thread>
 #include <utility>
@@ -269,6 +270,55 @@ TEST_CASE("a portrait file that is not a 24-bit BMP of its size is refused", "[h
         CHECK(refused(bad));
     }
     CHECK_FALSE(portraits::ReadBmp((pack.root / "none.bmp").string(), portraits::kLarge, &pixels));
+}
+
+TEST_CASE("the pack's picture of a creature that speaks", "[hd_pack][portraits]")
+{
+    namespace portraits = platform::portraits;
+    Pack pack;
+    const std::filesystem::path path = pack.root / "portraits" / "10Hedron_t.bmp";
+    Save(path, Bmp(4, 3, 0x102030u));
+    const auto at = [&](const char* name) { return (pack.root / "portraits" / name).string(); };
+    for (const char* name : { "WOMAN_T.BMP", "MAN_T.BMP", "MAN2_T.BMP" })
+        Save(at(name), Bmp(4, 3, 0u));
+    Save(at("speakers.txt"), "# who\r\n10HEDRON 16500 10HEDRON 6110\r\nWOMAN 99 - 6210\r\nMAN 99 TOWN 6110\nMAN2 99 town 6110\nGONE 5 - 6110\nbroken\n10HEDRON x\n");
+    REQUIRE(portraits::SetFolder(pack.root.string()));
+    CHECK(portraits::SpeakerFile({ 16500, "10hedron", 0x6110, "Hedron" }) == path.string());
+    CHECK(portraits::SpeakerFile({ 16500, "OTHER", 0x6110, "" }) == path.string()); // a script gave it another one
+    CHECK(portraits::SpeakerFile({ 16500, "10HEDRON", 0x1234, "" }) == path.string());
+    CHECK(portraits::SpeakerFile({ 16500, "", 0x1234, "" }).empty());
+    CHECK(portraits::SpeakerFile({ 16501, "10HEDRON", 0x6110, "" }).empty());
+    CHECK(portraits::SpeakerFile({ 5, "", 0x6110, "" }).empty()); // no picture
+    CHECK(portraits::SpeakerFile({ 99, "None", 0x6210, "" }) == at("WOMAN_T.BMP"));
+    CHECK(portraits::SpeakerFile({ 99, "NONE", 0x1234, "" }).empty());
+    // One of a crowd keeps its face, and not all have the same.
+    std::set<std::string> faces;
+    for (const char* who : { "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight" }) {
+        faces.insert(portraits::SpeakerFile({ 99, "TOWN", 0x6110, who }));
+        CHECK(portraits::SpeakerFile({ 99, "TOWN", 0x6110, who }) == portraits::SpeakerFile({ 99, "TOWN", 0x6110, who }));
+    }
+    CHECK(faces == std::set<std::string> { at("MAN_T.BMP"), at("MAN2_T.BMP") });
+    portraits::SetFolder("");
+    CHECK(portraits::SpeakerFile({ 16500, "10HEDRON", 0x6110, "" }).empty());
+
+    portraits::Size size = {};
+    std::vector<uint32_t> pixels;
+    REQUIRE(portraits::ReadAnyBmp(path.string(), 4, &size, &pixels));
+    CHECK(size.width == 4);
+    CHECK(size.height == 3);
+    CHECK(pixels == std::vector<uint32_t>(12, 0x102030u));
+    CHECK_FALSE(portraits::ReadAnyBmp(path.string(), 3, &size, &pixels));
+    CHECK(pixels.empty());
+
+    // Each row of a width of 3 is filled up to 12 bytes.
+    std::string odd = Bmp(3, 2, 0x102030u);
+    odd.insert(54 + 9, 3, '\x7F');
+    CHECK_FALSE((Save(path, odd), portraits::ReadAnyBmp(path.string(), 4, &size, &pixels)));
+    odd.append(3, '\x7F');
+    Save(path, odd);
+    REQUIRE(portraits::ReadAnyBmp(path.string(), 4, &size, &pixels));
+    CHECK(size.width == 3);
+    CHECK(pixels == std::vector<uint32_t>(6, 0x102030u));
 }
 
 TEST_CASE("a pack's portrait shows where the frame still holds the game's", "[hd_pack]")

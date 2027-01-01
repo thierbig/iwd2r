@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <sstream>
 
 namespace platform::portraits {
 
@@ -41,9 +42,16 @@ namespace {
         float place[4] = {};
     };
 
+    struct SpeakerLine {
+        std::string dialog;
+        uint32_t animation;
+        std::filesystem::path file;
+    };
+
     struct State {
         std::mutex mutex; // a load draws on the AI thread
         std::map<std::string, std::filesystem::path> files;
+        std::multimap<uint32_t, SpeakerLine> speakers; // by name, in the list's order
         std::map<std::string, std::shared_ptr<const Picture>> pictures; // read so far, a few
         std::vector<Portrait> portraits;
         text::Overlay overlay;
@@ -56,11 +64,37 @@ namespace {
         return state;
     }
 
+    // "-", "NONE" and nothing are the same: no dialogue file.
+    std::string DialogOf(const std::string& name);
+
     std::string Upper(std::string s)
     {
         for (char& c : s)
             c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         return s;
+    }
+
+    std::string DialogOf(const std::string& name)
+    {
+        const std::string upper = Upper(name);
+        return upper == "-" || upper == "NONE" ? std::string() : upper;
+    }
+
+    void ReadSpeakers(State& s, const std::filesystem::path& list)
+    {
+        std::ifstream file(list);
+        for (std::string line; std::getline(file, line);) {
+            std::istringstream words(line);
+            std::string picture;
+            uint32_t name = 0;
+            std::string dialog;
+            uint32_t animation = 0;
+            if (!(words >> picture) || picture[0] == '#' || !(words >> name >> dialog >> std::hex >> animation))
+                continue;
+            const auto known = s.files.find(Upper(picture) + "_T");
+            if (known != s.files.end())
+                s.speakers.insert({ name, { DialogOf(dialog), animation, known->second } });
+        }
     }
 
     bool SameLight(const Light& a, const Light& b) { return a.grey == b.grey && a.r == b.r && a.g == b.g && a.b == b.b; }
@@ -170,11 +204,16 @@ bool Small(const std::string& name) { return !name.empty() && (name.back() == 'S
 
 bool ReadBmp(const std::string& path, Size size, std::vector<uint32_t>* pixels)
 {
-    const auto width = static_cast<uint32_t>(size.width);
-    const auto height = static_cast<uint32_t>(size.height);
+    Size found = {};
+    if (ReadAnyBmp(path, std::max(size.width, size.height), &found, pixels) && found.width == size.width && found.height == size.height)
+        return true;
+    pixels->clear();
+    return false;
+}
+
+bool ReadAnyBmp(const std::string& path, int largest, Size* size, std::vector<uint32_t>* pixels)
+{
     constexpr uint32_t kHeader = 54;
-    const uint32_t stride = width * 3; // a multiple of 4 already
-    const uint32_t bytes = stride * height;
     pixels->clear();
     std::ifstream file(std::filesystem::path(path), std::ios::binary);
     std::array<unsigned char, kHeader> head {};
@@ -183,8 +222,13 @@ bool ReadBmp(const std::string& path, Size size, std::vector<uint32_t>* pixels)
     const auto word = [&](size_t at) { return static_cast<uint32_t>(head[at] | head[at + 1] << 8); };
     const auto dword = [&](size_t at) { return word(at) | word(at + 2) << 16; };
     const uint32_t bits = dword(10);
-    if (head[0] != 'B' || head[1] != 'M' || dword(14) < 40 || dword(18) != width || dword(22) != height || word(26) != 1 || word(28) != 24 || dword(30) != 0 || bits < kHeader)
+    const uint32_t width = dword(18);
+    const uint32_t height = dword(22);
+    if (head[0] != 'B' || head[1] != 'M' || dword(14) < 40 || width == 0 || width > static_cast<uint32_t>(largest) || height == 0 || height > static_cast<uint32_t>(largest)
+        || word(26) != 1 || word(28) != 24 || dword(30) != 0 || bits < kHeader)
         return false;
+    const uint32_t stride = (width * 3 + 3) / 4 * 4;
+    const uint32_t bytes = stride * height;
     file.seekg(0, std::ios::end);
     const std::streamoff end = file.tellg();
     if (end < 0 || static_cast<uint64_t>(end) < static_cast<uint64_t>(bits) + bytes)
@@ -194,11 +238,12 @@ bool ReadBmp(const std::string& path, Size size, std::vector<uint32_t>* pixels)
     if (!file.read(reinterpret_cast<char*>(data.data()), bytes))
         return false;
     pixels->reserve(static_cast<size_t>(width) * height);
-    for (int y = size.height - 1; y >= 0; y--) {
+    for (uint32_t y = height; y-- > 0;) {
         const unsigned char* at = data.data() + static_cast<size_t>(y) * stride;
-        for (int x = 0; x < size.width; x++, at += 3)
+        for (uint32_t x = 0; x < width; x++, at += 3)
             pixels->push_back(static_cast<uint32_t>(at[2]) << 16 | static_cast<uint32_t>(at[1]) << 8 | at[0]);
     }
+    *size = { static_cast<int>(width), static_cast<int>(height) };
     return true;
 }
 
@@ -207,6 +252,7 @@ bool SetFolder(const std::string& folder)
     State& s = S();
     const std::lock_guard<std::mutex> lock(s.mutex);
     s.files.clear();
+    s.speakers.clear();
     s.pictures.clear();
     s.portraits.clear();
     if (folder.empty())
@@ -214,9 +260,10 @@ bool SetFolder(const std::string& folder)
     std::error_code failed;
     for (std::filesystem::directory_iterator at(std::filesystem::path(folder) / "portraits", failed), end; !failed && at != end; at.increment(failed)) {
         const std::string file = Upper(at->path().filename().string());
-        if (file.size() > 6 && (file.compare(file.size() - 6, 6, "_L.BMP") == 0 || file.compare(file.size() - 6, 6, "_S.BMP") == 0))
+        if (file.size() > 6 && (file.compare(file.size() - 6, 6, "_L.BMP") == 0 || file.compare(file.size() - 6, 6, "_S.BMP") == 0 || file.compare(file.size() - 6, 6, "_T.BMP") == 0))
             s.files[file.substr(0, file.size() - 4)] = at->path();
     }
+    ReadSpeakers(s, std::filesystem::path(folder) / "portraits" / "speakers.txt");
     return !s.files.empty();
 }
 
@@ -225,6 +272,32 @@ bool Available()
     State& s = S();
     const std::lock_guard<std::mutex> lock(s.mutex);
     return !s.files.empty();
+}
+
+std::string SpeakerFile(const Speaker& speaker)
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    const std::string dialog = DialogOf(speaker.dialog);
+    std::vector<const SpeakerLine*> fit;
+    int best = 1;
+    const auto lines = s.speakers.equal_range(speaker.name);
+    for (auto at = lines.first; at != lines.second; ++at) {
+        const SpeakerLine& line = at->second;
+        const int common = (!dialog.empty() && line.dialog == dialog ? 2 : 0) + (line.animation == speaker.animation ? 1 : 0);
+        if (common > best)
+            fit.clear();
+        if (common >= best) {
+            best = common;
+            fit.push_back(&line);
+        }
+    }
+    if (fit.empty())
+        return {};
+    uint32_t hash = 2166136261u; // FNV-1a
+    for (const char c : speaker.itself)
+        hash = (hash ^ static_cast<unsigned char>(c)) * 16777619u;
+    return fit[hash % fit.size()]->file.string();
 }
 
 bool Any()

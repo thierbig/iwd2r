@@ -16,6 +16,7 @@
 #include "CVidBitmap.h"
 #include "CVidInf.h"
 #include "CVidMode.h"
+#include "platform/classic_look.h"
 #include "platform/ddraw_shim.h"
 #include "platform/portraits.h"
 
@@ -33,8 +34,8 @@ namespace {
     const int EDGE = 2; // a dark line, then a golden one
     const DWORD DARK = 0x14120E;
     const DWORD GOLD = 0xA89A68;
-    // No picture of a mod is that large by intent.
-    const int LARGEST = 2048;
+    // No picture is that large by intent.
+    const int LARGEST = platform::portraits::kLargestSpeaker;
 
     struct Picture {
         std::string name;
@@ -44,6 +45,7 @@ namespace {
 
     std::mutex g_mutex; // the speaker changes on the AI thread
     std::string g_sNames[2]; // the speaker's large portrait, then the small one
+    platform::portraits::Speaker g_speaker;
     Picture g_picture; // the main thread's
 
     bool InWorld() { return g_pBaldurChitin != NULL && g_pChitin->pActiveEngine == g_pBaldurChitin->m_pEngineWorld; }
@@ -81,16 +83,22 @@ namespace {
         return picture;
     }
 
-    // The speaker's large portrait, or the small one where only that exists.
+    // The speaker's large portrait, or the small one where only that exists: a
+    // mod's choice comes before the HD pack's picture of that creature.
     const Picture& Current()
     {
         std::string names[2];
+        std::string file;
         {
             const std::lock_guard<std::mutex> lock(g_mutex);
             names[0] = g_sNames[0];
             names[1] = g_sNames[1];
+            // Not in the original's look: the pack's picture isn't the original's.
+            if (!platform::classic_look::Drawn()) {
+                file = platform::portraits::SpeakerFile(g_speaker);
+            }
         }
-        const std::string wanted = names[0] + "/" + names[1];
+        const std::string wanted = names[0] + "/" + names[1] + "/" + file;
         if (g_picture.name != wanted) {
             g_picture = Picture();
             for (const std::string& name : names) {
@@ -100,6 +108,12 @@ namespace {
                 }
                 if (!name.empty() && g_picture.pixels == NULL) {
                     g_picture = Load(name);
+                }
+            }
+            if (g_picture.pixels == NULL && !file.empty()) {
+                std::vector<uint32_t> pixels;
+                if (platform::portraits::ReadAnyBmp(file, LARGEST, &g_picture.size, &pixels)) {
+                    g_picture.pixels = std::make_shared<const std::vector<uint32_t>>(std::move(pixels));
                 }
             }
             g_picture.name = wanted;
@@ -112,18 +126,26 @@ namespace {
 void Show(CGameSprite* pSpeaker)
 {
     std::string names[2];
+    platform::portraits::Speaker speaker;
     if (pSpeaker != NULL) {
         names[0] = CResRef(pSpeaker->GetBaseStats()->m_portraitLarge).GetResRefStr();
         names[1] = CResRef(pSpeaker->GetBaseStats()->m_portraitSmall).GetResRefStr();
+        speaker.name = pSpeaker->GetBaseStats()->m_name;
+        speaker.dialog = pSpeaker->m_dialog.GetResRefStr();
+        speaker.animation = static_cast<WORD>(pSpeaker->GetBaseStats()->m_animationType);
+        const char* const pName = pSpeaker->m_scriptName;
+        speaker.itself.assign(pName, std::find(pName, pName + SCRIPTNAME_SIZE, '\0'));
     }
 
     {
         const std::lock_guard<std::mutex> lock(g_mutex);
-        if (g_sNames[0] == names[0] && g_sNames[1] == names[1]) {
+        if (g_sNames[0] == names[0] && g_sNames[1] == names[1] && g_speaker.name == speaker.name && g_speaker.dialog == speaker.dialog
+            && g_speaker.animation == speaker.animation && g_speaker.itself == speaker.itself) {
             return;
         }
         g_sNames[0] = names[0];
         g_sNames[1] = names[1];
+        g_speaker = speaker;
     }
 
     CScreenWorld* const pWorld = g_pBaldurChitin->m_pEngineWorld;

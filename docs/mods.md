@@ -149,4 +149,4 @@ iwd2r shows the portrait of whoever speaks in the dialogue window. A mod only ha
 1. put the picture in `override`, as an uncompressed BMP with 24 or 8 bits per pixel. Any size up to 2048x2048 works, and it's scaled to fit with its shape kept. The space is about 91x147 at 1x, so 169x266 or 210x330 fills it. At larger interface scales the extra detail is visible;
 2. write the picture's name (without `.BMP`, at most 8 letters) at offset `0x3C` of the creature file (the large portrait). Offset `0x34` (the small portrait) is used when there is no large one.
 
-Without a name, or without a file of that name, the window looks as in the original. Creatures already in a saved game keep the portraits they had when it was saved.
+Without a name, or without a file of that name, the HD pack's picture of that creature is shown (`portraits/*_T.BMP` in the pack, listed in its `speakers.txt`), so a mod's choice always wins. Without either, the window looks as in the original. Creatures already in a saved game keep the names they had when it was saved; the HD pack's pictures show for them too.

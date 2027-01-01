@@ -1,7 +1,12 @@
 // The HD pack's portraits (Program Options/HD Pack=<folder>, an iwd2r
 // option): <folder>/portraits/<NAME>_L.BMP, 420x660, and <NAME>_S.BMP, 168x168,
 // 24-bit, twice and four times the size of the game's own <NAME>_L and
-// <NAME>_S.
+// <NAME>_S. Also <folder>/portraits/<PICTURE>_T.BMP, 24-bit and of any size up
+// to kLargestSpeaker each way: who talks in a conversation
+// (src/render/speaker_portrait). <folder>/portraits/speakers.txt says whom each
+// one shows, a line each: PICTURE, the number of the creature's name in
+// dialog.tlk, its dialogue file or "-", its animation in hex. A visited area
+// keeps these of a creature, but not its file's name.
 //
 // The engine draws its portrait as always; src/render/portrait_art hands over
 // where, and the colours it left there. When the frame is presented at more
@@ -27,6 +32,7 @@ struct Size {
 };
 constexpr Size kLarge = { 420, 660 };
 constexpr Size kSmall = { 168, 168 };
+constexpr int kLargestSpeaker = 2048;
 // The game's own sizes of the two.
 constexpr Size kGameLarge = { 210, 330 };
 constexpr Size kGameSmall = { 42, 42 };
@@ -49,12 +55,25 @@ bool Available();
 bool Any();
 // Whether the pack has a file for a resource name (any case).
 bool Has(const std::string& name);
+struct Speaker {
+    uint32_t name = 0;
+    std::string dialog; // any case
+    uint32_t animation = 0;
+    std::string itself; // what tells one of a crowd from the others
+};
+// The pack's picture of a creature that speaks; empty for none. It must have the
+// name, and the dialogue file or the animation; those with more in common go
+// first. Of several that fit as well, a creature always gets the same one.
+std::string SpeakerFile(const Speaker& speaker);
 // Whether a resource name is a small portrait's (it ends in S).
 bool Small(const std::string& name);
 
 // A 24-bit uncompressed BMP of exactly this size (its width a multiple of 4)
 // as XRGB8888; false, and nothing read past the header, for anything else.
 bool ReadBmp(const std::string& path, Size size, std::vector<uint32_t>* pixels);
+
+// The same for one of any size up to largest each way; size gets it.
+bool ReadAnyBmp(const std::string& path, int largest, Size* size, std::vector<uint32_t>* pixels);
 
 // Something was drawn over rect of the frame: no portrait is there any more.
 void Forget(const RECT& rect);
