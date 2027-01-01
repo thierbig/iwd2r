@@ -265,16 +265,16 @@ def build(side, inp, pe, addrs, ctx):
     # fixed tick through, and inline_ok keeps the call lanes aligned.
     m.add_stub({'name': 'GetTickCount', 'kind': 'iat',
                 'addr': addrs['gkt_' + side], 'conv': 'cdecl',
-                'nargs': 0, 'pop': 0, 'default': {'ret': 0x1234567},
+                'nargs': 0, 'pop': 0, 'default': {'ret': 0x21234567},
                 'inline_ok': True})
     if side == 'ours':
         # ours routes m_nLastTickCount through the platform wrapper
         # ?GetTickCount@@YAIXZ (clock.obj) which consults the replay
         # layer behind an unbound import; the exe calls the raw IAT
         # slot.  Stub the wrapper to the SAME fixed tick so both sides
-        # store 0x1234567 and the replay lane stays out of the compare.
+        # store 0x21234567 and the replay lane stays out of the compare.
         m.add_stub({'name': 'platform::GetTickCount', 'kind': 'code',
                     'addr': addrs['gtt_ours'], 'conv': 'cdecl',
-                    'nargs': 0, 'pop': 0, 'default': {'ret': 0x1234567},  # lint: ok fixed tick value, not an address
+                    'nargs': 0, 'pop': 0, 'default': {'ret': 0x21234567},  # lint: ok fixed tick value, not an address
                     'inline_ok': True})
     return m

@@ -2,18 +2,22 @@
 // name of a WAV file. The fixtures are ours: a quarter second of 440 Hz, once in
 // one channel at 22050 Hz, once in three (the tone, nothing, and the tone at half
 // its strength) at 44100 Hz, where it takes half the time.
-#include "CResWave.h"
-#include "platform/vorbis.h"
-
+// The standard headers first: the engine's define min and max.
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <string>
 #include <vector>
+
+#include "CResWave.h"
+#include "engine_world.h"
+#include "platform/vorbis.h"
 
 namespace {
 
@@ -88,6 +92,13 @@ TEST_CASE("vorbis: a sound is decoded whole, and a damaged one ends in silence",
 
 TEST_CASE("sound: a WAV resource may hold Ogg Vorbis", "[sound][vorbis]")
 {
+    // A resource's destructor tells the engine's cache.
+    if (engine_world::DataDir() == nullptr)
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    std::string error;
+    const bool started = engine_world::StartEngine(error);
+    INFO(error);
+    REQUIRE(started);
     for (const char* name : { "mono.ogg", "three.ogg" }) {
         INFO(name);
         std::vector<unsigned char> ogg = Fixture(name);

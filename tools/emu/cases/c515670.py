@@ -202,7 +202,7 @@ SETS = {
                          n=1, find=False, subSize=SUBMESSAGE_SIZE,
                          dwSize=0x10 + 0x59),
     # nCount 0: scratch alloc + delete, TRUE, empty list stays empty
-    's4-zero-count': dict(playerId=0x99, remoteId=-2, localId=0x1234567,
+    's4-zero-count': dict(playerId=0x99, remoteId=-2, localId=0x21234567,
                           n=0, find=True, subSize=SUBMESSAGE_SIZE,
                           dwSize=0x10),
 }
