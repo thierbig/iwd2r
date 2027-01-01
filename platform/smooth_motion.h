@@ -127,6 +127,7 @@ private:
 // moves as the original does (platform/classic_look.h). Any thread.
 void SetOn(bool on);
 bool Toggle();
+bool Chosen(); // the option itself
 bool On();
 
 // What keeps an extra frame and a logic update apart: the frame starts only

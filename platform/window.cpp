@@ -15,6 +15,7 @@
 #include "platform/input_settings.h"
 #include "platform/mac_screen.h"
 #include "platform/movie.h"
+#include "platform/options_panel.h"
 #include "platform/os_pointer.h"
 #include "platform/present.h"
 #include "platform/replay.h"
@@ -330,20 +331,12 @@ void Placed()
     platform::classic_look::Redraw();
 }
 
-// The keys that change only the picture; none is a key press for the engine.
-bool LookKey(const SDL_KeyboardEvent& key)
+// What Ctrl+Shift and a key switch, or a row of the options' panel; false for
+// a key that is none. Nothing changes without pressed.
+bool Switch(SDL_Scancode key, bool pressed)
 {
     namespace present = platform::present;
-    const bool pressed = !key.repeat;
-    // The original's picture and back (platform/classic_look.h).
-    if (platform::classic_look::IsKey(key)) {
-        if (pressed)
-            platform::classic_look::Toggle();
-        return true;
-    }
-    if ((key.mod & SDL_KMOD_CTRL) == 0 || (key.mod & SDL_KMOD_SHIFT) == 0)
-        return false;
-    switch (key.scancode) {
+    switch (key) {
     case SDL_SCANCODE_R:
         // The presenter, gpu or classic.
         if (pressed) {
@@ -394,9 +387,25 @@ bool LookKey(const SDL_KeyboardEvent& key)
         if (pressed)
             Switched("smooth pointer", platform::os_pointer::Toggle() ? "on" : "off");
         return true;
+    case SDL_SCANCODE_O:
+        if (pressed)
+            platform::options_panel::Toggle();
+        return true;
     default:
         return false;
     }
+}
+
+// The keys that change only the picture; none is a key press for the engine.
+bool LookKey(const SDL_KeyboardEvent& key)
+{
+    // The original's picture and back (platform/classic_look.h).
+    if (platform::classic_look::IsKey(key)) {
+        if (!key.repeat)
+            platform::classic_look::Toggle();
+        return true;
+    }
+    return (key.mod & SDL_KMOD_CTRL) != 0 && (key.mod & SDL_KMOD_SHIFT) != 0 && Switch(key.scancode, !key.repeat);
 }
 
 void Translate(const SDL_Event& e, bool& displayChanged)
@@ -406,6 +415,15 @@ void Translate(const SDL_Event& e, bool& displayChanged)
         return;
     // The bug report's key, and everything while its panel is open.
     if (platform::bug_report::HandleEvent(e, S().current ? S().current->window : nullptr))
+        return;
+    const auto press = [](SDL_Scancode key) {
+        // The original look has a key of its own.
+        if (key == SDL_SCANCODE_H)
+            platform::classic_look::Toggle();
+        else
+            Switch(key, true);
+    };
+    if (platform::options_panel::HandleEvent(e, S().current ? S().current->window : nullptr, press))
         return;
     // The last device that moved owns the pointer: the real mouse takes it
     // back from the optional pad (platform/gamepad.h).
@@ -1234,7 +1252,7 @@ SHORT GetAsyncKeyState(int vk)
     const SHORT since = TakePressed(vk) ? SHORT(1) : SHORT(0);
     SHORT real = 0;
     if (mask != 0) {
-        real = static_cast<SHORT>(((SDL_GetMouseState(nullptr, nullptr) & mask) ? down : 0) | since);
+        real = static_cast<SHORT>((!platform::options_panel::HasMouse() && (SDL_GetMouseState(nullptr, nullptr) & mask) ? down : 0) | since);
     } else {
         int count = 0;
         const bool* keys = SDL_GetKeyboardState(&count);

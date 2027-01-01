@@ -6,6 +6,7 @@
 #include "platform/frame_times.h"
 #include "platform/gamepad_overlay.h"
 #include "platform/movie.h"
+#include "platform/options_panel.h"
 #include "platform/os_pointer.h"
 #include "platform/portraits.h"
 
@@ -268,7 +269,9 @@ namespace {
         int oh = 0;
         if (!b.OutputSize(&ow, &oh))
             return;
-        const text::Overlay* const note = classic_look::Note(ow, oh);
+        // The open panel says what a note would.
+        const text::Overlay* const panel = options_panel::Compose(ow, oh);
+        const text::Overlay* const note = panel ? panel : classic_look::Note(ow, oh);
         if (!texts && !sprites && !chapter && !faces && !world && !ui && !gamepad_overlay::Active() && !note)
             return;
         auto drawControllerOverlay = [&]() {
