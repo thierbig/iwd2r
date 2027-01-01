@@ -161,6 +161,11 @@ TEST_CASE("mods")
         Write(temp.Path() / "WeiDU.log", "// Log of Currently Installed WeiDU Mods\r\n// Recently Uninstalled: ~IWD2EE/IWD2EE.TP2~ #0 #1000 // IWD2EE Core\r\n");
         CHECK(OnlyTheKey(CheckGame(temp.Path())));
     }
+    SECTION("GOG's graphics fix is none")
+    {
+        Write(temp.Path() / "WeiDU.log", "// Log of Currently Installed WeiDU Mods\r\n~SETUP-DDRAWFIX.TP2~ #0 #2 // DDrawFix\r\n");
+        CHECK(OnlyTheKey(CheckGame(temp.Path())));
+    }
     SECTION("a WeiDU mod")
     {
         Write(temp.Path() / "WeiDU.log", "~SETUP-TWEAKS.TP2~ #0 #1 // One\r\n~TWEAKS/TWEAKS.TP2~ #0 #2 // Two\r\n");

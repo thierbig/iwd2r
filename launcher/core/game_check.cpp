@@ -270,6 +270,10 @@ namespace {
             std::string log;
             ReadWholeFile(*path, log);
             for (const std::string& mod : ModsInWeiduLog(log)) {
+                // GOG's game comes with it. It changes nothing but how the
+                // original program shows its picture.
+                if (StartsWithNoCase(mod, "ddrawfix"))
+                    continue;
                 report.mods.push_back("WeiDU installed " + mod + ".");
                 if (StartsWithNoCase(mod, "IWD2EE"))
                     report.iwd2ee = true;
