@@ -1,4 +1,7 @@
 #define NOMINMAX
+#ifdef __APPLE__
+#include <pthread.h>
+#endif
 #include <catch2/catch_test_macros.hpp>
 
 #include "compat/mfc_sync.h"
@@ -145,6 +148,20 @@ TEST_CASE("sync: mutex handle is recursive and distinct per call", "[sync]")
     CloseHandle(a);
     CloseHandle(b);
 }
+
+#ifdef __APPLE__
+// The original's threads have 1 MB; macOS's own default is 512 KB.
+TEST_CASE("sync: an engine thread has the original's stack at least", "[sync]")
+{
+    size_t size = 0;
+    uintptr_t r = _beginthread([](void* out) { *static_cast<size_t*>(out) = pthread_get_stacksize_np(pthread_self()); }, 0, &size);
+    REQUIRE(r != static_cast<uintptr_t>(-1));
+    HANDLE thread = reinterpret_cast<HANDLE>(r);
+    REQUIRE(WaitForSingleObject(thread, INFINITE) == WAIT_OBJECT_0);
+    CHECK(size >= 1024 * 1024);
+    CHECK(CloseHandle(thread));
+}
+#endif
 
 TEST_CASE("sync: _beginthread runs and can be joined", "[sync]")
 {

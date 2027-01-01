@@ -18,8 +18,73 @@
 #include <system_error>
 #include <thread>
 #include <unordered_set>
+#include <utility>
+
+#ifdef __APPLE__
+#include <pthread.h>
+#endif
 
 namespace {
+
+#ifdef __APPLE__
+// std::thread, with Linux's 8 MB of stack: macOS gives every thread but the
+// main one 512 KB, half of what the original's threads have, and the engine
+// runs its AI (and IWD2EE's Lua) on such a thread.
+class Thread {
+public:
+    Thread() = default;
+    template <typename Body>
+    explicit Thread(Body body)
+    {
+        auto own = std::make_unique<Body>(std::move(body));
+        pthread_attr_t attr;
+        int error = pthread_attr_init(&attr);
+        if (error == 0) {
+            error = pthread_attr_setstacksize(&attr, 8 * 1024 * 1024);
+            if (error == 0)
+                error = pthread_create(&m_thread, &attr, &Run<Body>, own.get());
+            pthread_attr_destroy(&attr);
+        }
+        if (error != 0)
+            throw std::system_error(error, std::generic_category());
+        own.release();
+        m_joinable = true;
+    }
+    Thread(Thread&& other) noexcept { *this = std::move(other); }
+    Thread& operator=(Thread&& other) noexcept
+    {
+        m_thread = other.m_thread;
+        m_joinable = std::exchange(other.m_joinable, false);
+        return *this;
+    }
+
+    bool joinable() const { return m_joinable; }
+    void join()
+    {
+        pthread_join(m_thread, nullptr);
+        m_joinable = false;
+    }
+    void detach()
+    {
+        pthread_detach(m_thread);
+        m_joinable = false;
+    }
+
+private:
+    template <typename Body>
+    static void* Run(void* arg)
+    {
+        const std::unique_ptr<Body> body(static_cast<Body*>(arg));
+        (*body)();
+        return nullptr;
+    }
+
+    pthread_t m_thread {};
+    bool m_joinable = false;
+};
+#else
+using Thread = std::thread;
+#endif
 
 struct ThreadState {
     std::mutex lock;
@@ -57,7 +122,7 @@ struct HandleObject {
 
     // Thread
     std::shared_ptr<ThreadState> threadState;
-    std::thread thread;
+    Thread thread;
     std::mutex joinLock;
 
     // Event and semaphore share one lock and condition variable.
@@ -150,7 +215,7 @@ uintptr_t _beginthread(void (*start)(void*), unsigned, void* arg)
         object = new HandleObject(HandleObject::Kind::Thread);
         object->threadState = std::make_shared<ThreadState>();
         std::shared_ptr<ThreadState> state = object->threadState;
-        object->thread = std::thread([state, start, arg] {
+        object->thread = Thread([state, start, arg] {
             const platform::EngineThread engine;
             t_threadState = state;
             start(arg);
