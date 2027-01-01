@@ -20,6 +20,10 @@ if(MSVC)
 else()
     set(ieex_layout_options -w)
 endif()
+# Its list of classes is one fold expression, which counts as so many brackets.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
+    list(APPEND ieex_layout_options -fbracket-depth=1024)
+endif()
 set_source_files_properties(layout_tables.cpp PROPERTIES COMPILE_OPTIONS "${ieex_layout_options}")
 
 # The live engine objects the boot reads (engine_seam.cpp), with the engine.
