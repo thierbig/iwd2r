@@ -10,7 +10,9 @@ target_include_directories(iwd2r_pl_mpeg PRIVATE "${PROJECT_SOURCE_DIR}")
 # (launcher/core/oggdec.cpp), the same way.
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c.in" "#define STB_VORBIS_NO_STDIO\n#include \"extras/stb_vorbis.c\"\n")
 configure_file("${CMAKE_CURRENT_BINARY_DIR}/vorbis.c.in" "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c" COPYONLY)
-add_library(iwd2r_vorbis STATIC "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c")
+# vorbis_comments.cpp refuses what would overrun its buffers.
+add_library(iwd2r_vorbis STATIC "${CMAKE_CURRENT_BINARY_DIR}/vorbis.c" vorbis_comments.cpp)
+target_include_directories(iwd2r_vorbis PRIVATE "${PROJECT_SOURCE_DIR}")
 target_include_directories(iwd2r_vorbis SYSTEM PUBLIC "${miniaudio_SOURCE_DIR}")
 target_link_libraries(iwd2r_miniaudio PUBLIC Threads::Threads miniaudio ${CMAKE_DL_LIBS})
 # The presenter's SPIR-V blobs (platform/shaders/*.spv, made by
