@@ -12,13 +12,13 @@ The 2002 classic, at home on today's computers. Icewind Dale II Resurrected, iwd
 
 **Version 0.1.3 is a beta.** The game plays from the prologue to the ending; expect some bugs, and tell us about them.
 
-You need Windows or Linux (64-bit) and your own **Icewind Dale II**, version 2.01, for example [from GOG](https://www.gog.com/en/game/icewind_dale_2).
+You need Windows or Linux (64-bit) or a Mac with Apple silicon, and your own **Icewind Dale II**, version 2.01, for example [from GOG](https://www.gog.com/en/game/icewind_dale_2).
 
 1. **[Download iwd2r](https://github.com/thierbig/iwd2r/releases/latest)** for your system and unpack it anywhere.
 2. **Start Icewind Dale II Resurrected.** It finds your game and asks what you want to play. Your own install is only read: you play on a copy, and your saved games can come along.
 3. **Play.** The same program keeps everything up to date, repairs damaged files and uninstalls.
 
-The HD pack is about 17 GB on your disk. There is no Mac download, but [you can build it](docs/building.md).
+The HD pack is about 17 GB on your disk. On a Mac with Apple silicon (macOS 14 or newer), take the `.dmg` and drag the app to Applications; the first time, allow it under System Settings, Privacy & Security.
 
 ## One key between 2002 and today
 

@@ -5,12 +5,15 @@ The launcher uses only releases whose list (iwd2r-release.txt) is signed with
 the key it has the public half of; launcher/core/release.h describes the list.
 
     release_pack.py pack --system linux-x64 --build build/linux-gcc-iwd2ee --out OUT
+    release_pack.py image --build build/macos-clang-iwd2ee --out OUT
     release_pack.py sign --key KEYFILE --notes NOTES --out OUT
     release_pack.py check --public HEX --out OUT
     release_pack.py public --key KEYFILE
 
 pack makes OUT/iwd2r-<version>-<system>.zip, once per system; the version is
-the one in CMakeLists.txt. sign writes the list for every archive in OUT and
+the one in CMakeLists.txt. image, only on a Mac, makes what a player there
+downloads, OUT/iwd2r-<version>-macos.dmg with the same files as an app. The
+launcher in it updates itself from the archive, as everywhere. sign writes the list for every archive in OUT and
 refuses a launcher that was built without this key's public half. NOTES is a
 text file, one line for each thing that changed. Everything in OUT then goes
 to a release with the tag v<version>.
@@ -26,6 +29,7 @@ import argparse
 import hashlib
 import json
 import os
+import plistlib
 import re
 import subprocess
 import sys
@@ -35,7 +39,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST = "iwd2r-release.txt"
 FIRST = b"iwd2r-signature-1 "
-SYSTEMS = {"windows-x64": b"MZ", "windows-x86": b"MZ", "linux-x64": b"\x7fELF"}
+SYSTEMS = {"windows-x64": b"MZ", "windows-x86": b"MZ", "linux-x64": b"\x7fELF", "macos": b"\xcf\xfa\xed\xfe"}
 # What precedes the 32 bytes of the key in its DER form (RFC 8410).
 DER = bytes.fromhex("302a300506032b6570032100")
 # The oldest launcher that can install a release of this kind. Raise it when
@@ -75,13 +79,13 @@ def programs(system):
 
 
 def program(path, system):
-    """The program's bytes, on Linux without what only a debugger reads."""
-    if not system.startswith("linux"):
+    """The program's bytes, on Linux and macOS without what only a debugger reads."""
+    if system.startswith("windows"):
         return read(path)
     with tempfile.TemporaryDirectory() as folder:
         smaller = os.path.join(folder, "program")
         try:
-            subprocess.run(["strip", "--strip-debug", "-o", smaller, path], check=True)
+            subprocess.run(["strip", "-S" if system == "macos" else "--strip-debug", "-o", smaller, path], check=True)
         except (FileNotFoundError, subprocess.CalledProcessError) as error:
             fail("strip: %s" % error)
         return read(smaller)
@@ -136,6 +140,52 @@ def pack(args):
             entry.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(entry, files[name])
     print("%s: %d files, %.1f MB" % (path, len(files), os.path.getsize(path) / 1e6))
+
+
+def run(*args):
+    try:
+        done = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    except FileNotFoundError:
+        fail("the %s program is needed; an image can only be made on a Mac" % args[0])
+    if done.returncode != 0:
+        fail("%s: %s" % (args[0], done.stdout.decode("utf-8", "replace").strip()))
+
+
+def image(args):
+    """An app in a disk image. Signed without an identity ("-") it starts only
+    after the player allowed it in System Settings."""
+    launcher = programs("macos")[1]
+    path = os.path.abspath(os.path.join(args.out, "iwd2r-%s-macos.dmg" % version()))
+    os.makedirs(args.out, exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        top = os.path.join(folder, "image")
+        app = os.path.join(top, launcher + ".app")
+        inside = os.path.join(app, "Contents")
+        for name, data in contents("macos", args.build).items():
+            # Only programs may lie beside the launcher (core/launcher.cpp, BundledProgram).
+            target = os.path.join(inside, "MacOS" if name == launcher else "Resources", name)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "wb") as file:
+                file.write(data)
+            os.chmod(target, 0o755 if os.path.basename(name) in programs("macos") else 0o644)
+        with open(os.path.join(inside, "Info.plist"), "wb") as file:
+            plistlib.dump({"CFBundleExecutable": launcher, "CFBundleIdentifier": "com.github.thierbig.iwd2r", "CFBundleName": launcher,
+                           "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version(), "CFBundleVersion": version(),
+                           "CFBundleIconFile": "icon", "LSMinimumSystemVersion": args.oldest, "LSApplicationCategoryType": "public.app-category.role-playing-games",
+                           "NSHighResolutionCapable": True}, file)
+        icons = os.path.join(folder, "icon.iconset")
+        os.makedirs(icons)
+        for size in (16, 32, 128, 256, 512):
+            for scale in (1, 2):
+                name = "icon_%dx%d%s.png" % (size, size, "@2x" if scale == 2 else "")
+                run("sips", "-z", str(size * scale), str(size * scale), os.path.join(ROOT, "launcher", "app", "art", "icon.png"), "--out", os.path.join(icons, name))
+        run("iconutil", "-c", "icns", icons, "-o", os.path.join(inside, "Resources", "icon.icns"))
+        for target in (os.path.join(inside, "Resources", "program", "iwd2r"), app):
+            run("codesign", "--force", "--sign", "-", target)
+        run("codesign", "--verify", "--deep", "--strict", app)
+        os.symlink("/Applications", os.path.join(top, "Applications"))
+        run("hdiutil", "create", "-quiet", "-ov", "-volname", launcher, "-srcfolder", top, "-format", "UDZO", path)
+    print("%s: %.1f MB" % (path, os.path.getsize(path) / 1e6))
 
 
 def openssl(*args):
@@ -225,6 +275,10 @@ def main():
     step.add_argument("--system", required=True, choices=sorted(SYSTEMS))
     step.add_argument("--build", required=True, help="the folder with the built programs")
     step.add_argument("--out", required=True)
+    step = steps.add_parser("image", help="make the disk image for a Mac")
+    step.add_argument("--build", required=True, help="the folder with the built programs")
+    step.add_argument("--oldest", default="14.0", help="the macOS it was built for (CMAKE_OSX_DEPLOYMENT_TARGET)")
+    step.add_argument("--out", required=True)
     step = steps.add_parser("sign", help="write and sign the list")
     step.add_argument("--key", required=True, help="the private key's file, outside of the repository")
     step.add_argument("--notes", required=True, help="what changed, a line each")
@@ -237,6 +291,8 @@ def main():
     args = parser.parse_args()
     if args.step == "pack":
         pack(args)
+    elif args.step == "image":
+        image(args)
     elif args.step == "sign":
         sign(args)
     elif args.step == "check":

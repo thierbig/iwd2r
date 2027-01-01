@@ -1,6 +1,6 @@
 # Building and running iwd2r
 
-For developers, and for macOS, which has no download. Players get iwd2r from the [README](../README.md#play-it).
+For developers. Players get iwd2r from the [README](../README.md#play-it).
 
 ## Build
 
@@ -17,7 +17,7 @@ cmake --preset linux-gcc && cmake --build --preset linux-gcc && ctest --preset l
   ```
 
 - **Windows:** Visual Studio 2022 and CMake; the same three commands with `windows-msvc-x64`. The executable is `build\windows-msvc-x64\RelWithDebInfo\iwd2r.exe`.
-- **macOS (Apple silicon):** the Xcode command line tools (`xcode-select --install`) and `brew install cmake ninja`; the same three commands with `macos-clang`. The engine builds and its tests pass there (macOS 27 on arm64, reported by contributors). Playing on macOS has not been tried beyond the tests, and the verification pipeline needs Linux or WSL and a Windows host.
+- **macOS (Apple silicon):** the Xcode command line tools (`xcode-select --install`) and `brew install cmake ninja`; the same three commands with `macos-clang`. The engine builds and its tests pass there (macOS 27 on arm64, reported by contributors). `-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0` builds for older systems too. The verification pipeline needs Linux or WSL and a Windows host.
 
 Without game data the tests that need it are skipped; set `IWD2_DATA` to run them all.
 

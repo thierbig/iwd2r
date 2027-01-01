@@ -27,7 +27,7 @@ On Windows: `cmake --preset windows-msvc-x64 -DIWD2R_LAUNCHER=ON`, then the same
 | `app/` | the window: `app` is the pages, `theme` the look, `worker` the second thread |
 | `tests/` | run on a small made-up game; `ctest -R "launcher: "` |
 
-A download shows only the launcher; the game program and everything else lie in `program` beside it. iwd2r's folder is `iwd2r data` beside the launcher, with the game copies and the HD pack in it. Where that can't be (no right to write there, a temporary folder, OneDrive, inside a game or a macOS program) it is `%LOCALAPPDATA%\iwd2r`, `~/.local/share/iwd2r-launcher` or `~/Library/Application Support/iwd2r`. `location.json` there names the folder in use, so that a launcher unpacked elsewhere finds it (`ChooseRoot`).
+A download shows only the launcher; the game program and everything else lie in `program` beside it. On a Mac it is an app in a disk image (`tools/release_pack.py image`), with `program` in `Contents/Resources`; updates come as the archive, go to `versions` like everywhere, and leave the app as it is. iwd2r's folder is `iwd2r data` beside the launcher, with the game copies and the HD pack in it. Where that can't be (no right to write there, a temporary folder, OneDrive, inside a game or a macOS program) it is `%LOCALAPPDATA%\iwd2r`, `~/.local/share/iwd2r-launcher` or `~/Library/Application Support/iwd2r`. `location.json` there names the folder in use, so that a launcher unpacked elsewhere finds it (`ChooseRoot`).
 
 | In it | |
 |---|---|
