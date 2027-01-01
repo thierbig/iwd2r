@@ -12,6 +12,7 @@ enum class Code {
     NotAGame, // the folder holds no Icewind Dale II
     OtherGame, // another Infinity Engine game
     Incomplete, // files are missing or cut short
+    OtherLanguage, // whole, but not the English version
     WrongVersion, // not 2.01
     HasIwd2ee, // IWD2EE is installed in it
     Modded, // other mods; the player has to say yes first

@@ -103,6 +103,40 @@ TEST_CASE("the French GOG archive sizes are recognised and their contents checke
     CHECK(CheckGame(temp.Path()).code == Code::Incomplete);
 }
 
+TEST_CASE("another language's game is not called damaged")
+{
+    const TempFolder temp;
+    MakeGame(temp.Path());
+    WriteKey(temp.Path(), { { "data\\GUIfont.bif", 5000 }, { "data\\SNDvo.bif", 9000 } });
+    const auto le = [](uint32_t v) { return std::string { static_cast<char>(v), static_cast<char>(v >> 8), static_cast<char>(v >> 16), static_cast<char>(v >> 24) }; };
+    // One file of 100 bytes behind its table.
+    const std::string archive = "BIFFV1  " + le(1) + le(0) + le(20) + le(0) + le(36) + le(100) + le(0) + std::string(100, 'x');
+    const auto font = temp.Path() / "Data" / "GUIfont.bif";
+    const auto voices = temp.Path() / "Data" / "SNDvo.bif";
+    Write(font, archive);
+    Write(voices, archive);
+    const GameReport report = CheckGame(temp.Path());
+    CHECK(report.code == Code::OtherLanguage);
+    CHECK(report.summary.find("English") != std::string::npos);
+    REQUIRE(report.problems.size() == 1);
+    CHECK(report.problems[0].find("Damaged") == std::string::npos);
+    SECTION("one of them cut short")
+    {
+        stdfs::resize_file(voices, archive.size() - 1);
+        CHECK(CheckGame(temp.Path()).code == Code::Incomplete);
+    }
+    SECTION("the text is missing too")
+    {
+        stdfs::remove(temp.Path() / "dialog.tlk");
+        CHECK(CheckGame(temp.Path()).code == Code::Incomplete);
+    }
+    SECTION("no table")
+    {
+        Write(font, "BIFFV1  ");
+        CHECK(CheckGame(temp.Path()).code == Code::Incomplete);
+    }
+}
+
 TEST_CASE("a compressed archive cut short is found by the thorough check")
 {
     const TempFolder temp;

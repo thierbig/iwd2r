@@ -2441,8 +2441,8 @@ void App::DrawSettings()
     EndPanel();
     BeginPanel("game", column);
     Heading("Game");
-    std::vector<std::string> speeds { "Normal", "Faster (a third more)", "Double" };
-    std::vector<int> steps { 30, 40, 60 };
+    std::vector<std::string> speeds { "Normal", "Faster (a third more)", "Fast (half more)", "Double" };
+    std::vector<int> steps { 30, 40, 45, 60 };
     if (std::find(steps.begin(), steps.end(), m_settings.gameSpeed) == steps.end()) {
         speeds.push_back("Your own (" + std::to_string(m_settings.gameSpeed) + " steps a second)"); // set by hand
         steps.push_back(m_settings.gameSpeed);

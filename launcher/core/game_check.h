@@ -35,6 +35,7 @@ struct GameReport {
     uint32_t tlkLanguage = 0; // language ID in dialog.tlk
     bool modded = false;
     bool iwd2ee = false;
+    bool otherLanguage = false; // archives that are whole but not the English ones
     std::string summary; // one sentence for the player
     std::vector<std::string> problems; // why it cannot be used
     std::vector<std::string> mods; // why it counts as modded

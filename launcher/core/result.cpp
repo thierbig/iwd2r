@@ -15,6 +15,8 @@ const char* CodeName(Code code)
         return "other-game";
     case Code::Incomplete:
         return "incomplete";
+    case Code::OtherLanguage:
+        return "other-language";
     case Code::WrongVersion:
         return "wrong-version";
     case Code::HasIwd2ee:

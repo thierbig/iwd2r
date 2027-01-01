@@ -205,10 +205,36 @@ namespace {
             && ((exact ? fileSize == size : fileSize >= size) || FrenchArchive(path, archive, fileSize, thorough));
     }
 
+    // Whether a plain archive has all its own table lists: another language's
+    // is whole, though CHITIN.KEY gives the English one's size.
+    bool WholeOnItsOwn(const stdfs::path& path)
+    {
+        constexpr uint32_t kMost = 65536; // entries; the game's have far fewer
+        std::error_code ec;
+        const uint64_t fileSize = stdfs::file_size(path, ec);
+        std::string head(20, '\0');
+        const FilePtr file = OpenFile(path, "rb");
+        if (ec || !file || std::fread(head.data(), 1, head.size(), file.get()) != head.size() || head.compare(0, 8, "BIFFV1  ") != 0)
+            return false;
+        const uint32_t files = Read32(head, 8);
+        const uint32_t at = Read32(head, 16);
+        if (files == 0 || files > kMost || at > fileSize || std::fseek(file.get(), static_cast<long>(at), SEEK_SET) != 0)
+            return false;
+        std::string table(size_t { files } * 16, '\0');
+        if (std::fread(table.data(), 1, table.size(), file.get()) != table.size())
+            return false;
+        for (size_t i = 0; i < table.size(); i += 16) {
+            if (uint64_t { Read32(table, i + 4) } + Read32(table, i + 8) > fileSize)
+                return false;
+        }
+        return true;
+    }
+
     void CheckArchives(Folder& game, const std::vector<KeyArchive>& archives, bool vanillaKey, bool thorough, const Job* job, GameReport& report)
     {
         std::vector<std::string> missing;
         std::vector<std::string> wrong;
+        bool whole = true;
         for (const KeyArchive& archive : archives) {
             if (job != nullptr && job->Stopping())
                 return;
@@ -217,12 +243,17 @@ namespace {
                 path = game.Find("CD" + std::to_string(cd) + "/" + archive.name);
             if (!path)
                 missing.push_back(archive.name);
-            else if (!ArchiveIsWhole(*path, archive, vanillaKey, thorough))
+            else if (!ArchiveIsWhole(*path, archive, vanillaKey, thorough)) {
                 wrong.push_back(archive.name);
+                whole = whole && WholeOnItsOwn(*path);
+            }
         }
         if (!missing.empty())
             report.problems.push_back("Missing: " + List(missing, 4) + ".");
-        if (!wrong.empty())
+        report.otherLanguage = missing.empty() && !wrong.empty() && whole;
+        if (report.otherLanguage)
+            report.problems.push_back("Not the English version's: " + List(wrong, 4) + ".");
+        else if (!wrong.empty())
             report.problems.push_back("Damaged (wrong size or content): " + List(wrong, 4) + ".");
     }
 
@@ -446,10 +477,14 @@ GameReport CheckGame(const stdfs::path& folder, bool thorough, const Job* job)
             report.problems.push_back(std::string("Missing: the folder ") + part + ".");
     }
     const bool complete = report.problems.empty();
+    const bool otherLanguage = report.otherLanguage && report.problems.size() == 1;
     CheckExe(game, report);
     CheckMods(game, vanillaKey, report);
 
-    if (!complete) {
+    if (otherLanguage) {
+        report.code = Code::OtherLanguage;
+        report.summary = "This looks like Icewind Dale II in another language. iwd2r needs the English version for now. In GOG Galaxy, open the game's Manage installation, Configure, and choose English; or download GOG's English installer.";
+    } else if (!complete) {
         report.code = Code::Incomplete;
         report.summary = "This Icewind Dale II isn't complete. Install it again, or repair it in GOG Galaxy.";
     } else if (!report.problems.empty()) {
