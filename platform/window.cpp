@@ -13,6 +13,7 @@
 #include "platform/data_dir.h"
 #include "platform/gamepad.h"
 #include "platform/input_settings.h"
+#include "platform/mac_screen.h"
 #include "platform/movie.h"
 #include "platform/os_pointer.h"
 #include "platform/present.h"
@@ -545,6 +546,15 @@ bool NativeDesktopSize(int* width, int* height)
         return false;
     *width = mode->w;
     *height = mode->h;
+#ifdef __APPLE__
+    const char* const driver = SDL_GetCurrentVideoDriver();
+    if (driver && SDL_strcasecmp(driver, "cocoa") == 0) {
+        double safe = 0;
+        double menu = 0;
+        platform::mac_screen::Top(&safe, &menu);
+        *height = platform::mac_screen::BelowNotch(mode->h, safe, menu);
+    }
+#endif
     return true;
 }
 

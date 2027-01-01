@@ -3,6 +3,7 @@
 
 #include "compat/mfc_wnd.h"
 #include "platform/gl_compat.h"
+#include "platform/mac_screen.h"
 #include "platform/present.h"
 #include "platform/win32_api.h"
 #include "platform/window.h"
@@ -387,6 +388,20 @@ TEST_CASE("window places the popup on the desktop", "[window]")
     REQUIRE(GetWindowRect(w.hwnd, &wr));
     CHECK(wr.left == (desktop.cx - 320) / 2);
     CHECK(wr.top == (desktop.cy - 200) / 2);
+}
+
+TEST_CASE("the desktop's height leaves out a Mac's notch", "[window]")
+{
+    using platform::mac_screen::BelowNotch;
+    // No notch: all of the screen, whatever the menu bar takes.
+    CHECK(BelowNotch(1080, 0, 24) == 1080);
+    CHECK(BelowNotch(1080, 0, 0) == 1080);
+    // A MacBook Air of 1470x956 points: the window gets 923 of them.
+    CHECK(BelowNotch(956, 32, 33) == 922);
+    // The menu bar hides itself.
+    CHECK(BelowNotch(956, 32, 0) == 923);
+    CHECK(BelowNotch(956, 31.5, 0) == 923);
+    CHECK(BelowNotch(10, 32, 33) == 1);
 }
 
 #ifdef __APPLE__
