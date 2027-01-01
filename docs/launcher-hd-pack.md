@@ -8,7 +8,7 @@ About 11,000 files and 8 GB now (28 December 2026), more every week. Measured: c
 
 ## Parts, bundles, the index
 
-- **A part** is what the player picks: maps, creatures (with effects and items on the ground), interface, portraits, chapter screens, movies. Each part is one folder of the installed pack, `packs/hd/areas`, `packs/creatures` and so on, and the game uses its own art for a part that isn't there.
+- **A part** is what the player picks: maps, creatures (with effects and items on the ground), interface, portraits, chapter screens, movies, AI voices. A part whose entry says `"optional": true` is only fetched when the player marks it. Each part is one folder of the installed pack, `packs/hd/areas`, `packs/creatures` and so on, and the game uses its own art for a part that isn't there.
 - **A bundle** is a file on the release page: many files of one part one after the other, at most 1 GB (GitHub takes less than 2 GiB). It never changes once it is out. It says nothing about itself; the list knows what lies where.
 - **The index**, `iwd2r-hd-pack.txt`, is one small signed file: the pack's number, what changed, and for each part its name, size, version and the hash of its list. **A part's list** has each file's name, size, SHA-256, and its place: bundle and first byte. Only the index is asked for at the start (3 KB); a list (1 MB at most) when it is needed. The signature covers the index, the index the lists, a list its files, so nothing unsigned is ever used.
 

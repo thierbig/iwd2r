@@ -18,6 +18,7 @@
 #include "engine_world.h"
 #include "object_ids.h"
 #include "platform/data_dir.h"
+#include "platform/voices.h"
 #include "platform/window.h"
 
 #include <algorithm>
@@ -30,6 +31,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -380,6 +382,107 @@ TEST_CASE("dialog: Reload gives a state in another creature's dialog to that cre
     // And Jon's state 2 back to Reig's 5.
     dialog.Reload(CResRef("10REIG"), pJon);
     CHECK(dialog.m_talkerIndex == pReig->GetId());
+}
+
+TEST_CASE("dialog: a line the original leaves silent gets the HD pack's voice, and no other", "[dialog][data][voices]")
+{
+    namespace voices = platform::voices;
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    std::vector<BYTE> cre = FinishedCharacter();
+    if (cre.empty()) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    // A dialogue file loads only for somebody who talks.
+    const LONG character = NewGameInStartArea(cre)->GetId();
+    CGameArea* const pArea = g_pBaldurChitin->GetObjectGame()->m_pGameAreaMaster;
+    REQUIRE(pArea != NULL);
+    CGameSprite* const pHedron = FindSpeaker(pArea, "10HEDRON");
+    REQUIRE(pHedron != NULL);
+    const LONG talker = pHedron->GetId();
+
+    struct Folder {
+        fs::path root = fs::temp_directory_path() / "iwd2r-dialog-voices-test";
+        Folder()
+        {
+            fs::remove_all(root);
+            fs::create_directories(root / "voices");
+        }
+        ~Folder()
+        {
+            voices::SetFolder("");
+            std::error_code ignored;
+            fs::remove_all(root, ignored);
+        }
+    } folder;
+    const std::string tlk = Child(g_view, "dialog.tlk").string();
+    const auto hash = [&](DWORD line) {
+        const std::string text = voices::TextIn(tlk, line);
+        return voices::Hash(text.data(), text.size());
+    };
+    const auto lineOf = [&](const char* name, size_t index) {
+        CGameDialogSprite dialog;
+        dialog.Load(CResRef(name), character, talker);
+        REQUIRE(dialog.m_dialogEntries.GetSize() > static_cast<INT_PTR>(index));
+        return static_cast<DWORD>(dialog.m_dialogEntries[static_cast<INT_PTR>(index)]->m_dialogText);
+    };
+    const DWORD jon = lineOf("10JON", 0);
+    const DWORD hedron = lineOf("10HEDRON", 0);
+
+    // An Ogg file under the name of a WAV, as the pack has them.
+    fs::copy_file(fs::path(IWD2R_SOURCE_DIR) / "tests" / "fixtures" / "mono.ogg", folder.root / "voices" / "ZZVOICE1.wav");
+    std::ofstream(folder.root / "voices" / "voices.txt") << std::hex << "10JON " << hash(jon) << " ZZVOICE1\n10HEDRON " << hash(hedron) << " ZZVOICE1\n";
+    REQUIRE(voices::SetFolder(folder.root.string()));
+    g_pChitin->cDimm.AddToDirectoryList(CString(voices::SoundFolder().c_str()), TRUE);
+
+    const auto said = [](const char* name, DWORD line) {
+        STR_RES strRes;
+        g_pBaldurChitin->GetTlkTable().Fetch(line, strRes);
+        AddPackVoice(name, line, strRes);
+        return strRes.cSound.GetRes() == NULL ? std::string() : std::string(strRes.cSound.cResRef.GetResRefStr());
+    };
+    CHECK(said("10JON", jon) == "ZZVOICE1");
+    CHECK(said("10REIG", jon).empty()); // somebody else's
+    const std::string own = said("10HEDRON", hedron);
+    CHECK_FALSE(own.empty());
+    CHECK(own != "ZZVOICE1"); // the original's recording stays
+
+    // A whole pack, by hand: IWD2R_TEST_VOICES=<its folder>.
+    const char* const pack = std::getenv("IWD2R_TEST_VOICES");
+    if (pack != nullptr && voices::SetFolder(pack)) {
+        g_pChitin->cDimm.AddToDirectoryList(CString(voices::SoundFolder().c_str()), TRUE);
+        std::ifstream list(fs::path(pack) / "voices" / "voices.txt");
+        std::set<std::string> names;
+        for (std::string line; std::getline(list, line);) {
+            if (!line.empty() && line[0] != '#')
+                names.insert(line.substr(0, line.find(' ')));
+        }
+        size_t lines = 0, voiced = 0, before = 0, files = 0;
+        std::set<std::string> sounds;
+        for (const std::string& name : names) {
+            CGameDialogSprite dialog;
+            dialog.Load(CResRef(name.c_str()), character, talker);
+            files += dialog.m_dialogEntries.GetSize() > 0;
+            for (INT_PTR i = 0; i < dialog.m_dialogEntries.GetSize(); i++) {
+                const DWORD line = dialog.m_dialogEntries[i]->m_dialogText;
+                STR_RES strRes;
+                g_pBaldurChitin->GetTlkTable().Fetch(line, strRes);
+                const bool own = strRes.cSound.GetRes() != NULL;
+                const std::string sound = said(name.c_str(), line);
+                lines++;
+                before += own;
+                voiced += !own && !sound.empty();
+                if (!own && !sound.empty())
+                    sounds.insert(sound);
+            }
+        }
+        WARN(files << " of " << names.size() << " dialogue files, " << lines << " lines: " << before << " spoken before, " << voiced << " by the pack with " << sounds.size() << " sounds");
+    }
 }
 
 TEST_CASE("dialog: TogglePauseGame pauses and unpauses the world and returns TRUE", "[dialog][data]")

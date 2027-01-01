@@ -1,7 +1,6 @@
 #include "CGameDialog.h"
 
 #include <cstdio>
-#include <string>
 
 #include "CAIScriptFile.h"
 #include "CBaldurChitin.h"
@@ -933,7 +932,7 @@ static void PlayDialogSpeech(STR_RES& strRes)
 
 // DEVIATION: the HD pack's voice for a line that has no sound of its own, or only
 // the silent C0BLANK (platform/voices.h).
-static void AddPackVoice(DWORD strLine, STR_RES& strRes)
+void AddPackVoice(const std::string& sDialog, DWORD strLine, STR_RES& strRes)
 {
     if (!platform::voices::Available() || (strLine & 0xFF000000) != 0) {
         return;
@@ -947,11 +946,11 @@ static void AddPackVoice(DWORD strLine, STR_RES& strRes)
         return;
     }
     const std::string sText = platform::voices::TextIn(platform::fs::Resolve(sTlk), strLine);
-    const std::string sSound = platform::voices::SoundOf(g_sSpeaking, sText);
+    const std::string sSound = platform::voices::SoundOf(sDialog, sText);
     if (!sSound.empty()) {
         strRes.cSound.SetResRef(CResRef(sSound.c_str()), FALSE, TRUE);
         // For reports of a wrong voice.
-        std::fprintf(stderr, "iwd2r: voice %s for %s, line %lu%s\n", sSound.c_str(), g_sSpeaking.c_str(), static_cast<unsigned long>(strLine), strRes.cSound.GetRes() != NULL ? "" : " (its file is missing)");
+        std::fprintf(stderr, "iwd2r: voice %s for %s, line %lu%s\n", sSound.c_str(), sDialog.c_str(), static_cast<unsigned long>(strLine), strRes.cSound.GetRes() != NULL ? "" : " (its file is missing)");
     }
 }
 
@@ -964,7 +963,7 @@ void CGameDialogEntry::Handle(CGameSprite* pSprite, COLORREF playerColor, int a3
     DWORD nMode = g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_mode;
 
     g_pBaldurChitin->GetTlkTable().Fetch(m_dialogText, strRes);
-    AddPackVoice(m_dialogText, strRes);
+    AddPackVoice(g_sSpeaking, m_dialogText, strRes);
     strRes.cSound.SetChannel(6, reinterpret_cast<DWORD_PTR>(pSprite->GetArea()));
 
     CPoint ptSpeaker = pSprite->GetPos();

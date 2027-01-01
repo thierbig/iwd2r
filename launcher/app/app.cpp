@@ -2180,8 +2180,8 @@ Tile App::HdTile(HdOffer& offer) const
         tile.mark = Mark::Done;
         tile.line = "Up to date";
         tile.more = here == m_packRows.size() ? "All " + std::to_string(here) + " parts."
-            : whole                            ? "All parts but " + without + "."
-                                               : names + ".";
+            : whole                           ? "All parts but " + without + "."
+                                              : names + ".";
     }
     // The pack's own page, always: its parts, and switching it off. As a button
     // when there is nothing more pressing to press.

@@ -1,6 +1,8 @@
 #ifndef CGAMEDIALOG_H_
 #define CGAMEDIALOG_H_
 
+#include <string>
+
 #include "BalDataTypes.h"
 #include "CAICondition.h"
 #include "CAIResponse.h"
@@ -135,5 +137,9 @@ public:
     /* 005C */ BOOL m_removeIfPicked;
     /* 0060 */ BYTE m_displayListId;
 };
+
+// iwd2r: gives strRes, a line of the dialogue file, the HD pack's voice when it
+// has no sound of its own (platform/voices.h).
+void AddPackVoice(const std::string& sDialog, DWORD strLine, STR_RES& strRes);
 
 #endif /* CGAMEDIALOG_H_ */
