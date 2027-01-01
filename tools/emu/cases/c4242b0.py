@@ -201,6 +201,9 @@ CASE = {
         # ours-only freeze-watchdog hooks (platform/hang_watch.h)
         'hwbeat_ours': ('map', '?BeatAi@hang_watch@platform@@YAXXZ'),
         'hwstop_ours': ('map', '?StopAi@hang_watch@platform@@YAXXZ'),
+        # ours-only: an extra frame never runs beside the update (render/smooth_motion.h)
+        'smbegin_ours': ('map', '??0Update@smooth_motion@render@@QAE@XZ'),
+        'smend_ours': ('map', '??1Update@smooth_motion@render@@QAE@XZ'),
     },
 }
 
@@ -333,6 +336,11 @@ def build(side, inp, pe, addrs, ctx):
         for fn in ('hwbeat', 'hwstop'):
             m.add_stub({'name': 'platform::hang_watch ' + fn, 'kind': 'code',
                         'addr': addrs[fn + '_ours'], 'conv': 'cdecl',
+                        'nargs': 0, 'pop': 0, 'inline_ok': True,
+                        'default': {'ret': 0}})
+        for fn in ('smbegin', 'smend'):
+            m.add_stub({'name': 'render::smooth_motion::Update ' + fn, 'kind': 'code',
+                        'addr': addrs[fn + '_ours'], 'conv': 'thiscall',
                         'nargs': 0, 'pop': 0, 'inline_ok': True,
                         'default': {'ret': 0}})
     return m
