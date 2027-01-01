@@ -292,7 +292,7 @@ void CheckV20(CaseContext& ctx, const std::string& label, const std::vector<BYTE
     const BOOL oursRet = UpgradeCreatureFileV20ToV21(&oursPtr, &oursSize);
 
     CompareCall(ctx, label, original, ours, originalRet, oursRet, originalSize, oursSize, originalPtr,
-        oursPtr, input.data(), input.data());
+        oursPtr, original.data(), ours.data());
 }
 
 void UpgradeV20(CaseContext& ctx)
