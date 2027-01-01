@@ -31,6 +31,7 @@
 #include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/ui_pack.h"
+#include "platform/wasd.h"
 #include "platform/window.h"
 #include "render/smooth_motion.h"
 #include "render/text_capture.h"
@@ -236,6 +237,16 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: Controller=" << controllerText << " is not on or off; using off" << std::endl;
     }
     platform::gamepad::SetEnabled(controller);
+
+    // Program Options/WASD Panning (off, the default, or on): W, A, S and D
+    // move the view of the world (platform/wasd.h). Ctrl+Shift+W switches it.
+    char wasdText[16];
+    GetPrivateProfileStringA("Program Options", "WASD Panning", "off", wasdText, sizeof(wasdText), ".\\Icewind2.ini");
+    bool wasdPanning = false;
+    if (!platform::wasd::ParseOption(wasdText, &wasdPanning)) {
+        std::cerr << "iwd2r: WASD Panning=" << wasdText << " is not on or off; using off" << std::endl;
+    }
+    platform::wasd::SetOn(wasdPanning);
 
     // Program Options/Bug Report Key (Ctrl+Shift+B, or off): opens the panel
     // that saves a report of a bug (platform/bug_report.h).

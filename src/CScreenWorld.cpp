@@ -30,6 +30,7 @@
 #include "render/panel_cover.h"
 #include "render/smooth_motion.h"
 #include "render/speaker_portrait.h"
+#include "render/wasd_panning.h"
 #include "render/world_zoom.h"
 
 // 0x85A1EC
@@ -335,6 +336,8 @@ BYTE* CScreenWorld::GetVirtualKeysFlags()
 // 0x686690
 void CScreenWorld::TimerAsynchronousUpdate()
 {
+    // DEVIATION: WASD Panning.
+    render::wasd_panning::Update(*this);
     AsynchronousUpdate(TRUE);
 }
 
@@ -776,6 +779,11 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
         // Scripts see the key (the HotKey trigger).
         CAITrigger hotKey(CAITRIGGER_HOTKEY, nKey);
         pGame->m_group.AddTrigger(hotKey);
+
+        // DEVIATION: WASD Panning, the key moves the view instead.
+        if (render::wasd_panning::TakesKey(*this, nKey)) {
+            continue;
+        }
 
         if (m_bCheatKeysEnabled && m_bCtrlKeyDown && nKey != pGame->m_pKeymap[22]) {
             if (nKey == 'O') {
