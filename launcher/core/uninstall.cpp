@@ -132,8 +132,8 @@ Result Launcher::Uninstall(bool keepSaves, Job& job, UninstallReport& report)
         static const char* const ours[] = { "hd", "creatures", "changing", "new", "gone", "number.txt", "number.txt.new" };
         return EndsWithNoCase(name, ".json") || EndsWithNoCase(name, ".json.new") || std::any_of(std::begin(ours), std::end(ours), [&](const char* one) { return name == one; });
     });
-    matching("downloads", [&](const std::string& name) { return name == "weidu" || name == "parts" || name == "tools" || name == "mods" || StartsWithNoCase(name, "iwd2r-") || StartsWithNoCase(name, m_sources.mod.file) || StartsWithNoCase(name, m_sources.weidu.file); });
-    matching("logs", [](const std::string& name) { return StartsWithNoCase(name, "game-") || StartsWithNoCase(name, "iwd2ee-") || StartsWithNoCase(name, "mods-"); });
+    matching("downloads", [&](const std::string& name) { return name == "gog" || name == "gog.new" || name == "weidu" || name == "parts" || name == "tools" || name == "mods" || StartsWithNoCase(name, "iwd2r-") || StartsWithNoCase(name, m_sources.mod.file) || StartsWithNoCase(name, m_sources.weidu.file); });
+    matching("logs", [](const std::string& name) { return StartsWithNoCase(name, "game-") || StartsWithNoCase(name, "iwd2ee-") || StartsWithNoCase(name, "mods-") || name == "unpack.txt"; });
     // Only folders that are a mod's, or were to be one's.
     matching("mods", [&](const std::string& name) {
         const stdfs::path folder = m_root / "mods" / FromUtf8(name);

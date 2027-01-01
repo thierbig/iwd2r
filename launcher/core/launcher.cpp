@@ -20,6 +20,7 @@ namespace {
 
     // What IWD2EE adds to a copy of the game: its own files, the changed ones
     // and its installer's backups.
+    constexpr uint64_t kUnpackedSize = 1700u * 1000u * 1000u; // GOG's installer, unpacked
     constexpr uint64_t kIwd2eeRoom = 700u * 1000u * 1000u;
 
     const char* FolderName(Game game)
@@ -480,6 +481,21 @@ Result Launcher::TakeGameLocks(GameLocks& locks) const
     return {};
 }
 
+bool Launcher::CanUnpackInstaller() const
+{
+    return !InstallerTool(m_bundled).empty();
+}
+
+Result Launcher::UnpackGogInstaller(const stdfs::path& installer, Job& job)
+{
+    const stdfs::path tool = InstallerTool(m_bundled);
+    if (tool.empty())
+        return { Code::NoProgram, "This launcher can't unpack GOG's installer. Install the game with it, then pick the game's folder." };
+    if (m_system.FreeSpace(m_root) < kUnpackedSize)
+        return { Code::NoSpace, "Not enough room on this disk to unpack the game: " + SizeText(kUnpackedSize) + " are needed." };
+    return Unpack({ tool, installer, UnpackedGame(), m_root / "logs" / "unpack.txt" }, job);
+}
+
 Result Launcher::Install(const InstallRequest& request, Job& job)
 {
     job.Begin("Checking your game", 0);
@@ -487,7 +503,7 @@ Result Launcher::Install(const InstallRequest& request, Job& job)
     if (report.code != Code::Ok && (report.code != Code::HasIwd2ee || request.game != Game::Iwd2ee))
         return { report.code, report.problems.empty() ? report.summary : report.summary + " " + report.problems.front() };
     const stdfs::path source = FromUtf8(report.folder);
-    if (IsInside(source, m_root))
+    if (IsInside(source, m_root) && !IsInside(source, UnpackedGame()))
         return { Code::BadFolder, "This is iwd2r's own copy. Pick the game you installed." };
     if (IsInside(m_root, source))
         return { Code::BadFolder, "iwd2r's folder can't lie inside your game: " + ToUtf8(m_root) + "." };

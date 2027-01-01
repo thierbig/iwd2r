@@ -26,6 +26,7 @@
 #include "launcher/core/facts.h"
 #include "launcher/core/game_check.h"
 #include "launcher/core/github.h"
+#include "launcher/core/gog_installer.h"
 #include "launcher/core/iwd2ee.h"
 #include "launcher/core/job.h"
 #include "launcher/core/lock.h"
@@ -217,6 +218,12 @@ public:
     // on top. Saving them writes them to every game.
     Settings CurrentSettings() const;
     Result SaveSettings(const Settings& settings);
+
+    // GOG's installer for Windows, where it can't run: unpacked into
+    // UnpackedGame(), which Install then takes like the player's own install.
+    bool CanUnpackInstaller() const;
+    Result UnpackGogInstaller(const stdfs::path& installer, Job& job);
+    stdfs::path UnpackedGame() const { return m_root / "downloads" / "gog"; }
 
     // Copies the game, or goes on with an unfinished copy. On a finished one
     // it only adds what is missing. IWD2EE is copied, fetched, installed and

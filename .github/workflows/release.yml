@@ -61,6 +61,9 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }} --target iwd2r iwd2r-launcher iwd2r_launcher_tests
       - name: Test the launcher
         run: ctest --preset ${{ matrix.preset }} -R "^launcher" --output-on-failure
+      - name: Build innoextract
+        if: runner.os == 'macOS'
+        run: tools/innoextract.sh ${{ matrix.folder }}
       - name: Pack
         run: python tools/release_pack.py pack --system ${{ matrix.system }} --build ${{ matrix.folder }} --out release
       - name: Make the disk image

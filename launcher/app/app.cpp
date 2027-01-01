@@ -455,6 +455,7 @@ void App::NoteState()
     // Also a new one beside a finished one.
     m_unfinished = m_launcher->Unfinished();
     m_canIwd2ee = m_launcher->CanPlayIwd2ee();
+    m_canUnpack = m_launcher->CanUnpackInstaller();
     m_modOld = m_canIwd2ee && m_launcher->Iwd2eeIsOld();
     m_modRelease = m_ready[1] && m_canIwd2ee && !m_launcher->Parts().empty() ? m_launcher->Sources().release : std::string();
     if (m_unfinished && !m_launcher->Parts().empty())
@@ -513,6 +514,39 @@ void App::AddGame(const std::string& folder)
                 *it = *found;
             m_chosen = Usable(it->report, m_canIwd2ee) ? static_cast<int>(it - m_games.begin()) : -1;
             m_other.clear();
+        });
+}
+
+void App::BrowseInstaller()
+{
+    m_picked = [this](const std::string& picked) { UnpackInstaller(picked); };
+    static constexpr SDL_DialogFileFilter kFilters[] = { { "GOG's installer", "exe" } };
+    auto* share = new std::shared_ptr<Inbox>(m_inbox);
+    SDL_ShowOpenFileDialog(
+        [](void* data, const char* const* files, int) {
+            const std::unique_ptr<std::shared_ptr<Inbox>> inbox(static_cast<std::shared_ptr<Inbox>*>(data));
+            const std::lock_guard<std::mutex> guard((*inbox)->mutex);
+            if (files == nullptr)
+                (*inbox)->answers.emplace_back(std::string(), false);
+            else if (files[0] != nullptr)
+                (*inbox)->answers.emplace_back(files[0], true);
+        },
+        share, m_window, kFilters, static_cast<int>(std::size(kFilters)), nullptr, false);
+}
+
+void App::UnpackInstaller(const std::string& installer)
+{
+    if (m_worker.Running())
+        return;
+    m_message.clear();
+    m_page = Page::Looking;
+    m_worker.Start([this, installer](Job& job) { return m_launcher->UnpackGogInstaller(FromUtf8(installer), job); },
+        [this](const Result& result) {
+            m_page = Page::Game;
+            if (result.Good())
+                AddGame(ToUtf8(m_launcher->UnpackedGame()));
+            else
+                m_message = result.message;
         });
 }
 
@@ -1098,10 +1132,19 @@ void App::DrawGame()
     const bool any = std::any_of(m_games.begin(), m_games.end(), [&](const Found& game) { return Usable(game.report, m_canIwd2ee); });
     if (!any) {
         BeginPanel("shop");
+        if (m_canUnpack) {
+            Say("You have it on GOG?");
+            Small("Download its offline backup installer for Windows there, both files (.exe and .bin), and open the .exe here.");
+            Gap(4);
+            if (Button("Open GOG's installer...", ImVec2(U(270), 0), Kind::Green))
+                BrowseInstaller();
+            Gap(4);
+        }
         Say("You don't have it yet?");
-        Small("GOG sells Icewind Dale II Complete, the version iwd2r needs. Install it, come back here and look again.");
+        Small(m_canUnpack ? "GOG sells Icewind Dale II Complete, the version iwd2r needs."
+                          : "GOG sells Icewind Dale II Complete, the version iwd2r needs. Install it, come back here and look again.");
         Gap(4);
-        if (Button("Get it on GOG", ImVec2(U(200), 0), Kind::Green))
+        if (Button("Get it on GOG", ImVec2(U(200), 0), m_canUnpack ? Kind::Stone : Kind::Green))
             OpenLink(kShop);
         ImGui::SameLine();
         if (Button("Look again", ImVec2(U(170), 0)))

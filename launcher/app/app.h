@@ -119,6 +119,7 @@ public:
     bool m_ready[4] = { false, false, false, false }; // by Game: installed
     bool m_unfinished = false; // IWD2EE's copy
     bool m_canIwd2ee = false; // this iwd2r plays IWD2EE
+    bool m_canUnpack = false; // GOG's installer for Windows
     bool m_keepSaves = true;
     UninstallReport m_uninstalled;
     std::optional<Game> m_playing; // the game without its mods that Home shows, when the player switched
@@ -303,6 +304,8 @@ private:
     bool FolderField(const char* id, std::string& folder);
     void Browse(std::function<void(const std::string&)> then);
     void BrowseMods(bool folder);
+    void BrowseInstaller();
+    void UnpackInstaller(const std::string& installer);
     void FocusIfNew() const;
     Progress NowDoing() const { return m_pictures ? m_progress : m_worker.Now(); }
 

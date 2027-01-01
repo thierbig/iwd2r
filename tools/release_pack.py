@@ -46,6 +46,8 @@ DER = bytes.fromhex("302a300506032b6570032100")
 # the list or the way of installing changes.
 OLDEST_LAUNCHER = "0.0.21"
 # core/unzip.cpp reads no larger file.
+# Unpacks GOG's Windows installer, and its licence.
+TOOL = ("innoextract", "innoextract-LICENSE.txt")
 LARGEST = 256 * 1024 * 1024
 
 
@@ -108,6 +110,12 @@ def contents(system, build):
         files[name] = program(path, system)
         if ("iwd2r %s " % version()).encode() not in files[name]:
             fail("%s isn't version %s. Configure and build again." % (path, version()))
+    if system == "macos":
+        for name in TOOL:
+            if not os.path.isfile(os.path.join(build, name)):
+                fail("%s is missing. Run tools/innoextract.sh %s." % (os.path.join(build, name), build))
+        files[TOOL[0]] = read(os.path.join(build, TOOL[0]))
+        files["licences/" + TOOL[1]] = read(os.path.join(build, TOOL[1]))
     lua = os.path.join(build, "iwd2ee")
     if not os.path.isdir(lua):
         fail("%s is missing. Build with one of the *-iwd2ee presets." % lua)
@@ -167,7 +175,7 @@ def image(args):
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with open(target, "wb") as file:
                 file.write(data)
-            os.chmod(target, 0o755 if os.path.basename(name) in programs("macos") else 0o644)
+            os.chmod(target, 0o755 if os.path.basename(name) in programs("macos") + TOOL[:1] else 0o644)
         with open(os.path.join(inside, "Info.plist"), "wb") as file:
             plistlib.dump({"CFBundleExecutable": launcher, "CFBundleIdentifier": "com.github.thierbig.iwd2r", "CFBundleName": launcher,
                            "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version(), "CFBundleVersion": version(),
@@ -180,7 +188,7 @@ def image(args):
                 name = "icon_%dx%d%s.png" % (size, size, "@2x" if scale == 2 else "")
                 run("sips", "-z", str(size * scale), str(size * scale), os.path.join(ROOT, "launcher", "app", "art", "icon.png"), "--out", os.path.join(icons, name))
         run("iconutil", "-c", "icns", icons, "-o", os.path.join(inside, "Resources", "icon.icns"))
-        for target in (os.path.join(inside, "Resources", "program", "iwd2r"), app):
+        for target in [os.path.join(inside, "Resources", "program", name) for name in ("iwd2r", TOOL[0])] + [app]:
             run("codesign", "--force", "--sign", "-", target)
         run("codesign", "--verify", "--deep", "--strict", app)
         os.symlink("/Applications", os.path.join(top, "Applications"))

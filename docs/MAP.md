@@ -1,6 +1,6 @@
 # Subsystem map
 
-Generated from commit `028d75629` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
+Generated from commit `788aeb6c5` by `tools/gen_map.py`. Do not edit; CI runs `python3 -I tools/gen_map.py --check`.
 
 Totals: 701 files, 469659 lines, 0 `TODO: Incomplete`, 12393 address comments.
 

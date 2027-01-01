@@ -41,6 +41,7 @@ A download shows only the launcher; the game program and everything else lie in 
 | `downloads/` | IWD2EE and WeiDU as they were fetched, and the list of IWD2EE's parts |
 | `packs/hd/`, `packs/creatures/` | the HD pack's parts, as the game reads them; `packs/<part>.json` lists what is in one |
 | `packs/new/` | a part's new files until all of them are here |
+| `downloads/gog/` | the game out of GOG's installer for Windows, on a Mac (`core/gog_installer`, `tools/innoextract.sh`); it stays, as the player's game that Repair reads |
 | `versions/0.1.0/` | the game programs, one folder per version, each with its `iwd2ee` folder; the played one and the one before it are kept. A released one also has its launcher and its signed list of files, `iwd2r-release.txt` |
 | `versions/0.2.0.new/` | the next version until every file in it is checked |
 | `launcher-try.json` | there while a newer launcher takes over, see Updates |
@@ -122,7 +123,7 @@ The answers file is a JSON object. `do` lists the steps in order; the other answ
 | `answers` | what to answer when installers ask, in order |
 | `pack` | the HD pack's parts for these steps, `["maps", "creatures"]`; those that are there without it |
 | `folder` | iwd2r's folder |
-| `game` | the player's game, or `auto` (the default) to look for it |
+| `game` | the player's game, GOG's installer for Windows where the launcher can unpack it, or `auto` (the default) to look for it |
 | `play` | what to install, repair or start: `vanilla` (the default), `iwd2ee` or `both`, one after the other; `vanilla-mods` and `iwd2ee-mods` for the games with mods |
 | `parts` | IWD2EE's parts by number; the recommended ones without it |
 | `again` | `true` makes a finished IWD2EE copy anew, with these parts |

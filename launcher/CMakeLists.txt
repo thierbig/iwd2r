@@ -35,7 +35,7 @@ add_library(iwd2r_monocypher STATIC "${PROJECT_SOURCE_DIR}/third_party/monocyphe
 target_include_directories(iwd2r_monocypher SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/monocypher")
 
 add_library(iwd2r_launcher_core STATIC
-    core/copy.cpp core/download.cpp core/facts.cpp core/files.cpp core/game_check.cpp core/github.cpp core/handover.cpp core/http.cpp core/ini.cpp core/iwd2ee.cpp core/job.cpp core/json.cpp core/launcher.cpp core/lock.cpp core/mod_info.cpp core/mod_install.cpp core/mod_share.cpp core/modded.cpp core/mods.cpp core/oggdec.cpp core/pack.cpp core/process.cpp core/release.cpp
+    core/copy.cpp core/download.cpp core/facts.cpp core/files.cpp core/game_check.cpp core/github.cpp core/gog_installer.cpp core/handover.cpp core/http.cpp core/ini.cpp core/iwd2ee.cpp core/job.cpp core/json.cpp core/launcher.cpp core/lock.cpp core/mod_info.cpp core/mod_install.cpp core/mod_share.cpp core/modded.cpp core/mods.cpp core/oggdec.cpp core/pack.cpp core/process.cpp core/release.cpp
     core/result.cpp core/settings.cpp core/sha256.cpp core/signed.cpp core/system.cpp core/unattended.cpp core/uninstall.cpp core/unzip.cpp core/update.cpp core/version.cpp core/weidu.cpp)
 target_include_directories(iwd2r_launcher_core PUBLIC "${PROJECT_SOURCE_DIR}")
 find_package(Threads REQUIRED)
