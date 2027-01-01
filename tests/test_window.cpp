@@ -7,6 +7,7 @@
 #include "platform/present.h"
 #include "platform/win32_api.h"
 #include "platform/window.h"
+#include "tests/gpu_video.h"
 
 #include <SDL3/SDL.h>
 
@@ -409,6 +410,56 @@ TEST_CASE("window asks for every pixel of a Retina display", "[window]")
 {
     TestWindow w;
     CHECK((SDL_GetWindowFlags(w.Sdl()) & SDL_WINDOW_HIGH_PIXEL_DENSITY) != 0);
+}
+
+TEST_CASE("a picture of a Retina screen's pixels fills the screen, not twice of it", "[window]")
+{
+    struct Video {
+        bool ok = InitGpuVideo();
+        ~Video()
+        {
+            platform::window::InitScreen(800, 600, 1, 1);
+            platform::present::SetWindowUnit(1);
+            platform::present::SetScreenSize(800, 600);
+            SDL_Quit();
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+        }
+    } video;
+    REQUIRE(video.ok);
+    const SDL_DisplayMode* const mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+    REQUIRE(mode != nullptr);
+    if (mode->pixel_density != 2.0f || mode->w < 1200)
+        SKIP("no Retina screen");
+    const int points = mode->w;
+    int w = 0;
+    int h = 0;
+    REQUIRE(platform::window::NativeDesktopSize(&w, &h));
+    CHECK(w == points * 2);
+    CHECK(h <= mode->h * 2);
+
+    // As wide as the points or narrower: in points, as before.
+    REQUIRE(platform::window::InitScreen(points, 600, 1, 1));
+    CHECK(platform::present::WindowUnit() == 1.0f);
+    CHECK(GetSystemMetrics(SM_CXFULLSCREEN) == points);
+    REQUIRE(platform::window::InitScreen(512, 384, 2, 2));
+    CHECK(platform::present::WindowUnit() == 1.0f);
+
+    // Wider: in pixels. At Scale 2 the engine has the screen in points.
+    REQUIRE(platform::window::InitScreen(points, 600, 2, 2));
+    CHECK(platform::present::WindowUnit() == 2.0f);
+    CHECK(GetSystemMetrics(SM_CXFULLSCREEN) == points);
+    WNDCLASSEXA wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = [](HWND, UINT, WPARAM, LPARAM) -> LRESULT { return 0; };
+    wc.lpszClassName = "RetinaPicture";
+    RegisterClassExA(&wc);
+    const HWND hwnd = CreateWindowExA(0, "RetinaPicture", "t", WS_POPUP, 0, 0, points, 600, NULL, NULL, NULL, NULL);
+    REQUIRE(hwnd != NULL);
+    RECT client = {};
+    REQUIRE(GetClientRect(hwnd, &client));
+    CHECK(client.right == points);
+    CHECK(client.bottom == 600);
+    DestroyWindow(hwnd);
 }
 #endif
 

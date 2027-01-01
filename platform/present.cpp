@@ -83,6 +83,7 @@ namespace {
         // CChitin::AsynchronousUpdate): the list is replaced whole under the
         // lock, and readers keep the snapshot they took.
         std::mutex regionsMutex;
+        std::atomic<float> unit { 1.0f }; // WindowUnit
         std::shared_ptr<const std::vector<compose::Region>> regions = std::make_shared<const std::vector<compose::Region>>();
     };
 
@@ -587,6 +588,10 @@ void SetDesktopSize(int w, int h)
     S().desktop.cy = h;
 }
 
+void SetWindowUnit(float unit) { S().unit = unit >= 1.0f ? unit : 1.0f; }
+
+float WindowUnit() { return S().unit; }
+
 SIZE DesktopSize()
 {
     const State& s = S();
@@ -620,23 +625,28 @@ void SetDisplayMode(int w, int h)
 void WindowToFrame(float x, float y, float* fx, float* fy)
 {
     const State& s = S();
-    if (compose::WindowToFrame(*RegionsSnapshot(), x, y, fx, fy))
+    const float unit = s.unit;
+    if (compose::WindowToFrame(*RegionsSnapshot(), x * unit, y * unit, fx, fy))
         return;
     if (s.backend && s.backend->WindowToFrame(x, y, fx, fy))
         return;
-    *fx = x / static_cast<float>(s.scale);
-    *fy = y / static_cast<float>(s.scale);
+    *fx = x * unit / static_cast<float>(s.scale);
+    *fy = y * unit / static_cast<float>(s.scale);
 }
 
 void FrameToWindow(float fx, float fy, float* x, float* y)
 {
     const State& s = S();
-    if (compose::FrameToWindow(*RegionsSnapshot(), fx, fy, x, y))
+    const float unit = s.unit;
+    if (compose::FrameToWindow(*RegionsSnapshot(), fx, fy, x, y)) {
+        *x /= unit;
+        *y /= unit;
         return;
+    }
     if (s.backend && s.backend->FrameToWindow(fx, fy, x, y))
         return;
-    *x = fx * static_cast<float>(s.scale);
-    *y = fy * static_cast<float>(s.scale);
+    *x = fx * static_cast<float>(s.scale) / unit;
+    *y = fy * static_cast<float>(s.scale) / unit;
 }
 
 void SetRegions(std::vector<compose::Region> regions)

@@ -1073,6 +1073,46 @@ TEST_CASE("a high density window shows every pixel and maps the mouse in points"
     }
 }
 
+TEST_CASE("regions in pixels reach every pixel of a high density window", "[present]")
+{
+    OffscreenVideo video;
+    REQUIRE(video.ok);
+    const std::vector<uint32_t> px = Distinct(320, 240);
+    present::SetPrimary(&px, 320, 240);
+    for (BackendKind kind : { BackendKind::Classic, BackendKind::Gpu }) {
+        INFO("presenter " << present::BackendKindName(kind));
+        SDL_Window* window = SDL_CreateWindow("present unit", 320, 240, SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        REQUIRE(window != nullptr);
+        const int d = static_cast<int>(SDL_GetWindowPixelDensity(window));
+        present::SetBackend(kind);
+        present::SetPresentTarget(window);
+        present::SetWindowUnit(static_cast<float>(d));
+        present::SetRegions({ MakeRegion({ 0, 0, 320, 240 }, 0, 0, 320 * d, 240 * d, d) });
+        if (present::ActiveBackend() == kind) {
+            present::Present(px.data(), 320, 240, 320 * 4);
+            std::vector<uint32_t> out;
+            int w = 0;
+            int h = 0;
+            REQUIRE(present::ReadbackPresented(&out, &w, &h));
+            CHECK(w == 320 * d);
+            CHECK(Mismatches(out, Upscaled(px, 320, 240, d)) == 0);
+            // The mouse comes in points.
+            float x = 0.0f;
+            float y = 0.0f;
+            present::WindowToFrame(100.0f, 50.0f, &x, &y);
+            CHECK(std::fabs(x - 100.0f) < 0.001f);
+            CHECK(std::fabs(y - 50.0f) < 0.001f);
+            present::FrameToWindow(200.0f, 150.0f, &x, &y);
+            CHECK(std::fabs(x - 200.0f) < 0.001f);
+            CHECK(std::fabs(y - 150.0f) < 0.001f);
+        }
+        present::SetRegions({});
+        present::SetWindowUnit(1.0f);
+        present::SetPresentTarget(nullptr);
+        SDL_DestroyWindow(window);
+    }
+}
+
 TEST_CASE("gpu_and_classic_show_the_same_at_scale_1", "[present]")
 {
     OffscreenVideo video;

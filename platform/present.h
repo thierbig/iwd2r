@@ -114,6 +114,13 @@ SIZE ScreenSize();
 void SetDesktopSize(int w, int h);
 SIZE DesktopSize();
 
+// How many pixels of the picture one window point is: 1, or a Retina screen's
+// density when the picture is wider than that screen in points and so counts
+// in pixels. The regions and DesktopSize() count as the picture does; SDL's
+// window sizes and mouse stay in points. Kept by the window code.
+void SetWindowUnit(float unit);
+float WindowUnit();
+
 // Switches the target window to borderless desktop fullscreen and back, or
 // remembers the flag while no window is set.
 void SetFullscreen(bool fullscreen);

@@ -280,7 +280,7 @@ namespace {
                 outW_ = offscreenWidth;
                 outH_ = offscreenHeight;
             }
-            // Regions are in window points; the target is in pixels.
+            // The window is in points; the target is in pixels.
             pixelsX_ = 1.0f;
             pixelsY_ = 1.0f;
             int pw = 0;
@@ -375,12 +375,14 @@ namespace {
             } else {
                 const float s = region.scale;
                 const RECT& win = region.window;
-                dest = { static_cast<float>(win.left) * pixelsX_, static_cast<float>(win.top) * pixelsY_,
-                    fw * s * pixelsX_, fh * s * pixelsY_ };
-                const int cx0 = static_cast<int>(std::lround(static_cast<float>(win.left) * pixelsX_));
-                const int cy0 = static_cast<int>(std::lround(static_cast<float>(win.top) * pixelsY_));
-                const int cx1 = static_cast<int>(std::lround(static_cast<float>(win.right) * pixelsX_));
-                const int cy1 = static_cast<int>(std::lround(static_cast<float>(win.bottom) * pixelsY_));
+                const float px = pixelsX_ / WindowUnit();
+                const float py = pixelsY_ / WindowUnit();
+                dest = { static_cast<float>(win.left) * px, static_cast<float>(win.top) * py,
+                    fw * s * px, fh * s * py };
+                const int cx0 = static_cast<int>(std::lround(static_cast<float>(win.left) * px));
+                const int cy0 = static_cast<int>(std::lround(static_cast<float>(win.top) * py));
+                const int cx1 = static_cast<int>(std::lround(static_cast<float>(win.right) * px));
+                const int cy1 = static_cast<int>(std::lround(static_cast<float>(win.bottom) * py));
                 clip = { cx0, cy0, cx1 - cx0, cy1 - cy0 };
             }
             // The scissor: the destination's whole pixels, inside the region
