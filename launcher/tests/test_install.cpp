@@ -128,7 +128,7 @@ TEST_CASE("an interrupted copy goes on where it stopped")
         // Room only for what is missing, not for all of it again.
         world.system.room = kSpareRoom + 2600000;
         REQUIRE(world.Install(world.Request()).Good());
-        CHECK(stdfs::last_write_time(done) == time);
+        CHECK((stdfs::last_write_time(done) == time)); // Catch2 cannot print macOS's 128-bit file times
     }
     SECTION("a file that a power cut damaged is copied again")
     {

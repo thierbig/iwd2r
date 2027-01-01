@@ -69,6 +69,14 @@
       }
     },
     {
+      "name": "macos-clang-iwd2ee",
+      "inherits": "macos-clang",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "IWD2R_IWD2EE": "ON"
+      }
+    },
+    {
       "name": "windows-msvc-x64",
       "generator": "Visual Studio 17 2022",
       "binaryDir": "${sourceDir}/build/${presetName}",
@@ -157,6 +165,15 @@
       }
     },
     {
+      "name": "macos-clang-iwd2ee",
+      "configurePreset": "macos-clang-iwd2ee",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
       "name": "windows-msvc-x64",
       "configurePreset": "windows-msvc-x64",
       "condition": {
@@ -227,6 +244,18 @@
     {
       "name": "macos-clang",
       "configurePreset": "macos-clang",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "macos-clang-iwd2ee",
+      "configurePreset": "macos-clang-iwd2ee",
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",

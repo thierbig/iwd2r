@@ -249,7 +249,9 @@ def main():
     model = M.Model(TypeStream(msf.stream(2)))
     udt = {}
     for u in model.udts:
-        if u.name in game and not u.incomplete and u.name not in udt:
+        # The last one: an incremental link also keeps the older versions of
+        # a class, with lower type indices (tools/offset_table.py).
+        if u.name in game and not u.incomplete:
             udt[u.name] = u
     want, stack = set(), sorted(roots(helper) & set(udt))
     if not stack:
