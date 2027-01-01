@@ -29,6 +29,7 @@
 #include "ScreenLayout.h"
 #include "render/panel_cover.h"
 #include "render/smooth_motion.h"
+#include "render/speaker_portrait.h"
 #include "render/world_zoom.h"
 
 // 0x85A1EC
@@ -3463,6 +3464,8 @@ BOOL CScreenWorld::StartDialog(CGameSprite* pCharacter, CGameSprite* pTarget, BO
     GetManager()->GetPanel(GetPanel_21_0())->SetActive(FALSE);
     GetManager()->GetPanel(GetPanel_22_0())->SetActive(FALSE);
 
+    // DEVIATION: nobody has spoken yet (render/speaker_portrait.h).
+    render::speaker_portrait::Show(NULL);
     pDialogPanel->SetActive(TRUE);
 
     if (!g_pChitin->cNetwork.GetSessionOpen()

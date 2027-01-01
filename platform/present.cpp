@@ -256,7 +256,7 @@ namespace {
         const bool fine = !classic_look::Shown();
         const bool texts = fine && text::Enabled();
         const bool chapter = fine && backdrop::Shown();
-        const bool faces = fine && portraits::Available();
+        const bool faces = fine && portraits::Any();
         const bool ui = fine && ui_pack::Available();
         // The sprite layer also draws the HD map under its creatures.
         const bool sprites = fine && (sprites::Enabled() || map_layer::Enabled());

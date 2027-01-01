@@ -26,6 +26,8 @@ namespace {
 
     struct Portrait {
         std::string name;
+        std::shared_ptr<const Picture> own; // instead of the pack's name
+        Size ownSize = {};
         RECT image = {};
         int frameW = 0;
         int frameH = 0;
@@ -123,6 +125,15 @@ namespace {
         p.fineRect = out;
         p.fine.clear();
         p.fine.reserve(static_cast<size_t>(out.right - out.left) * static_cast<size_t>(out.bottom - out.top));
+        if (p.own != nullptr) {
+            const Size to = { static_cast<int>(p.image.right - p.image.left), static_cast<int>(p.image.bottom - p.image.top) };
+            for (LONG y = out.top; y < out.bottom; y++) {
+                for (LONG x = out.left; x < out.right; x++)
+                    p.fine.push_back(Scaled(art, p.ownSize, to, (x - at.x) / at.sx + at.frame.left - p.image.left,
+                        (y - at.y) / at.sy + at.frame.top - p.image.top, 1.0 / at.sx, 1.0 / at.sy));
+            }
+            return;
+        }
         const auto [width, height] = Small(p.name) ? kSmall : kLarge;
         const double perX = static_cast<double>(width) / (p.image.right - p.image.left);
         const double perY = static_cast<double>(height) / (p.image.bottom - p.image.top);
@@ -216,6 +227,42 @@ bool Available()
     return !s.files.empty();
 }
 
+bool Any()
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    return !s.portraits.empty();
+}
+
+uint32_t Scaled(const std::vector<uint32_t>& picture, Size from, Size to, double x, double y, double w, double h)
+{
+    const double perX = static_cast<double>(from.width) / to.width;
+    const double perY = static_cast<double>(from.height) / to.height;
+    if (w * perX <= 1.0 && h * perY <= 1.0)
+        return 0xFF000000u
+            | backdrop::Sample(picture, from.width, from.height, std::clamp((x + w / 2) * perX - 0.5, 0.0, from.width - 1.0),
+                std::clamp((y + h / 2) * perY - 0.5, 0.0, from.height - 1.0));
+    // At least one pixel each way, and never outside the picture.
+    const double x0 = std::clamp(x * perX, 0.0, from.width - 1.0);
+    const double y0 = std::clamp(y * perY, 0.0, from.height - 1.0);
+    const double x1 = std::clamp((x + w) * perX, x0 + 0.5, static_cast<double>(from.width));
+    const double y1 = std::clamp((y + h) * perY, y0 + 0.5, static_cast<double>(from.height));
+    double sum[3] = {};
+    for (int py = static_cast<int>(y0); py < y1; py++) {
+        const double tall = std::min(y1, py + 1.0) - std::max(y0, static_cast<double>(py));
+        for (int px = static_cast<int>(x0); px < x1; px++) {
+            const double part = tall * (std::min(x1, px + 1.0) - std::max(x0, static_cast<double>(px)));
+            const uint32_t c = picture[static_cast<size_t>(py) * static_cast<size_t>(from.width) + static_cast<size_t>(px)];
+            for (int channel = 0; channel < 3; channel++)
+                sum[channel] += part * (c >> (16 - 8 * channel) & 0xFF);
+        }
+    }
+    uint32_t mean = 0xFF;
+    for (const double channel : sum)
+        mean = mean << 8 | static_cast<uint32_t>(channel / ((x1 - x0) * (y1 - y0)) + 0.5);
+    return mean;
+}
+
 bool Has(const std::string& name)
 {
     State& s = S();
@@ -248,24 +295,23 @@ void Shade(const RECT& rect, const uint32_t* frame, int pitchPixels)
     }
 }
 
-void Put(const std::string& name, const RECT& image, const RECT& drawn, const uint32_t* frame, int frameW, int frameH, int pitchPixels,
-    const Light& light, bool (*still)())
+static void PutIn(State& s, const std::string& wanted, const std::shared_ptr<const Picture>& own, Size ownSize, const RECT& image,
+    const RECT& drawn, const uint32_t* frame, int frameW, int frameH, int pitchPixels, const Light& light, bool (*still)())
 {
-    State& s = S();
-    const std::lock_guard<std::mutex> lock(s.mutex);
     const RECT r = Meet(Meet(drawn, image), { 0, 0, frameW, frameH });
     if (Empty(r))
         return;
     ForgetIn(s, r);
-    const std::string wanted = Upper(name);
     const LONG w = image.right - image.left;
     auto p = std::find_if(s.portraits.begin(), s.portraits.end(), [&](const Portrait& o) {
-        return o.name == wanted && o.image.left == image.left && o.image.top == image.top && o.image.right == image.right && o.image.bottom == image.bottom
+        return o.name == wanted && o.own == own && o.image.left == image.left && o.image.top == image.top && o.image.right == image.right && o.image.bottom == image.bottom
             && o.frameW == frameW && o.frameH == frameH && SameLight(o.light, light) && o.still == still;
     });
     if (p == s.portraits.end()) {
         Portrait added;
         added.name = wanted;
+        added.own = own;
+        added.ownSize = ownSize;
         added.image = image;
         added.frameW = frameW;
         added.frameH = frameH;
@@ -280,6 +326,24 @@ void Put(const std::string& name, const RECT& image, const RECT& drawn, const ui
         for (LONG x = r.left; x < r.right; x++)
             row[x] = from[x] & kRgb;
     }
+}
+
+void Put(const std::string& name, const RECT& image, const RECT& drawn, const uint32_t* frame, int frameW, int frameH, int pitchPixels,
+    const Light& light, bool (*still)())
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    PutIn(s, Upper(name), nullptr, {}, image, drawn, frame, frameW, frameH, pitchPixels, light, still);
+}
+
+void PutPicture(std::shared_ptr<const std::vector<uint32_t>> picture, Size size, const RECT& image, const RECT& drawn, const uint32_t* frame,
+    int frameW, int frameH, int pitchPixels, bool (*still)())
+{
+    if (picture == nullptr || size.width <= 0 || size.height <= 0 || picture->size() != static_cast<size_t>(size.width) * static_cast<size_t>(size.height))
+        return;
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    PutIn(s, std::string(), picture, size, image, drawn, frame, frameW, frameH, pitchPixels, Light {}, still);
 }
 
 const text::Overlay* Compose(const uint32_t* frame, int frameW, int frameH, int pitchPixels, const std::vector<text::Placement>& placements,
@@ -307,7 +371,7 @@ const text::Overlay* Compose(const uint32_t* frame, int frameW, int frameH, int 
         const RECT out = OutputRect(p, at, outW, outH);
         if (at.sx <= 1.001f || at.sy <= 1.001f || Empty(out))
             continue;
-        const std::shared_ptr<const Picture> art = Load(s, p.name);
+        const std::shared_ptr<const Picture> art = p.own != nullptr ? p.own : Load(s, p.name);
         if (art == nullptr)
             continue;
         MakeFine(p, *art, at, out);

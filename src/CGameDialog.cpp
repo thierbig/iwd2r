@@ -16,6 +16,7 @@
 #include "CUtil.h"
 #include "CVidPalette.h"
 #include "ScreenLayout.h"
+#include "render/speaker_portrait.h"
 #include "render/world_zoom.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
@@ -646,6 +647,8 @@ BOOL CGameDialogSprite::EnterDialog(DWORD index, CGameSprite* pSprite, int a3)
     m_currentEntryIndex = index;
     m_waitingForResponse = TRUE;
     m_responseMarker = -1;
+    // DEVIATION: a mod's portrait of the speaker (render/speaker_portrait.h).
+    render::speaker_portrait::Show(pSprite);
     pEntry->Handle(pSprite, m_playerColor, a3);
     return TRUE;
 }

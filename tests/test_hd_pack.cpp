@@ -406,6 +406,51 @@ TEST_CASE("a small portrait shows hurt from the bottom, and grey when dead", "[h
     CHECK(pixel(50, 80) == 0xFF606060u); // (0x40 + 0x80 + 0xC0) / 4
 }
 
+TEST_CASE("speaker portrait: a picture of any size at the size it is shown", "[hd_pack][portraits]")
+{
+    namespace portraits = platform::portraits;
+    // 4x2: a red and a blue half.
+    const auto picture = std::make_shared<const std::vector<uint32_t>>(std::vector<uint32_t> {
+        0xFF0000u, 0xFF0000u, 0x0000FFu, 0x0000FFu, 0xFF0000u, 0xFF0000u, 0x0000FFu, 0x0000FFu });
+    const portraits::Size from = { 4, 2 };
+    CHECK(portraits::Scaled(*picture, from, { 2, 1 }, 0, 0, 1, 1) == 0xFFFF0000u);
+    CHECK(portraits::Scaled(*picture, from, { 2, 1 }, 1, 0, 1, 1) == 0xFF0000FFu);
+    CHECK(portraits::Scaled(*picture, from, { 1, 1 }, 0, 0, 1, 1) == 0xFF800080u);
+    CHECK(portraits::Scaled(*picture, from, { 8, 4 }, 0, 0, 1, 1) == 0xFFFF0000u);
+    CHECK(portraits::Scaled(*picture, from, { 8, 4 }, 7, 3, 1, 1) == 0xFF0000FFu);
+    // Outside by a rounding, and taller than wide: a pixel of the picture still.
+    CHECK(portraits::Scaled(*picture, from, { 2, 1 }, 2, 1, 1, 1) == 0xFF0000FFu);
+    CHECK(portraits::Scaled(*picture, from, { 1, 200 }, 0, 199.5, 1, 1) == 0xFF800080u);
+
+    const int w = 20;
+    const int h = 10;
+    std::vector<uint32_t> frame(static_cast<size_t>(w) * h, 0xFF333333u);
+    const RECT image = { 2, 2, 6, 4 };
+    platform::text::Placement p;
+    p.frame = { 0, 0, w, h };
+    p.sx = p.sy = 2.0f;
+    p.clip = { 0, 0, 40, 20 };
+    const std::vector<platform::text::Placement> placements { p };
+    const auto compose = [&] { return portraits::Compose(frame.data(), w, h, w, placements, 40, 20, nullptr, RECT {}); };
+    portraits::SetFolder(""); // no pack is needed
+    g_still = true;
+    CHECK_FALSE(portraits::Any());
+    portraits::PutPicture(picture, { 4, 3 }, image, image, frame.data(), w, h, w, &Still); // not that large
+    portraits::PutPicture(nullptr, from, image, image, frame.data(), w, h, w, &Still);
+    CHECK_FALSE(portraits::Any());
+    portraits::PutPicture(picture, from, image, image, frame.data(), w, h, w, &Still);
+    CHECK(portraits::Any());
+    const platform::text::Overlay* o = compose();
+    REQUIRE(o != nullptr);
+    CHECK(o->pixels[4 * 40 + 4] == 0xFFFF0000u);
+    CHECK(o->pixels[7 * 40 + 11] == 0xFF0000FFu);
+    CHECK(o->pixels[4 * 40 + 12] == 0u);
+    g_still = false;
+    CHECK(compose() == nullptr);
+    CHECK_FALSE(portraits::Any());
+    portraits::SetFolder("");
+}
+
 TEST_CASE("the movie library is there only with a pack that has movies", "[hd_pack]")
 {
     namespace movie = platform::movie;

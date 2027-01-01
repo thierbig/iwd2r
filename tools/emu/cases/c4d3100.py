@@ -41,6 +41,8 @@ CASE = {
         'chapter_art_ours': ('map', '?Draw@chapter_art@render@@YAXPAVCUIPanel@@ABURECT@@@Z'),
         # and its portraits, likewise
         'portrait_ours': ('map', '?Covered@portrait_art@render@@YAXABURECT@@@Z'),
+        # the portrait of who speaks, nobody here
+        'speaker_ours': ('map', '?Draw@speaker_portrait@render@@YAXPAVCUIPanel@@ABURECT@@@Z'),
         'dither_orig': 0x4D3610,
         'dither_ours': ('map', '?RenderDither@CUIPanel@@QAEXABVCRect@@@Z'),
         'imm_orig': 0x7C3140,
@@ -162,6 +164,7 @@ def build(side, inp, pe, addrs, ctx):
         code('RenderBorderMosaic', addrs['border_ours'], 6, lambda mach, a: (0, None), 'cdecl')
         code('ChapterArtDraw', addrs['chapter_art_ours'], 2, lambda mach, a: (0, None), 'cdecl')
         code('PortraitCovered', addrs['portrait_ours'], 1, lambda mach, a: (0, None), 'cdecl')
+        code('SpeakerPortraitDraw', addrs['speaker_ours'], 2, lambda mach, a: (0, None), 'cdecl')
         return m
 
     def user32(name, nargs, action):

@@ -66,9 +66,7 @@ namespace {
 
 void Covered(const RECT& rDirty)
 {
-    if (platform::portraits::Available()) {
-        platform::portraits::Forget(rDirty);
-    }
+    platform::portraits::Forget(rDirty);
 }
 
 void Drawn(CVidBitmap& bitmap, INT nSurface, INT x, INT y, const RECT& rDrawn, DWORD dwFlags)

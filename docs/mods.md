@@ -141,3 +141,12 @@ On Linux x86-64 (WSL2) the launcher, run without its window, built the 16 orders
 Two games built by the launcher were played further, headless and driven by a script: the original game with Merchant `#0`, NPC `#0`, Ease `#6` and Tweaks `#3083`, and the Enhanced Edition with Merchant `#0` and a small test mod. Each went through the first fight, a rest at the inn, Ribald's shop, a save, a load, the journey from Targos to Shaengarne Ford, a second area there and another rest, and ended normally. The same tour without mods differed only by what the mods add. The Equalizer, the gold and the arrows were right after the load.
 
 Two things showed up. Sir Nord of the NPC mod says the names of items: the mod uses fixed text numbers that belong to its author's own `dialog.tlk`. And the Enhanced Edition printed one line, `[ASSERT FAILED] Not in Async THREAD`, once per session, with and without mods and without a visible effect. The two games with overlapping orders were only built, not played.
+
+## Portraits for speaking creatures
+
+iwd2r shows the portrait of whoever speaks in the dialogue window. A mod only has to:
+
+1. put the picture in `override`, as an uncompressed BMP with 24 or 8 bits per pixel. Any size up to 2048x2048 works, and it's scaled to fit with its shape kept. The space is about 91x147 at 1x, so 169x266 or 210x330 fills it. At larger interface scales the extra detail is visible;
+2. write the picture's name (without `.BMP`, at most 8 letters) at offset `0x3C` of the creature file (the large portrait). Offset `0x34` (the small portrait) is used when there is no large one.
+
+Without a name, or without a file of that name, the window looks as in the original. Creatures already in a saved game keep the portraits they had when it was saved.

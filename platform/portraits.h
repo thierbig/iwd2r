@@ -15,6 +15,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,8 @@ struct Light {
 // first shown.
 bool SetFolder(const std::string& folder);
 bool Available();
+// Whether a portrait is on the frame, the pack's or PutPicture's.
+bool Any();
 // Whether the pack has a file for a resource name (any case).
 bool Has(const std::string& name);
 // Whether a resource name is a small portrait's (it ends in S).
@@ -64,6 +67,16 @@ void Shade(const RECT& rect, const uint32_t* frame, int pitchPixels);
 // says no.
 void Put(const std::string& name, const RECT& image, const RECT& drawn, const uint32_t* frame, int frameW, int frameH, int pitchPixels,
     const Light& light, bool (*still)());
+
+// The same for a picture that is not the pack's, of any size (XRGB8888): a
+// mod's. It is shown as it is.
+void PutPicture(std::shared_ptr<const std::vector<uint32_t>> picture, Size size, const RECT& image, const RECT& drawn, const uint32_t* frame,
+    int frameW, int frameH, int pitchPixels, bool (*still)());
+
+// The colour of a picture of size from, shown at size to, for the part at
+// (x, y) of to that is w wide and h high: the mean of the pixels it covers, and
+// between them where the picture is enlarged. 0xFF in the top byte.
+uint32_t Scaled(const std::vector<uint32_t>& picture, Size from, Size to, double x, double y, double w, double h);
 
 // The overlay for a frame: the portraits where they show, text (may be null)
 // over them; shown gets the part it covers. Null, and shown left alone, when none

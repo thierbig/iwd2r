@@ -23,6 +23,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/mouse_pointer.h"
     "src/render/portrait_art.cpp"
     "src/render/portrait_art.h"
+    "src/render/speaker_portrait.cpp"
+    "src/render/speaker_portrait.h"
     "src/render/map_screen.cpp"
     "src/render/map_screen.h"
     "src/render/panel_cover.cpp"

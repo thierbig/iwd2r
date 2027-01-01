@@ -12,6 +12,7 @@
 #include "ScreenLayout.h"
 #include "render/chapter_art.h"
 #include "render/portrait_art.h"
+#include "render/speaker_portrait.h"
 #include "render/ui_art.h"
 
 #ifdef IWD2R_IWD2EE
@@ -416,6 +417,9 @@ void CUIPanel::Render()
         // DEVIATION: the HD pack's portraits (render/portrait_art.h); nothing
         // without a pack.
         render::portrait_art::Covered(rDirty);
+        // DEVIATION: the portrait of who speaks, for mods that bring one
+        // (render/speaker_portrait.h).
+        render::speaker_portrait::Draw(this, rDirty);
 
         POSITION pos = m_lControls.GetHeadPosition();
         while (pos != NULL) {
