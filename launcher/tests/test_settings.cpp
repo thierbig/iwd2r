@@ -68,6 +68,7 @@ TEST_CASE("settings go to the ini and back")
     settings.hdPack = ToUtf8(pack);
     settings.smoothCreatures = false;
     settings.smoothMotion = false;
+    settings.vsync = true;
     settings.heartOfFury = true;
     settings.cheats = true;
     settings.gameSpeed = 40;
@@ -77,6 +78,7 @@ TEST_CASE("settings go to the ini and back")
     IniFile ini;
     settings.ToIni(ini, {});
     CHECK(ini.Get("Program Options", "Smooth Motion") == std::string("off"));
+    CHECK(ini.Get("Program Options", "V-Sync") == std::string("on"));
     CHECK(ini.Get("Game Options", "Nightmare Mode") == std::string("1"));
     CHECK(ini.Get("Game Options", "Cheats") == std::string("1"));
     CHECK(ini.Get("Program Options", "Maximum Frame Rate") == std::string("40"));

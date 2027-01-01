@@ -205,6 +205,37 @@ TEST_CASE("a chapter's film stands until the voice starts, and starts again with
     backdrop::Hide();
 }
 
+TEST_CASE("two buffers that show different amounts of the chapter picture are noticed", "[platform]")
+{
+    namespace backdrop = platform::backdrop;
+    Pack pack;
+    const std::vector<uint32_t> art(32 * 18, 0x204060u);
+    REQUIRE(platform::WritePng((pack.root / "chapters" / "GUICHP0B.png").string().c_str(), art.data(), 32, 18, 32 * 4));
+    REQUIRE(backdrop::SetFolder(pack.root.string()));
+    REQUIRE(backdrop::Show("GUICHP0B"));
+    const std::vector<uint32_t> whole = backdrop::Coarse(16, 9);
+    std::vector<uint32_t> text = whole;
+    text[20] = 0xFFFFFFu; // a letter
+    const std::vector<uint32_t> missed(16 * 9, 0);
+    platform::text::Placement p;
+    p.frame = { 0, 0, 16, 9 };
+    p.sx = p.sy = 4.0f;
+    p.clip = { 0, 0, 64, 36 };
+    auto show = [&](const std::vector<uint32_t>& frame) { backdrop::Compose(frame.data(), 16, 9, 16, { p }, 64, 36, nullptr, RECT {}); };
+    show(whole);
+    CHECK_FALSE(backdrop::TakeUneven());
+    show(text);
+    CHECK_FALSE(backdrop::TakeUneven());
+    show(missed);
+    CHECK(backdrop::TakeUneven());
+    CHECK_FALSE(backdrop::TakeUneven()); // once
+    show(missed);
+    CHECK_FALSE(backdrop::TakeUneven());
+    show(whole);
+    CHECK(backdrop::TakeUneven());
+    backdrop::Hide();
+}
+
 namespace {
 
 // A 24-bit BMP header for w x h and its pixels, all of one colour.

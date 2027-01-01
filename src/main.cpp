@@ -119,6 +119,12 @@ int iwd2r_main(int argc, char** argv)
     platform::present::SetFilter(scaleFilter);
     platform::present::SetSharpness(sharpen);
 
+    // Program Options/V-Sync (off, the default, or on): the gpu presenter
+    // changes the picture only between two of the screen's own.
+    char vsync[16];
+    GetPrivateProfileStringA("Program Options", "V-Sync", "off", vsync, sizeof(vsync), ".\\Icewind2.ini");
+    platform::present::SetVSync(_stricmp(vsync, "on") == 0 || strcmp(vsync, "1") == 0);
+
     // Program Options/Fit Menus (1, the default, or 0): the 800x600 screens
     // fill the window's height (ScreenLayout.h). Needs the gpu presenter and
     // a Scale Filter other than nearest.

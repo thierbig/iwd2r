@@ -5,6 +5,7 @@
 
 #include "compat/win_types.h"
 
+class CUIManager;
 class CUIPanel;
 
 namespace render::chapter_art {
@@ -15,6 +16,11 @@ void Draw(CUIPanel* pPanel, const RECT& rDirty);
 
 // The narrator's voice begins, for the pack's film.
 void VoiceStarts();
+
+// Before the chapter screen draws: the whole of it is drawn into both of the
+// screen's buffers again when one of them missed a change. It would stay so,
+// and the pack's film flicker (backdrop::TakeUneven).
+void KeepEven(CUIManager& rManager);
 
 // The chapter screen is left.
 void Hide();

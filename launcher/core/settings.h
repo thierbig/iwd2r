@@ -43,6 +43,7 @@ struct Settings {
     std::string creaturePack;
     bool smoothCreatures = true;
     bool smoothMotion = true; // more pictures than the game's 30 a second
+    bool vsync = false; // no picture that changes halfway down the screen
     bool zoom = true; // with the mouse wheel over the world
     // A new game starts in Heart of Fury mode; a saved one keeps its own.
     bool heartOfFury = false;

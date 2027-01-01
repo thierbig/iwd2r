@@ -81,6 +81,11 @@ Filter CurrentFilter();
 void SetSharpness(float sharpness);
 float CurrentSharpness();
 
+// Whether the gpu presenter changes the picture only between two of the
+// screen's own (Program Options/V-Sync); off until set. For the next window.
+void SetVSync(bool on);
+bool VSync();
+
 // The window frames are presented to, or nullptr for none. Changing it
 // shuts the previous window's backend down (the gpu device releases the
 // window) and starts the chosen backend on the new one.

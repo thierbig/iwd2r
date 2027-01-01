@@ -162,13 +162,22 @@ namespace {
                     return false;
                 }
                 window_ = window;
-                // Like the classic renderer: no vsync wait in Present.
+                // Like the classic renderer: no vsync wait in Present. With
+                // V-Sync a picture never changes halfway down the screen;
+                // mailbox does that without the wait.
+                const auto has = [&](SDL_GPUPresentMode m) { return SDL_WindowSupportsGPUPresentMode(device_, window_, m); };
                 SDL_GPUPresentMode mode = SDL_GPU_PRESENTMODE_VSYNC;
-                if (SDL_WindowSupportsGPUPresentMode(device_, window_, SDL_GPU_PRESENTMODE_IMMEDIATE))
+                const char* name = "vsync";
+                if (!VSync() && has(SDL_GPU_PRESENTMODE_IMMEDIATE)) {
                     mode = SDL_GPU_PRESENTMODE_IMMEDIATE;
-                else if (SDL_WindowSupportsGPUPresentMode(device_, window_, SDL_GPU_PRESENTMODE_MAILBOX))
+                    name = "immediate";
+                } else if (has(SDL_GPU_PRESENTMODE_MAILBOX)) {
                     mode = SDL_GPU_PRESENTMODE_MAILBOX;
-                SDL_SetGPUSwapchainParameters(device_, window_, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode);
+                    name = "mailbox";
+                }
+                if (!SDL_SetGPUSwapchainParameters(device_, window_, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode))
+                    name = "vsync"; // as the window was claimed
+                std::fprintf(stderr, "presenter: gpu shows pictures %s\n", name);
             } else if (offscreenWidth <= 0 || offscreenHeight <= 0) {
                 error = "no window and no offscreen size";
                 return false;

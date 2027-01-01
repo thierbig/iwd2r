@@ -103,6 +103,7 @@ void Settings::FromJson(const Json& json)
     creaturePack = json["creature_pack"].AsText(creaturePack);
     smoothCreatures = json["smooth_creatures"].AsBool(smoothCreatures);
     smoothMotion = json["smooth_motion"].AsBool(smoothMotion);
+    vsync = json["v_sync"].AsBool(vsync);
     zoom = json["zoom"].AsBool(zoom);
     heartOfFury = json["heart_of_fury"].AsBool(heartOfFury);
     cheats = json["cheats"].AsBool(cheats);
@@ -131,6 +132,7 @@ void Settings::ToJson(Json& json) const
     json.Set("creature_pack", creaturePack);
     json.Set("smooth_creatures", smoothCreatures);
     json.Set("smooth_motion", smoothMotion);
+    json.Set("v_sync", vsync);
     json.Set("zoom", zoom);
     json.Set("heart_of_fury", heartOfFury);
     json.Set("cheats", cheats);
@@ -166,6 +168,8 @@ void Settings::FromIni(const IniFile& ini)
     smoothCreatures = ini.GetInt(kProgram, "Smooth Creatures", smoothCreatures ? 1 : 0) != 0;
     if (const std::optional<std::string> motion = ini.Get(kProgram, "Smooth Motion"))
         smoothMotion = EqualsNoCase(*motion, "on") || *motion == "1";
+    if (const std::optional<std::string> sync = ini.Get(kProgram, "V-Sync"))
+        vsync = EqualsNoCase(*sync, "on") || *sync == "1";
     if (const std::optional<std::string> wheel = ini.Get(kProgram, "Zoom"))
         zoom = !EqualsNoCase(*wheel, "off") && *wheel != "0";
     hdPack = ToUtf8(FromGamePath(ini.Get(kProgram, "HD Pack").value_or(std::string())));
@@ -253,6 +257,7 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
         ini.Set(kProgram, "Scale Filter", "sharp");
     SetFlag(ini, kProgram, "Smooth Creatures", smoothCreatures);
     ini.Set(kProgram, "Smooth Motion", smoothMotion ? "on" : "off");
+    ini.Set(kProgram, "V-Sync", vsync ? "on" : "off");
     ini.Set(kProgram, "Zoom", zoom ? "on" : "off");
     SetFolder(ini, "HD Pack", hdPack);
     SetFolder(ini, "Creature Pack", creaturePack);

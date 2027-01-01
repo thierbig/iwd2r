@@ -10,11 +10,14 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <utility>
 
 namespace platform::backdrop {
 
@@ -50,6 +53,11 @@ namespace {
         std::vector<int> columns;
         text::Overlay overlay;
         std::optional<Reel::Clock::time_point> due; // the film's last new picture
+        // The output pixels what the engine drew over the picture took in the
+        // last frame; -1 before the first.
+        int64_t covered = -1;
+        bool uneven = false;
+        bool unevenSaid = false; // in the log, once for each picture
     };
 
     State& S()
@@ -199,6 +207,9 @@ namespace {
         s.fineW = 0;
         s.finePicture.reset();
         s.due.reset();
+        s.covered = -1;
+        s.uneven = false;
+        s.unevenSaid = false;
     }
 
 }
@@ -308,6 +319,8 @@ bool Paces()
 
 bool Shown() { return !S().art.empty(); }
 
+bool TakeUneven() { return std::exchange(S().uneven, false); }
+
 const std::vector<uint32_t>& Coarse(int width, int height)
 {
     State& s = S();
@@ -392,6 +405,7 @@ const text::Overlay& Compose(const uint32_t* frame, int frameW, int frameH, int 
             if (Inside(p.frame, fx, p.frame.top))
                 s.columns[static_cast<size_t>(x)] = static_cast<int>(fx);
         }
+        int64_t covered = 0;
         for (int y = top; y < bottom; y++) {
             const size_t row = static_cast<size_t>(y) * static_cast<size_t>(w);
             const LONG fy = p.frame.top + static_cast<LONG>(std::floor((static_cast<float>(y) + 0.5f - p.y) / p.sy));
@@ -402,8 +416,18 @@ const text::Overlay& Compose(const uint32_t* frame, int frameW, int frameH, int 
                 const int fx = s.columns[static_cast<size_t>(x)];
                 if (beside || fx < 0 || (shown[fx] & kRgb) == drawn[fx])
                     o.pixels[row + static_cast<size_t>(x)] = s.fine[row + static_cast<size_t>(x)];
+                else
+                    covered++;
             }
         }
+        // The narrator's text moves, but not a twentieth of the screen at once.
+        const int64_t all = static_cast<int64_t>(right - left) * (bottom - top);
+        if (s.covered >= 0 && std::abs(covered - s.covered) > all / 20) {
+            s.uneven = true;
+            if (!std::exchange(s.unevenSaid, true))
+                std::fprintf(stderr, "chapter picture: %d%% of it was covered, then %d%%; drawn again\n", static_cast<int>(s.covered * 100 / all), static_cast<int>(covered * 100 / all));
+        }
+        s.covered = covered;
     }
 
     if (text != nullptr && !text->empty && text->width == w && text->height == h) {

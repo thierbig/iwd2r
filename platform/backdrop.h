@@ -44,6 +44,13 @@ bool TakeDue();
 // screen with a variable refresh rate (G-Sync, FreeSync) flicker.
 bool Paces();
 
+// Main thread: whether the picture was covered very differently in two frames
+// one after the other, since the last call. The engine draws a change into
+// each of its two buffers once; when one of them missed it, they take turns on
+// the screen, which flickers until both are drawn again. The chapter screen
+// does that when this says so.
+bool TakeUneven();
+
 // The picture as the engine's screen of width x height shows it, XRGB8888.
 const std::vector<uint32_t>& Coarse(int width, int height);
 

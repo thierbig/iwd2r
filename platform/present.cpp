@@ -42,6 +42,7 @@ namespace {
         BackendKind active = BackendKind::Classic;
         Filter filter = Filter::Nearest;
         float sharpness = 0.5f;
+        bool vsync = false;
         // A device loss was already answered with a rebuild (one per run).
         bool rebuilt = false;
         // The gpu backend was lost and fell back to classic: classic for the
@@ -518,6 +519,10 @@ void SetSharpness(float sharpness)
 }
 
 float CurrentSharpness() { return S().sharpness; }
+
+void SetVSync(bool on) { S().vsync = on; }
+
+bool VSync() { return S().vsync; }
 
 void SetPresentTarget(SDL_Window* window)
 {

@@ -56,6 +56,13 @@ void Draw(CUIPanel* pPanel, const RECT& rDirty)
 
 void VoiceStarts() { platform::backdrop::VoiceStarts(); }
 
+void KeepEven(CUIManager& rManager)
+{
+    if (platform::backdrop::TakeUneven()) {
+        rManager.InvalidateRect(NULL);
+    }
+}
+
 void Hide() { platform::backdrop::Hide(); }
 
 }

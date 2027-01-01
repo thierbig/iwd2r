@@ -375,6 +375,7 @@ void CScreenChapter::TimerAsynchronousUpdate()
 void CScreenChapter::TimerSynchronousUpdate()
 {
     g_pBaldurChitin->GetObjectGame()->SynchronousUpdate();
+    render::chapter_art::KeepEven(m_cUIManager); // iwd2r
     m_cUIManager.Render();
     pVidMode->Flip(TRUE);
 
