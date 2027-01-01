@@ -91,7 +91,7 @@ For a try, build with a key of your own and `-DIWD2R_RELEASE_URL=http://127.0.0.
 
 Why it is done this way is on one page, [docs/launcher-hd-pack.md](../docs/launcher-hd-pack.md); `core/pack.h` describes the files.
 
-- The player picks parts: maps, creatures, interface, portraits, chapter screens, movies, AI voices (an optional part: left out unless marked). A signed index says what there is, a list per part names each file with its hash and its place in a bundle, and the launcher asks for exactly the bytes it lacks. So an update is only what changed.
+- The player picks parts: maps, creatures, interface, portraits, chapter screens, movies, AI voices (a part can be optional: left out unless marked; the voices were in pack 5). A signed index says what there is, a list per part names each file with its hash and its place in a bundle, and the launcher asks for exactly the bytes it lacks. So an update is only what changed.
 - `IWD2R_PACK_URL` in `CMakeLists.txt` is a **placeholder** until the pack is out, and `IWD2R_PACK_KEY` is empty, which means the releases' key. As long as the address or the key is missing, the launcher asks nobody and says that the pack comes with the first release.
 - It is fetched while everything else works, also while a game runs. A part that is complete goes in when no game runs, before the next Play at the latest, and always as a whole: `HdPack::PlaceOne` can be stopped at any point and done again.
 - With the first part in place the launcher turns on what the pack needs to be seen (`Settings::TurnOnHd`); after that the player's choices stay. Settings can switch the pack off.
