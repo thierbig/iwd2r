@@ -1055,6 +1055,8 @@ void CheckTracking(CaseContext& ctx, TrackingCase& fixture, const std::string& a
     });
     const std::string originalLog = TrackingJoin();
 
+    g_trackingLog.clear();
+    g_trackingExpectedSprite = reinterpret_cast<uintptr_t>(fixture.oursSprite);
     CString oursArea(area.c_str());
     iwd2r_srand(seed);
     const INT oursResult = RuleTables_GetTrackingString5466F0(
