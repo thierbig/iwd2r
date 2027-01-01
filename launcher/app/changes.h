@@ -15,6 +15,7 @@ inline const ChangeGroup kLooks {
     "How it looks",
     {
         "With the HD pack: maps, creatures, portraits, menus, chapter screens and movies in high resolution. Press the Insert key to switch to the original's look, and again to come back.",
+        "Whoever speaks in a conversation can have a portrait, from a mod or the HD pack.",
         "Without the HD pack you see the original's movies, but for the three logos at the start.",
         "Any screen size, with menus as large as fit. The original had four sizes.",
         "The mouse wheel over the world zooms. In the original it scrolled the message window; it still does over the panels.",
