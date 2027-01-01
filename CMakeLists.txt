@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(iwd2r VERSION 0.1.4 LANGUAGES C CXX)
+project(iwd2r VERSION 0.1.5 LANGUAGES C CXX)
 if(APPLE)
     enable_language(OBJCXX) # platform/mac_screen.mm
 endif()

@@ -2,5 +2,5 @@
 
 const char* iwd2r_version()
 {
-    return "iwd2r 0.1.4";
+    return "iwd2r 0.1.5";
 }
