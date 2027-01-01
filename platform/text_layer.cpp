@@ -7,6 +7,7 @@
 #include <cstring>
 #include <iterator>
 #include <string>
+#include <utility>
 
 namespace platform::text {
 
@@ -110,11 +111,16 @@ void Layer::Tidy()
 
 uint8_t Layer::Add(const Glyph& g, std::vector<Glyph>* kept)
 {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return AddLocked(g, kept);
+}
+
+uint8_t Layer::AddLocked(const Glyph& g, std::vector<Glyph>* kept)
+{
     if (kept)
         kept->clear();
     if (Empty(g.box))
         return 0;
-    std::lock_guard<std::mutex> lock(m_mutex);
     const bool eachFrame = (g.flags & kEachFrame) != 0;
     uint8_t there = 0;
     bool again = false;
@@ -177,25 +183,41 @@ void Layer::Clear()
         square.clear();
 }
 
-void Layer::Shade(const RECT& rect, const uint32_t* frame, int pitchPixels)
+void Layer::Shade(const RECT& rect, uint32_t* frame, int pitchPixels)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
-    const auto shows = [&](const Glyph& g) {
+    // Calls what with each of the glyph's pixels until it returns true.
+    const auto any = [&](const Glyph& g, auto what) {
         for (LONG y = g.box.top; y < g.box.bottom; y++) {
             for (LONG x = g.box.left; x < g.box.right; x++) {
-                if (TagOf(frame[static_cast<ptrdiff_t>(y) * pitchPixels + x]) == g.tag)
+                uint32_t& pixel = frame[static_cast<ptrdiff_t>(y) * pitchPixels + x];
+                if (TagOf(pixel) == g.tag && what(pixel))
                     return true;
             }
         }
         return false;
     };
-    for (Glyph& g : m_glyphs) {
-        if (g.tag != 0 && (g.flags & kShaded) == 0 && Contains(rect, g.box) && shows(g)) {
-            g.flags |= kShaded;
-            g.colour = g.colour >> 1 & 0x7F7F7Fu;
-            g.outline = g.outline >> 1 & 0x7F7F7Fu;
-        }
+    std::vector<Glyph> bright;
+    for (const Glyph& g : m_glyphs) {
+        if (g.tag != 0 && (g.flags & kShaded) == 0 && Contains(rect, g.box) && any(g, [](uint32_t) { return true; }))
+            bright.push_back(g);
     }
+    // All new tags first: a pixel that has one must not pass for another
+    // glyph's that had it.
+    std::vector<std::pair<uint32_t*, uint8_t>> tagged;
+    for (const Glyph& g : bright) {
+        Glyph dark = g;
+        dark.flags |= kShaded;
+        dark.colour = g.colour >> 1 & 0x7F7F7Fu;
+        dark.outline = g.outline >> 1 & 0x7F7F7Fu;
+        const uint8_t tag = AddLocked(dark, nullptr);
+        any(g, [&](uint32_t& pixel) {
+            tagged.emplace_back(&pixel, tag);
+            return false;
+        });
+    }
+    for (const auto& [pixel, tag] : tagged)
+        *pixel = (*pixel & 0xFFFFFFu) | static_cast<uint32_t>(tag) << 24;
 }
 
 size_t Layer::Size() const

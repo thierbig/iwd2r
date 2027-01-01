@@ -86,8 +86,11 @@ public:
     void Clear();
     // The engine darkens rect of the surface frame by half: the glyphs that
     // show there are as dark, however often it does. Those of a window over
-    // it that is not drawn yet, but stands in the other surface, are not.
-    void Shade(const RECT& rect, const uint32_t* frame, int pitchPixels);
+    // it that is not drawn yet, but stands in the other surface, are not. The
+    // dark ones are glyphs of their own, with their own tags in the frame: the
+    // other surface may show the same one bright, as the word "Done" that a
+    // window and the one under it have in the same place.
+    void Shade(const RECT& rect, uint32_t* frame, int pitchPixels);
     size_t Size() const;
     // Every glyph, in the order they were added.
     std::vector<Glyph> Glyphs() const;
@@ -102,6 +105,7 @@ private:
     // Calls what with the grid square of each part of box.
     template <typename F>
     void ForSquares(const RECT& box, F what);
+    uint8_t AddLocked(const Glyph& g, std::vector<Glyph>* kept);
     // The live glyph with that serial.
     Glyph* Find(uint32_t serial);
     void Erase(Glyph& g);

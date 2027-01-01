@@ -222,14 +222,26 @@ TEST_CASE("text_overlay_draws_where_tags_survive", "[text]")
         layer.Shade(R(0, 0, g.box.right - 1, fh), frame.data(), fw); // not all of this one
         REQUIRE_FALSE(composer.Compose(layer, frame.data(), fw, fh, fw, placements, fw * s, fh * s, 1.0f));
         // The other surface of the flip chain, without it: it stays as it is.
-        const std::vector<uint32_t> other(frame.size(), 0xFF000000u);
+        std::vector<uint32_t> other(frame.size(), 0xFF000000u);
         layer.Shade(R(0, 0, fw, fh), other.data(), fw);
         REQUIRE_FALSE(composer.Compose(layer, frame.data(), fw, fh, fw, placements, fw * s, fh * s, 1.0f));
+        // It shows the same word of the window over this one: that stays bright
+        // (the sub-menus of the options flickered between the two).
+        const std::vector<uint32_t> window = frame;
         layer.Shade(R(0, 0, fw, fh), frame.data(), fw);
         layer.Shade(R(0, 0, fw, fh), frame.data(), fw); // another panel over it, off as well
         REQUIRE(composer.Compose(layer, frame.data(), fw, fh, fw, placements, fw * s, fh * s, 1.0f));
         CHECK(std::count(o.pixels.begin(), o.pixels.end(), 0xFFFFFFFFu) == 0);
         CHECK(std::count(o.pixels.begin(), o.pixels.end(), 0xFF7F7F7Fu) > 0);
+        REQUIRE(composer.Compose(layer, window.data(), fw, fh, fw, placements, fw * s, fh * s, 1.0f));
+        CHECK(std::count(o.pixels.begin(), o.pixels.end(), 0xFFFFFFFFu) > 0);
+        // Drawn again in this one, and off again, as the engine does for each
+        // of its surfaces.
+        frame = window;
+        REQUIRE(layer.Add(g) == tag);
+        layer.Shade(R(0, 0, fw, fh), frame.data(), fw);
+        REQUIRE(composer.Compose(layer, frame.data(), fw, fh, fw, placements, fw * s, fh * s, 1.0f));
+        CHECK(std::count(o.pixels.begin(), o.pixels.end(), 0xFFFFFFFFu) == 0);
 
         // The engine draws over the right half of the cell: the glyph stays
         // only where its tag does.
