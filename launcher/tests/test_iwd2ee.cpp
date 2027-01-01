@@ -288,7 +288,8 @@ TEST_CASE("an installer that fails leaves no game, and a retry starts clean")
     SECTION("one part fails")
     {
         SetVariable("FAKE_WEIDU", "fail");
-        sign = "part 92";
+        // Not what it skipped because of it.
+        sign = "part 92. It said: ERROR: something";
     }
     SECTION("one part is left out without a word")
     {

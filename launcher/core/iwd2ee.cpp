@@ -147,6 +147,9 @@ namespace {
         }
 
         const std::vector<std::string>& Failed() const { return m_failed; }
+        // What went wrong first. The parts it then skips come before it says
+        // which part failed, and don't tell why.
+        std::string Why() const { return !m_why.empty() || m_failed.empty() ? m_why : m_failed.front(); }
 
         static constexpr uint64_t kWhole = 10000; // the job's total
 
@@ -161,6 +164,8 @@ namespace {
                 if (m_begun < m_parts)
                     m_clock.Begin(m_begun++, Now());
             }
+            if (m_why.empty() && StartsWithNoCase(line, "ERROR") && !StartsWithNoCase(line, "ERROR Installing ["))
+                m_why = line;
             for (const char* sign : { "NOT INSTALLED DUE TO ERRORS", "SKIPPING:", "FATAL ERROR", "Stopping installation because of error" }) {
                 if (line.find(sign) != std::string::npos && m_failed.size() < 20)
                     m_failed.push_back(line);
@@ -176,6 +181,7 @@ namespace {
         std::string m_name;
         size_t m_begun = 0;
         std::vector<std::string> m_failed;
+        std::string m_why;
     };
 
     std::string Numbers(const std::vector<int>& numbers)
@@ -501,11 +507,11 @@ Result InstallIwd2ee(const Iwd2eeInstall& install, Job& job)
             text += ": it installed other parts than asked";
         else if (missing.size() < install.parts.size())
             text += " at " + std::string(missing.size() == 1 ? "part " : "parts ") + Numbers(missing);
-        text += progress.Failed().empty() ? std::string(".") : ". It said: " + progress.Failed().front();
+        text += progress.Why().empty() ? std::string(".") : ". It said: " + progress.Why();
         return { Code::InstallFailed, text + where };
     }
     if (end.exitCode != 0 || !progress.Failed().empty())
-        return { Code::InstallFailed, "The Enhanced Edition's installer ended with an error (" + std::to_string(end.exitCode) + ")." + (progress.Failed().empty() ? std::string() : " It said: " + progress.Failed().front()) + where };
+        return { Code::InstallFailed, "The Enhanced Edition's installer ended with an error (" + std::to_string(end.exitCode) + ")." + (progress.Why().empty() ? std::string() : " It said: " + progress.Why()) + where };
     if (!HasIwd2ee(install.game))
         return { Code::InstallFailed, "The Enhanced Edition's installer left out its script files." + where };
 

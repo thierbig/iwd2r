@@ -260,7 +260,7 @@ int main(int argc, char** argv)
         if (done == 2 && how == "slow")
             std::this_thread::sleep_for(std::chrono::milliseconds(700));
         if (done + 1 == parts.size() && how == "fail") {
-            std::printf("ERROR: something\nNOT INSTALLED DUE TO ERRORS Part %s\n", part.c_str());
+            std::printf("SKIPPING: [A later part]\nERROR: something\nNOT INSTALLED DUE TO ERRORS Part %s\n", part.c_str());
             return 2;
         }
         if (done + 1 == parts.size() && how == "short") {
