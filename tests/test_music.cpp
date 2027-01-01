@@ -6,13 +6,16 @@
 #include "music/music.h"
 #include "music/sound.h"
 
+#include <algorithm>
 #include <climits>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -140,6 +143,87 @@ TEST_CASE("music: a missing or damaged file is silent", "[music]")
 
     std::error_code ec;
     fs::remove(file, ec);
+}
+
+// The docks of Targos as the original has them: silence first, then the song.
+TEST_CASE("music: the pauses between an area's songs can be shorter", "[music]")
+{
+    const fs::path dir = fs::temp_directory_path() / "iwd2r-pauses";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir);
+    auto write = [&](const char* name, std::initializer_list<const char*> sections) {
+        std::ofstream mus(dir / name);
+        mus << "SONG\n"
+            << sections.size() << "\n";
+        for (const char* section : sections)
+            mus << section << "\n";
+        return (dir / name).string();
+    };
+    std::string targos = write("a.mus", { "MX0000A", "MX0000A", "MX0000A", "A", "B", "MX0000A", "MX0000A", "MX0000A", "MX0000A" });
+    std::string silence = write("b.mus", { "MX0000A", "MX0000A", "MX0000A", "MX0000A" });
+    std::string ends = write("c.mus", { "A", "MX0000A", "MX0000A", "MX0000A   @TAG end" });
+    std::string fight = write("d.mus", { "A", "B", "C" });
+    char* songs[] = { targos.data(), silence.data(), ends.data(), fight.data() };
+    auto played = [](int song, int steps) {
+        std::string names;
+        for (int section = 0; section >= 0 && steps > 0; section = musicGetNextSection(song, section), --steps)
+            names += std::string(musicGetSectionName(song, section)) == "MX0000A" ? "-" : musicGetSectionName(song, section);
+        return names;
+    };
+
+    SoundSystem system;
+    REQUIRE(musicInit(CompressedQuery) == 0);
+    REQUIRE(musicLoadSongList(songs, 4) == 0);
+    CHECK(played(0, 12) == "---AB-------");
+    musicSetLongestPause(2);
+    REQUIRE(musicLoadSongList(songs, 4) == 0);
+    CHECK(played(0, 9) == "AB--AB--A");
+    CHECK(musicGetNextSection(0, 8) == 0); // a place the game remembers from before
+    CHECK(played(1, 6) == "------");
+    CHECK(played(2, 9) == "A---");
+    CHECK(played(3, 7) == "ABCABCA");
+    CHECK(musicGetSectionName(0, 9) == nullptr);
+    CHECK(musicGetNextSection(0, -1) == -1);
+    musicSetLongestPause(-1);
+    musicClose();
+    fs::remove_all(dir, ec);
+}
+
+TEST_CASE("music: no song of the game keeps silent for long with shorter pauses", "[music][data]")
+{
+    const char* data = std::getenv("IWD2_DATA");
+    std::error_code ec;
+    if (data == nullptr || !fs::is_directory(fs::path(data) / "Music", ec)) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset, or no Music there");
+    }
+    std::vector<std::string> files;
+    for (const fs::directory_entry& entry : fs::directory_iterator(fs::path(data) / "Music")) {
+        if (_stricmp(entry.path().extension().string().c_str(), ".mus") == 0)
+            files.push_back(entry.path().string());
+    }
+    std::vector<char*> songs;
+    for (std::string& file : files)
+        songs.push_back(file.data());
+
+    SoundSystem system;
+    REQUIRE(musicInit(CompressedQuery) == 0);
+    musicSetLongestPause(2);
+    REQUIRE(musicLoadSongList(songs.data(), static_cast<int>(songs.size())) == 0);
+    for (int song = 0; song < static_cast<int>(songs.size()); ++song) {
+        INFO(files[song]);
+        int pause = 0;
+        int longest = 0;
+        for (int section = 0, step = 0; section >= 0 && step < 200; section = musicGetNextSection(song, section), ++step) {
+            REQUIRE(musicGetSectionName(song, section) != nullptr);
+            pause = std::string(musicGetSectionName(song, section)) == "MX0000A" ? pause + 1 : 0;
+            CHECK((step > 0 || pause == 0));
+            longest = std::max(longest, pause);
+        }
+        CHECK(longest <= 2);
+    }
+    musicSetLongestPause(-1);
+    musicClose();
 }
 
 #ifndef _WIN32

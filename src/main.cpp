@@ -16,6 +16,7 @@
 #include "CScreenWorld.h"
 #include "CUIPanel.h"
 #include "ScreenLayout.h"
+#include "music/music.h"
 #include "platform/area_pack.h"
 #include "platform/backdrop.h"
 #include "platform/bug_report.h"
@@ -131,6 +132,11 @@ int iwd2r_main(int argc, char** argv)
     // fill the window's height (ScreenLayout.h). Needs the gpu presenter and
     // a Scale Filter other than nearest.
     iwd2r::SetFitMenus(GetPrivateProfileIntA("Program Options", "Fit Menus", 1, ".\\Icewind2.ini") != 0);
+
+    // Program Options/Short Music Pauses (1, the default, or 0): an area's song
+    // starts at once and comes back after 80 seconds (musicSetLongestPause);
+    // with 0 the original's minutes of silence stay.
+    musicSetLongestPause(GetPrivateProfileIntA("Program Options", "Short Music Pauses", 1, ".\\Icewind2.ini") != 0 ? 2 : -1);
 
     // Program Options/Text Renderer (classic, the default, or scalable) and
     // Text Font Scale (0.5 to 2, default 1): scalable draws the text with

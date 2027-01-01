@@ -37,6 +37,7 @@ inline const ChangeGroup kPlays {
         "Settings has the game's speed and the cheat console. Before, both needed a change in a file.",
         "There is no multiplayer.",
         "The keys W, A, S and D can move the view of the world. Ctrl+Shift+W turns that on.",
+        "The music of an area starts when you arrive and comes back after a minute or so. In the original, Targos was silent for four minutes first. Settings has a switch.",
         "You can switch to other programs with Alt+Tab; the game waits.",
         "Areas full of creatures open faster. The original waited a moment for each of them.",
         "Ctrl+Shift+B saves a report when you find a bug.",

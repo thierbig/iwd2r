@@ -25,4 +25,13 @@ void musicFadeIn(int t);
 int musicGetSecondSectionSize();
 void musicSetDebugFunc(MusicDebugFunc* func);
 
+// iwd2r: how many silent sections (MX0000A, 40 seconds each) may follow each
+// other. A song then starts with its first section that is not silent. The
+// default, -1, plays every list as it is written. Read by musicLoadSongList.
+void musicSetLongestPause(int sections);
+// The name of a section and the one after it in the same song; NULL and -1
+// where there is none.
+const char* musicGetSectionName(int song, int section);
+int musicGetNextSection(int song, int section);
+
 #endif /* MUSIC_MUSIC_H_ */

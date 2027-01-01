@@ -3,6 +3,8 @@
 #include <limits.h>
 #include <stdarg.h>
 
+#include <algorithm>
+
 #include "music/audio.h"
 #include "music/sectionsize.h"
 #include "music/sound.h"
@@ -40,6 +42,7 @@ static void fixTabs(char* string);
 static char* nextToken(char* string);
 static int findSong(const char* name);
 static int findSongSection(int song, const char* name);
+static void shortenPauses(int song);
 
 // 0x8BE274
 static int fadeSong = -3;
@@ -112,6 +115,9 @@ static int gSecondSectionSize;
 
 // 0xA0E404
 static MusicDebugFunc* outputFunc;
+
+// iwd2r: see musicSetLongestPause.
+static int longestPause = -1;
 
 // 0x7D1600
 char* defaultNameMangler(char* name)
@@ -436,7 +442,63 @@ int musicLoadSongList(char** list, int num)
         free(v1);
     }
 
+    if (longestPause >= 0) {
+        for (int index = 0; index < numSongs; index++) {
+            shortenPauses(index);
+        }
+    }
+
     return 0;
+}
+
+// iwd2r: the original's lists for thirteen areas' songs are mostly silence: the
+// docks of Targos wait 4 minutes, play 1:45 and wait 8:40. The song's sections
+// turn round until the first is not silent, and the last silent one allowed
+// goes on to the next that is not. No section is taken out, so a position the
+// game remembers stays valid.
+void shortenPauses(int song)
+{
+    JumpList& jump = jumpList[song];
+    const int count = jump.numSections;
+    if (jump.section == NULL || jump.list == NULL || jump.tag == NULL) {
+        return;
+    }
+
+    auto silent = [&](int section) { return strnicmp(jump.section[section], "MX0000", 6) == 0; };
+    int first = 0;
+    while (first < count && silent(first)) {
+        first++;
+    }
+    if (first == count) {
+        return;
+    }
+
+    if (first != 0) {
+        // Who names a section of this song, this song too, finds it again.
+        for (int index = 0; index < numSongs; index++) {
+            for (int section = 0; jumpList[index].list != NULL && section < jumpList[index].numSections; section++) {
+                signed char& next = jumpList[index].list[section * numSongs + song];
+                if (next >= 0) {
+                    next = static_cast<signed char>((next - first + count) % count);
+                }
+            }
+        }
+        for (char* names : { jump.section[0], jump.tag[0] }) {
+            std::rotate(names, names + first * 8, names + count * 8);
+        }
+        std::rotate(jump.list, jump.list + first * numSongs, jump.list + count * numSongs);
+    }
+
+    int pause = 0;
+    for (int section = 0; section < count; section++) {
+        pause = silent(section) ? pause + 1 : 0;
+        signed char& next = jump.list[section * numSongs + song];
+        // Section 0 is not silent, so this ends. A section that ends the song
+        // is never passed over.
+        while (next >= 0 && pause >= longestPause && silent(next) && jump.list[next * numSongs + song] >= 0) {
+            next = static_cast<signed char>((next + 1) % count);
+        }
+    }
 }
 
 // 0x7D5240
@@ -932,6 +994,21 @@ char* sectionEntry(int song, int section)
         return NULL;
     }
     return jumpList[song].section[section];
+}
+
+void musicSetLongestPause(int sections)
+{
+    longestPause = sections;
+}
+
+const char* musicGetSectionName(int song, int section)
+{
+    return sectionEntry(song, section);
+}
+
+int musicGetNextSection(int song, int section)
+{
+    return sectionEntry(song, section) == NULL || jumpList[song].list == NULL ? -1 : jumpList[song].list[section * numSongs + song];
 }
 
 // NOTE: Inlined.

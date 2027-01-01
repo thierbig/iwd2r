@@ -2446,6 +2446,7 @@ void App::DrawSettings()
         ImGui::SliderInt("##volume", &m_settings.volumes[i], 0, 100, "%d", ImGuiSliderFlags_AlwaysClamp);
         ImGui::PopID();
     }
+    ImGui::Checkbox("Shorter pauses in the music", &m_settings.shortPauses);
     ImGui::EndDisabled();
     EndPanel();
     BeginPanel("game", column);
