@@ -34,8 +34,8 @@ sides' initial stores are the same 0/0 pair.
 Not driven: a NULL pValue is the assert arm only (terminated at UtilAssert
 on both sides with masked arguments); no other assert arm exists. Sets cover
 the no-scope arm ("a:b" single colon, "", leading "::"), the split arm
-("a::bcd", "scope::label"), the empty scope at index 0, the short-string
-assert ("a::" and "::x"? see SETS) and the NULL assert.
+("a::bcd", "scope::label", "one::two::three"), the empty scope at index 0,
+the short-string assert ("a::") and the NULL assert.
 """
 
 CASE = {
