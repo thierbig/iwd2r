@@ -2,6 +2,7 @@
 #include "render/portrait_art.h"
 
 #include <array>
+#include <climits>
 #include <string>
 
 #include "CChitin.h"
@@ -19,6 +20,17 @@ namespace {
     CWarp* g_pEngine = NULL; // the screen the portraits are on
 
     bool SameEngine() { return g_pChitin != NULL && g_pChitin->pActiveEngine == g_pEngine; }
+
+    // Another screen draws everything again: what the last one left goes. It
+    // would count as the new one's as soon as that draws a portrait, and its
+    // black pixels would show on an area's black (#419).
+    void FollowScreen()
+    {
+        if (g_pEngine != g_pChitin->pActiveEngine) {
+            g_pEngine = g_pChitin->pActiveEngine;
+            platform::portraits::Forget({ 0, 0, INT_MAX, INT_MAX });
+        }
+    }
 
     // Whether the resource comes from the game's archives: the ids of files
     // in a folder (override, portraits) start at 0xFC000000 (CDimm.cpp).
@@ -66,6 +78,7 @@ namespace {
 
 void Covered(const RECT& rDirty)
 {
+    FollowScreen();
     platform::portraits::Forget(rDirty);
 }
 
@@ -74,6 +87,7 @@ void Drawn(CVidBitmap& bitmap, INT nSurface, INT x, INT y, const RECT& rDrawn, D
     if (nSurface != CVIDINF_SURFACE_BACK || !platform::portraits::Available()) {
         return;
     }
+    FollowScreen();
     platform::portraits::Forget(rDrawn);
 
     // Any other drawing (keyed, for one) stays the original.
@@ -96,7 +110,6 @@ void Drawn(CVidBitmap& bitmap, INT nSurface, INT x, INT y, const RECT& rDrawn, D
     if (pBack == NULL || pBack->Lock(NULL, &ddsd, DDLOCK_WAIT | DDLOCK_READONLY, NULL) != DD_OK) {
         return;
     }
-    g_pEngine = g_pChitin->pActiveEngine;
     platform::portraits::Put(name, { x, y, x + size.cx, y + size.cy }, rDrawn, static_cast<const uint32_t*>(ddsd.lpSurface),
         static_cast<int>(ddsd.dwWidth), static_cast<int>(ddsd.dwHeight), static_cast<int>(ddsd.lPitch / 4), LightOf(bitmap, dwFlags), &SameEngine);
     pBack->Unlock(ddsd.lpSurface);

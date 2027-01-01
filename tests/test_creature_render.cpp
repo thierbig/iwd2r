@@ -24,14 +24,18 @@
 #include "CGameSave.h"
 #include "CGameTrigger.h"
 #include "CResWED.h"
+#include "CScreenInventory.h"
 #include "CScreenMap.h"
+#include "CScreenWorld.h"
 #include "CTiledObject.h"
 #include "CUIPanel.h"
+#include "CVidBitmap.h"
 #include "CVidInf.h"
 #include "CVidPoly.h"
 #include "CWeather.h"
 #include "engine_world.h"
 #include "object_ids.h"
+#include "platform/portraits.h"
 #include "platform/sprite_layer.h"
 #include "platform/ui_layer.h"
 #include "platform/ui_pack.h"
@@ -2300,6 +2304,92 @@ TEST_CASE("creature render: the map screen's rings are smooth beside a frame tha
 
     platform::ui_pack::SetFolder("");
     platform::ui_layer::Frame().Clear();
+    std::error_code ignored;
+    std::filesystem::remove_all(folder, ignored);
+}
+
+// The large portrait of the inventory stayed when the world was drawn again,
+// whose bar has portraits too: what was black in it showed the finer picture
+// wherever the area was black (#419).
+TEST_CASE("another screen's portrait is gone once the next one draws its own", "[render][hd_pack][data]")
+{
+    namespace portraits = platform::portraits;
+    std::string why;
+    if (!Begin(why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    FramePump pump;
+    World world;
+    if (!NewWorld(world, why)) {
+        SKIP("[iwd2r-skip] " + why);
+    }
+    AreaScope scope(world.pArea);
+    REQUIRE(scope.Ok());
+
+    // The pack's pictures are white all over, the game's have black in them.
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "iwd2r-portrait-screen-test";
+    std::filesystem::create_directories(folder / "portraits");
+    const auto white = [&](const char* name, portraits::Size size) {
+        const uint32_t bytes = static_cast<uint32_t>(size.width * size.height * 3);
+        std::string file(54 + bytes, '\xFF');
+        const auto put = [&](size_t at, uint32_t v) { std::memcpy(file.data() + at, &v, 4); };
+        std::fill_n(file.begin(), 54, '\0');
+        file[0] = 'B';
+        file[1] = 'M';
+        put(10, 54);
+        put(14, 40);
+        put(18, static_cast<uint32_t>(size.width));
+        put(22, static_cast<uint32_t>(size.height));
+        put(26, 1 | 24 << 16);
+        std::ofstream(folder / "portraits" / name, std::ios::binary) << file;
+    };
+    white("HFW3_L.BMP", portraits::kLarge);
+    white("HFW3_S.BMP", portraits::kSmall);
+    REQUIRE(portraits::SetFolder(folder.string()));
+
+    const int width = scope.Screen().right;
+    const int height = scope.Screen().bottom;
+    const CRect rScreen(0, 0, width, height);
+    const auto draw = [&](const char* name, int x, int y) {
+        CVidBitmap bitmap;
+        bitmap.SetResRef(CResRef(name), TRUE, FALSE);
+        REQUIRE(bitmap.RenderDirect(CVIDINF_SURFACE_BACK, x, y, rScreen, 0, FALSE));
+    };
+    platform::text::Placement placement;
+    placement.frame = { 0, 0, width, height };
+    placement.sx = placement.sy = 2.0f;
+    placement.clip = { 0, 0, width * 2, height * 2 };
+    // How many output pixels of a part of the frame show a portrait.
+    const auto shown = [&](const RECT& r) {
+        const std::vector<DWORD> back = scope.Back();
+        const std::vector<uint32_t> pixels(back.begin(), back.end());
+        const platform::text::Overlay* const over = portraits::Compose(pixels.data(), width, height, width, { placement }, width * 2, height * 2, nullptr, {});
+        size_t count = 0;
+        for (LONG y = r.top * 2; over != nullptr && y < r.bottom * 2; y++) {
+            for (LONG x = r.left * 2; x < r.right * 2; x++) {
+                count += over->pixels[static_cast<size_t>(y) * static_cast<size_t>(over->width) + static_cast<size_t>(x)] != 0;
+            }
+        }
+        return count;
+    };
+    const RECT large = { 20, 79, 230, 409 };
+    const RECT small = { 500, 100, 542, 142 };
+    CWarp* const pBefore = g_pBaldurChitin->pActiveEngine;
+
+    g_pBaldurChitin->pActiveEngine = g_pBaldurChitin->m_pEngineInventory;
+    scope.Back(true, 0);
+    draw("HFW3_L", large.left, large.top);
+    CHECK(shown(large) == 210 * 330 * 4);
+
+    // The world again: its bar, and then the area, never seen there.
+    g_pBaldurChitin->pActiveEngine = g_pBaldurChitin->m_pEngineWorld;
+    scope.Back(true, 0);
+    draw("HFW3_S", small.left, small.top);
+    CHECK(shown(large) == 0);
+    CHECK(shown(small) == 42 * 42 * 4);
+
+    g_pBaldurChitin->pActiveEngine = pBefore;
+    portraits::SetFolder("");
     std::error_code ignored;
     std::filesystem::remove_all(folder, ignored);
 }
