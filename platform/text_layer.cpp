@@ -96,7 +96,9 @@ Glyph* Layer::Find(uint32_t serial)
 void Layer::Erase(Glyph& g)
 {
     const uint32_t serial = g.serial;
-    ForSquares(g.box, [serial](std::vector<uint32_t>& square) { square.erase(std::remove(square.begin(), square.end(), serial), square.end()); });
+    ForSquares(g.box, [serial](std::vector<Near>& square) {
+        square.erase(std::remove_if(square.begin(), square.end(), [serial](const Near& n) { return n.serial == serial; }), square.end());
+    });
     g.tag = 0;
     m_erased++;
 }
@@ -127,13 +129,19 @@ uint8_t Layer::AddLocked(const Glyph& g, std::vector<Glyph>* kept)
     bool used[256] = {};
     static thread_local std::vector<uint32_t> near;
     near.clear();
-    ForSquares(g.box, [&](std::vector<uint32_t>& square) { near.insert(near.end(), square.begin(), square.end()); });
+    uint32_t oldest = UINT32_MAX; // of all in the squares
+    ForSquares(g.box, [&](const std::vector<Near>& square) {
+        if (!square.empty())
+            oldest = std::min(oldest, square.front().serial);
+        for (const Near& n : square) {
+            if (Overlap(n.box, g.box))
+                near.push_back(n.serial);
+        }
+    });
     std::sort(near.begin(), near.end());
     near.erase(std::unique(near.begin(), near.end()), near.end());
     for (const uint32_t serial : near) {
         Glyph& e = *Find(serial);
-        if (!Overlap(e.box, g.box))
-            continue;
         if (there == 0 && Alike(e, g)) {
             there = e.tag;
             e.seen = m_presents;
@@ -161,7 +169,7 @@ uint8_t Layer::AddLocked(const Glyph& g, std::vector<Glyph>* kept)
     if (tag >= 255) {
         // More than 250 live glyphs overlap this one: only when much is drawn
         // without a present. The oldest one's tag, rather than none.
-        tag = Find(near.front())->tag;
+        tag = Find(oldest)->tag;
     }
     Glyph added = g;
     added.tag = static_cast<uint8_t>(tag);
@@ -170,7 +178,7 @@ uint8_t Layer::AddLocked(const Glyph& g, std::vector<Glyph>* kept)
     added.seen = m_presents;
     Tidy();
     m_glyphs.push_back(added);
-    ForSquares(added.box, [&](std::vector<uint32_t>& square) { square.push_back(added.serial); });
+    ForSquares(added.box, [&](std::vector<Near>& square) { square.push_back({ added.serial, added.box }); });
     return added.tag;
 }
 
@@ -179,7 +187,7 @@ void Layer::Clear()
     std::lock_guard<std::mutex> lock(m_mutex);
     m_glyphs.clear();
     m_erased = 0;
-    for (std::vector<uint32_t>& square : m_squares)
+    for (std::vector<Near>& square : m_squares)
         square.clear();
 }
 

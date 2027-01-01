@@ -17,6 +17,7 @@
 #include "render/recording.h"
 #include "render/text_capture.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -220,6 +221,54 @@ TEST_CASE("text_layer_tags", "[text]")
             layer.Presented(shown);
         REQUIRE(layer.Size() == 100);
     }
+}
+
+TEST_CASE("text_layer_of_a_scrolling_log", "[text]")
+{
+    // A fight's log: lines of letters drawn anew a few pixels higher in each
+    // frame. Every glyph's tag is its own among all it overlaps, and kept is
+    // what overlaps it and is not covered, in the order it was added.
+    text::Layer layer;
+    const RECT log = R(50, 40, 200, 90);
+    uint32_t seed = 7;
+    const auto random = [&seed](uint32_t below) { return (seed = seed * 1103515245u + 12345u) / 65536u % below; };
+    size_t wrong = 0;
+    size_t most = 0;
+    for (int frame = 0; frame < 60; frame++) {
+        for (LONG y = log.top - frame % 3 * 4; y < log.bottom; y += 13) {
+            for (LONG x = log.left; x < log.right;) {
+                const LONG w = 5 + static_cast<LONG>(random(7));
+                const text::Glyph g = At(R(x, std::max(y, log.top), std::min(x + w, log.right), std::min(y + 12, log.bottom)));
+                x += w;
+                const std::vector<text::Glyph> before = layer.Glyphs();
+                std::vector<text::Glyph> kept;
+                const uint8_t tag = layer.Add(g, &kept);
+                if (tag == 0)
+                    continue;
+                std::vector<uint32_t> want;
+                bool there = false;
+                for (const text::Glyph& e : before) {
+                    if (e.box.left >= g.box.right || g.box.left >= e.box.right || e.box.top >= g.box.bottom || g.box.top >= e.box.bottom)
+                        continue;
+                    if (!there && Same(e.box, g.box)) { // drawn again
+                        there = true;
+                        wrong += e.tag != tag;
+                        continue;
+                    }
+                    wrong += e.tag == tag;
+                    if (!e.covered && !Within(e.box, g.box))
+                        want.push_back(e.serial);
+                }
+                most = std::max(most, want.size());
+                wrong += want.size() != kept.size();
+                for (size_t i = 0; i < std::min(want.size(), kept.size()); i++)
+                    wrong += want[i] != kept[i].serial;
+            }
+        }
+        layer.Presented({});
+    }
+    CHECK(wrong == 0);
+    CHECK(most > 20); // or this has shown nothing
 }
 
 TEST_CASE("text_options_parse", "[text]")

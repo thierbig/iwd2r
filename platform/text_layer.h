@@ -115,10 +115,16 @@ private:
     // In the order of their serials; an erased one has the tag 0 until Tidy.
     std::vector<Glyph> m_glyphs;
     size_t m_erased = 0;
-    // The serials of the glyphs that reach into each square of the frame, so
-    // that a new one is compared with those near it: a long log holds
-    // thousands. Squares far apart may share a list.
-    std::array<std::vector<uint32_t>, 1024> m_squares;
+    // The glyphs that reach into each square of the frame, in the order of
+    // their serials, so that a new one is compared with those near it: a long
+    // log holds thousands. Squares far apart may share a list. The box is here
+    // as well: a log that scrolls has hundreds in a square, and few of them
+    // touch the new one.
+    struct Near {
+        uint32_t serial;
+        RECT box;
+    };
+    std::array<std::vector<Near>, 1024> m_squares;
     uint32_t m_serial = 0;
     uint32_t m_presents = 0;
 };

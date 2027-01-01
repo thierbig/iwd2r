@@ -152,6 +152,15 @@ bool Composer::Compose(Layer& layer, const uint32_t* frame, int frameW, int fram
         const RECT box = Intersect(g.box, frameRect);
         if (Empty(box))
             continue;
+        // Most of a long fight's letters are gone from the frame, scrolled away
+        // and drawn over, though the layer still has them.
+        bool any = false;
+        for (LONG y = box.top; y < box.bottom && !any; y++) {
+            const uint32_t* const row = frame + static_cast<size_t>(y) * static_cast<size_t>(pitchPixels);
+            any = std::any_of(row + box.left, row + box.right, [&g](uint32_t pixel) { return TagOf(pixel) == g.tag; });
+        }
+        if (!any)
+            continue;
         Visible v;
         v.glyph = &g;
         v.placement = placement;
@@ -168,18 +177,12 @@ bool Composer::Compose(Layer& layer, const uint32_t* frame, int frameW, int fram
         const int w = v.box.right - v.box.left;
         const int h = v.box.bottom - v.box.top;
         v.mask.assign(static_cast<size_t>(w) * static_cast<size_t>(h), 1);
-        bool any = false;
         for (LONG y = box.top; y < box.bottom; y++) {
             const uint32_t* row = frame + static_cast<size_t>(y) * static_cast<size_t>(pitchPixels);
             uint8_t* mrow = v.mask.data() + static_cast<size_t>(y - v.box.top) * static_cast<size_t>(w);
-            for (LONG x = box.left; x < box.right; x++) {
-                const bool mine = TagOf(row[x]) == g.tag;
-                mrow[x - v.box.left] = mine ? 1 : 0;
-                any = any || mine;
-            }
+            for (LONG x = box.left; x < box.right; x++)
+                mrow[x - v.box.left] = TagOf(row[x]) == g.tag ? 1 : 0;
         }
-        if (!any)
-            continue;
         serials.push_back(g.serial);
         signature = MixValue(signature, g.serial);
         signature = MixValue(signature, g.colour);
