@@ -187,6 +187,11 @@ TEST_CASE("the game program lies in a folder beside the launcher, or beside it")
     CHECK(BundledProgram(temp.Path()) == temp.Path() / kProgramName);
     Write(temp.Path() / "program" / kProgramName, "unpacked");
     CHECK(BundledProgram(temp.Path()) == temp.Path() / "program" / kProgramName);
+    // A Mac app.
+    const stdfs::path contents = temp.Path() / "iwd2r.app" / "Contents";
+    CHECK(BundledProgram(contents / "MacOS").empty());
+    Write(contents / "Resources" / "program" / kProgramName, "program");
+    CHECK(BundledProgram(contents / "MacOS") == contents / "Resources" / "program" / kProgramName);
 }
 
 TEST_CASE("the launcher's folder lies beside it, or where it was before")

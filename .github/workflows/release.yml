@@ -31,6 +31,11 @@ jobs:
             runner: windows-2022
             preset: windows-msvc-x64-iwd2ee
             folder: build/windows-msvc-x64-iwd2ee/RelWithDebInfo
+          - system: macos
+            runner: macos-15
+            preset: macos-clang-iwd2ee
+            folder: build/macos-clang-iwd2ee
+            options: -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
     runs-on: ${{ matrix.runner }}
     env:
       SDL_VIDEO_DRIVER: dummy
@@ -43,18 +48,30 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev libwayland-dev libdecor-0-dev libudev-dev libdbus-1-dev libpipewire-0.3-dev mesa-vulkan-drivers
+      - name: Install packages (macOS)
+        if: runner.os == 'macOS'
+        run: command -v ninja || brew install ninja
+      - uses: actions/setup-python@v5
+        if: runner.os == 'macOS'
+        with:
+          python-version: "3.13"
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DIWD2R_LAUNCHER=ON -DIWD2R_FACTS_URL=https://iwd2r-facts.iwd2r.workers.dev/facts
+        run: cmake --preset ${{ matrix.preset }} -DIWD2R_LAUNCHER=ON ${{ matrix.options }} -DIWD2R_FACTS_URL=https://iwd2r-facts.iwd2r.workers.dev/facts
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }} --target iwd2r iwd2r-launcher iwd2r_launcher_tests
       - name: Test the launcher
         run: ctest --preset ${{ matrix.preset }} -R "^launcher" --output-on-failure
       - name: Pack
         run: python tools/release_pack.py pack --system ${{ matrix.system }} --build ${{ matrix.folder }} --out release
+      - name: Make the disk image
+        if: runner.os == 'macOS'
+        run: python tools/release_pack.py image --build ${{ matrix.folder }} --out release
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.system }}
-          path: release/*.zip
+          path: |
+            release/*.zip
+            release/*.dmg
           if-no-files-found: error
 
   draft:
@@ -85,4 +102,4 @@ jobs:
         run: |
           version=$(sed -n 's/^project(iwd2r VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           sed 's/^ *[-*]* */- /' "$RUNNER_TEMP/notes.txt" > "$RUNNER_TEMP/body.md"
-          gh release create "v$version" release/*.zip release/iwd2r-release.txt --draft --target "$GITHUB_SHA" --title "iwd2r $version" --notes-file "$RUNNER_TEMP/body.md"
+          gh release create "v$version" release/*.zip release/*.dmg release/iwd2r-release.txt --draft --target "$GITHUB_SHA" --title "iwd2r $version" --notes-file "$RUNNER_TEMP/body.md"

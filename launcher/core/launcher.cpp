@@ -1193,7 +1193,10 @@ Result RememberRoot(const stdfs::path& root)
 
 stdfs::path BundledProgram(const stdfs::path& folder)
 {
-    for (const stdfs::path& program : { folder / kProgramFolder / kProgramName, folder / kProgramName }) {
+    // In a Mac app the launcher is in Contents/MacOS and everything else in
+    // Contents/Resources, or its signature wouldn't hold.
+    const stdfs::path resources = folder.filename() == "MacOS" ? folder.parent_path() / "Resources" : folder;
+    for (const stdfs::path& program : { resources / kProgramFolder / kProgramName, folder / kProgramFolder / kProgramName, folder / kProgramName }) {
         if (IsFile(program))
             return program;
     }

@@ -29734,6 +29734,35 @@ class ReleasePackTest(unittest.TestCase):
             f.write(b' ')
         self.assertNotEqual(self.run_tool(*check, self.public).returncode, 0)
 
+    @unittest.skipUnless(shutil.which('xcrun'), 'needs a compiler for the Mac')
+    def test_a_mac_app(self):
+        # strip, codesign and the image need real programs.
+        for name in ('iwd2r', 'Icewind Dale II Resurrected'):
+            self.write('say.c', '#include <stdio.h>\nint main(void) { puts("iwd2r %s abc %s"); }\n' % (self.version, self.public))
+            subprocess.run(['xcrun', 'clang', '-arch', 'arm64', '-o', os.path.join(self.build, name), os.path.join(self.dir, 'say.c')], check=True)
+        done = self.run_tool('pack', '--system', 'macos', '--build', self.build, '--out', self.out)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        with zipfile.ZipFile(os.path.join(self.out, 'iwd2r-%s-macos.zip' % self.version)) as archive:
+            names = archive.namelist()
+        self.assertIn('program/iwd2r', names)
+        self.assertEqual([name for name in names if '/' not in name], ['Icewind Dale II Resurrected'])
+        done = self.run_tool('image', '--build', self.build, '--out', self.out)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        mount = os.path.join(self.dir, 'mount')
+        subprocess.run(['hdiutil', 'attach', '-quiet', '-nobrowse', '-readonly', '-mountpoint', mount,
+                        os.path.join(self.out, 'iwd2r-%s-macos.dmg' % self.version)], check=True)
+        try:
+            app = os.path.join(mount, 'Icewind Dale II Resurrected.app')
+            self.assertEqual(subprocess.run(['codesign', '--verify', '--deep', '--strict', app]).returncode, 0)
+            inside = os.path.join(app, 'Contents')
+            self.assertEqual(os.listdir(os.path.join(inside, 'MacOS')), ['Icewind Dale II Resurrected'])
+            for name in ('icon.icns', 'program/iwd2ee/iwd2r/iwd2r_Boot.lua', 'program/LICENSE.md'):
+                self.assertTrue(os.path.isfile(os.path.join(inside, 'Resources', name)), name)
+            said = subprocess.run([os.path.join(inside, 'Resources', 'program', 'iwd2r')], capture_output=True, text=True)
+            self.assertIn(self.version, said.stdout)
+        finally:
+            subprocess.run(['hdiutil', 'detach', '-quiet', mount], check=True)
+
     def test_the_launcher_must_know_the_key(self):
         self.assertEqual(self.pack().returncode, 0)
         done = self.sign(self.make_key('other.pem'))
