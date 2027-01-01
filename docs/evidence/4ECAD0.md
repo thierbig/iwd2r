@@ -1,9 +1,9 @@
 ---
 address: 0x4ECAD0
 name: CtrlAltDelete_SetGlobal
-exemption: "no oracle case: the only caller is the unported console dispatcher 0x5838A0's SETGLOBAL arm, and driving it needs a live game with game and area variable hashes. The scope dispatch, both hash paths and the hit/miss stores are pinned in-tree against the listing below."
+exemption: 'replayed by scenarios/world_map_travel.txt: the console line CTRLALTDELETE:SETGLOBAL("AR2000_REVEALED","GLOBAL",1) at :203 (the dispatcher 0x5838A0 SETGLOBAL arm 29, call at 0x583D79) sets AR2000_REVEALED to 1 in the game variables; the world_map checkpoint/shot (:317-318) shows AR2000 revealed on the world map, and arrived/arrived_settled (:325-329) follow the travel to it.'
 parity_waiver: "asm lints 2026-11-15 T85b: CString copy-ctor 0x7FC98F is the five staged by-value argument temps this listing builds (the FindKey name on each path at 0x4ECB30/0x4ECBD6, the GetArea scope at 0x4ECBA9, the SetName name on each path at 0x4ECB73/0x4ECC0B), CString dtor 0x7FCC1A destructs the two by-value parameters, MakeUpper 0x7FD0F0 upper-cases both parameters, and strcmp 0x7E7A54 is the scope == 'GLOBAL' compare; compiler/library traffic, no game call waived."
-kind: read-only
+kind: replay
 ghidra_version: 12.1.4
 ---
 
