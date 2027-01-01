@@ -26,10 +26,9 @@
 // the whole list, dwPageStart == dwCount and beyond (empty result), a
 // non-zero page start (numbering restarts at 1), several candidates
 // including an empty string and spaces, and names of 44, 45, 46 and 47
-// characters. The original's buffer[52] plus sprintf("%d:%s  ") (and its
-// `buffer[strlen] = 0` write) overflow past 47 characters for a one-digit
-// counter; that documented defect is not driven here because both sides
-// would corrupt their stack frames and crash the runner.
+// characters. Past 47 characters (for a one-digit counter) the original's
+// sprintf("%d:%s  ") overruns buffer[52] and would crash the runner, so that is
+// not driven here; ours has no such buffer (tests/test_ui_misc.cpp).
 
 #ifdef _MSC_VER
 #pragma warning(push)

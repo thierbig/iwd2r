@@ -219,10 +219,9 @@ void CImm::HandleCandidateList(HWND hWnd, LPARAM lParam)
 CString CImm::ParseCandidateList(LPCANDIDATELIST lpCandidateList)
 {
     CString sString("");
-    // NOTE: 52 is the original's stack buffer size (0x7C2BD0's `local_40[52]`
-    // with `sprintf(buffer, "%d:%s  ")`); it can overflow for a candidate
-    // longer than 44 characters. Kept as the original defect.
-    char buffer[52];
+    // DEVIATION: 0x7C2BD0 formats into a 52-byte stack buffer, which a name of
+    // 48 characters or more overruns. The line is as long as it needs to be.
+    CString sLine;
 
     DWORD dwPageSize = lpCandidateList->dwPageSize;
     if (dwPageSize == 0) {
@@ -237,9 +236,8 @@ CString CImm::ParseCandidateList(LPCANDIDATELIST lpCandidateList)
     int nNum = 1;
     for (DWORD nIndex = lpCandidateList->dwPageStart; nIndex < dwEnd; nIndex++) {
         LPCSTR lpCandidate = (LPCSTR)lpCandidateList + lpCandidateList->dwOffset[nIndex];
-        buffer[lstrlenA(lpCandidate)] = '\0';
-        sprintf(buffer, "%d:%s  ", nNum, lpCandidate);
-        sString += buffer;
+        sLine.Format("%d:%s  ", nNum, lpCandidate);
+        sString += sLine;
         nNum++;
     }
 

@@ -4934,3 +4934,16 @@ TEST_CASE("world screen: the mouse reaches the area with game input only", "[uim
 
     pGame->GetGameSave()->m_mode = nOldMode;
 }
+
+TEST_CASE("CImm::ParseCandidateList lists names longer than the original's buffer", "[ui]")
+{
+    const std::string name(300, 'x');
+    std::vector<DWORD> list(sizeof(CANDIDATELIST) / sizeof(DWORD) + 80);
+    CANDIDATELIST* pList = reinterpret_cast<CANDIDATELIST*>(list.data());
+    pList->dwCount = 1;
+    pList->dwOffset[0] = sizeof(CANDIDATELIST);
+    memcpy(reinterpret_cast<char*>(pList) + pList->dwOffset[0], name.c_str(), name.size() + 1);
+
+    CImm imm;
+    CHECK(imm.ParseCandidateList(pList) == ("1:" + name + "  ").c_str());
+}
