@@ -319,7 +319,7 @@ void UpgradeV20(CaseContext& ctx)
     CheckV20(ctx, "class 20 monk 3", V20Minimal(20, 3, 0, 0, 0));
     // Dual/triple classes with levels at the halving/thirds floor of 1..3.
     CheckV20(ctx, "class 7 F/M 3/3 floor", V20Minimal(7, 3, 3, 0, 0));
-    CheckV20(ctx, "class 10 F/M/T 2/2/2 floor", V20Minimal(10, 2,2, 2, 0));
+    CheckV20(ctx, "class 10 F/M/T 2/2/2 floor", V20Minimal(10, 2, 2, 2, 0));
     CheckV20(ctx, "class 17 F/M/C 1/1/1 floor", V20Minimal(17, 1, 1, 1, 0));
 
     // The XP ladder boundaries (signed-compare thresholds, both sides of each).
