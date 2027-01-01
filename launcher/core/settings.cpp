@@ -101,6 +101,7 @@ void Settings::FromJson(const Json& json)
     usePack = json["use_pack"].AsBool(usePack);
     hdPack = json["hd_pack"].AsText(hdPack);
     creaturePack = json["creature_pack"].AsText(creaturePack);
+    newChapters = json["new_chapters"].AsBool(newChapters);
     smoothCreatures = json["smooth_creatures"].AsBool(smoothCreatures);
     smoothMotion = json["smooth_motion"].AsBool(smoothMotion);
     vsync = json["v_sync"].AsBool(vsync);
@@ -130,6 +131,7 @@ void Settings::ToJson(Json& json) const
     json.Set("use_pack", usePack);
     json.Set("hd_pack", hdPack);
     json.Set("creature_pack", creaturePack);
+    json.Set("new_chapters", newChapters);
     json.Set("smooth_creatures", smoothCreatures);
     json.Set("smooth_motion", smoothMotion);
     json.Set("v_sync", vsync);
@@ -174,6 +176,7 @@ void Settings::FromIni(const IniFile& ini)
         zoom = !EqualsNoCase(*wheel, "off") && *wheel != "0";
     hdPack = ToUtf8(FromGamePath(ini.Get(kProgram, "HD Pack").value_or(std::string())));
     creaturePack = ToUtf8(FromGamePath(ini.Get(kProgram, "Creature Pack").value_or(std::string())));
+    newChapters = ini.GetInt(kProgram, "HD Chapters", newChapters ? 1 : 0) != 0;
 
     std::array<int, 5> loud = volumes;
     for (size_t i = 0; i < loud.size(); ++i)
@@ -261,6 +264,7 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     ini.Set(kProgram, "Zoom", zoom ? "on" : "off");
     SetFolder(ini, "HD Pack", hdPack);
     SetFolder(ini, "Creature Pack", creaturePack);
+    SetFlag(ini, kProgram, "HD Chapters", newChapters);
     // The game lets a film be skipped once it has been seen; this one counts as
     // seen, so that nobody has to sit through three minutes to get in.
     ini.Set("Movies", "INTRO", "1");

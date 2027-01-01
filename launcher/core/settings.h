@@ -41,6 +41,7 @@ struct Settings {
     // Folders of the player's own instead of it; UTF-8, empty for none.
     std::string hdPack;
     std::string creaturePack;
+    bool newChapters = true; // the pack's chapter films, or the original's pictures
     bool smoothCreatures = true;
     bool smoothMotion = true; // more pictures than the game's 30 a second
     // No picture that changes halfway down the screen; the game's own default.

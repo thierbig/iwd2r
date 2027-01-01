@@ -314,7 +314,9 @@ int iwd2r_main(int argc, char** argv)
     // area_pack.h, ui_pack.h).
     if (hdPack[0] != '\0') {
         const bool movies = platform::movie::SetFolder(hdPack);
-        const bool chapters = platform::backdrop::SetFolder(hdPack);
+        // Program Options/HD Chapters (1, the default, or 0): 0 keeps the
+        // original's chapter pictures beside the rest of the pack.
+        const bool chapters = GetPrivateProfileIntA("Program Options", "HD Chapters", 1, ".\\Icewind2.ini") != 0 && platform::backdrop::SetFolder(hdPack);
         const bool portraits = platform::portraits::SetFolder(hdPack);
         const bool maps = platform::area_pack::SetFolder(hdPack);
         const bool ui = platform::ui_pack::SetFolder(hdPack);

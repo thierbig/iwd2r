@@ -2404,6 +2404,8 @@ void App::DrawSettings()
     int pack = m_packOn ? 1 : 0;
     if (Combo("##pack", packs, pack))
         m_packOn = pack == 1;
+    if (m_packOn)
+        ImGui::Checkbox("New chapter films (off: the original pictures)", &m_settings.newChapters);
     if (!m_settings.ShowsHd(m_desktop))
         Small("With this screen and these sizes the game shows no smooth or HD creatures and no HD maps. They need 1600 x 1200 or more, and the world near.");
     EndPanel();
