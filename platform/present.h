@@ -85,6 +85,13 @@ float CurrentSharpness();
 // screen's own (Program Options/V-Sync); off until set. For the next window.
 void SetVSync(bool on);
 bool VSync();
+// What V-Sync is when the INI does not say. On where the presenter is Metal:
+// there a picture shown at once is often cut in two.
+#ifdef __APPLE__
+constexpr bool kVSyncDefault = true;
+#else
+constexpr bool kVSyncDefault = false;
+#endif
 
 // The window frames are presented to, or nullptr for none. Changing it
 // shuts the previous window's backend down (the gpu device releases the
