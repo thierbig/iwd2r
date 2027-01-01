@@ -27,9 +27,17 @@
 #include "Iwd2eeSeam.h"
 #endif
 
-// The dialogue file whose line CGameDialogEntry::Handle shows, for AddPackVoice:
-// EnterDialog's, for as long as it calls Handle.
+// For AddPackVoice. Load's last file and whose it is, because Unmarshal empties
+// m_file (0x483994); and the file whose line CGameDialogEntry::Handle shows,
+// for as long as EnterDialog calls it.
+static const CGameDialogSprite* g_pLoaded = NULL;
+static CResRef g_cLoadedFile;
 static const CResRef* g_pSpeaking = NULL;
+
+const CResRef* LoadedDialogFile(const CGameDialogSprite& dialog)
+{
+    return &dialog == g_pLoaded ? &g_cLoadedFile : NULL;
+}
 
 // NOTE: Inlined.
 CGameDialogSprite::CGameDialogSprite()
@@ -85,6 +93,8 @@ void CGameDialogSprite::Load(CResRef file, LONG characterIndex, LONG talkerIndex
         && dialog.GetRes()->Demand() != NULL
         && (dialogSize = dialog.GetRes()->m_nResSizeActual, dialog.GetRes()->Release(), dialogSize != 0)) {
         m_file = file;
+        g_cLoadedFile = file;
+        g_pLoaded = this;
 
         BYTE* pDialog;
         dialogSize = 0;
@@ -658,7 +668,7 @@ BOOL CGameDialogSprite::EnterDialog(DWORD index, CGameSprite* pSprite, int a3)
     m_responseMarker = -1;
     // DEVIATION: a mod's portrait of the speaker (render/speaker_portrait.h).
     render::speaker_portrait::Show(pSprite);
-    g_pSpeaking = &m_file;
+    g_pSpeaking = LoadedDialogFile(*this);
     pEntry->Handle(pSprite, m_playerColor, a3);
     g_pSpeaking = NULL;
     return TRUE;

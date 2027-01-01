@@ -54,7 +54,6 @@
 #include "compat/marshal_ptr.h"
 #include "compat/path_hook.h"
 #include "platform/frame_gate.h"
-#include "platform/voices.h"
 
 #include <optional>
 #ifdef IWD2R_IWD2EE
@@ -805,11 +804,6 @@ CInfGame::CInfGame()
     g_pChitin->cDimm.AddToDirectoryList(m_sSoundsDir, TRUE);
     g_pChitin->cDimm.AddToDirectoryList(m_sPortraitsDir, TRUE);
     g_pChitin->cDimm.AddToDirectoryList(m_sCharactersDir, TRUE);
-    // DEVIATION: the HD pack's voices, sounds like those of the folders above
-    // (platform/voices.h).
-    if (platform::voices::Available()) {
-        g_pChitin->cDimm.AddToDirectoryList(CString(platform::voices::SoundFolder().c_str()), TRUE);
-    }
 
     m_gameSave.m_curFormation = TRUE;
     m_gameSave.field_1AC = FALSE;

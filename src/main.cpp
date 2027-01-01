@@ -370,6 +370,11 @@ int iwd2r_main(int argc, char** argv)
     } movieGuard;
 
     baldurChitin.Init(NULL);
+    // The HD pack's voices are resources like the files in override.
+    if (platform::voices::Available()) {
+        baldurChitin.cDimm.AddToDirectoryList(CString(platform::voices::SoundFolder().c_str()), TRUE);
+    }
+
     int rc = baldurChitin.WinMain(NULL, NULL, cmdLine.data(), SW_SHOW);
 
     // DestroyServices has told the engine's threads to end, but nothing waits

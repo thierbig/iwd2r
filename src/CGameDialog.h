@@ -136,6 +136,9 @@ public:
     /* 0060 */ BYTE m_displayListId;
 };
 
+// iwd2r: the file it was last loaded from; NULL when another one was loaded since.
+const CResRef* LoadedDialogFile(const CGameDialogSprite& dialog);
+
 // iwd2r: gives strRes, a line of the dialogue file, the HD pack's voice when it
 // has no sound of its own (platform/voices.h).
 void AddPackVoice(const char* sDialog, DWORD strLine, STR_RES& strRes);

@@ -428,6 +428,8 @@ TEST_CASE("dialog: a line the original leaves silent gets the HD pack's voice, a
     const auto lineOf = [&](const char* name, size_t index) {
         CGameDialogSprite dialog;
         dialog.Load(CResRef(name), character, talker);
+        REQUIRE(LoadedDialogFile(dialog) != NULL);
+        REQUIRE(*LoadedDialogFile(dialog) == name); // m_file is empty by now
         REQUIRE(dialog.m_dialogEntries.GetSize() > static_cast<INT_PTR>(index));
         return static_cast<DWORD>(dialog.m_dialogEntries[static_cast<INT_PTR>(index)]->m_dialogText);
     };
