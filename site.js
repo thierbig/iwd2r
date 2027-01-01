@@ -40,20 +40,22 @@ const show = (title, buttons, note) => {
 };
 const released = r => {
   const find = system => r.assets.find(a => a.name.endsWith(`-${system}.zip`));
-  const files = [['Windows', find('windows-x64')], ['Linux', find('linux-x64')]].filter(f => f[1]);
+  const mac = r.assets.find(a => a.name.endsWith('-macos.dmg'));
+  const files = [['Windows', find('windows-x64')], ['Linux', find('linux-x64')], ['Mac', mac]].filter(f => f[1]);
   if (!files.length) return show('Download iwd2r', [button('See the downloads on GitHub', PAGE)], '');
   // Everything before 1.0 is a beta.
   const version = r.tag_name.replace(/^v/, ''), beta = /^0\./.test(version);
-  if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) files.reverse();
+  const here = /Macintosh/.test(navigator.userAgent) ? 'Mac' : /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? 'Linux' : 'Windows';
+  files.sort((a, b) => (b[0] === here) - (a[0] === here));
   const mb = f => Math.max(1, Math.round(f[1].size / 1e6)) + ' MB';
   show(beta ? 'Try the beta, ' + version : 'Download iwd2r ' + version,
     files.map((f, i) => button(`${i ? 'For' : 'Download for'} ${f[0]} (${mb(f)})`, f[1].browser_download_url, i)),
-    `Released ${new Date(r.published_at).toLocaleDateString('en', {year: 'numeric', month: 'long', day: 'numeric'})}. For 64-bit systems. You need your own copy of Icewind Dale II.`
+    `Released ${new Date(r.published_at).toLocaleDateString('en', {year: 'numeric', month: 'long', day: 'numeric'})}. For 64-bit systems${mac ? ' and Macs with Apple silicon' : ''}. You need your own copy of Icewind Dale II.`
       + (beta ? ' A beta still has bugs, so save often and tell us what breaks.' : ''));
 };
 fetch('https://api.github.com/repos/thierbig/iwd2r/releases/latest').then(async a => {
   const r = a.ok && await a.json();
   if (r) released(r);
-  else if (a.status !== 404) show('Download iwd2r', [button('See the downloads on GitHub', PAGE)], 'For Windows and Linux. You need your own copy of Icewind Dale II.');
+  else if (a.status !== 404) show('Download iwd2r', [button('See the downloads on GitHub', PAGE)], 'For Windows, Linux and the Mac. You need your own copy of Icewind Dale II.');
 }).catch(() => {});
 }
