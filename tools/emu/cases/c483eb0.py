@@ -79,6 +79,10 @@ CASE = {
                         '?Handle@CGameDialogEntry@@QAEXPAVCGameSprite@@'
                         'IH@Z'),
         'marker_orig': 0x84C960,   # exe's responseMarker global source
+        # iwd2r's own call, a mod's portrait of the speaker
+        'speaker_ours': ('map',
+                         '?Show@speaker_portrait@render@@YAXPAVCGameSprite@@'
+                         '@Z'),
     },
     'returns': 'u32',              # BOOL in full EAX both sides
 }
@@ -155,4 +159,10 @@ def build(side, inp, pe, addrs, ctx):
                 'nargs': 3, 'pop': 0xC,
                 'arg_masks': [None, None, None, None],
                 'default': {'ret': 0}})
+    if side == 'ours':
+        # DEVIATION in the source: draws nothing without a mod.
+        m.add_stub({'name': 'speaker_portrait::Show', 'kind': 'code',
+                    'addr': addrs['speaker_ours'], 'conv': 'cdecl',
+                    'nargs': 1, 'pop': 0, 'inline_ok': True,
+                    'default': {'ret': 0}})
     return m
