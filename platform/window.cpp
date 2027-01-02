@@ -9,6 +9,7 @@
 #include "platform/crash.h"
 
 #include "platform/classic_look.h"
+#include "platform/creature_outline.h"
 #include "platform/clipboard.h"
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
@@ -414,6 +415,11 @@ bool Switch(SDL_Scancode key, bool pressed)
         // A bar over each creature in a fight (platform/health_bars.h).
         if (pressed)
             Switched("health bars", platform::health_bars::Toggle() ? "on" : "off");
+        return true;
+    case SDL_SCANCODE_U:
+        // A line around the creatures (platform/creature_outline.h).
+        if (pressed)
+            Switched("creature outline", platform::creature_outline::Name(platform::creature_outline::Next()));
         return true;
     case SDL_SCANCODE_O:
         if (pressed)

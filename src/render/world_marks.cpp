@@ -7,7 +7,9 @@
 #include "CInfGame.h"
 #include "CScreenWorld.h"
 #include "platform/classic_look.h"
+#include "platform/creature_outline.h"
 #include "platform/health_bars.h"
+#include "render/creature_outline.h"
 
 #include <algorithm>
 #include <unordered_map>
@@ -109,7 +111,10 @@ namespace {
 
 }
 
-bool Wanted() { return health::On() && !platform::classic_look::Drawn(); }
+bool Wanted()
+{
+    return (health::On() || platform::creature_outline::Get() != platform::creature_outline::Mode::Off) && !platform::classic_look::Drawn();
+}
 
 void Begin(CGameArea& area)
 {
@@ -122,6 +127,7 @@ void Begin(CGameArea& area)
         g.fights = false;
     }
     const CInfGame* const pGame = g_pBaldurChitin->GetObjectGame();
+    creature_outline::Begin();
     const ULONG now = pGame->m_worldTime.m_gameTime;
     if (now < g.fought || now - g.fought > kFightTime) {
         g.fights = false;
@@ -132,7 +138,8 @@ void Begin(CGameArea& area)
 std::shared_ptr<const marks::Scene> End(int left, int top, int atX, int atY)
 {
     t_drawing = false;
-    if (g.scene.bars.empty() && g.scene.strokes.empty()) {
+    creature_outline::End(&g.scene);
+    if (g.scene.bars.empty() && g.scene.strokes.empty() && g.scene.halos.empty()) {
         return nullptr;
     }
     for (marks::Stroke& stroke : g.scene.strokes) {

@@ -24,6 +24,7 @@
 #include "platform/classic_look.h"
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
+#include "platform/creature_outline.h"
 #include "platform/follow_camera.h"
 #include "platform/health_bars.h"
 #include "platform/gamepad.h"
@@ -299,6 +300,16 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: Health Bars=" << barsText << " is not on or off; using off" << std::endl;
     }
     platform::health_bars::SetOn(healthBars);
+    // Program Options/Creature Outline (off, the default, pointed or all): a
+    // line around the creature under the pointer, and around the others
+    // (platform/creature_outline.h). Ctrl+Shift+U goes on to the next.
+    char outlineText[16];
+    GetPrivateProfileStringA("Program Options", "Creature Outline", "off", outlineText, sizeof(outlineText), ".\\Icewind2.ini");
+    platform::creature_outline::Mode outline = platform::creature_outline::Mode::Off;
+    if (!platform::creature_outline::ParseOption(outlineText, &outline)) {
+        std::cerr << "iwd2r: Creature Outline=" << outlineText << " is not off, pointed or all; using off" << std::endl;
+    }
+    platform::creature_outline::Set(outline);
     // Program Options/Highlight Key (Alt, the default, or another key's name):
     // shows doors and containers while it is held (platform/highlight_key.h).
     char highlightText[32];

@@ -36,6 +36,7 @@ private:
     int m_width = 0;
     int m_height = 0;
     void Finish(); // the destructor's work
+    platform::creature_pack::Place Seen() const;
     bool Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* after);
     bool PaintGlow(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
     void Write(const std::vector<uint32_t>& pixels);
@@ -44,6 +45,8 @@ private:
     // The creature's cells from the pack, when every one was found there;
     // else it is smoothed from its own pixels.
     std::vector<platform::creature_pack::Cell> m_cells;
+    // The same cells for render/creature_outline.h; empty when it wants none.
+    std::vector<platform::creature_pack::Cell> m_shape;
     bool m_noted = false;
     // An effect: blended with the ground by brightness, or not in the pack and
     // see-through; or no cell at all but dots.

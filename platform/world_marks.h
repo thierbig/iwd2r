@@ -1,5 +1,6 @@
 // What iwd2r draws over the world in the output's own pixels: the health bars
-// (platform/health_bars.h). The places are the world's, so the marks go with
+// (platform/health_bars.h) and the lines around the creatures
+// (platform/creature_outline.h). The places are the world's, so the marks go with
 // the camera zoom (platform/world_view.h) and are as sharp at every zoom; they
 // lie over the world and its light, and under the panels, the texts and the
 // pointer.
@@ -35,7 +36,28 @@ struct Stroke {
     uint8_t inside = 0; // the fill's, 0 for none
 };
 
+// Who stands in each pixel of the world's surface: the number of the creature
+// that was drawn there last, from 1 on in the order of drawing; 0 for nobody.
+struct Covers {
+    int width = 0;
+    int height = 0;
+    std::vector<uint16_t> order;
+};
+
+// A line around a creature's shape.
+struct Halo {
+    RECT rect = {}; // of the world's surface
+    int factor = 1; // finer pixels per pixel and axis
+    std::vector<uint8_t> cover; // the creature's share of each of them
+    uint16_t order = 0; // of Covers: whoever has a higher one stands in front
+    double thickness = 1; // in pixels of the game's own frame, the same at every zoom
+    uint32_t colour = 0; // XRGB8888
+    uint8_t alpha = 255;
+};
+
 struct Scene {
+    Covers covers;
+    std::vector<Halo> halos; // in the order of drawing, under the rest
     std::vector<Stroke> strokes; // under the bars
     std::vector<Bar> bars; // the later ones over the earlier
 };

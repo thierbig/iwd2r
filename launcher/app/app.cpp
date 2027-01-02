@@ -2530,6 +2530,10 @@ void App::DrawSettings()
     Heading("Extras in the world");
     ImGui::Checkbox("Health bars in a fight", &m_settings.healthBars);
     Small("Over everyone you can see. Of your enemies they show what the words at the pointer do: uninjured, injured, near death.");
+    Row("Outline around", at);
+    int outline = m_settings.outline == "all" ? 2 : m_settings.outline == "pointed" ? 1 : 0;
+    if (Combo("##outline", { "Nobody", "The creature you point at", "Everyone" }, outline))
+        m_settings.outline = outline == 2 ? "all" : outline == 1 ? "pointed" : "off";
     EndPanel();
     BeginPanel("pause", column);
     Heading("Pause by itself when");

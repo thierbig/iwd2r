@@ -91,3 +91,34 @@ TEST_CASE("World marks: a line keeps its thickness at every zoom, its fill stays
         CHECK(alpha(41 * zoom + 2, 20 * zoom) == 0);
     }
 }
+
+TEST_CASE("Creature Outline: the line is around the shape, not in it, and behind who stands in front", "[marks]")
+{
+    marks::Scene scene;
+    marks::Halo halo;
+    halo.rect = { 4, 4, 8, 8 };
+    halo.cover.assign(16, 255);
+    halo.order = 1;
+    halo.thickness = 1;
+    halo.colour = 0xFF0020;
+    scene.halos.push_back(halo);
+    scene.covers.width = 12;
+    scene.covers.height = 12;
+    scene.covers.order.assign(144, 0);
+    for (int y = 0; y < 12; y++)
+        scene.covers.order[static_cast<size_t>(y) * 12 + 9] = 2; // somebody in front, to the right
+    for (int y = 5; y < 8; y++)
+        scene.covers.order[static_cast<size_t>(y) * 12 + 8] = 2;
+
+    platform::text::Overlay sheet = Sheet(48, 48);
+    RECT drawn = {};
+    marks::Draw(scene, { 0, 0, 4, 4, 2 }, { { 0, 0, 48, 48 } }, &sheet, &drawn);
+    const auto at = [&](int x, int y) { return sheet.pixels[static_cast<size_t>(y) * 48 + static_cast<size_t>(x)]; };
+    CHECK(at(24, 24) == 0); // in the middle
+    CHECK(at(24, 15) == 0xFFFF0020); // right above
+    CHECK(at(24, 11) == 0); // two pixels thick
+    CHECK(at(15, 24) == 0xFFFF0020);
+    CHECK(at(34, 26) == 0); // where the other one stands
+    CHECK(drawn.top >= 12);
+    CHECK(drawn.bottom <= 36);
+}

@@ -45,6 +45,7 @@
 #include "marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/effect_runs.h"
+#include "render/creature_outline.h"
 #include "render/lighting.h"
 #include "render/smooth_motion.h"
 #include "render/world_marks.h"
@@ -5728,6 +5729,8 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                         rFX.Width(),
                         rFX.Height());
 
+                    // DEVIATION: Creature Outline.
+                    const render::creature_outline::Body body(*this, cnt == 0 && !bFadeOut);
                     if (!IsRectEmpty(rViewRect & rGCBounds)) {
                         m_animation.Render(m_pArea->GetInfinity(),
                             pVidMode,
@@ -5755,6 +5758,7 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                     rFX.Width(),
                     rFX.Height());
 
+                const render::creature_outline::Body body(*this, !bFadeOut); // DEVIATION
                 if (!IsRectEmpty(rViewRect & rGCBounds)) {
                     m_animation.Render(m_pArea->GetInfinity(),
                         pVidMode,
