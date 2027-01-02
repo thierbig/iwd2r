@@ -42,6 +42,7 @@ namespace journal {
         constexpr SHORT kMostTextsOfQuests = 8192;
 
         Page g_page = Page::Open;
+        bool g_added = false; // the buttons were made once in this run
         // The quests folded the other way than their page does: open ones show
         // their entries, finished ones don't.
         std::set<int> g_turned;
@@ -103,6 +104,7 @@ namespace journal {
 
         void AddButtons(CUIPanel* pPanel)
         {
+            g_added = true;
             for (int page = 0; page < kPageCount; page++) {
                 UI_CONTROL_BUTTON info = {};
                 info.base.nID = kFirstButton + static_cast<DWORD>(page);
@@ -284,6 +286,9 @@ namespace journal {
 
     void PrepareScreen(CScreenJournal* pScreen)
     {
+        if (!On() && !g_added) {
+            return;
+        }
         CUIManager* pManager = pScreen->GetManager();
         CUIPanel* pPanel = pManager->GetPanel(kMainPanel);
         const bool there = pPanel->GetControl(kFirstButton) != NULL;
@@ -305,6 +310,9 @@ namespace journal {
 
     bool ShowPage(CScreenJournal* pScreen)
     {
+        if (!g_added) {
+            return false;
+        }
         CUIPanel* pPanel = pScreen->GetManager()->GetPanel(kMainPanel);
         if (pPanel->GetControl(kFirstButton) == NULL) {
             return false;
@@ -344,7 +352,7 @@ namespace journal {
 
     bool OnPageKey(CScreenJournal* pScreen, int direction)
     {
-        if (g_page == Page::Chapters || pScreen->GetManager()->GetPanel(kMainPanel)->GetControl(kFirstButton) == NULL) {
+        if (!g_added || g_page == Page::Chapters || pScreen->GetManager()->GetPanel(kMainPanel)->GetControl(kFirstButton) == NULL) {
             return false;
         }
         CUIControlTextDisplay* pText = Text(pScreen, kEntries);
@@ -359,7 +367,7 @@ namespace journal {
     void OnTextClick(CPoint pt)
     {
         CScreenJournal* pScreen = g_pBaldurChitin->m_pEngineJournal;
-        if (g_page == Page::Chapters || pScreen->GetManager()->GetPanel(kMainPanel)->GetControl(kFirstButton) == NULL) {
+        if (!g_added || g_page == Page::Chapters || pScreen->GetManager()->GetPanel(kMainPanel)->GetControl(kFirstButton) == NULL) {
             return;
         }
         CUIControlTextDisplay* pText = Text(pScreen, kEntries);

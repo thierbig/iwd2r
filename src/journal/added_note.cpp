@@ -55,6 +55,9 @@ namespace journal {
 
     void ForgetNotes()
     {
+        if (!On()) {
+            return; // UpdateNote has emptied it
+        }
         const std::lock_guard<std::mutex> lock(g_mutex);
         g_notes.Clear();
     }

@@ -76,7 +76,7 @@ namespace {
         return state;
     }
 
-    std::atomic<bool> g_on { true };
+    std::atomic<bool> g_on { false };
     std::atomic<bool> g_left { false }; // Hide, for the main thread
 
     std::vector<unsigned char> ReadAll(const std::filesystem::path& path)
