@@ -2,6 +2,7 @@
 #include "render/lighting.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -70,6 +71,7 @@ namespace {
         std::vector<light::Painted> painted;
     };
     State g;
+    std::atomic<bool> g_drawing { false }; // some thread is, so that the others need not look
     thread_local bool t_drawing = false;
     thread_local int t_static = 0;
 
@@ -205,11 +207,12 @@ namespace {
 
 }
 
-bool Drawing() { return t_drawing; }
+bool Drawing() { return g_drawing.load(std::memory_order_relaxed) && t_drawing; }
 
 void Begin()
 {
     t_drawing = true;
+    g_drawing = true;
     g.fires.clear();
     g.effects.clear();
 }
@@ -217,6 +220,7 @@ void Begin()
 std::shared_ptr<const light::Scene> End(CGameArea& area, int left, int top, int atX, int atY)
 {
     t_drawing = false;
+    g_drawing = false;
     const double now = Now();
     const double tick = g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->m_gameTime / kTicks;
     const double was = g.seconds;
