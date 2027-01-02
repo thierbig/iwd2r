@@ -72,12 +72,14 @@ namespace {
         kRcas,
         kNis,
         kOverlay, // the scalable text overlay, blended (text_overlay.h)
+        kLit, // the world under the light map (lighting.h)
         kPipelineCount,
     };
     // Each pipeline's fragment shader and its uniform buffer count.
     struct PipelineInfo {
         const char* fragment;
         Uint32 uniformBuffers;
+        Uint32 samplers = 1;
     };
     const PipelineInfo kPipelines[kPipelineCount] = {
         { "nearest.frag", 1 },
@@ -87,6 +89,7 @@ namespace {
         { "fsr_rcas.frag", 1 },
         { "nis.frag", 2 }, // Region, Coefficients
         { "overlay.frag", 0 },
+        { "lit.frag", 1, 3 },
     };
 
     // How a filter draws into the target.
@@ -120,6 +123,7 @@ namespace {
         SDL_GPUViewport viewport;
         SDL_Rect scissor;
         bool world; // from the world's texture (DrawWorld)
+        bool lit; // with the light map (LightWorld)
         SDL_Rect covered; // the pixels whose centres the viewport covers, inside the scissor
         RegionUniforms u;
     };
@@ -230,6 +234,18 @@ namespace {
             worldUpload_ = nullptr;
             worldUploadSize_ = 0;
             worldTextureW_ = worldTextureH_ = 0;
+            for (SDL_GPUTexture** const t : { &light_, &from_ }) {
+                if (*t)
+                    SDL_ReleaseGPUTexture(device_, *t);
+                *t = nullptr;
+            }
+            for (SDL_GPUTransferBuffer** const t : { &lightUpload_, &fromUpload_ }) {
+                if (*t)
+                    SDL_ReleaseGPUTransferBuffer(device_, *t);
+                *t = nullptr;
+            }
+            lightUploadSize_ = fromUploadSize_ = 0;
+            lightW_ = lightH_ = 0;
             frame_ = nullptr;
             target_ = nullptr;
             easu_ = nullptr;
@@ -252,6 +268,7 @@ namespace {
             swapchain_ = nullptr;
             uploaded_ = false;
             worldW_ = worldH_ = 0;
+            lit_ = false;
             ui_.pending = text_.pending = overlay_.pending = false;
             draws_.clear();
             const testing::GpuFault fault = testing::TakeAcquireFault();
@@ -334,6 +351,27 @@ namespace {
 
         void CloseWorld() override { CopyPicture(world_, worldUpload_, worldW_, worldH_); }
 
+        bool LightWorld(const lighting::Map& map, int scale) override
+        {
+            lit_ = false;
+            if (!cmd_ || worldW_ <= 0 || map.width <= 0 || !pipelines_[kLit])
+                return false;
+            const SDL_GPUTextureFormat format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+            const int w = std::max(map.width, lightW_);
+            const int h = std::max(map.height, lightH_);
+            int fromW = lightW_;
+            int fromH = lightH_;
+            if (!EnsureTexture(light_, lightW_, lightH_, w, h, SDL_GPU_TEXTUREUSAGE_SAMPLER, format)
+                || !EnsureTexture(from_, fromW, fromH, w, h, SDL_GPU_TEXTUREUSAGE_SAMPLER, format))
+                return false;
+            if (!UploadLight(light_, lightUpload_, lightUploadSize_, map.light, map.width, map.height)
+                || !UploadLight(from_, fromUpload_, fromUploadSize_, map.from, map.width, map.height))
+                return false;
+            lit_ = true;
+            lightScale_ = scale;
+            return true;
+        }
+
         void DrawWorld(const SDL_FRect& dest, const RECT& clip, Filter filter) override
         {
             const int x0 = std::max({ static_cast<int>(std::floor(dest.x)), static_cast<int>(clip.left), 0 });
@@ -355,6 +393,14 @@ namespace {
                 { dest.x, dest.y, dest.w / static_cast<float>(worldW_), dest.h / static_cast<float>(worldH_) },
                 { sharpness, 0.0f, 0.0f, 0.0f },
             };
+            if (lit_) {
+                d.lit = true;
+                const float texel = static_cast<float>(lightScale_ * lighting::Map::kCell);
+                d.u.params[0] = filter == Filter::Smooth ? 0.0f : 1.0f;
+                d.u.params[1] = static_cast<float>(lightScale_);
+                d.u.params[2] = 1.0f / (texel * static_cast<float>(lightW_));
+                d.u.params[3] = 1.0f / (texel * static_cast<float>(lightH_));
+            }
             draws_.push_back(d);
         }
 
@@ -647,6 +693,16 @@ namespace {
         // One region into the target.
         void Issue(const Draw& d)
         {
+            if (d.lit) {
+                SDL_BindGPUGraphicsPipeline(pass_, pipelines_[kLit]);
+                SDL_SetGPUViewport(pass_, &d.viewport);
+                SDL_SetGPUScissor(pass_, &d.scissor);
+                const SDL_GPUTextureSamplerBinding bindings[3] = { { world_, samplers_[1] }, { light_, samplers_[1] }, { from_, samplers_[1] } };
+                SDL_BindGPUFragmentSamplers(pass_, 0, bindings, 3);
+                SDL_PushGPUFragmentUniformData(cmd_, 0, &d.u, sizeof(d.u));
+                SDL_DrawGPUPrimitives(pass_, 3, 1, 0, 0);
+                return;
+            }
             const FilterInfo info = Describe(d.filter);
             // The test hook copies EASU's output with the nearest shader.
             const bool easuOnly = info.easu && testing::SkipRcasFlag();
@@ -708,6 +764,17 @@ namespace {
                 return nullptr;
             }
             return dst;
+        }
+
+        bool UploadLight(SDL_GPUTexture* texture, SDL_GPUTransferBuffer*& buffer, Uint32& size, const std::vector<uint16_t>& texels, int w, int h)
+        {
+            // Two of a picture's pixels are as large as one of these texels.
+            uint8_t* const to = MapPicture(buffer, size, w * 2, h);
+            if (!to)
+                return false;
+            std::memcpy(to, texels.data(), static_cast<size_t>(w) * static_cast<size_t>(h) * 8u);
+            CopyPicture(texture, buffer, w, h);
+            return true;
         }
 
         // Unmaps it and has it copied to the texture's top left part.
@@ -826,7 +893,7 @@ namespace {
             return true;
         }
 
-        bool EnsureTexture(SDL_GPUTexture*& texture, int& tw, int& th, int w, int h, SDL_GPUTextureUsageFlags usage)
+        bool EnsureTexture(SDL_GPUTexture*& texture, int& tw, int& th, int w, int h, SDL_GPUTextureUsageFlags usage, SDL_GPUTextureFormat format = kFormat)
         {
             if (texture && tw == w && th == h)
                 return true;
@@ -834,7 +901,7 @@ namespace {
                 SDL_ReleaseGPUTexture(device_, texture);
             SDL_GPUTextureCreateInfo info = {};
             info.type = SDL_GPU_TEXTURETYPE_2D;
-            info.format = kFormat;
+            info.format = format;
             info.usage = usage;
             info.width = static_cast<Uint32>(w);
             info.height = static_cast<Uint32>(h);
@@ -879,7 +946,10 @@ namespace {
             bool ok = true;
             for (int i = 0; i < kPipelineCount && ok; i++) {
                 const char* name = kPipelines[i].fragment;
-                SDL_GPUShader* frag = MakeShader(name, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, kPipelines[i].uniformBuffers);
+                SDL_GPUShader* frag = MakeShader(name, SDL_GPU_SHADERSTAGE_FRAGMENT, kPipelines[i].samplers, kPipelines[i].uniformBuffers);
+                // Without this one the world is drawn as it is.
+                if (!frag && i == kLit)
+                    continue;
                 if (!frag) {
                     error = std::string(name) + " does not load: " + SDL_GetError();
                     ok = false;
@@ -908,7 +978,7 @@ namespace {
                 info.target_info.num_color_targets = 1;
                 pipelines_[i] = SDL_CreateGPUGraphicsPipeline(device_, &info);
                 SDL_ReleaseGPUShader(device_, frag);
-                if (!pipelines_[i]) {
+                if (!pipelines_[i] && i != kLit) {
                     error = std::string("the ") + name + " pipeline cannot be created: " + SDL_GetError();
                     ok = false;
                 }
@@ -956,6 +1026,18 @@ namespace {
         int worldH_ = 0;
         SDL_GPUTransferBuffer* worldUpload_ = nullptr;
         Uint32 worldUploadSize_ = 0;
+        // The light over it (LightWorld): both textures the same size, which
+        // only grows.
+        SDL_GPUTexture* light_ = nullptr;
+        SDL_GPUTexture* from_ = nullptr;
+        int lightW_ = 0;
+        int lightH_ = 0;
+        SDL_GPUTransferBuffer* lightUpload_ = nullptr;
+        Uint32 lightUploadSize_ = 0;
+        SDL_GPUTransferBuffer* fromUpload_ = nullptr;
+        Uint32 fromUploadSize_ = 0;
+        int lightScale_ = 1;
+        bool lit_ = false; // this frame's world
         SDL_GPUTexture* target_ = nullptr;
         int targetW_ = 0;
         int targetH_ = 0;

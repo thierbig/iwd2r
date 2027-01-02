@@ -24,7 +24,7 @@ namespace platform::frame_times {
 namespace {
 
     const size_t kParts = static_cast<size_t>(Part::Count);
-    const char* const kNames[kParts] = { "world", "map", "note", "read", "coarse", "visible", "fine", "layer", "put", "present", "compose", "picture", "show", "frame", "logic" };
+    const char* const kNames[kParts] = { "world", "map", "note", "read", "coarse", "visible", "fine", "layer", "put", "present", "compose", "picture", "light", "show", "frame", "logic" };
 
     int Every()
     {

@@ -487,3 +487,99 @@ TEST_CASE("Lighting is classic or hd", "[lighting]")
     CHECK_FALSE(hd);
     CHECK_FALSE(lighting::On());
 }
+
+TEST_CASE("the gpu presenter lights the world and nothing over it", "[lighting][present]")
+{
+    // As test_present.cpp's OffscreenVideo.
+    struct Video {
+        bool ok = false;
+        Video()
+        {
+            SDL_setenv_unsafe("IWD2R_GPU_PROBE", "skip", 1);
+            ok = InitGpuVideo();
+            present::testing::ForgetGpuLoss();
+        }
+        ~Video()
+        {
+            world_view::Clear();
+            present::SetPresentTarget(nullptr);
+            if (window != nullptr)
+                SDL_DestroyWindow(window);
+            present::SetBackend(present::BackendKind::Classic);
+            present::SetPrimary(nullptr, 0, 0);
+            present::SetWindowScale(1);
+            SDL_Quit();
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+            SDL_unsetenv_unsafe("IWD2R_GPU_PROBE");
+        }
+        SDL_Window* window = nullptr;
+    } video;
+    if (!video.ok) {
+        WARN("no video driver");
+        return;
+    }
+    present::SetWindowScale(2);
+    video.window = SDL_CreateWindow("light", 640, 480, 0);
+    REQUIRE(video.window != nullptr);
+    present::SetBackend(present::BackendKind::Gpu);
+    present::SetPresentTarget(video.window);
+    if (present::ActiveBackend() != present::BackendKind::Gpu) {
+        WARN("no gpu presenter");
+        return;
+    }
+    present::SetFilter(present::Filter::Nearest);
+
+    // A world of one colour and a panel under it, the pointer on the world.
+    const std::vector<uint32_t> world(320 * 240, 0x00806040u);
+    const auto shown = [&](std::shared_ptr<const lighting::Scene> light) {
+        world_view::View view;
+        view.world = world.data();
+        view.width = 320;
+        view.height = 240;
+        view.pitch = 320;
+        view.part = { 0, 0, 320, 200 };
+        view.frame = { 0, 0, 320, 200 };
+        view.light = std::move(light);
+        std::vector<uint32_t> frame(320 * 240, 0x00123456u);
+        world_view::Put(view, frame.data(), 320);
+        frame[100 * 320 + 165] = 0x00FEDCBAu;
+        world_view::NewFrame();
+        present::SetPrimary(&frame, 320, 240);
+        present::Present(frame.data(), 320, 240, 320 * 4);
+        std::vector<uint32_t> out;
+        int w = 0;
+        int h = 0;
+        REQUIRE(present::ReadbackPresented(&out, &w, &h));
+        REQUIRE(w == 640);
+        REQUIRE(h == 480);
+        for (uint32_t& p : out)
+            p &= 0xFFFFFF;
+        return out;
+    };
+    const auto at = [](const std::vector<uint32_t>& picture, int x, int y) { return picture[static_cast<size_t>(y * 640 + x)]; };
+
+    // Without a light every pixel is the world's own.
+    const std::vector<uint32_t> plain = shown(nullptr);
+    CHECK(at(plain, 20, 20) == 0x00806040u);
+    CHECK(at(plain, 320, 200) == 0x00806040u);
+
+    // The painting's own light alone changes nothing one can see.
+    const std::vector<uint32_t> same = shown(std::make_shared<lighting::Scene>());
+    int most = 0;
+    for (size_t i = 0; i < same.size(); i++) {
+        for (const int shift : { 0, 8, 16 })
+            most = std::max(most, std::abs(static_cast<int>(same[i] >> shift & 0xFF) - static_cast<int>(plain[i] >> shift & 0xFF)));
+    }
+    CHECK(most <= 1);
+
+    lighting::Scene scene;
+    scene.ambient = { 0.5f, 0.5f, 0.6f };
+    scene.far = scene.ambient;
+    scene.lights.push_back({ 160, 100, 90, { 1.2f, 0.7f, 0.3f }, 0.4f });
+    const std::vector<uint32_t> lit = shown(std::make_shared<lighting::Scene>(scene));
+    CHECK(Red(at(lit, 20, 20)) < 0x80);
+    CHECK(Red(at(lit, 300, 200)) > 0x80);
+    CHECK(at(lit, 330, 200) == 0x00FEDCBAu); // the pointer
+    for (int y = 402; y < 480; y += 7)
+        CHECK(at(lit, 320, y) == 0x00123456u); // the panel
+}

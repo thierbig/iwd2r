@@ -4,6 +4,7 @@
 #pragma once
 
 #include "platform/compose.h"
+#include "platform/lighting.h"
 #include "platform/present.h"
 #include "platform/text_overlay.h"
 
@@ -44,6 +45,10 @@ struct Backend {
     // only, and CloseWorld takes it; null when there is none.
     virtual uint32_t* OpenWorld(int w, int h, int* pitch) = 0;
     virtual void CloseWorld() = 0;
+    // The light over this frame's world (platform/lighting.h), before
+    // DrawWorld; scale is the picture's pixels per world pixel. False where
+    // the backend cannot, and the world is drawn as it is.
+    virtual bool LightWorld(const lighting::Map& /*map*/, int /*scale*/) { return false; }
     virtual void DrawWorld(const SDL_FRect& dest, const RECT& clip, Filter filter) = 0;
     // Whether the backend has the filters: without, it is nearest or linear.
     virtual bool Filters() const = 0;

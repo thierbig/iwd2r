@@ -12,6 +12,7 @@
 
 #include "compat/win_types.h"
 
+#include "platform/lighting.h"
 #include "platform/text_overlay.h"
 
 #include <cstdint>
@@ -45,6 +46,9 @@ struct View {
     double top = 0;
     // The finer pixels' averages are in the world already (sprites::Direct).
     bool direct = false;
+    // Dynamic light over it (platform/lighting.h), in the surface's pixels;
+    // null for none.
+    std::shared_ptr<const lighting::Scene> light;
 };
 
 // The view as it falls on the output's pixels: at s output pixels per frame

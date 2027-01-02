@@ -1143,7 +1143,7 @@ TEST_CASE("gpu_and_classic_show_the_same_at_scale_1", "[present]")
 
 TEST_CASE("every shader is there for Vulkan and for Metal", "[present]")
 {
-    for (const char* name : { "quad.vert", "nearest.frag", "sharp.frag", "smooth.frag", "fsr_easu.frag", "fsr_rcas.frag", "nis.frag", "overlay.frag" }) {
+    for (const char* name : { "quad.vert", "nearest.frag", "sharp.frag", "smooth.frag", "fsr_easu.frag", "fsr_rcas.frag", "nis.frag", "overlay.frag", "lit.frag" }) {
         INFO(name);
         const unsigned char* code = nullptr;
         size_t size = 0;

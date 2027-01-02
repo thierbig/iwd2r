@@ -324,6 +324,12 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
         filter = b.chosen == present::Filter::Smooth ? present::Filter::Smooth : present::Filter::Sharp;
     if (std::fabs(sx / f - 1) < 1e-4 && std::fabs(sy / f - 1) < 1e-4)
         filter = present::Filter::Nearest;
+    if (view.light != nullptr && !classic_look::Shown()) {
+        const frame_times::Scope timed(frame_times::Part::Light);
+        static lighting::Map map; // the presenting thread's
+        lighting::Draw(*view.light, view.part, &map);
+        b.LightWorld(map, f);
+    }
 
     for (const text::Placement& p : placed) {
         const RECT part = Cut(view.frame, p.frame);

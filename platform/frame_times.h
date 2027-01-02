@@ -23,6 +23,7 @@ enum class Part {
     Present, // everything below in it
     Compose, // the interface, the text and what lies over the world
     Picture, // the finer world put together for the presenter
+    Light, // the light map made and handed over
     Show, // the rest of the presenter's own work
     Frame, // all the main thread does for a tick's picture, World and Present in it
     Logic, // the game's update, on the AI thread; it does not wait for a slow frame

@@ -18,7 +18,7 @@ target_link_libraries(iwd2r_miniaudio PUBLIC Threads::Threads miniaudio ${CMAKE_
 # The presenter's shaders as SPIR-V and as Metal source (platform/shaders/*.spv
 # and *.msl, made by tools/shaders.py and committed) as byte arrays, so builds
 # never need glslang or spirv-cross.
-set(IWD2R_SHADERS quad.vert nearest.frag sharp.frag smooth.frag fsr_easu.frag fsr_rcas.frag nis.frag overlay.frag)
+set(IWD2R_SHADERS quad.vert nearest.frag sharp.frag smooth.frag fsr_easu.frag fsr_rcas.frag nis.frag overlay.frag lit.frag)
 set(shader_table "")
 set(shader_arrays "")
 foreach(name IN LISTS IWD2R_SHADERS)
