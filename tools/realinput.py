@@ -23,6 +23,7 @@ Standard library only.
 import ctypes
 import ctypes.util
 import json
+import math
 import os
 import re
 import shutil
@@ -853,9 +854,9 @@ def resolve_world_scale(value, ui_scale):
     the UI scale, 'auto' for 1 when the UI scale is 2 or more, else 1-4)."""
     text = '' if value is None else str(value).strip().lower()
     if not text:
-        return ui_scale
+        return int(ui_scale)
     if text == 'auto':
-        return 1 if ui_scale >= 2 else ui_scale
+        return 1 if ui_scale >= 2 else int(ui_scale)
     if text in ('1', '2', '3', '4'):
         return int(text)
     raise ValueError('World Scale must be 1, 2, 3, 4 or auto: %r' % value)
@@ -884,9 +885,8 @@ def resolve_screen(width, height, scale, desktop, world_scale=None):
             if height // s >= 720 and width // s >= 800 and height // s >= 600:
                 scale = s
                 break
-    scale = int(scale)
-    # World Scale never exceeds Scale (the engine clamps it).
-    world = min(resolve_world_scale(world_scale, scale), scale)
+    # World Scale is whole and never exceeds Scale (the engine clamps it).
+    world = min(resolve_world_scale(world_scale, scale), int(scale))
     w, h = width // world, height // world
     if w < 800 or h < 600:
         raise ValueError('%dx%d at scale %d is %dx%d inside; the minimum is '
@@ -905,10 +905,15 @@ DEEPEST_WORLD_PANEL = 284
 def effective_ui_scales(output_width, output_height, ui, world):
     """Python port of iwd2r::EffectiveUiScales: the UI scales the world
     screen's panels and the 800x600 screens are shown at, the largest up to
-    Scale that fits the output, never below the world scale."""
+    Scale that fits the output, never below the world scale. A whole Scale is
+    lowered in whole steps, another in hundredths."""
     def fit(height):
-        return max(min(ui, output_width // 800, output_height // height),
-                   world)
+        if ui == int(ui):
+            most = min(output_width // 800, output_height // height)
+        else:
+            most = min(output_width * 100 // 800,
+                       output_height * 100 // height) / 100
+        return max(min(ui, most), world)
     return fit(DEEPEST_WORLD_PANEL), fit(600)
 
 
@@ -932,13 +937,16 @@ def full_ui_window_point(x, y, geometry):
                                 (y, geometry['height'], 600)):
         window = extent * geometry['scale']
         lo = (extent - size) // 2
-        fit = max(min(size, window // ui), 0)
+        fit = max(min(size, int(window / ui + 1e-6)), 0)
+        shown = math.ceil(fit * ui - 1e-6)
         start = lo + (size - fit) // 2
         frame = lo + value
         if not start <= frame < start + fit:
             raise ValueError('UI point (%d, %d) is outside the part of the '
-                             'UI the window shows at scale %d' % (x, y, ui))
-        out.append((window - fit * ui) // 2 + (frame - start) * ui)
+                             'UI the window shows at scale %g' % (x, y, ui))
+        # The middle of the pixel, where it has one.
+        out.append((window - shown) // 2 + int((frame - start + (
+            0 if ui == int(ui) else 0.5)) * ui))
     return out[0], out[1]
 
 

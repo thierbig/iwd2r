@@ -14,6 +14,7 @@
 #include <cassert>
 #include <cctype>
 #include <climits>
+#include <cmath>
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
@@ -206,9 +207,9 @@ namespace {
     }
 
     // The scales ReadScreenSize resolved last.
-    int& ResolvedUiScale()
+    double& ResolvedUiScale()
     {
-        static int scale = 1;
+        static double scale = 1;
         return scale;
     }
 
@@ -238,15 +239,48 @@ namespace {
         return r;
     }
 
+    // A UI scale in hundredths: the layout counts in whole numbers.
+    int Hundredths(double scale)
+    {
+        return static_cast<int>(std::lround(scale * 100));
+    }
+
+    bool IsWhole(double scale)
+    {
+        return Hundredths(scale) % 100 == 0;
+    }
+
+    // Frame pixels at worldScale as frame pixels at uiScale, rounded down.
+    int AtUiScale(int size, double uiScale, int worldScale)
+    {
+        return static_cast<int>(static_cast<long long>(size) * worldScale * 100 / Hundredths(uiScale));
+    }
+
+    // Where the output (the frame at the world scale) shows the world screen's
+    // bottom panels, and at what scale: centred on its bottom edge. Between
+    // whole scales they are a whole number of pixels high, so that no line of
+    // the world is left above or below them, and a column or two may be cut where they are as wide as the screen.
+    platform::compose::Region PanelsRegion(const ScreenLayout& l, const RECT& panels)
+    {
+        const LONG outputWidth = l.screenWidth * l.worldScale;
+        const LONG outputHeight = l.screenHeight * l.worldScale;
+        const LONG rows = panels.bottom - panels.top;
+        const LONG height = ReservedDepth(rows, l.worldUiScale, 1);
+        const double scale = static_cast<double>(height) / rows;
+        const LONG width = (std::min)(static_cast<LONG>((panels.right - panels.left) * scale + 1e-6), outputWidth);
+        const LONG left = (outputWidth - width) / 2;
+        return { panels, { left, outputHeight - height, left + width, outputHeight }, static_cast<float>(scale), true };
+    }
+
     // The UI-scaling fields every layout carries.
-    void SetRegionFields(ScreenLayout& l, int uiScale, int worldScale, const EffectiveScales& eff)
+    void SetRegionFields(ScreenLayout& l, double uiScale, int worldScale, const EffectiveScales& eff)
     {
         l.uiScale = uiScale;
         l.worldScale = worldScale;
         l.worldUiScale = eff.worldUi;
         l.fullUiScale = eff.fullUi;
-        l.uiWidth = static_cast<int>(static_cast<long long>(l.screenWidth) * worldScale / eff.worldUi);
-        l.uiHeight = static_cast<int>(static_cast<long long>(l.screenHeight) * worldScale / eff.worldUi);
+        l.uiWidth = AtUiScale(l.screenWidth, eff.worldUi, worldScale);
+        l.uiHeight = AtUiScale(l.screenHeight, eff.worldUi, worldScale);
         const int ux = (l.screenWidth - kUiWidth) / 2;
         const int uy = (l.screenHeight - kUiHeight) / 2;
         l.fullUiRect = MakeRect(ux, uy, ux + kUiWidth, uy + kUiHeight);
@@ -263,32 +297,36 @@ bool IsOriginalResolution(int width, int height)
         || (width == 2048 && height == 1536);
 }
 
-int ReservedDepth(int depth, int uiScale, int worldScale)
+std::string ScaleText(double scale)
+{
+    char text[32];
+    std::snprintf(text, sizeof(text), "%g", scale);
+    return text;
+}
+
+int ReservedDepth(int depth, double uiScale, int worldScale)
 {
     uiScale = uiScale >= 1 ? uiScale : 1;
     worldScale = worldScale >= 1 ? worldScale : 1;
     if (depth <= 0) {
         return 0;
     }
-    const int scale = uiScale > worldScale ? uiScale : worldScale;
-    return (depth * scale + worldScale - 1) / worldScale;
+    const int scale = (std::max)(Hundredths(uiScale), worldScale * 100);
+    return (depth * scale + worldScale * 100 - 1) / (worldScale * 100);
 }
 
-EffectiveScales EffectiveUiScales(int outputWidth, int outputHeight, int uiScale, int worldScale)
+EffectiveScales EffectiveUiScales(int outputWidth, int outputHeight, double uiScale, int worldScale)
 {
     uiScale = uiScale >= 1 ? uiScale : 1;
     worldScale = worldScale >= 1 ? worldScale : 1;
     if (worldScale > uiScale) {
-        worldScale = uiScale;
+        worldScale = static_cast<int>(uiScale);
     }
+    // Whole scales stay whole.
+    const int steps = IsWhole(uiScale) ? 1 : 100;
     auto fit = [&](int height) {
-        int s = uiScale;
-        if (outputWidth / kUiWidth < s) {
-            s = outputWidth / kUiWidth;
-        }
-        if (outputHeight / height < s) {
-            s = outputHeight / height;
-        }
+        const int most = (std::min)(outputWidth * steps / kUiWidth, outputHeight * steps / height);
+        const double s = (std::min)(uiScale, static_cast<double>(most) / steps);
         return s > worldScale ? s : worldScale;
     };
     EffectiveScales e;
@@ -297,12 +335,12 @@ EffectiveScales EffectiveUiScales(int outputWidth, int outputHeight, int uiScale
     return e;
 }
 
-ScreenLayout ComputeScreenLayout(int width, int height, int uiScale, int worldScale)
+ScreenLayout ComputeScreenLayout(int width, int height, double uiScale, int worldScale)
 {
     uiScale = uiScale >= 1 ? uiScale : 1;
     worldScale = worldScale >= 1 ? worldScale : 1;
     if (worldScale > uiScale) {
-        worldScale = uiScale;
+        worldScale = static_cast<int>(uiScale);
     }
     const EffectiveScales eff = EffectiveUiScales(width * worldScale, height * worldScale, uiScale, worldScale);
     const bool scaled = eff.worldUi != worldScale || eff.fullUi != worldScale;
@@ -313,7 +351,7 @@ ScreenLayout ComputeScreenLayout(int width, int height, int uiScale, int worldSc
         return l;
     }
     // The world screen's panels' scale is the one the layout reserves for.
-    const int panelScale = eff.worldUi;
+    const double panelScale = eff.worldUi;
 
     // Any other size: one engine pixel per screen pixel (no double size),
     // the 800x600 UI centred, every rectangle as the original's 800x600 and
@@ -330,8 +368,8 @@ ScreenLayout ComputeScreenLayout(int width, int height, int uiScale, int worldSc
     l.logicalHeight = height;
     l.field_4A28 = 0;
     l.field_4A2C = 0;
-    const int uiWidth = static_cast<int>(static_cast<long long>(width) * worldScale / panelScale);
-    const int uiHeight = static_cast<int>(static_cast<long long>(height) * worldScale / panelScale);
+    const int uiWidth = AtUiScale(width, panelScale, worldScale);
+    const int uiHeight = AtUiScale(height, panelScale, worldScale);
     l.guiExt = uiWidth >= 1024 && uiHeight >= 768 ? "10" : "08";
     SetStoneMosaics(l, true);
 
@@ -399,6 +437,10 @@ RECT WorldPanelsCover(const ScreenLayout& l, int viewportBottom)
     const std::vector<RECT> panels = WorldPanelRects(l, viewportBottom);
     if (panels.empty()) {
         return MakeRect(0, 0, 0, 0);
+    }
+    if (!IsWhole(l.worldUiScale)) {
+        const RECT shown = PanelsRegion(l, panels[0]).window;
+        return MakeRect(shown.left / l.worldScale, viewportBottom, (shown.right + l.worldScale - 1) / l.worldScale, l.screenHeight);
     }
     // To both sides of the middle, as far as the presenter shows them.
     const int width = (std::min)(ReservedDepth(panels[0].right - panels[0].left, l.worldUiScale, l.worldScale), l.screenWidth);
@@ -543,10 +585,7 @@ std::vector<platform::compose::Region> RegionsFor(const ScreenLayout& l, ScreenK
         regions = platform::compose::Layout(frame, output, l.worldScale, l.worldScale, {}, NULL);
         const std::vector<RECT> panels = WorldPanelRects(l, viewportBottom);
         if (l.worldUiScale != l.worldScale && !panels.empty()) {
-            const LONG width = (panels[0].right - panels[0].left) * l.worldUiScale;
-            const LONG height = (panels[0].bottom - panels[0].top) * l.worldUiScale;
-            const LONG left = (output.cx - width) / 2;
-            regions.push_back(Region { panels[0], { left, output.cy - height, left + width, output.cy }, static_cast<float>(l.worldUiScale), true });
+            regions.push_back(PanelsRegion(l, panels[0]));
         }
     }
     for (Region& r : regions) {
@@ -563,7 +602,7 @@ platform::compose::Region FloatingRegion(const ScreenLayout& l, const RECT& pane
     const LONG outputWidth = l.screenWidth * l.worldScale;
     const LONG outputHeight = l.screenHeight * l.worldScale;
     const std::vector<RECT> panels = WorldPanelRects(l, viewportBottom);
-    const LONG room = outputHeight - (panels.empty() ? 0 : (panels[0].bottom - panels[0].top) * l.worldUiScale);
+    const LONG room = outputHeight - (panels.empty() ? 0 : ReservedDepth(panels[0].bottom - panels[0].top, l.worldUiScale, 1));
     const LONG width = panel.right - panel.left;
     const LONG height = panel.bottom - panel.top;
     float scale = (std::min)({ static_cast<float>(l.worldUiScale), static_cast<float>(outputWidth) / width, static_cast<float>(room) / height });
@@ -585,12 +624,14 @@ std::vector<platform::compose::Region> StandingRegions(const ScreenLayout& l, co
     if (panels.empty()) {
         return regions;
     }
-    const LONG s = l.worldUiScale;
-    // Where RegionsFor puts the panels: centred, on the output's bottom edge.
-    const LONG left = (window.cx - (panels[0].right - panels[0].left) * s) / 2 - panels[0].left * s;
-    const LONG top = (window.cy + l.screenHeight * l.worldScale) / 2 - panels[0].bottom * s;
+    // Where RegionsFor puts the panels.
+    const platform::compose::Region on = PanelsRegion(l, panels[0]);
+    const double s = on.scale;
+    const double left = (window.cx - l.screenWidth * l.worldScale) / 2 + on.window.left - panels[0].left * s;
+    const double top = (window.cy - l.screenHeight * l.worldScale) / 2 + on.window.top - panels[0].top * s;
+    const auto at = [](double v) { return static_cast<int>(std::lround(v)); };
     for (const RECT& r : rects) {
-        regions.push_back({ r, MakeRect(left + r.left * s, top + r.top * s, left + r.right * s, top + r.bottom * s), static_cast<float>(s), true });
+        regions.push_back({ r, MakeRect(at(left + r.left * s), at(top + r.top * s), at(left + r.right * s), at(top + r.bottom * s)), on.scale, true });
     }
     return regions;
 }
@@ -683,7 +724,8 @@ std::vector<platform::compose::Region> CurrentRegions(SIZE window)
     if (kind == SCREEN_WORLD && floating.right > floating.left && l.worldUiScale != l.worldScale) {
         const bool filtered = platform::present::ActiveBackend() == platform::present::BackendKind::Gpu
             && platform::present::CurrentFilter() != platform::present::Filter::Nearest;
-        regions.push_back(FloatingRegion(l, floating, viewportBottom, window, !filtered));
+        // Between whole scales the presenter has a filter for it anyway.
+        regions.push_back(FloatingRegion(l, floating, viewportBottom, window, !filtered && IsWhole(l.worldUiScale)));
     }
     return regions;
 }
@@ -710,7 +752,7 @@ int ParseHeight(const char* value)
     return PositiveNumber(s);
 }
 
-int ParseScale(const char* value)
+double ParseScale(const char* value)
 {
     const std::string s = Trim(value);
     if (s.empty()) {
@@ -719,24 +761,35 @@ int ParseScale(const char* value)
     if (EqualsIgnoreCase(s, "auto")) {
         return kScaleAuto;
     }
-    const int n = PositiveNumber(s);
-    return n >= 1 && n <= kMaxScale ? n : kScaleInvalid;
+    const size_t point = s.find('.');
+    const int whole = PositiveNumber(s.substr(0, point));
+    int hundredths = 0;
+    if (point != std::string::npos) {
+        std::string digits = s.substr(point + 1);
+        if (digits.empty() || digits.size() > 2 || digits.find_first_not_of("0123456789") != std::string::npos) {
+            return kScaleInvalid;
+        }
+        digits.resize(2, '0');
+        hundredths = std::atoi(digits.c_str());
+    }
+    const int n = whole * 100 + hundredths;
+    return whole >= 1 && n <= kMaxScale * 100 ? n / 100.0 : kScaleInvalid;
 }
 
-int ResolveWorldScale(const char* value, int uiScale)
+int ResolveWorldScale(const char* value, double uiScale)
 {
     const std::string s = Trim(value);
     if (s.empty()) {
-        return uiScale;
+        return static_cast<int>(uiScale);
     }
     if (EqualsIgnoreCase(s, "auto")) {
-        return uiScale >= 2 ? 1 : uiScale;
+        return uiScale >= 2 ? 1 : static_cast<int>(uiScale);
     }
     const int n = PositiveNumber(s);
     return n >= 1 && n <= kMaxScale ? n : kScaleInvalid;
 }
 
-ScreenSize ResolveScreenSize(int iniWidth, int iniHeight, int iniScale, int desktopWidth, int desktopHeight,
+ScreenSize ResolveScreenSize(int iniWidth, int iniHeight, double iniScale, int desktopWidth, int desktopHeight,
     const char* worldScaleText)
 {
     ScreenSize r;
@@ -761,8 +814,8 @@ ScreenSize ResolveScreenSize(int iniWidth, int iniHeight, int iniScale, int desk
         r.error = "Height in icewind2.ini must be a height in pixels, or absent.";
         return r;
     }
-    if (iniScale == kScaleInvalid || iniScale < 0 || iniScale > kMaxScale) {
-        r.error = "Scale in icewind2.ini must be 1, 2, 3, 4 or \"auto\".";
+    if (iniScale < 0 || iniScale > kMaxScale) {
+        r.error = "Scale in icewind2.ini must be a number from 1 to 4, such as 1.5, or \"auto\".";
         return r;
     }
 
@@ -804,7 +857,7 @@ ScreenSize ResolveScreenSize(int iniWidth, int iniHeight, int iniScale, int desk
         }
     }
 
-    int scale = iniScale;
+    double scale = iniScale;
     if (scale == kScaleAuto) {
         scale = 1;
         for (int s = kMaxScale; s > 1; s--) {
@@ -822,9 +875,9 @@ ScreenSize ResolveScreenSize(int iniWidth, int iniHeight, int iniScale, int desk
     }
     if (worldScale > scale) {
         // The UI is never smaller than the world.
-        r.notices.push_back("World Scale=" + std::to_string(worldScale) + " is above Scale=" + std::to_string(scale)
-            + "; using World Scale=" + std::to_string(scale) + ".");
-        worldScale = scale;
+        r.notices.push_back("World Scale=" + std::to_string(worldScale) + " is above Scale=" + ScaleText(scale)
+            + "; using World Scale=" + std::to_string(static_cast<int>(scale)) + ".");
+        worldScale = static_cast<int>(scale);
     }
 
     r.uiScale = scale;
@@ -839,12 +892,12 @@ ScreenSize ResolveScreenSize(int iniWidth, int iniHeight, int iniScale, int desk
     r.fullUiScale = eff.fullUi;
     const std::string size = std::to_string(r.outputWidth) + "x" + std::to_string(r.outputHeight);
     if (eff.worldUi < scale) {
-        r.notices.push_back("The world screen's panels do not fit " + size + " at Scale=" + std::to_string(scale)
-            + "; showing them at " + std::to_string(eff.worldUi) + ".");
+        r.notices.push_back("The world screen's panels do not fit " + size + " at Scale=" + ScaleText(scale)
+            + "; showing them at " + ScaleText(eff.worldUi) + ".");
     }
     if (eff.fullUi < scale) {
-        r.notices.push_back("The 800x600 screens do not fit " + size + " at Scale=" + std::to_string(scale)
-            + "; showing them at " + std::to_string(eff.fullUi) + ".");
+        r.notices.push_back("The 800x600 screens do not fit " + size + " at Scale=" + ScaleText(scale)
+            + "; showing them at " + ScaleText(eff.fullUi) + ".");
     }
 
     if (r.width < kMinScreenWidth || r.height < kMinScreenHeight) {
@@ -853,7 +906,7 @@ ScreenSize ResolveScreenSize(int iniWidth, int iniHeight, int iniScale, int desk
             r.error += " at World Scale=" + std::to_string(worldScale) + " gives an internal screen of "
                 + std::to_string(r.width) + "x" + std::to_string(r.height) + ";";
         } else if (scale > 1) {
-            r.error += " at Scale=" + std::to_string(scale) + " gives an internal screen of "
+            r.error += " at Scale=" + ScaleText(scale) + " gives an internal screen of "
                 + std::to_string(r.width) + "x" + std::to_string(r.height) + ";";
         } else {
             r.error += " is too small;";

@@ -2363,7 +2363,7 @@ void App::DrawHdState()
     Settings settings = m_settings;
     settings.TurnOnHd(m_desktop);
     if (!settings.ShowsHd(m_desktop))
-        Small("Your game runs at " + std::to_string(settings.width != 0 ? settings.width : m_desktop.width) + " x " + std::to_string(settings.height != 0 ? settings.height : m_desktop.height) + ". HD maps and creatures have no room there: they need 1600 x 1200 or more. The HD interface shows with Settings, Interface at 2 times. Movies and chapter screens always do.", kGold);
+        Small("Your game runs at " + std::to_string(settings.width != 0 ? settings.width : m_desktop.width) + " x " + std::to_string(settings.height != 0 ? settings.height : m_desktop.height) + ". HD maps and creatures have no room there: they need 1600 x 1200 or more. The HD interface shows with Settings, Interface at more than the original size. Movies and chapter screens always do.", kGold);
     EndPanel();
 }
 
@@ -2422,7 +2422,21 @@ void App::DrawSettings()
         m_settings.height = smaller.height;
     }
     Row("Interface", at);
-    Combo("##ui", { "As large as fits", "Original size", "2 times", "3 times", "4 times" }, m_settings.uiSize);
+    const std::vector<double> uiSizes = m_settings.UiSizes(m_desktop);
+    std::vector<std::string> uiNames;
+    for (const double size : uiSizes) {
+        char times[32];
+        std::snprintf(times, sizeof(times), "%g times", size);
+        uiNames.push_back(size == 0 ? "As large as fits" : size == 1 ? "Original size"
+                                                                     : times);
+    }
+    int ui = static_cast<int>(std::find(uiSizes.begin(), uiSizes.end(), m_settings.uiSize) - uiSizes.begin());
+    if (Combo("##ui", uiNames, ui))
+        m_settings.uiSize = uiSizes[static_cast<size_t>(ui)];
+    Settings larger = m_settings;
+    larger.uiSize = 0;
+    if (!m_settings.ShowsHd(m_desktop) && larger.ShowsHd(m_desktop))
+        Small("With the interface this small the world is shown far away, without HD maps and creatures. Choose 2 times or more to have them.");
     Row("World", at);
     int world = m_settings.worldSize == 1 ? 1 : 0;
     if (Combo("##world", { "Near (large, detailed)", "Far (see more at once)" }, world))

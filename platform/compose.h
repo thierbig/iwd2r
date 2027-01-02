@@ -6,7 +6,8 @@
 //
 // A region shows its frame rectangle at `scale` with the frame rectangle's
 // top-left at the window rectangle's top-left. The window rectangle is at
-// least frame size x scale; what is left over at its right and bottom (the
+// least frame size x scale (the world screen's panels between whole scales: a
+// column may be cut, src/ScreenLayout.h); what is left over at its right and bottom (the
 // slack, a few pixels from rounding a reserved rectangle outward) is not
 // drawn, the presenter clears it.
 #pragma once
@@ -63,7 +64,7 @@ struct Region {
 // A UI region's frame is the panel's 1x rectangle clipped to what fits its
 // window band at uiScale; along a spanning axis with uiScale < worldScale the
 // panel is narrower than its band and the rest of the band is slack.
-std::vector<Region> Layout(SIZE frame, SIZE window, int uiScale, int worldScale,
+std::vector<Region> Layout(SIZE frame, SIZE window, double uiScale, int worldScale,
     const std::vector<RECT>& uiPanelsFrame, const RECT* fullUiFrame);
 
 // Maps a window point to the frame through the first UI region whose window

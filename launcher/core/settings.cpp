@@ -1,6 +1,8 @@
 #include "launcher/core/settings.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 
 namespace launcher {
@@ -37,6 +39,26 @@ namespace {
     int InRange(int64_t value, int low, int high)
     {
         return static_cast<int>(std::max<int64_t>(low, std::min<int64_t>(high, value)));
+    }
+
+    // A size as the game reads it: two decimals at most.
+    double UiSizeInRange(double value)
+    {
+        return std::round(std::max(1.0, std::min(4.0, value)) * 100) / 100;
+    }
+
+    std::string SizeText(double size)
+    {
+        char text[32];
+        std::snprintf(text, sizeof(text), "%g", size);
+        return text;
+    }
+
+    double UiSizeFrom(const Json& value, double fallback)
+    {
+        if (value.kind() == Json::Kind::Number)
+            return value.AsNumber() <= 0 ? 0 : UiSizeInRange(value.AsNumber());
+        return value.AsText() == "auto" ? 0 : fallback;
     }
 
     // "auto" or a missing value is 0.
@@ -101,7 +123,7 @@ void Settings::FromJson(const Json& json)
         }
     }
     fullScreen = json["full_screen"].AsBool(fullScreen);
-    uiSize = SizeFrom(json["ui_size"], uiSize);
+    uiSize = UiSizeFrom(json["ui_size"], uiSize);
     worldSize = SizeFrom(json["world_size"], worldSize);
     usePack = json["use_pack"].AsBool(usePack);
     hdPack = json["hd_pack"].AsText(hdPack);
@@ -146,7 +168,7 @@ void Settings::ToJson(Json& json) const
 {
     json.Set("resolution", width == 0 ? "desktop" : std::to_string(width) + "x" + std::to_string(height));
     json.Set("full_screen", fullScreen);
-    json.Set("ui_size", SizeTo(uiSize));
+    json.Set("ui_size", uiSize == 0 ? Json("auto") : Json(uiSize));
     json.Set("world_size", SizeTo(worldSize));
     json.Set("use_pack", usePack);
     json.Set("hd_pack", hdPack);
@@ -200,7 +222,7 @@ void Settings::FromIni(const IniFile& ini)
     }
     fullScreen = ini.GetInt(kProgram, "Full Screen", fullScreen ? 1 : 0) != 0;
     if (const std::optional<std::string> scale = ini.Get(kProgram, "Scale"))
-        uiSize = EqualsNoCase(*scale, "auto") ? 0 : InRange(ini.GetInt(kProgram, "Scale", 1), 1, 4);
+        uiSize = EqualsNoCase(*scale, "auto") ? 0 : UiSizeInRange(std::strtod(scale->c_str(), nullptr));
     smoothCreatures = ini.GetInt(kProgram, "Smooth Creatures", smoothCreatures ? 1 : 0) != 0;
     if (const std::optional<std::string> motion = ini.Get(kProgram, "Smooth Motion"))
         smoothMotion = EqualsNoCase(*motion, "on") || *motion == "1";
@@ -261,7 +283,8 @@ bool Settings::ShowsHd(const ScreenSize& desktop) const
 {
     const int w = width != 0 ? width : desktop.width;
     const int h = height != 0 ? height : desktop.height;
-    if (worldSize == 1 || uiSize == 1)
+    // The world is never larger than the interface.
+    if (worldSize == 1 || (uiSize != 0 && uiSize < 2))
         return false;
     // Scale=auto keeps the engine's height at 720 or more (ScreenLayout.cpp).
     return w == 0 || h == 0 || (w >= 1600 && h >= (uiSize == 0 ? 1440 : 1200));
@@ -276,9 +299,9 @@ void Settings::TurnOnHd(const ScreenSize& desktop)
     zoom = true;
     // The engine shows the world no larger than the interface.
     worldSize = worldSize == 1 ? 0 : worldSize;
-    uiSize = uiSize == 1 ? 0 : uiSize;
+    const double before = uiSize == 1 ? 0 : uiSize;
+    uiSize = uiSize < 2 ? 0 : uiSize;
     if (!ShowsHd(desktop)) {
-        const int before = uiSize;
         uiSize = 2; // fits where "auto" is more careful
         uiSize = ShowsHd(desktop) ? 2 : before;
     }
@@ -294,7 +317,27 @@ std::string Settings::WorldScale(const ScreenSize& desktop) const
     const int h = height != 0 ? height : desktop.height;
     if (w == 0 || h == 0)
         return "auto";
-    return std::to_string(std::max(1, std::min({ wanted, uiSize, w / 800, h / 600 })));
+    return std::to_string(std::max(1, std::min({ wanted, static_cast<int>(uiSize), w / 800, h / 600 })));
+}
+
+std::vector<double> Settings::UiSizes(const ScreenSize& desktop) const
+{
+    const int w = width != 0 ? width : desktop.width;
+    const int h = height != 0 ? height : desktop.height;
+    Settings largest = *this;
+    largest.uiSize = 0;
+    const bool near2 = w != 0 && h != 0 && (ShowsHd(desktop) || largest.ShowsHd(desktop));
+    std::vector<double> sizes { 0 };
+    for (const double size : { 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 3.5, 4.0 }) {
+        // The panels of the world's screen are 800 wide, and the tallest, a
+        // conversation's, 284 high (EffectiveUiScales in ScreenLayout.cpp).
+        const bool fits = w == 0 || h == 0 || size == 1 || (w >= 800 * size && h >= 284 * size);
+        if (size == uiSize || (fits && !(near2 && size > 1 && size < 2)))
+            sizes.push_back(size);
+    }
+    if (std::find(sizes.begin(), sizes.end(), uiSize) == sizes.end())
+        sizes.insert(std::upper_bound(sizes.begin(), sizes.end(), uiSize), uiSize); // set by hand
+    return sizes;
 }
 
 void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
@@ -307,7 +350,7 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
         ini.Set(kProgram, "Height", std::to_string(height));
     }
     SetFlag(ini, kProgram, "Full Screen", fullScreen);
-    ini.Set(kProgram, "Scale", uiSize == 0 ? "auto" : std::to_string(uiSize));
+    ini.Set(kProgram, "Scale", uiSize == 0 ? "auto" : SizeText(uiSize));
     ini.Set(kProgram, "World Scale", WorldScale(desktop));
     ini.Set(kProgram, "Presenter", "gpu");
     ini.Set(kProgram, "Text Renderer", "scalable");

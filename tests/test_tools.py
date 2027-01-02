@@ -267,6 +267,7 @@ class PlayArgsTest(unittest.TestCase):
 
     def test_bad_flags_rejected(self):
         for argv in (['--resolution', 'wide'], ['--scale', '5'],
+                     ['--scale', '4.5'],
                      ['--vm', 'linux', '--script', 'x', '--resolution', '640'],
                      ['--vm', 'linux', '--script', 'x', '--resolution', '1920',
                       '--scale', '2'],
@@ -1114,6 +1115,16 @@ class ScenarioParseTest(unittest.TestCase):
         # Screen points are world points.
         self.assertEqual(realinput.window_point(
             dict(click, ui=False), g), (645, 410))
+        # Between whole scales: 1920x1080 at 1.5, the world whole.
+        g15 = r(1920, 1080, 1.5, (1920, 1080), '')
+        self.assertEqual((g15['scale'], g15['world_ui_scale'],
+                          g15['full_ui_scale']), (1, 1.5, 1.5))
+        self.assertEqual(realinput.window_point(click, g15),
+                         (360 + 968, 90 + 615))
+        self.assertEqual(r(1366, 768, 1.75, (1366, 768))['world_ui_scale'],
+                         1.7)
+        self.assertEqual(play.scale_arg('1.25'), 1.25)
+        self.assertEqual(play.scale_arg('2.0'), 2)
         # play.py takes Scale and World Scale from --set.
         g = play.vm_geometry(1920, 1, ['Program Options/Scale=2',
                                        'Program Options/World Scale=1'])

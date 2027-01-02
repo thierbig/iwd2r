@@ -106,7 +106,8 @@ namespace {
             // A composition region: its frame rect at its scale from its
             // window rect's top-left, in output pixels.
             SDL_SetRenderLogicalPresentation(renderer_, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
-            SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
+            const bool whole = std::fabs(region.scale - std::round(region.scale)) < 1e-3f;
+            SDL_SetTextureScaleMode(texture_, whole ? SDL_SCALEMODE_NEAREST : SharpMode());
             Clear();
             const RECT& f = region.frame;
             const SDL_FRect src = { static_cast<float>(f.left), static_cast<float>(f.top),

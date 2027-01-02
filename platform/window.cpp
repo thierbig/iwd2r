@@ -190,7 +190,7 @@ void WindowPosition(SDL_Window* window, int* x, int* y)
 // UI scaling (InitScreen's uiScale): the UI panels' scale and where the
 // regions for the current screen come from.
 struct RegionState {
-    int uiScale = 1;
+    double uiScale = 1;
     platform::window::RegionSource source = nullptr;
 };
 
@@ -701,7 +701,7 @@ double RefreshRate()
     return mode && mode->refresh_rate >= 20 ? static_cast<double>(mode->refresh_rate) : 60;
 }
 
-bool InitScreen(int width, int height, int scale, int uiScale)
+bool InitScreen(int width, int height, int scale, double uiScale)
 {
     platform::present::SetScreenSize(width, height);
     platform::present::SetWindowScale(scale);
