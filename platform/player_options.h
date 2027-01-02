@@ -10,6 +10,7 @@ namespace platform::player_options {
 
 enum class Option {
     SpaceContinues, // src/CScreenWorld.cpp
+    QuestJournal, // src/journal/quest_pages.h
     kCount,
 };
 
