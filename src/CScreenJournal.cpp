@@ -10,6 +10,7 @@
 #include "CUIControlTextDisplay.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#include "journal/quest_pages.h"
 
 // 0x635420
 CScreenJournal::CScreenJournal()
@@ -275,6 +276,7 @@ void CScreenJournal::EngineActivated()
     m_preLoadFontTool.RegisterFont();
 
     if (m_cUIManager.m_bInitialized) {
+        iwd2::journal::PrepareScreen(this); // iwd2r's "Quest Journal"
         UpdateMainPanel();
         UpdateCursorShape(0);
         CheckEnablePortaits(1);
@@ -389,6 +391,9 @@ void CScreenJournal::OnKeyDown(SHORT nKeysFlags)
                     case VK_PRIOR:
                         if (GetTopPopup() == NULL) {
                             m_cUIManager.ClearTooltip();
+                            if (iwd2::journal::OnPageKey(this, -1)) {
+                                break;
+                            }
                             if (m_nChapter > 0) {
                                 m_nChapter--;
                                 UpdateMainPanel();
@@ -399,6 +404,9 @@ void CScreenJournal::OnKeyDown(SHORT nKeysFlags)
                     case VK_NEXT:
                         if (GetTopPopup() == NULL) {
                             m_cUIManager.ClearTooltip();
+                            if (iwd2::journal::OnPageKey(this, 1)) {
+                                break;
+                            }
                             if (m_nChapter < CGameJournal::NUM_CHAPTERS - 1) {
                                 m_nChapter++;
                                 UpdateMainPanel();
@@ -485,6 +493,12 @@ void CScreenJournal::UpdateMainPanel()
     CResRef cResText;
 
     m_pCurrentScrollBar = static_cast<CUIControlScrollBar*>(pPanel->GetControl(2));
+
+    // DEVIATION: with iwd2r's "Quest Journal" on, the quests stand here
+    // (journal/quest_pages.h).
+    if (iwd2::journal::ShowPage(this)) {
+        return;
+    }
 
     s1 = "chapters";
 

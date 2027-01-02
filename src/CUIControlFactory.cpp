@@ -32,6 +32,7 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "Iwd2eeUi.h"
+#include "journal/quest_pages.h"
 
 // 0x76D370
 CUIControlBase* CUIControlBase::CreateControl(CUIPanel* pPanel, UI_CONTROL* controlInfo)
@@ -3650,6 +3651,9 @@ CUIControlTextDisplayJournal::~CUIControlTextDisplayJournal()
 // 0x71E750
 void CUIControlTextDisplayJournal::OnButtonLClick(CPoint pt)
 {
+    // DEVIATION: a click on a quest's title folds it (journal/quest_pages.h);
+    // the original's journal takes no clicks.
+    iwd2::journal::OnTextClick(pt);
 }
 
 // -----------------------------------------------------------------------------

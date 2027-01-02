@@ -11,6 +11,7 @@ namespace {
     constexpr size_t kOptions = static_cast<size_t>(Option::kCount);
     constexpr std::array<Info, kOptions> kInfo { {
         { "Space Continues", "Space in conversations" },
+        { "Quest Journal", "Quests in the journal" },
     } };
     std::array<std::atomic<bool>, kOptions> g_on {};
 }
