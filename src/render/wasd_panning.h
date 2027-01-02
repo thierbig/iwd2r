@@ -16,6 +16,11 @@ bool TakesKey(const CScreenWorld& world, BYTE nKey);
 // Each tick of the world screen, after its keys: scrolls while one is held.
 void Update(CScreenWorld& world);
 
+// Whether the last tick scrolls by these keys: CInfinity::AdjustViewPosition
+// then leaves out the slow start of the edge scrolling, which begins again with
+// every move of the pointer.
+bool Scrolls();
+
 }
 
 #endif

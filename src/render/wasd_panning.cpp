@@ -19,6 +19,8 @@ namespace {
 
     // Pressed since the last tick: a short tap may be over by now.
     unsigned g_tapped = 0;
+    // Written by the tick, read by its frame; the two never run at once.
+    bool g_scrolls = false;
 
     // With Ctrl or Shift the key is the engine's: its own hotkeys, the cheat
     // keys and the picture's switches.
@@ -43,6 +45,7 @@ void Update(CScreenWorld& world)
 {
     unsigned keys = g_tapped;
     g_tapped = 0;
+    g_scrolls = false;
     if (!Pans(world)) {
         return;
     }
@@ -63,7 +66,10 @@ void Update(CScreenWorld& world)
     CGameArea* const pArea = pGame->GetVisibleArea();
     if (nScrollState != 0 && pArea != NULL) {
         pArea->m_nKeyScrollState = nScrollState;
+        g_scrolls = true;
     }
 }
+
+bool Scrolls() { return g_scrolls; }
 
 }

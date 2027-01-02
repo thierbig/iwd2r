@@ -20,6 +20,7 @@
 #include "render/hd_map.h"
 #include "render/smooth_creatures.h"
 #include "render/smooth_motion.h"
+#include "render/wasd_panning.h"
 #include "render/world_zoom.h"
 
 #include "Iwd2eeUi.h"
@@ -3921,7 +3922,8 @@ void CInfinity::AdjustViewPosition(BYTE nScrollState)
     int v2;
     int v3;
 
-    if (m_nScrollDelay != 0) {
+    // DEVIATION: WASD Panning has no slow start.
+    if (m_nScrollDelay != 0 && !render::wasd_panning::Scrolls()) {
         nScrollSpeed = (15 - m_nScrollDelay)
             * g_pBaldurChitin->GetObjectGame()->GetScrollSpeed()
             / 15;

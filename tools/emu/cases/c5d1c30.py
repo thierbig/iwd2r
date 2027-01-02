@@ -53,6 +53,8 @@ CASE = {
         'svp_ours': ('map', '?SetViewPosition@CInfinity@@QAEHHHE@Z'),
         'gtc_orig': 0x847300,          # kernel32!GetTickCount IAT
         'gtc_ours': ('map', '?GetTickCount@@YAIXZ'),
+        # WASD Panning (DEVIATION): off here, so the delay counts
+        'wasd_ours': ('map', '?Scrolls@wasd_panning@render@@YA_NXZ'),
     },
 }
 
@@ -165,6 +167,10 @@ def build(side, inp, pe, addrs, ctx):
                     'addr': addrs['gog_ours'], 'kind': 'code',
                     'conv': 'thiscall', 'nargs': 0, 'pop': 0,
                     'inline_ok': True, 'default': {'ret': game}})
+        m.add_stub({'name': 'render::wasd_panning::Scrolls',
+                    'addr': addrs['wasd_ours'], 'kind': 'code',
+                    'conv': 'cdecl', 'nargs': 0, 'pop': 0,
+                    'inline_ok': True, 'default': {'ret': 0}})
 
     # GetScrollSpeed: scripted once per invocation, both branches call it
     m.add_stub({'name': 'CInfGame::GetScrollSpeed',

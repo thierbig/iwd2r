@@ -1160,6 +1160,31 @@ TEST_CASE("WASD Panning: the keys move the view and rest as hotkeys", "[uimisc][
     render::wasd_panning::Update(*pWorld);
     CHECK(pArea->m_nKeyScrollState == 8);
 
+    // The pointer just moved (CGameArea::OnMouseMove): the slow start of
+    // scrolling at the screen's edge is not for the keys.
+    CInfinity* pInfinity = pArea->GetInfinity();
+    INT nViewX;
+    INT nViewY;
+    pInfinity->GetViewPosition(nViewX, nViewY);
+    const BYTE nSavedDelay = pInfinity->m_nScrollDelay;
+    const auto moved = [&](LONG nState) {
+        pInfinity->SetViewPosition(200, 200, TRUE);
+        const LONG nFrom = pInfinity->m_ptCurrentPosExact.x;
+        pInfinity->m_nScrollDelay = CInfinity::SCROLL_DELAY;
+        pInfinity->m_nLastTickCount = GetTickCount() - 100;
+        pInfinity->AdjustViewPosition(static_cast<BYTE>(nState));
+        return pInfinity->m_ptCurrentPosExact.x - nFrom;
+    };
+    PressKey(pWorld, 'D');
+    render::wasd_panning::Update(*pWorld);
+    CHECK(moved(pArea->m_nKeyScrollState) > 0);
+    // No key: the edge keeps its slow start.
+    pArea->m_nKeyScrollState = 0;
+    render::wasd_panning::Update(*pWorld);
+    CHECK(moved(3) == 0);
+    pInfinity->m_nScrollDelay = nSavedDelay;
+    pInfinity->SetViewPosition(nViewX, nViewY, TRUE);
+
     pWorld->m_bShiftKeyDown = TRUE;
     press();
     CHECK(pButtonArray->m_nState == 115);
