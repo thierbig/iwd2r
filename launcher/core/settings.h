@@ -48,6 +48,8 @@ struct Settings {
     bool smoothMotion = true; // more pictures than the game's 30 a second
     bool vsync = true; // no picture that changes halfway down the screen
     bool zoom = true; // with the mouse wheel over the world
+    bool lighting = false; // torches, fires and spells light the world
+    int lightStrength = 50; // 0 to 100
     std::string highlightKey = "Alt"; // shows doors and chests while it is held
     // A new game starts in Heart of Fury mode; a saved one keeps its own.
     bool heartOfFury = false;

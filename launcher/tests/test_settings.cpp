@@ -73,6 +73,8 @@ TEST_CASE("settings go to the ini and back")
     settings.smoothCreatures = false;
     settings.smoothMotion = false;
     settings.vsync = true;
+    settings.lighting = true;
+    settings.lightStrength = 70;
     settings.heartOfFury = true;
     settings.cheats = true;
     settings.gameSpeed = 40;
@@ -83,6 +85,8 @@ TEST_CASE("settings go to the ini and back")
     settings.ToIni(ini, {});
     CHECK(ini.Get("Program Options", "Smooth Motion") == std::string("off"));
     CHECK(ini.Get("Program Options", "V-Sync") == std::string("on"));
+    CHECK(ini.Get("Program Options", "Lighting") == std::string("hd"));
+    CHECK(ini.Get("Program Options", "Lighting Strength") == std::string("70"));
     CHECK(ini.Get("Program Options", "Short Music Pauses") == std::string("0"));
     CHECK(ini.Get("Program Options", "HD Chapters") == std::string("0"));
     CHECK(ini.Get("Program Options", "Mute In Background") == std::string("1"));

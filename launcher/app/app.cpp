@@ -2438,6 +2438,11 @@ void App::DrawSettings()
     ImGui::Checkbox("Smooth motion", &m_settings.smoothMotion);
     ImGui::Checkbox("V-Sync", &m_settings.vsync);
     Small("Keeps the picture in one piece when the view moves. Turn it off if the mouse feels slow.");
+    ImGui::Checkbox("Light from torches, fires and spells", &m_settings.lighting);
+    if (m_settings.lighting) {
+        Row("Strength", at);
+        ImGui::SliderInt("##light", &m_settings.lightStrength, 0, 100, "%d", ImGuiSliderFlags_AlwaysClamp);
+    }
     ImGui::Checkbox("Zoom with the mouse wheel", &m_settings.zoom);
     const bool fetched = std::any_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; });
     std::vector<std::string> packs { "Off", "On" };

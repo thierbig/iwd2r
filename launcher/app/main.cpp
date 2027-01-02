@@ -436,7 +436,7 @@ int DrawPictures(const std::string& where, float scale, const launcher::ScreenSi
         { "7-home-mod-update", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; SomeParts(app, false); app.m_updates = App::Updates::Current; app.m_modRelease = "3.5"; app.m_modOld = true; } },
         { "7-home-hd-busy", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; Downloading(app); app.m_updates = App::Updates::Current; } },
         { "7-home-hd-update", [](App& app) { app.m_page = App::Page::Home; app.m_ready[1] = true; SomeParts(app, true); app.m_packRows[1].bytes = 160000000; NewVersion(app); app.m_otherVersion = "1.0.2"; app.m_otherOlder = true; } },
-        { "8-settings-hd", [](App& app) { app.m_page = App::Page::Settings; SomeParts(app, true); app.m_packOn = true; app.m_updates = App::Updates::Current; } },
+        { "8-settings-hd", [](App& app) { app.m_page = App::Page::Settings; app.m_settings.lighting = true; SomeParts(app, true); app.m_packOn = true; app.m_updates = App::Updates::Current; } },
         { "5-copying", [](App& app) {
              app.m_page = App::Page::Copying;
              SomeGames(app);
