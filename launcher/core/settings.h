@@ -8,8 +8,8 @@
 #include "platform/main_menu_option.h"
 
 #include <array>
-#include <optional>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
 

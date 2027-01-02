@@ -8,9 +8,9 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "CWarp.h"
-#include "PortraitStatus.h"
 #include "CompareItems.h"
 #include "NumberCards.h"
+#include "PortraitStatus.h"
 
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
