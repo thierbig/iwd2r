@@ -19,6 +19,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/chapter_art.h"
     "src/render/hd_map.cpp"
     "src/render/hd_map.h"
+    "src/render/lighting.cpp"
+    "src/render/lighting.h"
     "src/render/mouse_pointer.cpp"
     "src/render/mouse_pointer.h"
     "src/render/portrait_art.cpp"

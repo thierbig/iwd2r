@@ -45,6 +45,7 @@
 #include "marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/effect_runs.h"
+#include "render/lighting.h"
 #include "render/smooth_motion.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
@@ -5548,7 +5549,8 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                         dwRenderFlags |= 0x10000;
                     }
                 } else {
-                    rgbTint = RGB(200, 200, 200);
+                    // DEVIATION: Lighting, not where a fire lights them.
+                    rgbTint = render::lighting::InfravisionTint(newPos, RGB(200, 200, 200), rgbTint, rgbGlobalTint);
                 }
             } else {
                 if ((m_pArea->GetInfinity()->m_areaType & 0x2) != 0

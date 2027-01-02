@@ -3,6 +3,7 @@
 
 #include "platform/classic_look.h"
 #include "platform/follow_camera.h"
+#include "platform/lighting.h"
 #include "platform/map_layer.h"
 #include "platform/os_pointer.h"
 #include "platform/present.h"
@@ -82,6 +83,7 @@ namespace {
         rows.back().keyName = classic_look::KeyName();
         onOff(SDL_SCANCODE_M, "Maps", map_layer::Enabled(), "HD", "original", classic);
         onOff(SDL_SCANCODE_C, "Creatures", sprites::Enabled(), "HD", "original", classic);
+        onOff(SDL_SCANCODE_L, "Lighting", gpu && lighting::On(), "HD", gpu ? "original" : "gpu only", classic || !gpu);
         onOff(SDL_SCANCODE_T, "Lettering", text::Enabled(), "smooth", "original", classic);
         onOff(SDL_SCANCODE_S, "Smooth motion", smooth_motion::Chosen(), "on", "off", classic);
         onOff(SDL_SCANCODE_P, "Smooth pointer", os_pointer::On(), "on", "off", classic);

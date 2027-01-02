@@ -31,6 +31,7 @@
 #include "platform/present.h"
 #include "platform/sprite_layer.h"
 #include "platform/world_view.h"
+#include "render/lighting.h"
 #include "render/text_capture.h"
 #include "render/zoom_camera.h"
 
@@ -694,16 +695,18 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     , m_pVidMode(pVidMode)
 {
     platform::sprites::SetDirect(g_directAtOne && !platform::classic_look::Drawn());
-    if (!g_on) {
+    // Dynamic light needs the world apart from the panels at zoom 1 too.
+    m_bLit = platform::lighting::Drawn() && platform::present::ActiveBackend() == platform::present::BackendKind::Gpu;
+    if (!g_on && !m_bLit) {
         return;
     }
     CInfinity& infinity = *pArea->GetInfinity();
-    if (!smooth_motion::Extra()) {
+    if (g_on && !smooth_motion::Extra()) {
         infinity.m_currentPosCritSect.Lock();
         Step(infinity);
         infinity.m_currentPosCritSect.Unlock();
     }
-    if (!Zoomed(infinity) || g_pChitin->cVideo.m_nBpp != 32) {
+    if ((!Zoomed(infinity) && !m_bLit) || g_pChitin->cVideo.m_nBpp != 32) {
         return;
     }
     IDirectDrawSurface* const pWorld = WorldSurface(CSize(infinity.rViewPort.right, infinity.rViewPort.bottom));
@@ -716,6 +719,9 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     platform::sprites::SetDirect(platform::world_view::Coarse(Zoom(infinity)));
     m_pBack = pVidMode->pSurfaces[CVIDINF_SURFACE_BACK];
     pVidMode->pSurfaces[CVIDINF_SURFACE_BACK] = pWorld;
+    if (m_bLit) {
+        lighting::Begin();
+    }
 }
 
 Frame::~Frame()
@@ -729,7 +735,12 @@ Frame::~Frame()
 
     const CInfinity& infinity = *m_pArea->GetInfinity();
     platform::world_view::View view;
-    {
+    if (!Zoomed(infinity)) {
+        g_picture.left = infinity.nCurrentX;
+        g_picture.top = infinity.nCurrentY;
+        g_picture.zoom = 1;
+        view.frame = infinity.rViewPort;
+    } else {
         const Lock lock(g_lock);
         if (!smooth_motion::Extra()) {
             g.drawn = PlainView(infinity, false).TopLeft();
@@ -752,8 +763,11 @@ Frame::~Frame()
     view.floating = iwd2r::StandingRects();
     view.floating.push_back(iwd2r::FloatingPanel());
     view.zoom = g_picture.zoom;
-    view.left = g_picture.left - infinity.nCurrentX;
-    view.top = g_picture.top - infinity.nCurrentY;
+    view.left = g_picture.left - infinity.nCurrentX + view.part.left;
+    view.top = g_picture.top - infinity.nCurrentY + view.part.top;
+    if (m_bLit) {
+        view.light = lighting::End(*m_pArea, infinity.nCurrentX, infinity.nCurrentY, static_cast<int>(view.part.left), static_cast<int>(view.part.top));
+    }
 
     DDSURFACEDESC world;
     DDSURFACEDESC back;
@@ -783,7 +797,7 @@ void Frame::DrawTexts()
     g_pTextView->pVidMode = m_pVidMode;
     {
         const Lock lock(g_lock);
-        g_pTextView->rViewPort = g.frame;
+        g_pTextView->rViewPort = Zoomed(*m_pArea->GetInfinity()) ? g.frame : m_pArea->GetInfinity()->rViewPort;
     }
     // Not the world's: nothing of it is a creature.
     const platform::sprites::Pause pause;

@@ -16,6 +16,7 @@
 #include "platform/frame_times.h"
 #include "platform/pixel_rows.h"
 #include "platform/sprite_layer.h"
+#include "render/lighting.h"
 
 namespace render::smooth_creatures {
 
@@ -58,6 +59,9 @@ namespace {
         return out;
     }
 
+    // The cells are also looked at for the light they give (render/lighting.h).
+    bool Noting() { return platform::sprites::Drawing() || render::lighting::Drawing(); }
+
     bool Note(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const DWORD* rgbPalette)
     {
         // Doubled frames are left to the smoothing.
@@ -72,7 +76,7 @@ namespace {
         if (own.nWidth == 0 || own.nHeight == 0) {
             return true;
         }
-        const std::shared_ptr<const pack::File> file = pack::Open(std::string(cell.GetResRef().GetResRefStr()));
+        const std::shared_ptr<const pack::File> file = platform::sprites::Drawing() ? pack::Open(std::string(cell.GetResRef().GetResRefStr())) : nullptr;
         const pack::Frame* frame = file == nullptr ? nullptr : file->Find(static_cast<size_t>(cell.m_pFrame - pRes->m_pFrames));
         if (frame != nullptr
             && (frame->width1 != own.nWidth || frame->height1 != own.nHeight || frame->centerX1 != own.nCenterX || frame->centerY1 != own.nCenterY)) {
@@ -138,7 +142,7 @@ namespace {
 
 void StartCreature()
 {
-    if (!platform::sprites::Drawing()) {
+    if (!Noting()) {
         return;
     }
     g_cells.clear();
@@ -152,7 +156,11 @@ void NoteTint(uint32_t rgb) { g_tint = rgb; }
 
 void NoteCell(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const DWORD* rgbPalette)
 {
-    if (!platform::sprites::Drawing() || !g_open) {
+    if (!Noting() || !g_open) {
+        return;
+    }
+    if (!platform::sprites::Drawing() && (dwFlags & (0x200 | CVIDCELL_BRIGHTEST)) == 0) {
+        // Only what shines is wanted.
         return;
     }
     const times::Scope timed(times::Part::Note);
@@ -173,13 +181,24 @@ void BeginFrame()
 
 Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nRefPointX, int nRefPointY, const RECT& clip, DWORD dwFlags)
 {
-    if (!platform::sprites::Drawing() || pSurfaces == NULL || pSurfaces[CVIDINF_SURFACE_BACK] == NULL) {
+    if (pSurfaces == NULL || pSurfaces[CVIDINF_SURFACE_BACK] == NULL) {
+        return;
+    }
+    if (!platform::sprites::Drawing()) {
+        if (render::lighting::Drawing() && g_open && platform::glow::Needed(g_cells)) {
+            render::lighting::Effect(g_cells, size, x, y, nRefPointX, nRefPointY, dwFlags);
+        }
+        g_cells.clear();
+        g_open = false;
         return;
     }
     IDirectDrawSurface* const pBack = pSurfaces[CVIDINF_SURFACE_BACK];
 
     m_cells.swap(g_cells);
     m_glow = platform::glow::Needed(m_cells);
+    if (m_glow && render::lighting::Drawing()) {
+        render::lighting::Effect(m_cells, size, x, y, nRefPointX, nRefPointY, dwFlags);
+    }
     // Nothing but dots and polygons.
     m_soft = g_open && !g_noted && !g_tint;
     m_noted = g_noted && (m_glow || !g_missing);

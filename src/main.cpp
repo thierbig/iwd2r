@@ -26,6 +26,7 @@
 #include "platform/data_dir.h"
 #include "platform/follow_camera.h"
 #include "platform/gamepad.h"
+#include "platform/lighting.h"
 #include "platform/map_layer.h"
 #include "platform/movie.h"
 #include "platform/os_pointer.h"
@@ -227,6 +228,19 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: " << zoom.error << std::endl;
     }
     render::world_zoom::SetRange(zoom.on, screen.scale >= 2 && screen.width > 800 ? zoom.least : 1, zoom.most, zoom.start);
+
+    // Program Options/Lighting (classic, the default, or hd): torches, fires
+    // and spells light the world around them (platform/lighting.h). Needs the
+    // gpu presenter. Ctrl+Shift+L switches it while playing.
+    char lightingText[32];
+    GetPrivateProfileStringA("Program Options", "Lighting", "classic", lightingText, sizeof(lightingText), ".\\Icewind2.ini");
+    bool lighting = false;
+    if (!platform::lighting::ParseOption(lightingText, &lighting)) {
+        std::cerr << "iwd2r: Lighting=" << lightingText << " is not classic or hd; using classic" << std::endl;
+    }
+    platform::lighting::SetOn(lighting);
+    // Program Options/Lighting Strength, 0 to 100.
+    platform::lighting::SetStrength(GetPrivateProfileIntA("Program Options", "Lighting Strength", platform::lighting::kUsualStrength, ".\\Icewind2.ini"));
 
     // Program Options/Smooth Motion (off, the default, or on): the world is
     // drawn as often as the screen shows a picture (render/smooth_motion.h).

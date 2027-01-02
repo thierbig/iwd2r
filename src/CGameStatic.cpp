@@ -4,6 +4,7 @@
 #include "CGameArea.h"
 #include "CInfGame.h"
 #include "CUtil.h"
+#include "render/lighting.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeUi.h"
 #endif
@@ -113,6 +114,9 @@ void CGameStatic::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
     if ((m_header.m_dwFlags & 0x1) != 0
         && ((m_header.m_timeOfDayVisible >> g_pBaldurChitin->GetObjectGame()->GetWorldTimer()->GetCurrentHour()) & 1) != 0
         && m_pArea->m_visibility.IsTileExplored(m_pArea->m_visibility.PointToTile(CPoint(m_pos.x, m_pos.y - m_posZ)))) {
+        // DEVIATION: Lighting=hd, a fire gives light, one beside the view too.
+        const render::lighting::Static lit(*this);
+
         CPoint ptReference;
         m_vidCell.GetCurrentCenterPoint(ptReference, FALSE);
 

@@ -130,6 +130,7 @@ private:
     CGameArea* m_pArea;
     CVidMode* m_pVidMode;
     IDirectDrawSurface* m_pBack = nullptr;
+    bool m_bLit = false; // with Lighting=hd
     render::world_lines::Scope m_lines;
 };
 

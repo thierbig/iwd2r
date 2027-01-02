@@ -15,6 +15,7 @@
 #include "platform/follow_camera.h"
 #include "platform/gamepad.h"
 #include "platform/input_settings.h"
+#include "platform/lighting.h"
 #include "platform/mac_screen.h"
 #include "platform/movie.h"
 #include "platform/options_panel.h"
@@ -380,6 +381,13 @@ bool Switch(SDL_Scancode key, bool pressed)
         // The HD pack's maps (platform/map_layer.h).
         if (pressed)
             Switched("maps", platform::map_layer::Toggle() ? "HD" : "original");
+        return true;
+    case SDL_SCANCODE_L:
+        // Dynamic light (platform/lighting.h).
+        if (pressed && present::ActiveBackend() != present::BackendKind::Gpu)
+            Switched("lighting", "only with the gpu presenter");
+        else if (pressed)
+            Switched("lighting", platform::lighting::Toggle() ? "HD" : "original");
         return true;
     case SDL_SCANCODE_S:
         // Smooth Motion (platform/smooth_motion.h).
