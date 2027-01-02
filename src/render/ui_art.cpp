@@ -623,9 +623,9 @@ void FxDrawn(const RECT& rSrc, const POINT& pt, DWORD dwFlags)
         platform::ui_layer::Frame().Take(platform::ui_layer::Fx(), fx.Data(), fx.Pitch(), g_pChitin->GetCurrentVideoMode()->field_24, rSrc, pt, t_pointer);
 }
 
-bool Shade(const RECT& rClip)
+bool Shade(const RECT& rClip, bool bOurs)
 {
-    if (!Usable() || platform::classic_look::Drawn())
+    if (!(Usable() || bOurs) || platform::classic_look::Drawn())
         return false;
     IDirectDrawSurface* const pBack = g_pChitin->GetCurrentVideoMode()->pSurfaces[CVIDINF_SURFACE_BACK];
     DDSURFACEDESC desc = {};

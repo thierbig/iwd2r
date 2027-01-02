@@ -245,9 +245,10 @@ DataView::DataView(const std::string& data, Saves saves)
     const fs::path view = m_root / "data";
     const DataViewRules loaded = LoadDataViewRules(rules);
     MakeDataView(data, view, saves == Saves::None ? WithoutSaves(loaded) : loaded);
-    // The tests' engines start at the main menu, not with the intro.
+    // The tests' engines start at the main menu, not with the intro, and at the
+    // original's: their clicks and pictures are from it.
     for (const auto& entry : fs::directory_iterator(view)) {
-        if (Lower(entry.path().filename().string()) == "icewind2.ini" && !WritePrivateProfileStringA("Program Options", "Original Movies", "0", entry.path().string().c_str()))
+        if (Lower(entry.path().filename().string()) == "icewind2.ini" && (!WritePrivateProfileStringA("Program Options", "Original Movies", "0", entry.path().string().c_str()) || !WritePrivateProfileStringA("Program Options", "Main Menu", "original", entry.path().string().c_str())))
             throw std::runtime_error("cannot write " + entry.path().string());
     }
     m_path = view.string();

@@ -2444,6 +2444,11 @@ void App::DrawSettings()
         ImGui::SliderInt("##light", &m_settings.lightStrength, 0, 100, "%d", ImGuiSliderFlags_AlwaysClamp);
     }
     ImGui::Checkbox("Zoom with the mouse wheel", &m_settings.zoom);
+    Row("New main menu", at);
+    int menu = static_cast<int>(m_settings.mainMenu);
+    if (Combo("##menu", { "With the HD pack", "Always", "Never" }, menu))
+        m_settings.mainMenu = static_cast<platform::main_menu::Choice>(menu);
+    Small("A painting of a snowy pass behind the original's stone menu.");
     const bool fetched = std::any_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; });
     std::vector<std::string> packs { "Off", "On" };
     if (!fetched)

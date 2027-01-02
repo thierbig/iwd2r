@@ -40,7 +40,8 @@ void RemoveDataView(const std::filesystem::path& view);
 // environment variable IWD2R_KEEP_DATA_VIEW is 1. Path() is what IWD2_DATA
 // should be for the engine. With Saves::None the view has no saves
 // (WithoutSaves). The game's own movies are off in it (Program Options/
-// Original Movies=0): recorded frames start at the main menu.
+// Original Movies=0) and so is our start screen (Main Menu=original): recorded
+// frames start at the original's main menu.
 class DataView {
 public:
     enum class Saves { FromInstall,

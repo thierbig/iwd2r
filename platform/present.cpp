@@ -5,6 +5,7 @@
 #include "platform/classic_look.h"
 #include "platform/frame_times.h"
 #include "platform/gamepad_overlay.h"
+#include "platform/main_menu.h"
 #include "platform/movie.h"
 #include "platform/options_panel.h"
 #include "platform/os_pointer.h"
@@ -259,6 +260,7 @@ namespace {
         const bool fine = !classic_look::Shown();
         const bool texts = fine && text::Enabled();
         const bool chapter = fine && backdrop::Shown();
+        const bool menu = main_menu::Shown() && fine;
         const bool faces = fine && portraits::Any();
         const bool ui = fine && ui_pack::Available();
         // The sprite layer also draws the HD map under its creatures.
@@ -272,7 +274,7 @@ namespace {
         // The open panel says what a note would.
         const text::Overlay* const panel = options_panel::Compose(ow, oh);
         const text::Overlay* const note = panel ? panel : classic_look::Note(ow, oh);
-        if (!texts && !sprites && !chapter && !faces && !world && !ui && !gamepad_overlay::Active() && !note)
+        if (!texts && !sprites && !chapter && !menu && !faces && !world && !ui && !gamepad_overlay::Active() && !note)
             return;
         auto drawControllerOverlay = [&]() {
             if (const text::Overlay* const pad = gamepad_overlay::Compose(b.placed, ow, oh))
@@ -289,9 +291,9 @@ namespace {
         text::Composer& composer = text::PresentComposer();
         if (texts)
             composer.Compose(text::BackLayer(), xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, text::FontScale());
-        if (chapter) {
+        if (chapter || menu) {
             static const RECT kNone = {};
-            b.DrawText(backdrop::Compose(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, texts ? &composer.Result() : nullptr, texts ? composer.Drawn() : kNone));
+            b.DrawText((chapter ? backdrop::Compose : main_menu::Compose)(xrgb, width, height, pitchBytes / 4, b.placed, ow, oh, texts ? &composer.Result() : nullptr, texts ? composer.Drawn() : kNone));
             drawControllerOverlay();
             return;
         }

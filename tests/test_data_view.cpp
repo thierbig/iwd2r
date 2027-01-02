@@ -186,15 +186,15 @@ TEST_CASE("a data view without saves has empty save folders", "[dataview]")
 }
 
 #ifndef _WIN32
-// The view's INI is the text and, after it, only the key that keeps the
-// game's own movies out of the tests.
+// The view's INI is the text and, after it, only the keys that keep the
+// game's own movies and our start screen out of the tests.
 static void CheckViewIni(const DataView& view, const std::string& text)
 {
     std::string ini = Read(fs::path(view.Path()) / "Icewind2.INI");
     REQUIRE(ini.compare(0, text.size(), text) == 0);
     ini.erase(0, text.size());
     ini.erase(std::remove(ini.begin(), ini.end(), '\r'), ini.end());
-    CHECK(ini == "\n[Program Options]\nOriginal Movies=0\n");
+    CHECK(ini == "\n[Program Options]\nOriginal Movies=0\nMain Menu=original\n");
 }
 
 TEST_CASE("a data view redirects an absolute POSIX HD0 only in its own INI", "[dataview]")

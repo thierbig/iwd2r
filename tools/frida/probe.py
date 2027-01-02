@@ -244,7 +244,8 @@ def ours_env(game_win, seed, dump_every=None):
     one override skips the movies, which the recorder refuses the original."""
     env = {
         'IWD2_DATA': game_win,
-        'IWD2R_INI_OVERRIDE': 'Program Options/Original Movies=0',
+        'IWD2R_INI_OVERRIDE': 'Program Options/Original Movies=0;'
+        'Program Options/Main Menu=original',
         'IWD2R_SCRIPT': winsandbox.BOX_REPLAY_DIR + '\\scenario.txt',
         'IWD2R_STATE_DUMP': winsandbox.BOX_REPLAY_DIR,
         'IWD2R_SEED': str(seed),

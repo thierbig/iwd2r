@@ -2551,7 +2551,8 @@ def our_overrides():
     original."""
     import play
     return ['Program Options/Resolution=%s' % VANILLA_RESOLUTION,
-            'Program Options/Full Screen=0', play.NO_MOVIES]
+            'Program Options/Full Screen=0', play.NO_MOVIES,
+            play.OLD_MENU]
 
 
 def our_env(base, game, script, out_dir, seed, dump_every):

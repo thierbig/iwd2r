@@ -27,6 +27,8 @@
 #include "platform/follow_camera.h"
 #include "platform/gamepad.h"
 #include "platform/lighting.h"
+#include "platform/main_menu.h"
+#include "platform/main_menu_option.h"
 #include "platform/map_layer.h"
 #include "platform/movie.h"
 #include "platform/os_pointer.h"
@@ -377,6 +379,18 @@ int iwd2r_main(int argc, char** argv)
         platform::map_layer::SetEnabled(maps && factor != 0);
         std::cerr << "iwd2r: HD Pack: " << hdPack << (maps ? factor != 0 ? ", maps" : ", maps (not shown at World Scale=1)" : ", no maps") << (packMovies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << (portraits ? ", portraits" : ", no portraits") << (ui ? ", interface" : ", no interface") << (voices ? ", voices" : ", no voices") << std::endl;
     }
+
+    // Program Options/Main Menu (auto, new or original): our own start screen
+    // (platform/main_menu.h), with its pictures beside the program.
+    char mainMenu[32];
+    GetPrivateProfileStringA("Program Options", "Main Menu", "", mainMenu, sizeof(mainMenu), ".\\Icewind2.ini");
+    const auto menuChoice = platform::main_menu::ParseChoice(mainMenu);
+    if (!menuChoice && mainMenu[0] != '\0') {
+        std::cerr << "iwd2r: Main Menu=" << mainMenu << " is not auto, new or original; using " << platform::main_menu::Name(platform::main_menu::kDefault) << std::endl;
+    }
+    platform::main_menu::SetOn(platform::main_menu::Shows(menuChoice.value_or(platform::main_menu::kDefault), platform::ui_pack::Available()));
+    const char* const programFolder = SDL_GetBasePath();
+    platform::main_menu::SetFolder(std::string(programFolder != nullptr ? programFolder : "") + "menu");
 
     // Program Options/Original Movies (0, 1, the default, or 2): without the HD
     // pack's movies the game's own play, with 2 the logos of the start as well

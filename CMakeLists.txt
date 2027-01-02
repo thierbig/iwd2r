@@ -155,6 +155,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # backtrace_symbols_fd resolves names from the dynamic symbol table.
     target_link_options(iwd2r PRIVATE -Wl,--export-dynamic)
 endif()
+# The pictures of our start screen (platform/main_menu.h), beside the program.
+add_custom_command(TARGET iwd2r POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/art/menu" "$<TARGET_FILE_DIR:iwd2r>/menu"
+    VERBATIM)
 if(MSVC)
     # The link map (iwd2r.map) is what tools/truth.py reads to find our
     # functions' RVAs for the Frida differential run.
