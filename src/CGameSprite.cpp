@@ -43,6 +43,7 @@
 #include "IcewindCVisualEffect.h"
 #include "IcewindMisc.h"
 #include "PortraitStatus.h"
+#include "StatParts.h"
 #include "marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/effect_runs.h"
@@ -12072,6 +12073,7 @@ void CGameSprite::sub_71CC90() // re-lint: disable RE004 (address-named in this 
     }
     sub_71CEA0(pWeapon, 0);
     sub_71CEA0(pOffhand, 1);
+    stat_parts::AfterTraining(this); // iwd2r: Number Details
     BOOL bUnchanged = (pWeapon == m_equipment.m_items[CGameSpriteEquipment::SLOT_FIST]);
     // The exe default-constructs a nil CString local here (0x71CD5C) that is
     // never read and destructs as a no-op (0x71CE88); the port omits it.
@@ -19619,6 +19621,7 @@ BOOL CGameSprite::HandleEffects()
         }
 
         m_bonusStats.BonusInit();
+        stat_parts::Begin(this); // iwd2r: Number Details
 
         bResult = m_equipedEffectList.HandleList(this) & 1;
         if (m_equipedEffectList.m_retry) {
@@ -19631,6 +19634,7 @@ BOOL CGameSprite::HandleEffects()
         }
 
         m_derivedStats += m_bonusStats;
+        stat_parts::Joined(this); // iwd2r: Number Details
 
         for (nSkill = 0; nSkill < 16; nSkill++) {
             m_derivedStats.m_nSkills[nSkill] += static_cast<signed char>(sub_763E40(nSkill));

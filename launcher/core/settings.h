@@ -36,6 +36,7 @@ inline constexpr Extra kExtras[] = {
     { "quest_journal", "Quest Journal", "Quests in the journal", "Pages for open quests, finished ones and the rest. The plain journal stays one click away." },
     { "journal_popup", "Journal Popup", "Show new journal entries", "A small note at the top of the world for a few seconds. A click on it opens the journal there." },
     { "portrait_status", "Portrait Status", "Spells and effects at the portraits", "Rest the mouse on a portrait to see what is active on the character and how long it lasts." },
+    { "number_details", "Number Details", "Tab shows what a number is made of", "Hold it with the mouse over armor class, hit points or the weapons in hand, in the inventory." },
 };
 
 struct ScreenSize {

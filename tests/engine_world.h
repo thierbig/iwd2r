@@ -11,6 +11,9 @@
 #include "CInfGame.h"
 #include "CScreenCreateChar.h"
 #include "CScreenWorld.h"
+#ifdef IWD2R_IWD2EE
+#include "Iwd2eeSeam.h"
+#endif
 #include "ScreenLayout.h"
 #include "data_view.h"
 #include "platform/data_dir.h"
@@ -133,6 +136,13 @@ inline bool StartEngine(std::string& error, DataView::Saves saves = DataView::Sa
     if (!found) {
         return fail("data folder not found");
     }
+#ifdef IWD2R_IWD2EE
+    // The IWD2EE rules run when the data is an IWD2EE install and this names
+    // the build's Lua.
+    if (std::getenv("IWD2R_IWD2EE_DIR") != nullptr) {
+        ::iwd2ee::DetectInstall();
+    }
+#endif
     std::error_code ec;
     if (!fs::exists(Child(ViewPath(), "mpsave"), ec)) {
         fs::create_directories(ViewPath() / "mpsave", ec);

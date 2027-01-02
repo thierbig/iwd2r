@@ -3,6 +3,7 @@
 #include "CGameEffect.h"
 #include "CGameSprite.h"
 #include "CUtil.h"
+#include "StatParts.h"
 
 // NOTE: Inlined.
 CGameEffectList::CGameEffectList()
@@ -301,6 +302,7 @@ BOOL CGameEffectList::HandleList(CGameSprite* pSprite)
 
         if (cont) {
             cont = pEffect->ResolveEffect(pSprite);
+            stat_parts::After(pSprite, pEffect); // iwd2r: Number Details
         }
 
         if (pEffect->m_forceRepass) {

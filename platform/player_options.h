@@ -13,6 +13,7 @@ enum class Option {
     QuestJournal, // src/journal/quest_pages.h
     JournalPopup, // src/journal/added_note.h
     PortraitStatus, // src/PortraitStatus.h
+    NumberDetails, // src/NumberCards.h
     kCount,
 };
 
