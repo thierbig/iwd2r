@@ -31,7 +31,7 @@ struct Settings {
     int width = 0;
     int height = 0;
     bool fullScreen = true;
-    int uiSize = 0; // 1 to 4, or 0 for the largest that fits
+    double uiSize = 0; // 1 to 4, also 1.25 and the like, or 0 for the largest whole one that fits
     // How near the world is drawn: 1 shows the most of it, 2 to 4 enlarge it,
     // 0 is 2 where the screen has room for it. Smooth creatures and the HD
     // maps need 2 or more.
@@ -88,6 +88,10 @@ struct Settings {
     // The value of "World Scale". The engine refuses to start when the size
     // divided by it is under 800x600, so it is never larger than that allows.
     std::string WorldScale(const ScreenSize& desktop) const;
+    // The sizes of the interface to choose from, 0 first: those whose panels
+    // fit the screen, and the chosen one. Where the world is shown at 2, those
+    // that would take it back to 1, and the HD maps with it, are left out.
+    std::vector<double> UiSizes(const ScreenSize& desktop) const;
 };
 
 // Makes the game's own paths ([Alias]) lead to the copy in folder, whatever

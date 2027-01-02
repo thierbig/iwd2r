@@ -172,6 +172,47 @@ TEST_CASE("a new player's game pauses for enemies and traps only")
     CHECK(ini.Get("Game Options", "Pause On Trap") == std::string("0"));
 }
 
+TEST_CASE("the interface's sizes that fit")
+{
+    using Sizes = std::vector<double>;
+    Settings settings;
+    CHECK(settings.UiSizes({ 800, 600 }) == Sizes { 0, 1 });
+    CHECK(settings.UiSizes({ 1366, 768 }) == Sizes { 0, 1, 1.25, 1.5 });
+    CHECK(settings.UiSizes({ 1920, 1080 }) == Sizes { 0, 1, 1.25, 1.5, 1.75, 2 });
+    // The world is at 2 there, and stays.
+    CHECK(settings.UiSizes({ 2560, 1440 }) == Sizes { 0, 1, 2, 2.5, 3 });
+    settings.worldSize = 1;
+    CHECK(settings.UiSizes({ 2560, 1440 }) == Sizes { 0, 1, 1.25, 1.5, 1.75, 2, 2.5, 3 });
+    settings.worldSize = 0;
+    // What was chosen before stays to be seen.
+    settings.uiSize = 1.35;
+    CHECK(settings.UiSizes({ 2560, 1440 }) == Sizes { 0, 1, 1.35, 2, 2.5, 3 });
+    CHECK_FALSE(settings.ShowsHd({ 2560, 1440 }));
+    settings.uiSize = 4;
+    CHECK(settings.UiSizes({ 1920, 1080 }) == Sizes { 0, 1, 1.25, 1.5, 1.75, 2, 4 });
+
+    settings.uiSize = 1.5;
+    IniFile ini;
+    settings.ToIni(ini, { 1920, 1080 });
+    CHECK(ini.Get("Program Options", "Scale") == std::string("1.5"));
+    CHECK(ini.Get("Program Options", "World Scale") == std::string("1"));
+    Settings back;
+    back.FromIni(ini);
+    CHECK(back.uiSize == 1.5);
+    Json json;
+    settings.ToJson(json);
+    back.uiSize = 0;
+    back.FromJson(*Json::Parse(json.Write()));
+    CHECK(back.uiSize == 1.5);
+
+    // An HD pack that can't be seen there takes nothing away; one that can
+    // gets its room.
+    settings.TurnOnHd({ 1920, 1080 });
+    CHECK(settings.uiSize == 1.5);
+    settings.TurnOnHd({ 2560, 1440 });
+    CHECK(settings.uiSize == 0);
+}
+
 TEST_CASE("strange values in settings.json do no harm")
 {
     const auto json = Json::Parse(R"({ "resolution": "12x9", "ui_size": 99, "world_size": -3, "volumes": { "music": 5000 }, "sound": "yes", "auto_pause": ["nonsense"] })");

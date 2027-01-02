@@ -320,12 +320,13 @@ namespace {
         drawControllerOverlay();
     }
 
+    bool IsWhole(float scale) { return std::fabs(scale - std::round(scale)) < 1e-3f; }
+
     // The original's hard pixels at any scale: between whole ones nearest makes
     // some wider than others.
     Filter HardFilter(float scale)
     {
-        const bool whole = std::fabs(scale - std::round(scale)) < 1e-3f;
-        return whole || S().filter == Filter::Nearest ? Filter::Nearest : Filter::Sharp;
+        return IsWhole(scale) || S().filter == Filter::Nearest ? Filter::Nearest : Filter::Sharp;
     }
 
     // One frame through the backend; false when it was skipped.
@@ -377,8 +378,10 @@ namespace {
                 const SDL_FRect whole = WholeFrameRect(width, height, ow, oh, b.letterbox);
                 b.DrawRegion(WholeFrameRegion(width, height), filter(whole.w / static_cast<float>(width)));
             } else {
+                // The size the player chose for the interface is not always a
+                // whole one.
                 for (const compose::Region& r : *regions)
-                    b.DrawRegion(r, filter(r.scale));
+                    b.DrawRegion(r, IsWhole(r.scale) || s.filter != Filter::Nearest ? filter(r.scale) : Filter::Sharp);
             }
             for (const text::Placement& p : b.placed) {
                 if (!p.ui)

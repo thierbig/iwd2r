@@ -43,7 +43,7 @@ void EnqueueMessage(UINT message, WPARAM wParam, LPARAM lParam);
 // whole frame as the world until SetRegionSource gives the screen's panels)
 // and again on WM_SIZE, WM_DISPLAYCHANGE and every pump, where a change of
 // screen shows. False when SDL video cannot start.
-bool InitScreen(int width, int height, int scale = 1, int uiScale = 0);
+bool InitScreen(int width, int height, int scale = 1, double uiScale = 0);
 
 // The regions for a window of the given size (pixels), for the screen the
 // engine shows now: src/ScreenLayout's CurrentRegions.

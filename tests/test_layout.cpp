@@ -1275,3 +1275,90 @@ TEST_CASE("resize_recomputes_regions", "[layout]")
     REQUIRE(platform::window::InitScreen(1024, 768, 1, 1));
     CHECK(platform::present::Regions()->empty());
 }
+
+TEST_CASE("the interface between whole scales", "[layout]")
+{
+    for (const auto& [text, value] : { std::pair("1.5", 1.5), std::pair(" 1.25 ", 1.25), std::pair("2.0", 2.0), std::pair("4.00", 4.0), std::pair("3", 3.0) }) {
+        CHECK(iwd2r::ParseScale(text) == value);
+    }
+    for (const char* text : { "0.9", "4.01", "1.", ".5", "1.555", "1,5", "1.5x", "-1.5", "1.-5", "5" }) {
+        INFO(text);
+        CHECK(iwd2r::ParseScale(text) == iwd2r::kScaleInvalid);
+    }
+    CHECK(iwd2r::ResolveWorldScale(NULL, 2.5) == 2);
+    CHECK(iwd2r::ResolveWorldScale("auto", 1.5) == 1);
+    CHECK(iwd2r::ResolveWorldScale("auto", 2.5) == 1);
+
+    // 1920x1080: the world is as at Scale 1, and everything fits at 1.8.
+    const ScreenSize size = ResolveScreenSize(1920, 1080, 1.8, 1920, 1080, "2");
+    REQUIRE(size.ok);
+    CHECK(size.worldScale == 1);
+    CHECK(size.width == 1920);
+    CHECK(size.worldUiScale == 1.8);
+    CHECK(size.fullUiScale == 1.8);
+    // 1366x768: as large as the width has room for.
+    CHECK(ResolveScreenSize(1366, 768, 1.75, 1366, 768).worldUiScale == 1.7);
+    CHECK(ResolveScreenSize(1366, 768, 1.75, 1366, 768).fullUiScale == 1.28);
+    CHECK(ResolveScreenSize(800, 600, 1.5, 800, 600).worldUiScale == 1);
+    CheckSameLayout(ComputeScreenLayout(800, 600, 1.5, 1), ComputeScreenLayout(800, 600, 1, 1));
+
+    // Every step: no line of the world above, below or inside the panels, the
+    // mouse on the pixel it points at, both ways.
+    const int sizes[][3] = { { 1366, 768, 1 }, { 1920, 1080, 1 }, { 1920, 1200, 1 }, { 1280, 720, 2 }, { 1920, 1080, 2 }, { 1280, 720, 3 } };
+    for (const auto& frame : sizes) {
+        for (int step = frame[2] * 100 + 1; step <= 400; step++) {
+            if (step % 100 == 0) {
+                continue;
+            }
+            const int ws = frame[2];
+            const ScreenLayout l = ComputeScreenLayout(frame[0], frame[1], step / 100.0, ws);
+            if (l.worldUiScale == ws) {
+                continue;
+            }
+            INFO(frame[0] << "x" << frame[1] << " world " << ws << " ui " << l.worldUiScale);
+            const SIZE window = { frame[0] * ws, frame[1] * ws };
+            for (const int depth : { 167, 284, 139, 124 }) {
+                const int bottom = frame[1] - iwd2r::ReservedDepth(depth, l.worldUiScale, ws);
+                const std::vector<Region> regions = iwd2r::RegionsFor(l, iwd2r::SCREEN_WORLD, bottom, window);
+                REQUIRE(regions.size() == 2);
+                const Region& ui = regions[1];
+                CHECK(ui.frame.bottom - ui.frame.top == depth);
+                CHECK(ui.scale >= static_cast<float>(l.worldUiScale));
+                CHECK(ui.scale < l.worldUiScale + 1.0 / depth + 1e-4);
+                CHECK(ui.window.bottom == window.cy);
+                CHECK(ui.window.top - bottom * ws >= 0);
+                CHECK(ui.window.top - bottom * ws < ws);
+                CHECK(ui.window.left >= 0);
+                CHECK(ui.window.right <= window.cx);
+                // The picture fills its rectangle.
+                CHECK((ui.frame.bottom - ui.frame.top) * ui.scale > ui.window.bottom - ui.window.top - 0.01f);
+                CHECK((ui.frame.right - ui.frame.left) * ui.scale > ui.window.right - ui.window.left - 0.01f);
+                const RECT cover = iwd2r::WorldPanelsCover(l, bottom);
+                CHECK(cover.left * ws <= ui.window.left);
+                CHECK((cover.left + 1) * ws > ui.window.left);
+                CHECK(cover.right * ws >= ui.window.right);
+                for (const POINT p : { POINT { ui.window.left, ui.window.top }, POINT { ui.window.right - 1, ui.window.bottom - 1 }, POINT { ui.window.left + 333, ui.window.top + 57 } }) {
+                    float fx = 0;
+                    float fy = 0;
+                    float x = 0;
+                    float y = 0;
+                    REQUIRE(platform::compose::WindowToFrame(regions, p.x + 0.5f, p.y + 0.5f, &fx, &fy));
+                    CHECK(Inside(ui.frame, fx, fy));
+                    REQUIRE(platform::compose::FrameToWindow(regions, fx, fy, &x, &y));
+                    CHECK(static_cast<int>(x) == p.x);
+                    CHECK(static_cast<int>(y) == p.y);
+                }
+            }
+        }
+    }
+
+    // What stands on the panels touches them, and is part of their picture.
+    const ScreenLayout l = ComputeScreenLayout(1920, 1080, 1.35, 1);
+    const SIZE window = { 1920, 1080 };
+    const Region panels = iwd2r::RegionsFor(l, iwd2r::SCREEN_WORLD, l.stru_8E79B8.bottom, window)[1];
+    const RECT rect = { panels.frame.left + 520, panels.frame.top - 30, panels.frame.left + 550, panels.frame.top };
+    const std::vector<Region> standing = iwd2r::StandingRegions(l, { rect }, l.stru_8E79B8.bottom, window);
+    REQUIRE(standing.size() == 1);
+    CHECK(standing[0].window.bottom == panels.window.top);
+    CHECK(standing[0].scale == panels.scale);
+}

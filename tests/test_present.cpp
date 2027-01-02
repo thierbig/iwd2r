@@ -416,6 +416,43 @@ TEST_CASE("gpu_identity_sharp_integer_scale", "[present]")
     }
 }
 
+TEST_CASE("the interface between whole scales has even pixels with any filter", "[present]")
+{
+    OffscreenVideo video;
+    REQUIRE(video.ok);
+    // White and black columns in turn, 1.5 times as wide.
+    std::vector<uint32_t> px(320 * 240);
+    for (size_t i = 0; i < px.size(); i++)
+        px[i] = i % 2 == 0 ? 0xFFFFFFu : 0u;
+    present::SetPrimary(&px, 320, 240);
+    present::SetBackend(BackendKind::Gpu);
+    present::testing::UseOffscreen(480, 360);
+    if (present::ActiveBackend() != BackendKind::Gpu)
+        SKIP("no SDL GPU device: " << present::testing::LastFallbackReason());
+    platform::compose::Region region = MakeRegion({ 0, 0, 320, 240 }, 0, 0, 480, 360, 1);
+    region.scale = 1.5f;
+    region.ui = true;
+    present::SetRegions({ region });
+    for (const Filter filter : { Filter::Nearest, Filter::Sharp }) {
+        present::SetFilter(filter);
+        present::Present(px.data(), 320, 240, 320 * 4);
+        std::vector<uint32_t> out;
+        int w = 0;
+        int h = 0;
+        REQUIRE(present::ReadbackPresented(&out, &w, &h));
+        REQUIRE(w == 480);
+        // As much light as in the picture.
+        int sum = 0;
+        for (size_t x = 30; x < 60; x++)
+            sum += static_cast<int>(out[480 * 100 + x] & 0xFF);
+        INFO(present::FilterName(filter));
+        CHECK(sum > 15 * 250);
+        CHECK(sum < 15 * 260);
+        // Nearest shows only the two colours.
+        CHECK(std::any_of(out.begin(), out.end(), [](uint32_t c) { return (c & 0xFF) > 20 && (c & 0xFF) < 235; }));
+    }
+}
+
 TEST_CASE("gpu_regions_draw_at_their_window_rects", "[present]")
 {
     OffscreenVideo video;

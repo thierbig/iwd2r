@@ -19,6 +19,7 @@ inline const ChangeGroup kLooks {
         "The HD pack's AI voices speak the lines the original leaves silent. You can take them out under HD pack, Config.",
         "Without the HD pack you see the original's movies, but for the three logos at the start.",
         "Any screen size, with menus as large as fit. The original had four sizes.",
+        "The panels below the world can be larger in small steps, such as 1.25 or 1.5 times: Settings, Interface.",
         "The mouse wheel over the world zooms. In the original it scrolled the message window; it still does over the panels.",
         "Walking, projectiles and the camera glide instead of moving 30 times a second. The game itself is not faster.",
         "V-Sync keeps the picture in one piece when the view moves. Settings can turn it off.",

@@ -92,10 +92,11 @@ struct ScreenLayout {
     // and the full-UI screens are shown at (EffectiveUiScales). When both
     // equal worldScale every field above is what it has always been and the
     // presenter shows the whole frame at that scale.
-    int uiScale;
+    // Only the interface's may lie between whole ones.
+    double uiScale;
     int worldScale;
-    int worldUiScale;
-    int fullUiScale;
+    double worldUiScale;
+    double fullUiScale;
 
     // The world screen's UI panels: their 1x rectangle in frame coordinates,
     // bottom-centred and as deep as the toolbar. WorldPanelRects gives it for
@@ -132,9 +133,12 @@ const int kMinScreenHeight = 600;
 const int kDeepestWorldPanel = 284;
 
 struct EffectiveScales {
-    int worldUi; // the world screen's panels
-    int fullUi; // the full-UI screens
+    double worldUi; // the world screen's panels
+    double fullUi; // the full-UI screens
 };
+
+// An interface scale as it is written: "2", "1.5", "1.25".
+std::string ScaleText(double scale);
 
 // The UI scales actually used in an output (window) of outputWidth x
 // outputHeight, never below worldScale (worldScale <= uiScale):
@@ -144,11 +148,12 @@ struct EffectiveScales {
 // - full-UI screens: the largest scale up to uiScale at which the 800x600
 //   UI (fullUiRect; guiExt only selects GUIW) fits, min(uiScale, W / 800,
 //   H / 600).
-EffectiveScales EffectiveUiScales(int outputWidth, int outputHeight, int uiScale, int worldScale);
+// A whole uiScale is lowered in whole steps, one between them in hundredths.
+EffectiveScales EffectiveUiScales(int outputWidth, int outputHeight, double uiScale, int worldScale);
 
 // width x height (the engine's internal size, the window / worldScale) must
 // be at least kMinScreenWidth x kMinScreenHeight. worldScale above uiScale
-// is taken as uiScale.
+// is taken as uiScale, rounded down.
 //
 // When EffectiveUiScales gives worldScale for both kinds of screen, exactly
 // the layout ComputeScreenLayout has always given (the original's table at
@@ -160,7 +165,7 @@ EffectiveScales EffectiveUiScales(int outputWidth, int outputHeight, int uiScale
 //   depth) reserved at depth x max(worldUiScale, worldScale) / worldScale,
 //   rounded up, as compose::Layout reserves it, so the world never covers a
 //   scaled panel.
-ScreenLayout ComputeScreenLayout(int width, int height, int uiScale, int worldScale);
+ScreenLayout ComputeScreenLayout(int width, int height, double uiScale, int worldScale);
 
 // At the scales ReadScreenSize last resolved (1 and 1 before it runs), for
 // CBaldurChitin's constructor.
@@ -168,7 +173,7 @@ ScreenLayout ComputeScreenLayout(int width, int height);
 
 // The frame rows a bottom panel depth pixels deep reserves:
 // ceil(depth x max(uiScale, worldScale) / worldScale), never less than depth.
-int ReservedDepth(int depth, int uiScale, int worldScale);
+int ReservedDepth(int depth, double uiScale, int worldScale);
 
 // The world screen's UI panels (as uiPanelRects) for a world viewport whose
 // bottom edge is viewportBottom: the bottom-centred rectangle whose reserved
@@ -232,7 +237,9 @@ enum ScreenKind {
 // resized or is a fullscreen display of another size); the presenter
 // clears the rest. One region showing the whole frame when the screen's UI
 // scale equals worldScale. Otherwise the world screen is the whole frame at
-// worldScale with the panels' region over it, bottom-centred.
+// worldScale with the panels' region over it, bottom-centred. Between whole
+// scales that region is a little larger than worldUiScale, so that it is a
+// whole number of window pixels high.
 std::vector<platform::compose::Region> RegionsFor(const ScreenLayout& layout, ScreenKind kind, int viewportBottom, SIZE window);
 
 // RegionsFor the current layout and the screen the engine shows now (the
@@ -261,7 +268,8 @@ RECT FullUiView();
 // True for the four sizes the original's switch handles.
 bool IsOriginalResolution(int width, int height);
 
-// INI values. Resolution is a width or "desktop"; Scale is 1-4 or "auto".
+// INI values. Resolution is a width or "desktop"; Scale is 1-4, also between
+// whole numbers, or "auto".
 const int kResolutionDesktop = -1;
 const int kResolutionInvalid = -2;
 const int kScaleAuto = 0;
@@ -277,15 +285,15 @@ int ParseResolution(const char* value);
 // height), anything else -1.
 int ParseHeight(const char* value);
 
-// "auto" gives kScaleAuto, 1-4 their value, NULL or "" gives 1, anything
-// else kScaleInvalid.
-int ParseScale(const char* value);
+// "auto" gives kScaleAuto, 1-4 with up to two decimals ("1.5") their value,
+// NULL or "" gives 1, anything else kScaleInvalid.
+double ParseScale(const char* value);
 
 // World Scale for a resolved Scale (uiScale, 1-4): NULL or "" gives
 // uiScale, "auto" 1 when uiScale is 2 or more (else uiScale), 1-4 their
-// value, anything else kScaleInvalid. ResolveScreenSize clamps a value
-// above uiScale to uiScale.
-int ResolveWorldScale(const char* value, int uiScale);
+// value, anything else kScaleInvalid. Always whole: uiScale is rounded down.
+// ResolveScreenSize clamps a value above uiScale to it.
+int ResolveWorldScale(const char* value, double uiScale);
 
 struct ScreenSize {
     bool ok;
@@ -296,10 +304,10 @@ struct ScreenSize {
     int scale; // window pixels per engine pixel: worldScale
     int width; // the engine's (internal) screen
     int height;
-    int uiScale; // Scale, resolved
+    double uiScale; // Scale, resolved
     int worldScale; // World Scale, resolved and clamped to uiScale (scale)
-    int worldUiScale; // EffectiveUiScales for the output
-    int fullUiScale;
+    double worldUiScale; // EffectiveUiScales for the output
+    double fullUiScale;
     // One line each for the clamps applied (World Scale above Scale, the UI
     // scale lowered to fit), for main to print on stderr.
     std::vector<std::string> notices;
@@ -321,7 +329,7 @@ struct ScreenSize {
 // when none does). The internal size is the output divided by the world
 // scale (the UI scale unless World Scale says otherwise). An internal size
 // below 800x600 is an error.
-ScreenSize ResolveScreenSize(int iniWidth, int iniHeight, int iniScale, int desktopWidth, int desktopHeight,
+ScreenSize ResolveScreenSize(int iniWidth, int iniHeight, double iniScale, int desktopWidth, int desktopHeight,
     const char* worldScale = NULL);
 
 // Reads Program Options/Resolution, Height, Scale and World Scale from

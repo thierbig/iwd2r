@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 
 namespace platform::compose {
@@ -49,6 +50,11 @@ namespace {
         return Empty(r) ? 0 : static_cast<int64_t>(r.right - r.left) * static_cast<int64_t>(r.bottom - r.top);
     }
 
+    // Not for the error of a product such as 100 * 1.1.
+    LONG RoundedUp(double v) { return static_cast<LONG>(std::ceil(v - 1e-6)); }
+
+    LONG RoundedDown(double v) { return static_cast<LONG>(std::floor(v + 1e-6)); }
+
     LONG Clamp(LONG v, LONG lo, LONG hi) { return std::min(std::max(v, lo), hi); }
 
     // How one panel sits in the frame.
@@ -65,16 +71,15 @@ namespace {
     // UI scale.
     struct Space {
         SIZE size;
-        int uiScale;
+        double uiScale;
         int worldScale;
         bool window;
 
         LONG Depth(LONG d) const
         {
             if (window)
-                return d * uiScale;
-            const LONG big = std::max(uiScale, worldScale);
-            return (d * big + worldScale - 1) / worldScale;
+                return RoundedUp(d * uiScale);
+            return RoundedUp(d * std::max(uiScale, static_cast<double>(worldScale)) / worldScale);
         }
 
         // A frame position no edge or neighbour pins, in this space.
@@ -246,10 +251,10 @@ namespace {
 
 }
 
-std::vector<Region> Layout(SIZE frame, SIZE window, int uiScale, int worldScale,
+std::vector<Region> Layout(SIZE frame, SIZE window, double uiScale, int worldScale,
     const std::vector<RECT>& uiPanelsFrame, const RECT* fullUiFrame)
 {
-    uiScale = std::max(uiScale, 1);
+    uiScale = std::max(uiScale, 1.0);
     worldScale = std::max(worldScale, 1);
     const RECT wholeFrame = MakeRect(0, 0, frame.cx, frame.cy);
     const RECT wholeWindow = MakeRect(0, 0, window.cx, window.cy);
@@ -265,13 +270,14 @@ std::vector<Region> Layout(SIZE frame, SIZE window, int uiScale, int worldScale,
         for (int axis = 0; axis < 2; axis++) {
             const LONG lo = Edge(f, axis, 0);
             const LONG n = Edge(f, axis, 1) - lo;
-            const LONG fit = std::max(std::min(n, Extent(window, axis) / uiScale), LONG(0));
+            const LONG fit = std::max(std::min(n, RoundedDown(Extent(window, axis) / uiScale)), LONG(0));
+            const LONG shown = RoundedUp(fit * uiScale);
             const LONG start = lo + (n - fit) / 2;
             SetEdge(&f, axis, 0, start);
             SetEdge(&f, axis, 1, start + fit);
-            const LONG wStart = (Extent(window, axis) - fit * uiScale) / 2;
+            const LONG wStart = (Extent(window, axis) - shown) / 2;
             SetEdge(&w, axis, 0, wStart);
-            SetEdge(&w, axis, 1, wStart + fit * uiScale);
+            SetEdge(&w, axis, 1, wStart + shown);
         }
         return { Region { f, w, static_cast<float>(uiScale), true } };
     }
@@ -332,7 +338,7 @@ std::vector<Region> Layout(SIZE frame, SIZE window, int uiScale, int worldScale,
         const RECT& w = p.band[1];
         RECT f = p.frame;
         for (int axis = 0; axis < 2; axis++) {
-            const LONG n = std::min(Edge(f, axis, 1) - Edge(f, axis, 0), (Edge(w, axis, 1) - Edge(w, axis, 0)) / uiScale);
+            const LONG n = std::min(Edge(f, axis, 1) - Edge(f, axis, 0), RoundedDown((Edge(w, axis, 1) - Edge(w, axis, 0)) / uiScale));
             // A panel on the high edge keeps its outer pixels when cropped.
             if (axis == p.depth && !p.touch[axis][0])
                 SetEdge(&f, axis, 0, Edge(f, axis, 1) - n);

@@ -158,12 +158,13 @@ def resolution_arg(value):
 
 
 def scale_arg(value):
-    """--scale: 1 to 4 or 'auto'."""
+    """--scale: 1 to 4, also between whole numbers, or 'auto'."""
     if value.lower() == 'auto':
         return 'auto'
-    if value in ('1', '2', '3', '4'):
-        return int(value)
-    raise argparse.ArgumentTypeError('expected 1, 2, 3, 4 or auto: %r'
+    if re.fullmatch(r'[1-4](\.\d{1,2})?', value) and float(value) <= 4:
+        number = float(value)
+        return int(number) if number == int(number) else number
+    raise argparse.ArgumentTypeError('expected 1 to 4 or auto: %r'
                                      % value)
 
 
