@@ -244,7 +244,7 @@ void Draw(const Scene& scene, const RECT& part, Map* map)
     map->from.resize(texels * 4);
     // How near the lights are, on a coarse grid, as it changes slowly.
     // The grid lies on the world, so that it does not shimmer.
-    constexpr float kSquare = kCoarse * kCell;
+    static constexpr float kSquare = kCoarse * kCell;
     const auto past = [](float at) { return at - std::floor(at / kSquare) * kSquare; };
     const float pastX = past(scene.left + static_cast<float>(part.left));
     const float pastY = past(scene.top + static_cast<float>(part.top));
@@ -306,7 +306,7 @@ void Draw(const Scene& scene, const RECT& part, Map* map)
                 const int x0 = std::clamp(static_cast<int>(std::floor((corner - half) / kCell)), 0, map->width);
                 const int x1 = std::clamp(static_cast<int>(std::ceil((corner + half) / kCell)) + 1, x0, map->width);
                 if (light.reach != nullptr && !light.reach->part.empty()) {
-                    light.reach->Row(scene.left + static_cast<float>(part.left) + (static_cast<float>(x0) + 0.5f) * kCell, scene.top + wy, kCell, x1 - x0, has + x0);
+                    light.reach->Row(scene.left + static_cast<float>(part.left) + (static_cast<float>(x0) + 0.5f) * kCell, scene.top + wy, static_cast<float>(kCell), x1 - x0, has + x0);
                 } else {
                     std::fill(has + x0, has + x1, 1.0f);
                 }
