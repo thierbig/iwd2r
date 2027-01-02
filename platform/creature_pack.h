@@ -128,6 +128,9 @@ struct Cell {
     int trans = 0;
     uint64_t image = 0; // different for every image of the pack
     bool skipDark = false; // Brightest leaves out colours below 16
+    // For limb_motion, instead of pixels: the image in its colours, as
+    // glow::Picture has them.
+    std::shared_ptr<const std::vector<uint32_t>> colours;
 };
 
 // What a creature does to a finer pixel: ground * keep / 256 + add. Channels

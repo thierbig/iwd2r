@@ -287,6 +287,113 @@ namespace {
         return p;
     }
 
+    // Twice the size, linearly, with one more pixel on every side.
+    std::vector<uint32_t> Twice(const std::vector<uint32_t>& pixels, int w, int h)
+    {
+        const size_t across = static_cast<size_t>(w) + 2;
+        std::vector<uint32_t> out(across * 2 * (static_cast<size_t>(h) + 2) * 2);
+        std::vector<uint32_t> rows[2] = { std::vector<uint32_t>(across + 1), std::vector<uint32_t>(across + 1) };
+        // A quarter of a and three of b, in each of the four bytes.
+        const auto mix = [](uint32_t a, uint32_t b) {
+            const uint32_t even = ((a & 0xFF00FF) + (b & 0xFF00FF) * 3 + 0x20002) >> 2 & 0xFF00FF;
+            const uint32_t odd = ((a >> 8 & 0xFF00FF) + (b >> 8 & 0xFF00FF) * 3 + 0x20002) >> 2 & 0xFF00FF;
+            return odd << 8 | even;
+        };
+        // Row y of out lies between rows y / 2 - 1 and y / 2 (from -1) of pixels.
+        const auto load = [&](int y, std::vector<uint32_t>* to) {
+            std::fill(to->begin(), to->end(), 0);
+            if (y >= 0 && y < h)
+                std::copy_n(pixels.begin() + static_cast<ptrdiff_t>(y) * w, w, to->begin() + 1);
+        };
+        std::vector<uint32_t> line(across + 1);
+        load(-1, &rows[0]);
+        for (int y = 0; y <= h; y++) {
+            load(y, &rows[1]);
+            for (int lower = 0; lower < 2; lower++) {
+                const uint32_t* const far = rows[lower == 0 ? 1 : 0].data();
+                const uint32_t* const near = rows[lower].data();
+                for (size_t x = 0; x < line.size(); x++)
+                    line[x] = mix(far[x], near[x]);
+                uint32_t* const o = out.data() + (static_cast<size_t>(y) * 2 + 1 + static_cast<size_t>(lower)) * across * 2;
+                for (size_t x = 0; x + 1 < across; x++) {
+                    o[x * 2 + 1] = mix(line[x + 1], line[x]);
+                    o[x * 2 + 2] = mix(line[x], line[x + 1]);
+                }
+            }
+            rows[0].swap(rows[1]);
+        }
+        return out;
+    }
+
+    // A cell between two pictures, as limbs are between two poses: both put
+    // down plainly, and what comes of it blended as the cell is.
+    Picture Between(const pack::Cell& cell, const limb_motion::Moving& moving, const View& view, int factor)
+    {
+        std::vector<pack::Cell> one { cell };
+        std::vector<limb_motion::Moving> way { moving };
+        way[0].tile = true;
+        for (pack::Cell* const c : { &one[0], &way[0].first }) {
+            if (!InPack(*c)) {
+                // Made with one of the game's pixels more on every side.
+                c->colours = Kept(*c, 2);
+                c->scale = 2;
+                c->frame.width = (c->frame.width1 + 2) * 2;
+                c->frame.height = (c->frame.height1 + 2) * 2;
+                c->frame.centerX = (c->frame.centerX1 + 1) * 2;
+                c->frame.centerY = (c->frame.centerY1 + 1) * 2;
+            }
+            if (c->blend == pack::Blend::Translucent || ByBrightness(c->blend))
+                c->blend = pack::Blend::Plain;
+        }
+        // The game's own frames hold no more than this; doubling is cheaper.
+        const bool twice = factor == 4 && one[0].scale == 2 && way[0].first.scale == 2;
+        const int more = twice ? 1 : 0; // so that the view's edge doubles as the rest
+        const pack::Place place { view.left - more, view.top - more, view.width + 2 * more, view.height + 2 * more, view.mirrorX, view.mirrorY };
+        const pack::Paints& paints = limb_motion::Paint(one, way, moving.at, twice ? 2 : factor, place);
+        int left = paints.width;
+        int right = 0;
+        int top = static_cast<int>(paints.rows.size());
+        int bottom = 0;
+        for (int y = 0; y < static_cast<int>(paints.rows.size()); y++) {
+            const pack::Paints::Span& s = paints.rows[static_cast<size_t>(y)];
+            if (s.from >= s.to)
+                continue;
+            left = std::min(left, s.from);
+            right = std::max(right, s.to);
+            top = std::min(top, y);
+            bottom = y + 1;
+        }
+        Picture p;
+        p.left = left;
+        p.top = top;
+        p.width = std::max(0, right - left);
+        p.height = std::max(0, bottom - top);
+        p.blend = cell.blend;
+        p.trans = std::clamp(cell.trans, 0, 256);
+        p.skipDark = cell.skipDark;
+        auto pixels = std::make_shared<std::vector<uint32_t>>(static_cast<size_t>(p.width) * static_cast<size_t>(p.height));
+        for (int y = 0; y < p.height; y++) {
+            const pack::Paints::Span& s = paints.rows[static_cast<size_t>(top + y)];
+            const pack::Paint* const from = paints.at.data() + static_cast<size_t>(top + y) * static_cast<size_t>(paints.width);
+            uint32_t* const to = pixels->data() + static_cast<size_t>(y) * static_cast<size_t>(p.width);
+            const int shift = left;
+            for (int x = s.from; x < s.to; x++) {
+                const pack::Paint v = from[x];
+                const auto level = [](uint32_t of256) { return std::min(of256, 255u); };
+                to[x - shift] = level(256u - v.keep) << 24 | level((v.r + 128u) >> 8) << 16 | level((v.g + 128u) >> 8) << 8 | level((v.b + 128u) >> 8);
+            }
+        }
+        if (twice && p.width > 0) {
+            *pixels = Twice(*pixels, p.width, p.height);
+            p.left = p.left * 2 - 2 - 4 * more;
+            p.top = p.top * 2 - 2 - 4 * more;
+            p.width = p.width * 2 + 4;
+            p.height = p.height * 2 + 4;
+        }
+        p.pixels = std::move(pixels);
+        return p;
+    }
+
 }
 
 bool Needed(const std::vector<pack::Cell>& cells)
@@ -307,12 +414,19 @@ const uint32_t* Picture::Row(int x, int y, int count, std::vector<uint32_t>* kep
     return kept->data();
 }
 
-std::vector<Picture> Pictures(const std::vector<pack::Cell>& cells, const View& view, int factor)
+std::vector<Picture> Pictures(const std::vector<pack::Cell>& cells, const View& view, int factor, const std::vector<limb_motion::Moving>& moving)
 {
     std::vector<Picture> out;
-    for (const pack::Cell& c : cells) {
-        if (!Whole(c))
+    for (size_t i = 0; i < cells.size(); i++) {
+        if (!Whole(cells[i]))
             continue;
+        const bool moves = !moving.empty() && moving[i].Moves();
+        // Not set off yet, as in each of the game's own frames: the last one.
+        const pack::Cell& c = moves && moving[i].at <= 0 ? moving[i].first : cells[i];
+        if (moves && moving[i].at > 0) {
+            out.push_back(Between(c, moving[i], view, factor));
+            continue;
+        }
         if (!InPack(c)) {
             out.push_back(Place(c, view, factor, (c.x - c.frame.centerX1 - 1) * factor, (c.y - c.frame.centerY1 - 1) * factor,
                 (c.frame.width1 + 2) * factor, (c.frame.height1 + 2) * factor, Kept(c, factor)));

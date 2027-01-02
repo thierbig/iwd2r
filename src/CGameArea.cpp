@@ -32,6 +32,7 @@
 #include "compat/marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/replay.h"
+#include "render/creature_cells.h"
 #include "render/hd_map.h"
 #include "render/smooth_motion.h"
 
@@ -6188,6 +6189,9 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
             } while (rc == CGameObjectArray::DENIED);
 
             if (rc == CGameObjectArray::SUCCESS) {
+                // DEVIATION: Smooth Limbs (an iwd2r option) knows by this whose cells
+                // are drawn.
+                const render::smooth_creatures::Subject subject(iObject);
                 BYTE nObjectType = pObject->GetObjectType();
                 if (pObject->m_posZ <= 0) {
                     switch (nObjectType) {
@@ -6223,6 +6227,7 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
             } while (rc == CGameObjectArray::DENIED);
 
             if (rc == CGameObjectArray::SUCCESS) {
+                const render::smooth_creatures::Subject subject(iObject);
                 pObject->Render(this, pVidMode, nSurface);
 
                 m_pGame->GetObjectArray()->ReleaseShare(iObject,
@@ -6243,6 +6248,7 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
             } while (rc == CGameObjectArray::DENIED);
 
             if (rc == CGameObjectArray::SUCCESS) {
+                const render::smooth_creatures::Subject subject(iObject);
                 BYTE nObjectType = pObject->GetObjectType();
                 switch (nObjectType) {
                 case 17:
@@ -6283,6 +6289,7 @@ void CGameArea::Render(CVidMode* pVidMode, INT nSurface)
             } while (rc == CGameObjectArray::DENIED);
 
             if (rc == CGameObjectArray::SUCCESS) {
+                const render::smooth_creatures::Subject subject(iObject);
                 pObject->Render(this, pVidMode, nSurface);
 
                 m_pGame->GetObjectArray()->ReleaseShare(iObject,
