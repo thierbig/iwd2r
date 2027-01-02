@@ -83,7 +83,8 @@ void FxDrawn(const RECT& rSrc, const POINT& pt, DWORD dwFlags);
 // A panel that is off, all of it just drawn in rClip, gets half as dark, the
 // finer art, portraits and text with it. False without a pack: then the engine
 // blackens every other pixel, which shows as a net over finer art.
-bool Shade(const RECT& rClip);
+// bOurs: a panel whose picture is ours without a pack too (render/main_menu.h).
+bool Shade(const RECT& rClip, bool bOurs = false);
 
 // Whether interface is being drawn that a pack has art for.
 bool Usable();

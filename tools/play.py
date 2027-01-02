@@ -46,7 +46,9 @@ folder for one run, on a private view.
 
 Game options never touch the INI files: they reach the engine through the
 IWD2R_INI_OVERRIDE environment variable. The game's own movies are skipped
-unless --set "Program Options/Original Movies=1" (or 2) asks for them. Every
+unless --set "Program Options/Original Movies=1" (or 2) asks for them, and the
+start screen is the original's unless --set "Program Options/Main Menu=new".
+Every
 *.ini in the install root is still backed up before the run and restored
 byte-identical afterwards (also on Ctrl-C), because the engine rewrites
 icewind2.ini on exit as the original does.
@@ -324,6 +326,9 @@ def parse_args(argv):
 # Scenarios and recordings begin where the movies are skipped; a run that is
 # about them says --set "Program Options/Original Movies=1" (or 2).
 NO_MOVIES = 'Program Options/Original Movies=0'
+# Their clicks are for the original's start screen; --set "Program Options/Main
+# Menu=new" shows ours.
+OLD_MENU = 'Program Options/Main Menu=original'
 
 
 def build_overrides(resolution, fullscreen, sets, scale=None, height=None):
@@ -337,6 +342,7 @@ def build_overrides(resolution, fullscreen, sets, scale=None, height=None):
     if height is not None:
         entries.append('Program Options/Height=%d' % height)
     entries.append(NO_MOVIES)
+    entries.append(OLD_MENU)
     entries.extend(sets)
     return entries
 

@@ -5,6 +5,7 @@
 #include "launcher/core/files.h"
 #include "launcher/core/ini.h"
 #include "launcher/core/json.h"
+#include "platform/main_menu_option.h"
 
 #include <array>
 #include <optional>
@@ -59,6 +60,7 @@ struct Settings {
     std::string creaturePack;
     bool shortPauses = true; // in the areas' music; the original has minutes of silence
     bool muteBehind = false; // no sound while another window is in front
+    platform::main_menu::Choice mainMenu = platform::main_menu::kDefault; // our own start screen, or the original's
     bool newChapters = true; // the pack's chapter films, or the original's pictures
     bool smoothCreatures = true;
     bool smoothMotion = true; // more pictures than the game's 30 a second

@@ -14,6 +14,7 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "CVidInf.h"
+#include "render/main_menu.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #include "Iwd2eeUi.h"
@@ -326,6 +327,8 @@ void CScreenConnection::EngineActivated()
         }
     }
 
+    // DEVIATION: our own start screen (render/main_menu.h).
+    render::main_menu::Opened();
     UpdateMainPanel();
     g_pBaldurChitin->GetObjectCursor()->SetCursor(0, FALSE);
     m_cUIManager.InvalidateRect(NULL);
@@ -386,6 +389,7 @@ void CScreenConnection::EngineActivated()
 // 0x5FAD80
 void CScreenConnection::EngineDeactivated()
 {
+    render::main_menu::Closed(); // iwd2r
     m_preLoadFontRealms.Unload();
     m_preLoadFontStnSml.Unload();
 
@@ -451,7 +455,8 @@ void CScreenConnection::RenderTorch()
 {
     CVidInf* pVidMode = static_cast<CVidInf*>(g_pChitin->GetCurrentVideoMode());
 
-    if (!m_bIsNight) {
+    // iwd2r: our own start screen has no torch.
+    if (!m_bIsNight || render::main_menu::Drawn()) {
         return;
     }
 
@@ -851,6 +856,7 @@ void CScreenConnection::TimerSynchronousUpdate()
     if (m_bPlayEndCredits == TRUE) {
         g_pChitin->pActiveEngine->pVidMode->EraseScreen(CVIDINF_SURFACE_BACK, RGB(0, 0, 0));
     } else {
+        render::main_menu::Update(m_cUIManager); // iwd2r
         m_cUIManager.Render();
     }
 

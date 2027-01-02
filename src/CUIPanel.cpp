@@ -11,6 +11,7 @@
 #include "Iwd2eeUi.h"
 #include "ScreenLayout.h"
 #include "render/chapter_art.h"
+#include "render/main_menu.h"
 #include "render/portrait_art.h"
 #include "render/speaker_portrait.h"
 #include "render/ui_art.h"
@@ -401,7 +402,8 @@ void CUIPanel::Render()
 #endif
         // iwd2r: the stone border panels (-5..-2) tile their mosaic over
         // margins wider than it at sizes the original did not have.
-        if (!iwd2r::RenderBorderMosaic(m_mosBackground, static_cast<int>(m_nID), CVIDINF_SURFACE_BACK, rDirty, 0x1, FALSE)) {
+        // DEVIATION: our own start screen (render/main_menu.h) has its picture.
+        if (!render::main_menu::Draw(*this, rDirty) && !iwd2r::RenderBorderMosaic(m_mosBackground, static_cast<int>(m_nID), CVIDINF_SURFACE_BACK, rDirty, 0x1, FALSE)) {
             m_mosBackground.Render(CVIDINF_SURFACE_BACK,
                 m_ptOrigin.x,
                 m_ptOrigin.y,
@@ -452,7 +454,7 @@ void CUIPanel::RenderDither(const CRect& rClip)
 {
     if (m_pManager->field_2E) {
         // DEVIATION: an even shade over the HD pack's art (render/ui_art.h).
-        if (render::ui_art::Shade(rClip)) {
+        if (render::ui_art::Shade(rClip, render::main_menu::Draws(*this))) {
             return;
         }
         if (g_pBaldurChitin->cVideo.Is3dAccelerated()) {

@@ -132,6 +132,7 @@ void Settings::FromJson(const Json& json)
     muteBehind = json["mute_in_background"].AsBool(muteBehind);
     if (!json["highlight_key"].AsText().empty())
         highlightKey = json["highlight_key"].AsText();
+    mainMenu = platform::main_menu::ParseChoice(json["main_menu"].AsText()).value_or(mainMenu);
     newChapters = json["new_chapters"].AsBool(newChapters);
     smoothCreatures = json["smooth_creatures"].AsBool(smoothCreatures);
     smoothMotion = json["smooth_motion"].AsBool(smoothMotion);
@@ -176,6 +177,7 @@ void Settings::ToJson(Json& json) const
     json.Set("short_music_pauses", shortPauses);
     json.Set("mute_in_background", muteBehind);
     json.Set("highlight_key", highlightKey);
+    json.Set("main_menu", platform::main_menu::Name(mainMenu));
     json.Set("new_chapters", newChapters);
     json.Set("smooth_creatures", smoothCreatures);
     json.Set("smooth_motion", smoothMotion);
@@ -252,6 +254,8 @@ void Settings::FromIni(const IniFile& ini)
     muteBehind = ini.GetInt(kProgram, "Mute In Background", muteBehind ? 1 : 0) != 0;
     if (const auto key = ini.Get(kProgram, "Highlight Key"); key && !key->empty())
         highlightKey = *key;
+    if (const std::optional<std::string> menu = ini.Get(kProgram, "Main Menu"))
+        mainMenu = platform::main_menu::ParseChoice(*menu).value_or(mainMenu);
     newChapters = ini.GetInt(kProgram, "HD Chapters", newChapters ? 1 : 0) != 0;
 
     std::array<int, 5> loud = volumes;
@@ -375,6 +379,7 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     SetFlag(ini, kProgram, "Short Music Pauses", shortPauses);
     SetFlag(ini, kProgram, "Mute In Background", muteBehind);
     ini.Set(kProgram, "Highlight Key", highlightKey);
+    ini.Set(kProgram, "Main Menu", platform::main_menu::Name(mainMenu));
     SetFlag(ini, kProgram, "HD Chapters", newChapters);
     // The game lets a film be skipped once it has been seen; this one counts as
     // seen, so that nobody has to sit through three minutes to get in.

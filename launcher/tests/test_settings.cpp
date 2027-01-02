@@ -69,6 +69,7 @@ TEST_CASE("settings go to the ini and back")
     settings.shortPauses = false;
     settings.muteBehind = true;
     settings.highlightKey = "Tab";
+    settings.mainMenu = platform::main_menu::Choice::Original;
     settings.newChapters = false;
     settings.smoothCreatures = false;
     settings.smoothMotion = false;
@@ -92,6 +93,7 @@ TEST_CASE("settings go to the ini and back")
     settings.pause[9] = true;
     IniFile ini;
     settings.ToIni(ini, {});
+    CHECK(ini.Get("Program Options", "Main Menu") == std::string("original"));
     CHECK(ini.Get("Program Options", "Smooth Motion") == std::string("off"));
     CHECK(ini.Get("Program Options", "V-Sync") == std::string("on"));
     CHECK(ini.Get("Program Options", "Follow Camera") == std::string("on"));

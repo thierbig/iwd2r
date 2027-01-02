@@ -123,6 +123,9 @@ def contents(system, build):
         for name in names:
             path = os.path.join(folder, name)
             files["iwd2ee/" + os.path.relpath(path, lua).replace(os.sep, "/")] = read(path)
+    menu = os.path.join(ROOT, "art", "menu")
+    for name in sorted(os.listdir(menu)):
+        files["menu/" + name] = read(os.path.join(menu, name))
     files["LICENSE.md"] = read(os.path.join(ROOT, "LICENSE.md"))
     files["THIRD_PARTY.md"] = read(os.path.join(ROOT, "docs", "THIRD_PARTY.md"))
     third = os.path.join(ROOT, "third_party")
