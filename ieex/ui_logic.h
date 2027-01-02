@@ -21,6 +21,17 @@ namespace ui {
         return value != "off" && value != "0" && value != "no" && value != "false";
     }
 
+    // GUICG 17 has two rows of six. Spell Revisions needs one more.
+    struct ClericRow {
+        static constexpr unsigned kFirst = 12;
+        static constexpr unsigned kColumns = 6;
+
+        static unsigned Count(unsigned nKnown, bool bDomain)
+        {
+            return bDomain || nKnown <= kFirst ? 0 : (std::min)(nKnown - kFirst, kColumns);
+        }
+    };
+
     // A bard's or sorcerer's exchange of known spells at a level-up.
     struct ExchangeRule {
         static constexpr int kMostLevels = 50;
