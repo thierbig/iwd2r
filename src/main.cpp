@@ -30,6 +30,7 @@
 #include "platform/os_pointer.h"
 #include "platform/portraits.h"
 #include "platform/present.h"
+#include "platform/quiet.h"
 #include "platform/sprite_layer.h"
 #include "platform/text_layer.h"
 #include "platform/ui_pack.h"
@@ -141,6 +142,10 @@ int iwd2r_main(int argc, char** argv)
     const bool shortPauses = GetPrivateProfileIntA("Program Options", "Short Music Pauses", 1, ".\\Icewind2.ini") != 0;
     musicSetLongestPause(shortPauses ? 2 : -1);
     iwd2r::opening_music::SetOn(shortPauses);
+
+    // Program Options/Mute In Background (0, the default, or 1): no sound while
+    // another window is in front (platform/quiet.h).
+    platform::quiet::SetOn(GetPrivateProfileIntA("Program Options", "Mute In Background", 0, ".\\Icewind2.ini") != 0);
 
     // Program Options/Text Renderer (classic, the default, or scalable) and
     // Text Font Scale (0.5 to 2, default 1): scalable draws the text with
@@ -322,8 +327,9 @@ int iwd2r_main(int argc, char** argv)
     // Program Options/HD Pack=<folder>: the pack's movies, chapter screens,
     // portraits, maps and interface (platform/movie.h, backdrop.h, portraits.h,
     // area_pack.h, ui_pack.h).
+    bool packMovies = false;
     if (hdPack[0] != '\0') {
-        const bool movies = platform::movie::SetFolder(hdPack);
+        packMovies = platform::movie::SetFolder(hdPack);
         // Program Options/HD Chapters (1, the default, or 0): 0 keeps the
         // original's chapter pictures beside the rest of the pack.
         const bool chapters = GetPrivateProfileIntA("Program Options", "HD Chapters", 1, ".\\Icewind2.ini") != 0 && platform::backdrop::SetFolder(hdPack);
@@ -334,14 +340,14 @@ int iwd2r_main(int argc, char** argv)
         platform::map_layer::World().SetFactor(factor);
         platform::sprites::WorldLayer().SetMap(&platform::map_layer::World());
         platform::map_layer::SetEnabled(maps && factor != 0);
-        std::cerr << "iwd2r: HD Pack: " << hdPack << (maps ? factor != 0 ? ", maps" : ", maps (not shown at World Scale=1)" : ", no maps") << (movies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << (portraits ? ", portraits" : ", no portraits") << (ui ? ", interface" : ", no interface") << (voices ? ", voices" : ", no voices") << std::endl;
+        std::cerr << "iwd2r: HD Pack: " << hdPack << (maps ? factor != 0 ? ", maps" : ", maps (not shown at World Scale=1)" : ", no maps") << (packMovies ? ", movies" : ", no movies") << (chapters ? ", chapter screens" : ", no chapter screens") << (portraits ? ", portraits" : ", no portraits") << (ui ? ", interface" : ", no interface") << (voices ? ", voices" : ", no voices") << std::endl;
     }
 
-    // Program Options/Original Movies (0, 1, the default, or 2): without an HD
-    // pack the game's own movies play, with 2 the logos of the start as well
-    // (platform/movie.h). With a pack its movies are all there is.
+    // Program Options/Original Movies (0, 1, the default, or 2): without the HD
+    // pack's movies the game's own play, with 2 the logos of the start as well
+    // (platform/movie.h). With the pack's, those are all there is.
     const int originalMovies = GetPrivateProfileIntA("Program Options", "Original Movies", 1, ".\\Icewind2.ini");
-    platform::movie::SetOriginals(hdPack[0] != '\0' ? 0 : std::clamp(originalMovies, 0, 2));
+    platform::movie::SetOriginals(packMovies ? 0 : std::clamp(originalMovies, 0, 2));
 
     // Ruling R27: the window's client area is the engine's screen, so
     // GetSystemMetrics(SM_CXSCREEN) must report the game resolution before

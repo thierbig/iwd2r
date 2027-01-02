@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "platform/dsound_shim.h"
 #include "platform/affinity.h"
+#include "platform/quiet.h"
 
 // miniaudio's implementation is compiled in miniaudio_impl.cpp.
 #include <miniaudio.h>
@@ -167,6 +168,10 @@ public:
         }
         config.channels = kDeviceChannels;
         config.sampleRate = kDeviceSampleRate;
+        config.pProcessUserData = this;
+        config.onProcess = [](void* self, float* frames, ma_uint64 count) {
+            static_cast<DirectSound*>(self)->m_fader.Process(frames, static_cast<size_t>(count), kDeviceChannels, platform::quiet::Now());
+        };
         if (ma_engine_init(&config, &m_engine) != MA_SUCCESS)
             return E_FAIL;
         m_hasEngine = true;
@@ -211,6 +216,7 @@ private:
             ma_context_uninit(&m_context);
     }
 
+    platform::quiet::Fader m_fader; // the device's thread
     std::atomic<ULONG> m_refs { 1 };
     ma_context m_context;
     ma_engine m_engine;

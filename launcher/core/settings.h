@@ -42,6 +42,7 @@ struct Settings {
     std::string hdPack;
     std::string creaturePack;
     bool shortPauses = true; // in the areas' music; the original has minutes of silence
+    bool muteBehind = false; // no sound while another window is in front
     bool newChapters = true; // the pack's chapter films, or the original's pictures
     bool smoothCreatures = true;
     bool smoothMotion = true; // more pictures than the game's 30 a second

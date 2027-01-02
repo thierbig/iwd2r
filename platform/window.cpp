@@ -18,6 +18,7 @@
 #include "platform/options_panel.h"
 #include "platform/os_pointer.h"
 #include "platform/present.h"
+#include "platform/quiet.h"
 #include "platform/replay.h"
 #include "platform/script.h"
 #include "platform/smooth_motion.h"
@@ -478,9 +479,11 @@ void Translate(const SDL_Event& e, bool& displayChanged)
         }
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
             platform::movie::FocusBack();
+            platform::quiet::SetBehind(false);
             EnqueueMessage(WM_ACTIVATEAPP, 1, 0);
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            platform::quiet::SetBehind(true);
             EnqueueMessage(WM_ACTIVATEAPP, 0, 0);
             EnqueueMessage(WM_KILLFOCUS, 0, 0);
             break;

@@ -2490,6 +2490,7 @@ void App::DrawSettings()
         ImGui::PopID();
     }
     ImGui::Checkbox("Shorter pauses in the music", &m_settings.shortPauses);
+    ImGui::Checkbox("Mute while another window is in front", &m_settings.muteBehind);
     ImGui::EndDisabled();
     EndPanel();
     BeginPanel("game", column);

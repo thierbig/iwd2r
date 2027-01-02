@@ -3,10 +3,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "platform/dsound_shim.h"
+#include "platform/quiet.h"
 
 #include <chrono>
 #include <cstring>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -323,6 +325,31 @@ TEST_CASE("dsound DuplicateSoundBuffer shares data, not state", "[dsound]")
     // Buffers keep the device alive, so release order does not matter.
     CHECK(ds->Release() == 1);
     CHECK(dup->Release() == 0);
+}
+
+TEST_CASE("the sound goes down and up without a jump while the window is behind", "[dsound]")
+{
+    platform::quiet::Fader fader;
+    std::vector<float> block(8, 1.0f);
+    fader.Process(block.data(), 4, 2, false);
+    CHECK(block == std::vector<float>(8, 1.0f));
+    fader.Process(block.data(), 4, 2, true);
+    CHECK(block == std::vector<float> { 0.75f, 0.75f, 0.5f, 0.5f, 0.25f, 0.25f, 0.0f, 0.0f });
+    block.assign(8, 1.0f);
+    fader.Process(block.data(), 4, 2, true);
+    CHECK(block == std::vector<float>(8, 0.0f));
+    fader.Process(block.data(), 0, 2, false); // nothing to do yet
+    block.assign(8, 1.0f);
+    fader.Process(block.data(), 4, 2, false);
+    CHECK(block == std::vector<float> { 0.25f, 0.25f, 0.5f, 0.5f, 0.75f, 0.75f, 1.0f, 1.0f });
+
+    platform::quiet::SetBehind(true);
+    CHECK_FALSE(platform::quiet::Now());
+    platform::quiet::SetOn(true);
+    CHECK(platform::quiet::Now());
+    platform::quiet::SetBehind(false);
+    CHECK_FALSE(platform::quiet::Now());
+    platform::quiet::SetOn(false);
 }
 
 TEST_CASE("dsound C-style macros", "[dsound]")
