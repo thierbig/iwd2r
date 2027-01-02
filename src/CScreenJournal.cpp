@@ -10,6 +10,7 @@
 #include "CUIControlTextDisplay.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#include "journal/added_note.h"
 #include "journal/quest_pages.h"
 
 // 0x635420
@@ -277,6 +278,7 @@ void CScreenJournal::EngineActivated()
 
     if (m_cUIManager.m_bInitialized) {
         iwd2::journal::PrepareScreen(this); // iwd2r's "Quest Journal"
+        iwd2::journal::ForgetNotes();
         UpdateMainPanel();
         UpdateCursorShape(0);
         CheckEnablePortaits(1);
@@ -546,6 +548,7 @@ void CScreenJournal::UpdateMainPanel()
     UTIL_ASSERT(pText != NULL);
 
     pGame->GetJournal()->UpdateTextDisplay(m_nChapter, pText);
+    iwd2::journal::ShowWanted(this); // iwd2r's "Journal Popup"
 }
 
 // 0x66A540

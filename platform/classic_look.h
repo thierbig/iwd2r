@@ -64,5 +64,7 @@ void Say(const std::string& text);
 // "HD" or "Classic" for a second after the key, the hint, or what Say was
 // given; null for none. The presenter's.
 const text::Overlay* Note(int width, int height);
+// Whether there is one, at the top of the picture. Any thread.
+bool Noting();
 
 }

@@ -30,6 +30,10 @@ namespace journal {
     bool ShowPage(CScreenJournal* pScreen);
     // Page Up and Page Down turn the text, not the chapter, on a page of quests.
     bool OnPageKey(CScreenJournal* pScreen, int direction);
+    // The screen shows this entry when it is opened next.
+    void OpenAt(STRREF strText);
+    // The plain journal is written: scrolls to what OpenAt asked for, if anything.
+    void ShowWanted(CScreenJournal* pScreen);
     // A click on the entries.
     void OnTextClick(CPoint pt);
 

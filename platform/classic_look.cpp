@@ -31,6 +31,7 @@ namespace {
 
     std::atomic<bool> g_drawn { false };
     std::atomic<bool> g_shown { false };
+    std::atomic<bool> g_noting { false };
     std::atomic<bool> g_hint { false }; // asked for, not on the screen yet
 
     // The main thread's.
@@ -198,7 +199,10 @@ void Pump()
         s.overlay = {};
         present::MarkPrimaryDirty();
     }
+    g_noting = s.note;
 }
+
+bool Noting() { return g_noting; }
 
 const text::Overlay* Note(int width, int height)
 {

@@ -15,6 +15,7 @@
 #include "platform/follow_camera.h"
 #include "platform/gamepad.h"
 #include "platform/input_settings.h"
+#include "platform/journal_note.h"
 #include "platform/lighting.h"
 #include "platform/mac_screen.h"
 #include "platform/movie.h"
@@ -446,6 +447,8 @@ void Translate(const SDL_Event& e, bool& displayChanged)
             Switch(key, true);
     };
     if (platform::options_panel::HandleEvent(e, S().current ? S().current->window : nullptr, press))
+        return;
+    if (platform::journal_note::HandleEvent(e, S().current ? S().current->window : nullptr))
         return;
     // The last device that moved owns the pointer: the real mouse takes it
     // back from the optional pad (platform/gamepad.h).
@@ -1278,7 +1281,7 @@ SHORT GetAsyncKeyState(int vk)
     const SHORT since = TakePressed(vk) ? SHORT(1) : SHORT(0);
     SHORT real = 0;
     if (mask != 0) {
-        real = static_cast<SHORT>((!platform::options_panel::HasMouse() && (SDL_GetMouseState(nullptr, nullptr) & mask) ? down : 0) | since);
+        real = static_cast<SHORT>((!platform::options_panel::HasMouse() && !platform::journal_note::HasMouse() && (SDL_GetMouseState(nullptr, nullptr) & mask) ? down : 0) | since);
     } else {
         int count = 0;
         const bool* keys = SDL_GetKeyboardState(&count);

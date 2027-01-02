@@ -35,6 +35,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/world_lines.h"
     "src/render/highlight_key.cpp"
     "src/render/highlight_key.h"
+    "src/journal/added_note.cpp"
+    "src/journal/added_note.h"
     "src/journal/quest_log.cpp"
     "src/journal/quest_log.h"
     "src/journal/quest_pages.cpp"

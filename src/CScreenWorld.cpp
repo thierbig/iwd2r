@@ -27,6 +27,7 @@
 #include "CVidInf.h"
 #include "Iwd2eeUi.h"
 #include "ScreenLayout.h"
+#include "journal/added_note.h"
 #include "platform/player_options.h"
 #include "render/panel_cover.h"
 #include "render/smooth_motion.h"
@@ -345,6 +346,8 @@ void CScreenWorld::TimerAsynchronousUpdate()
     render::follow_camera::Update(*this);
     // DEVIATION: Highlight Key.
     render::highlight_key::Update(*this);
+    // DEVIATION: Journal Popup.
+    iwd2::journal::UpdateNote(*this);
     AsynchronousUpdate(TRUE);
 }
 

@@ -12,6 +12,7 @@ namespace {
     constexpr std::array<Info, kOptions> kInfo { {
         { "Space Continues", "Space in conversations" },
         { "Quest Journal", "Quests in the journal" },
+        { "Journal Popup", "New journal entries" },
     } };
     std::array<std::atomic<bool>, kOptions> g_on {};
 }

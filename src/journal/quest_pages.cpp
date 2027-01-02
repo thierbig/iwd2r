@@ -45,6 +45,8 @@ namespace journal {
         // The quests folded the other way than their page does: open ones show
         // their entries, finished ones don't.
         std::set<int> g_turned;
+        constexpr STRREF kNone = static_cast<STRREF>(-1);
+        STRREF g_wanted = kNone; // the entry to open the journal at
 
         CUIControlTextDisplay* Text(CScreenJournal* pScreen, DWORD nId)
         {
@@ -168,8 +170,11 @@ namespace journal {
             pText->DisplayString(CString(""), CString(kHeadings[static_cast<int>(g_page)]), pText->m_rgbLabelColor, pText->m_rgbTextColor, -1, FALSE, TRUE);
         }
 
-        void WriteEntries(CUIControlTextDisplay* pText)
+        // Writes the page; the answer is the line for the top to see the wanted
+        // entry, or -1.
+        INT WriteEntries(CUIControlTextDisplay* pText, STRREF strWanted = kNone)
         {
+            INT nWanted = -1;
             const std::vector<CGameJournalEntry*> entries = Entries();
             const Log log = SortJournal(entries);
 
@@ -178,18 +183,22 @@ namespace journal {
 
             if (g_page == Page::Other) {
                 for (int index : log.other) {
+                    if (entries[index]->m_strText == strWanted) {
+                        nWanted = pText->m_plstStrings->GetCount();
+                    }
                     entries[index]->UpdateTextDisplay(pText);
                 }
                 if (log.other.empty()) {
                     WriteLine(pText, CString(kEmpty[static_cast<int>(g_page)]), kFadedColor, -1);
                 }
-                return;
+                return nWanted;
             }
 
             const std::vector<Quest>& quests = g_page == Page::Open ? log.open : log.finished;
             for (const Quest& quest : quests) {
                 const bool over = quest.state == State::ChapterOver;
                 const bool unfolded = IsUnfolded(quest);
+                const INT nTitle = pText->m_plstStrings->GetCount();
                 CString sTitle(unfolded ? "-  " : "+  ");
                 sTitle += kQuestRows[quest.row].title;
                 if (over) {
@@ -198,6 +207,11 @@ namespace journal {
                 WriteLine(pText, sTitle, over ? kFadedColor : kTitleColor, quest.row);
                 if (unfolded) {
                     for (int index : quest.entries) {
+                        if (entries[index]->m_strText == strWanted && nWanted < 0) {
+                            // With the title over it where both fit.
+                            const INT nLine = pText->m_plstStrings->GetCount();
+                            nWanted = nLine - nTitle < pText->field_A6A / 2 ? nTitle : nLine;
+                        }
                         entries[index]->UpdateTextDisplay(pText);
                     }
                 }
@@ -205,6 +219,29 @@ namespace journal {
             if (quests.empty()) {
                 WriteLine(pText, CString(kEmpty[static_cast<int>(g_page)]), kFadedColor, -1);
             }
+            return nWanted;
+        }
+
+        // Turns to the page with the entry and unfolds its quest.
+        void TurnTo(STRREF strText)
+        {
+            const std::vector<CGameJournalEntry*> entries = Entries();
+            const Log log = SortJournal(entries);
+            g_page = Page::Other;
+            const auto look = [&](const std::vector<Quest>& quests, Page page) {
+                for (const Quest& quest : quests) {
+                    for (int index : quest.entries) {
+                        if (g_page == Page::Other && entries[index]->m_strText == strText) {
+                            g_page = page;
+                            if (!IsUnfolded(quest) && g_turned.erase(quest.row) == 0) {
+                                g_turned.insert(quest.row);
+                            }
+                        }
+                    }
+                }
+            };
+            look(log.open, Page::Open);
+            look(log.finished, Page::Finished);
         }
 
         // The line at the top of the display, as far down as the text allows.
@@ -216,6 +253,34 @@ namespace journal {
         }
 
     } // namespace
+
+    void OpenAt(STRREF strText) { g_wanted = strText; }
+
+    void ShowWanted(CScreenJournal* pScreen)
+    {
+        const STRREF strWanted = g_wanted;
+        g_wanted = kNone;
+        if (strWanted == kNone) {
+            return;
+        }
+        CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+        CUIControlTextDisplay* pText = Text(pScreen, kEntries);
+        // The chapter's entries again, to know the line.
+        pText->RemoveAll();
+        INT nLine = -1;
+        auto* pEntries = pGame->GetJournal()->m_aChapters[pScreen->m_nChapter];
+        POSITION pos = pEntries->GetHeadPosition();
+        while (pos != NULL) {
+            CGameJournalEntry* pEntry = pEntries->GetNext(pos);
+            if ((pGame->GetCharactersControlled() & pEntry->m_bCharacter) != 0) {
+                if (pEntry->m_strText == strWanted) {
+                    nLine = pText->m_plstStrings->GetCount();
+                }
+                pEntry->UpdateTextDisplay(pText);
+            }
+        }
+        ScrollTo(pText, nLine < 0 ? pText->m_plstStrings->GetCount() : nLine);
+    }
 
     void PrepareScreen(CScreenJournal* pScreen)
     {
@@ -244,6 +309,11 @@ namespace journal {
         if (pPanel->GetControl(kFirstButton) == NULL) {
             return false;
         }
+        const STRREF strWanted = g_wanted;
+        if (strWanted != kNone) {
+            TurnTo(strWanted);
+            g_wanted = kNone;
+        }
         const BOOL bChapters = g_page == Page::Chapters;
         {
             // The main thread may be drawing the buttons.
@@ -261,8 +331,10 @@ namespace journal {
             return false;
         }
         WriteHeading(pScreen);
-        WriteEntries(pText);
-        if (g_page == Page::Other) {
+        const INT nWanted = WriteEntries(pText, strWanted);
+        if (nWanted >= 0) {
+            ScrollTo(pText, nWanted);
+        } else if (g_page == Page::Other) {
             pText->ScrollToBottom();
         } else {
             ScrollTo(pText, 0);
