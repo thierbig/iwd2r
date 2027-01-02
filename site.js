@@ -1,3 +1,20 @@
+// Visits are counted with Google Analytics, without cookies: nothing is kept in
+// the browser, so a visitor who comes back counts as a new one.
+const GA = 'G-FG0KLB9FNJ'; // iwd2r.com's own data stream
+if (GA && location.hostname === 'iwd2r.com') {
+  // Google has no setting for this, so the page itself takes no cookies.
+  // What it writes is kept in memory and gone with the page.
+  const jar = new Map();
+  Object.defineProperty(document, 'cookie', {
+    get: () => [...jar].map(([k, v]) => k + '=' + v).join('; '),
+    set: text => { const [, k, v] = /^([^=]*)=([^;]*)/.exec(text) || []; if (k) jar.set(k.trim(), v); },
+  });
+  window.dataLayer = window.dataLayer || [];
+  const gtag = function () { dataLayer.push(arguments); };
+  gtag('js', new Date());
+  gtag('config', GA, {allow_google_signals: false, allow_ad_personalization_signals: false});
+  document.head.append(Object.assign(document.createElement('script'), {async: true, src: 'https://www.googletagmanager.com/gtag/js?id=' + GA}));
+}
 {
 const $ = id => document.getElementById(id);
 
