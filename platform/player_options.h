@@ -14,6 +14,7 @@ enum class Option {
     JournalPopup, // src/journal/added_note.h
     PortraitStatus, // src/PortraitStatus.h
     NumberDetails, // src/NumberCards.h
+    CompareItems, // src/CompareItems.h
     kCount,
 };
 

@@ -15,6 +15,7 @@ namespace {
         { "Journal Popup", "New journal entries" },
         { "Portrait Status", "Effects at portraits" },
         { "Number Details", "Number details (hold Tab)" },
+        { "Compare Items", "Compare items" },
     } };
     std::array<std::atomic<bool>, kOptions> g_on {};
 }

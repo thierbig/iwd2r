@@ -9,6 +9,7 @@
 #include "CUtil.h"
 #include "CWarp.h"
 #include "PortraitStatus.h"
+#include "CompareItems.h"
 #include "NumberCards.h"
 
 #ifdef IWD2R_IWD2EE
@@ -169,6 +170,7 @@ void CUIManager::TimerAsynchronousUpdate()
         portrait_status::Update(this); // DEVIATION: Portrait Status.
 
         number_cards::Update(this); // DEVIATION: Number Details.
+        compare_items::Update(this); // DEVIATION: Compare Items.
 
         // 0x4D3F28: a hidden interface neither updates its panels nor counts
         // toward the tooltip.

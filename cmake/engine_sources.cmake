@@ -513,6 +513,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/QuickSaves.cpp"
     "src/QuickSaves.h"
     "src/ScreenLayout.h"
+    "src/CompareItems.cpp"
+    "src/CompareItems.h"
     "src/NumberCards.cpp"
     "src/NumberCards.h"
     "src/NumberDetails.cpp"

@@ -7,6 +7,7 @@
 #include "CImmunities.h"
 #include "CInfGame.h"
 #include "CUtil.h"
+#include "CompareItems.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #endif
@@ -1410,6 +1411,7 @@ void CItem::sub_4EA580(CUIControlTextDisplay* pText, COLORREF rgbColor)
 
     CBaldurEngine* pEngine = static_cast<CBaldurEngine*>(g_pBaldurChitin->pActiveEngine);
     if (pEngine != NULL) {
+        compare_items::Write(pText, this); // iwd2r: Compare Items
         // NOTE: Inlined GetDescription.
         STRREF strDescription = GetDescription();
 
