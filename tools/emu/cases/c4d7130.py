@@ -1,7 +1,9 @@
 """0x4D7130 CUIControlEdit::OnKeyDown, in a made-up world (tools/emu/world.py).
 
-49 sets, found by the search in that module; they reach 366 of the 367
-basic blocks of the original. Unreached: 0x4D8782, the 'X' default of the
+47 sets, found by the search in that module. With two more, draw-2 (Ctrl+V)
+and draw-3 (Shift+Insert), they reached 366 of the 367 basic blocks of the
+original; those two are left out, because our paste keeps to the field's
+limit and moves the cursor (DEVIATION in CUIControlEdit::Paste). Unreached: 0x4D8782, the 'X' default of the
 numpad-operator table: the switch (0x4D850A..0x4D8536) only hands 0x4D8750
 the keys 0x6A, 0x6B and 0x6D..0x6F, all of which have an entry.
 A length limit of 0x8000 or more is tried by draw-47 and draw-48 only.
@@ -39,38 +41,6 @@ SETS = {
         'CWarp->GetShiftKey#1.ret': 0,
         'arg0': 115,
         'GetWnd#1.ret': 0,
-    }},
-    'draw-2': {'seed': 1, 'set': {
-        'chitin.field_1A0': 0,
-        'chitin.field_1A4': 1,
-        'this.field_873': 3,
-        'this.m_sText': b'ABCD',
-        'this.m_nVisibleIndex': 1,
-        'this.field_874[0]': b'one',
-        'this.field_874[1]': b'two',
-        'this.field_874[2]': b'six',
-        'this.field_868': b'old',
-        'CWarp->GetMenuKey#0.ret': 0,
-        'CWarp->GetCtrlKey#0.ret': 1,
-        'CWarp->GetShiftKey#1.ret': 0,
-        'OpenClipboard#0': 1,
-        'clipboard': b'xyz',
-        'arg0': 86,
-    }},
-    'draw-3': {'seed': 6, 'set': {
-        'chitin.field_1A4': 1,
-        'this.field_873': 3,
-        'this.m_sText': b'ABCD',
-        'this.m_nVisibleIndex': 1,
-        'this.field_874[0]': b'one',
-        'this.field_874[1]': b'two',
-        'this.field_874[2]': b'six',
-        'this.field_868': b'old',
-        'CWarp->GetCtrlKey#0.ret': 0,
-        'CWarp->GetShiftKey#1.ret': 0,
-        'OpenClipboard#0': 1,
-        'clipboard': b'xyz',
-        'arg0': 45,
     }},
     'draw-4': {'seed': 2, 'set': {
         'chitin.field_1A0': 1,
