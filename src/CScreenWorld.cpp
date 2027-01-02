@@ -30,6 +30,7 @@
 #include "render/panel_cover.h"
 #include "render/smooth_motion.h"
 #include "render/speaker_portrait.h"
+#include "render/follow_camera.h"
 #include "render/highlight_key.h"
 #include "render/wasd_panning.h"
 #include "render/world_zoom.h"
@@ -339,6 +340,8 @@ void CScreenWorld::TimerAsynchronousUpdate()
 {
     // DEVIATION: WASD Panning.
     render::wasd_panning::Update(*this);
+    // DEVIATION: Follow Camera.
+    render::follow_camera::Update(*this);
     // DEVIATION: Highlight Key.
     render::highlight_key::Update(*this);
     AsynchronousUpdate(TRUE);

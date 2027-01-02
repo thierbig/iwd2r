@@ -2519,6 +2519,8 @@ void App::DrawSettings()
     if (Combo("##highlight", keys, key))
         m_settings.highlightKey = keys[static_cast<size_t>(key)];
     Small("Hold this key to see doors, chests and loot. For any other key, change Highlight Key in icewind2.ini.");
+    ImGui::Checkbox("The view follows the group", &m_settings.followCamera);
+    Small("While they walk: over the selected characters, or all of them when nobody is selected. Move the view yourself and it waits for their next walk.");
     ImGui::Checkbox("Cheat console", &m_settings.cheats);
     Small("Ctrl+Tab opens it in the game.");
     ImGui::Checkbox("Heart of Fury for new games", &m_settings.heartOfFury);

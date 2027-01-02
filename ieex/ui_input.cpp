@@ -17,6 +17,7 @@
 #include "CInfinity.h"
 #include "CScreenWorld.h"
 #include "ieex/ui_logic.h"
+#include "render/follow_camera.h"
 #include "render/world_zoom.h"
 
 namespace iwd2ee {
@@ -108,6 +109,9 @@ bool DragsView(CInfinity& view)
     }
     const CPoint from = g_dragFrom;
     g_dragFrom = pt;
+    if (pt != from) {
+        render::follow_camera::ByHand();
+    }
     // Over the panels a point of the screen may be of another size.
     if (pt == from || !IsOnWorld(view, from) || !IsOnWorld(view, pt)
         || (g_pBaldurChitin->GetObjectGame()->GetGameSave()->m_mode & 0x1) == 0

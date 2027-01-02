@@ -2,6 +2,7 @@
 #include "platform/options_panel.h"
 
 #include "platform/classic_look.h"
+#include "platform/follow_camera.h"
 #include "platform/map_layer.h"
 #include "platform/os_pointer.h"
 #include "platform/present.h"
@@ -88,6 +89,7 @@ namespace {
         add(SDL_SCANCODE_F, "Scaling filter", gpu ? present::FilterName(present::CurrentFilter()) : "gpu only", kPlain, classic || !gpu);
         onOff(SDL_SCANCODE_V, "V-Sync", gpu && present::VSync(), "on", gpu ? "off" : "gpu only", !gpu);
         onOff(SDL_SCANCODE_W, "WASD panning", wasd::On(), "on", "off", false);
+        onOff(SDL_SCANCODE_G, "Follow the group", follow_camera::On(), "on", "off", false);
         add(SDL_SCANCODE_O, "Close", "", kPlain, false);
         return rows;
     }

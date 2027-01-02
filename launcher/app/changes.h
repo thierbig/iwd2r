@@ -39,6 +39,7 @@ inline const ChangeGroup kPlays {
         "Alt shows doors, chests and loot while you hold it. Settings can give that to Tab instead.",
         "Settings has the game's speed and the cheat console. Before, both needed a change in a file.",
         "There is no multiplayer.",
+        "The view can follow the group while it walks. Settings or Ctrl+Shift+G turns that on.",
         "The keys W, A, S and D can move the view of the world. Ctrl+Shift+W turns that on.",
         "The music of an area starts when you arrive and comes back after a minute or so. In the original, Targos was silent for four minutes first. Settings has a switch.",
         "You can switch to other programs with Alt+Tab; the game waits.",

@@ -24,6 +24,7 @@
 #include "platform/classic_look.h"
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
+#include "platform/follow_camera.h"
 #include "platform/gamepad.h"
 #include "platform/map_layer.h"
 #include "platform/movie.h"
@@ -264,6 +265,16 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: WASD Panning=" << wasdText << " is not on or off; using off" << std::endl;
     }
     platform::wasd::SetOn(wasdPanning);
+    // Program Options/Follow Camera (off, the default, or on): the view stays
+    // over the group while it walks (platform/follow_camera.h). Ctrl+Shift+G
+    // switches it.
+    char followText[16];
+    GetPrivateProfileStringA("Program Options", "Follow Camera", "off", followText, sizeof(followText), ".\\Icewind2.ini");
+    bool followCamera = false;
+    if (!platform::follow_camera::ParseOption(followText, &followCamera)) {
+        std::cerr << "iwd2r: Follow Camera=" << followText << " is not on or off; using off" << std::endl;
+    }
+    platform::follow_camera::SetOn(followCamera);
     // Program Options/Highlight Key (Alt, the default, or another key's name):
     // shows doors and containers while it is held (platform/highlight_key.h).
     char highlightText[32];

@@ -26,6 +26,7 @@
 #include "CUIPanel.h"
 #include "ieex/engine_host.h"
 #include "ieex/ui_logic.h"
+#include "render/follow_camera.h"
 
 namespace iwd2ee {
 namespace {
@@ -468,6 +469,9 @@ void ScrollsByKeys(CInfinity& view)
     const Clock::time_point now = Clock::now();
     const double ms = (std::min)(std::chrono::duration<double, std::milli>(now - std::exchange(last, now)).count(), 100.0);
     const int way = g_way;
+    if (way != 0) {
+        render::follow_camera::ByHand();
+    }
     if (way == 0 || view.m_ptScrollDest.x != -1 || view.m_ptScrollDest.y != -1) {
         return;
     }
