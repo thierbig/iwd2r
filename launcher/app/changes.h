@@ -24,6 +24,7 @@ inline const ChangeGroup kLooks {
         "V-Sync keeps the picture in one piece when the view moves. Settings can turn it off.",
         "The mouse pointer follows your hand at once. Before, it moved 30 times a second.",
         "Ctrl+Shift+O opens a small panel in the game with a switch for each of these.",
+        "The human wizard holds his staff. The original gave him the women's weapons, which hang below his hand.",
         "The letters are sharp at every size, and the tips on the loading screen are no longer cut off.",
     }
 };

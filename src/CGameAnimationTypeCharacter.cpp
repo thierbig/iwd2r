@@ -233,7 +233,10 @@ CGameAnimationTypeCharacter::CGameAnimationTypeCharacter(USHORT animationID, BYT
                 m_resRef = "CHFW";
             }
             m_resRefPaperDoll = m_resRef;
-            m_heightCodeHelmet = "WQN";
+            // DEVIATION: The original gives him the women's weapons too
+            // (0x6C4558, WQN), which hang below his hand. Every other man gets
+            // WQL, also the half-orc wizard below.
+            m_heightCodeHelmet = (animationID & 0xF0) == 0 ? "WQL" : "WQN";
             m_heightCode = m_heightCodeHelmet;
             break;
         case 1:

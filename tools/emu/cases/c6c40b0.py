@@ -5,7 +5,10 @@ FAL_01B), then animationID & 0xF00 groups 0x000..0x500 over low nibbles
 0..5 and the high-nibble 0/nonzero string branches (armor/paper-doll/
 height-code tables; default asserts for bad nibbles and group >0x500).
 Four CVidPalette ctors, five body cells + weapon/shield/helmet palettes,
-MIRROR_BAM-independent; ChangeDirection real.  Fixture: anim_ctor.py."""
+MIRROR_BAM-independent; ChangeDirection real.  Fixture: anim_ctor.py.
+
+Left out: id 0x200, the human man with a wizard's body. Ours gives him the
+men's weapons (WQL), the exe the women's (DEVIATION in the source)."""
 
 import anim_ctor
 
@@ -62,7 +65,6 @@ SETS = {'g000-h0-n0': {'facing': 3, 'id': 0},
  'g100-h1-n4': {'facing': 3, 'id': 276},
  'g100-h1-n5': {'facing': 3, 'id': 277},
  'g100-n6-assert': {'facing': 3, 'id': 262},
- 'g200-h0-n0': {'facing': 3, 'id': 512},
  'g200-h0-n1': {'facing': 3, 'id': 513},
  'g200-h0-n2': {'facing': 3, 'id': 514},
  'g200-h0-n3': {'facing': 3, 'id': 515},
