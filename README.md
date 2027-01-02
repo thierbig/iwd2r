@@ -83,6 +83,7 @@ There is work for players, modders, translators, artists and programmers: [CONTR
 - [bartschneider](https://github.com/bartschneider), a major contributor: more than 300 merged pull requests since October 2026, across the message layer, sprites, effects, screens and layouts, with oracle, replay and emulator cases run against the original.
 - [WillScarlettOhara](https://github.com/WillScarlettOhara/iwd2-re), for the parallel recovery, the Frida tracing method and the parity checks adopted from it, and the renderer to come; and [Deoroot](https://github.com/Deoroot/iwd2-re), for the layout fixes and functions taken from that fork.
 - Bubb13 and the IWD2EE team, for IEex, IEexHelper and IWD2EE, and for the grant that lets iwd2r build on them.
+- [sad0](https://github.com/sad0), for the published notes behind smooth motion, the idea of the bug report key (the code is ours), and [ie-pdb2linux](https://github.com/sad0/ie-pdb2linux), whose PDB reader our tools use.
 
 ## License
 
