@@ -2526,6 +2526,11 @@ void App::DrawSettings()
     ImGui::Checkbox("Heart of Fury for new games", &m_settings.heartOfFury);
     Small("Much stronger enemies, meant for a party that has finished the game. A saved game keeps the mode it was started in.");
     EndPanel();
+    BeginPanel("marks", column);
+    Heading("Extras in the world");
+    ImGui::Checkbox("Health bars in a fight", &m_settings.healthBars);
+    Small("Over everyone you can see. Of your enemies they show what the words at the pointer do: uninjured, injured, near death.");
+    EndPanel();
     BeginPanel("pause", column);
     Heading("Pause by itself when");
     for (size_t i = 0; i < kPauseReasons.size(); ++i)

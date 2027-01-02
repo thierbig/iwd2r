@@ -14,6 +14,7 @@
 
 #include "platform/lighting.h"
 #include "platform/text_overlay.h"
+#include "platform/world_marks.h"
 
 #include <cstdint>
 #include <memory>
@@ -49,6 +50,9 @@ struct View {
     // Dynamic light over it (platform/lighting.h), in the surface's pixels;
     // null for none.
     std::shared_ptr<const lighting::Scene> light;
+    // What lies over it in the output's own pixels (platform/world_marks.h), in
+    // the surface's pixels too; null for none.
+    std::shared_ptr<const world_marks::Scene> marks;
 };
 
 // The view as it falls on the output's pixels: at s output pixels per frame

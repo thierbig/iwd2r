@@ -33,6 +33,7 @@
 #include "platform/world_view.h"
 #include "render/lighting.h"
 #include "render/text_capture.h"
+#include "render/world_marks.h"
 #include "render/zoom_camera.h"
 
 namespace render::world_zoom {
@@ -697,7 +698,9 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     platform::sprites::SetDirect(g_directAtOne && !platform::classic_look::Drawn());
     // Dynamic light needs the world apart from the panels at zoom 1 too.
     m_bLit = platform::lighting::Drawn() && platform::present::ActiveBackend() == platform::present::BackendKind::Gpu;
-    if (!g_on && !m_bLit) {
+    m_bMarked = world_marks::Wanted();
+    const bool apart = m_bLit || m_bMarked;
+    if (!g_on && !apart) {
         return;
     }
     CInfinity& infinity = *pArea->GetInfinity();
@@ -706,7 +709,7 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
         Step(infinity);
         infinity.m_currentPosCritSect.Unlock();
     }
-    if ((!Zoomed(infinity) && !m_bLit) || g_pChitin->cVideo.m_nBpp != 32) {
+    if ((!Zoomed(infinity) && !apart) || g_pChitin->cVideo.m_nBpp != 32) {
         return;
     }
     IDirectDrawSurface* const pWorld = WorldSurface(CSize(infinity.rViewPort.right, infinity.rViewPort.bottom));
@@ -721,6 +724,9 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     pVidMode->pSurfaces[CVIDINF_SURFACE_BACK] = pWorld;
     if (m_bLit) {
         lighting::Begin();
+    }
+    if (m_bMarked) {
+        world_marks::Begin(*pArea);
     }
 }
 
@@ -767,6 +773,9 @@ Frame::~Frame()
     view.top = g_picture.top - infinity.nCurrentY + view.part.top;
     if (m_bLit) {
         view.light = lighting::End(*m_pArea, infinity.nCurrentX, infinity.nCurrentY, static_cast<int>(view.part.left), static_cast<int>(view.part.top));
+    }
+    if (m_bMarked) {
+        view.marks = world_marks::End(infinity.nCurrentX, infinity.nCurrentY, static_cast<int>(view.part.left), static_cast<int>(view.part.top));
     }
 
     DDSURFACEDESC world;

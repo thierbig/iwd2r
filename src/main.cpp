@@ -25,6 +25,7 @@
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/follow_camera.h"
+#include "platform/health_bars.h"
 #include "platform/gamepad.h"
 #include "platform/lighting.h"
 #include "platform/map_layer.h"
@@ -289,6 +290,15 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: Follow Camera=" << followText << " is not on or off; using off" << std::endl;
     }
     platform::follow_camera::SetOn(followCamera);
+    // Program Options/Health Bars (off, the default, or on): in a fight a bar
+    // over each creature (platform/health_bars.h). Ctrl+Shift+J switches it.
+    char barsText[16];
+    GetPrivateProfileStringA("Program Options", "Health Bars", "off", barsText, sizeof(barsText), ".\\Icewind2.ini");
+    bool healthBars = false;
+    if (!platform::health_bars::ParseOption(barsText, &healthBars)) {
+        std::cerr << "iwd2r: Health Bars=" << barsText << " is not on or off; using off" << std::endl;
+    }
+    platform::health_bars::SetOn(healthBars);
     // Program Options/Highlight Key (Alt, the default, or another key's name):
     // shows doors and containers while it is held (platform/highlight_key.h).
     char highlightText[32];

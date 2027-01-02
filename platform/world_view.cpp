@@ -170,6 +170,17 @@ namespace {
             std::vector<RECT> parts = Without({ Cut(Cut(view.frame, p.frame), { 0, 0, width, height }) }, view.panels);
             for (const RECT& floating : view.floating)
                 parts = Without(parts, floating);
+            if (view.marks != nullptr && !classic_look::Shown()) {
+                std::vector<RECT> clips;
+                for (const RECT& part : parts) {
+                    const RECT clip = Cut(Cut(OnOutput(p, part), p.clip), whole);
+                    if (!IsEmpty(clip))
+                        clips.push_back(clip);
+                }
+                for (const RECT& hole : hidden)
+                    clips = Without(clips, hole);
+                world_marks::Draw(*view.marks, { p.x + (view.frame.left - p.frame.left - view.left * view.zoom) * p.sx, p.y + (view.frame.top - p.frame.top - view.top * view.zoom) * p.sy, view.zoom * p.sx, view.zoom * p.sy, p.sy }, clips, &g_over, &drawn);
+            }
             for (const RECT& part : parts) {
                 for (LONG y = part.top; y < part.bottom; y++) {
                     const uint32_t* const is = frame + static_cast<ptrdiff_t>(y) * pitch;

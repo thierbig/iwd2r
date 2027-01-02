@@ -13,6 +13,7 @@
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/follow_camera.h"
+#include "platform/health_bars.h"
 #include "platform/gamepad.h"
 #include "platform/input_settings.h"
 #include "platform/lighting.h"
@@ -408,6 +409,11 @@ bool Switch(SDL_Scancode key, bool pressed)
         // The view follows the group as it walks (platform/follow_camera.h).
         if (pressed)
             Switched("follow camera", platform::follow_camera::Toggle() ? "on" : "off");
+        return true;
+    case SDL_SCANCODE_J:
+        // A bar over each creature in a fight (platform/health_bars.h).
+        if (pressed)
+            Switched("health bars", platform::health_bars::Toggle() ? "on" : "off");
         return true;
     case SDL_SCANCODE_O:
         if (pressed)

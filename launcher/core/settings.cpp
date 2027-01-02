@@ -110,6 +110,7 @@ void Settings::FromJson(const Json& json)
     smoothMotion = json["smooth_motion"].AsBool(smoothMotion);
     vsync = json["v_sync"].AsBool(vsync);
     followCamera = json["follow_camera"].AsBool(followCamera);
+    healthBars = json["health_bars"].AsBool(healthBars);
     lighting = json["lighting"].AsBool(lighting);
     lightStrength = InRange(json["lighting_strength"].AsInt(lightStrength), 0, 100);
     zoom = json["zoom"].AsBool(zoom);
@@ -145,6 +146,7 @@ void Settings::ToJson(Json& json) const
     json.Set("smooth_creatures", smoothCreatures);
     json.Set("smooth_motion", smoothMotion);
     json.Set("follow_camera", followCamera);
+    json.Set("health_bars", healthBars);
     json.Set("lighting", lighting);
     json.Set("lighting_strength", lightStrength);
     json.Set("v_sync", vsync);
@@ -187,6 +189,8 @@ void Settings::FromIni(const IniFile& ini)
         vsync = EqualsNoCase(*sync, "on") || *sync == "1";
     if (const std::optional<std::string> follow = ini.Get(kProgram, "Follow Camera"))
         followCamera = EqualsNoCase(*follow, "on") || *follow == "1";
+    if (const std::optional<std::string> bars = ini.Get(kProgram, "Health Bars"))
+        healthBars = EqualsNoCase(*bars, "on") || *bars == "1";
     if (const std::optional<std::string> light = ini.Get(kProgram, "Lighting"))
         lighting = EqualsNoCase(*light, "hd");
     lightStrength = InRange(ini.GetInt(kProgram, "Lighting Strength", lightStrength), 0, 100);
@@ -283,6 +287,7 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     SetFlag(ini, kProgram, "Smooth Creatures", smoothCreatures);
     ini.Set(kProgram, "Smooth Motion", smoothMotion ? "on" : "off");
     ini.Set(kProgram, "Follow Camera", followCamera ? "on" : "off");
+    ini.Set(kProgram, "Health Bars", healthBars ? "on" : "off");
     ini.Set(kProgram, "Lighting", lighting ? "hd" : "classic");
     ini.Set(kProgram, "Lighting Strength", std::to_string(lightStrength));
     ini.Set(kProgram, "V-Sync", vsync ? "on" : "off");

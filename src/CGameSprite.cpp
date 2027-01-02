@@ -47,6 +47,7 @@
 #include "platform/effect_runs.h"
 #include "render/lighting.h"
 #include "render/smooth_motion.h"
+#include "render/world_marks.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #include "Iwd2eeUi.h"
@@ -5519,6 +5520,9 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
 
             newPos.x = m_pos.x;
             newPos.y = m_pArea->GetHeightOffset(m_pos, m_listType) + m_pos.y;
+
+            // DEVIATION: Health Bars.
+            render::world_marks::Creature(*this, newPos, m_posZ, ptReference);
 
             if (m_id == m_pArea->m_iPicked
                 || g_pBaldurChitin->GetObjectGame()->GetOptions()->m_bAlwaysDither
