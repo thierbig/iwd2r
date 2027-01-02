@@ -408,6 +408,13 @@ void Launcher::TurnOnVSync(bool saved)
         (void)WriteFileSafely(m_root / "settings.json", m_settings.Write());
 }
 
+platform::achievements::Record Launcher::Achievements() const
+{
+    std::string text;
+    ReadWholeFile(m_root / kAchievements, text);
+    return platform::achievements::Read(text);
+}
+
 Settings Launcher::CurrentSettings() const
 {
     Settings settings;
@@ -928,6 +935,9 @@ Result Launcher::Play(Job& job, Game game)
     request.folder = version->folder;
     request.log = FromUtf8(run.log);
     request.variables = { { "IWD2_DATA", *data } };
+    // One file for all its games.
+    if (const std::optional<std::string> root = ToGamePath(m_root))
+        request.variables.push_back({ "IWD2R_ACHIEVEMENTS", *root + "/" + kAchievements });
     request.lock = &lock;
     job.Begin("The game is running", 0);
     const ProcessEnd end = RunProcess(request);

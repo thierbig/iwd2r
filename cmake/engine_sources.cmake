@@ -45,6 +45,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/journal/quest_pages.h"
     "src/journal/quest_table.cpp"
     "src/journal/quest_table.h"
+    "src/render/achievements.cpp"
+    "src/render/achievements.h"
     "src/render/follow_camera.cpp"
     "src/render/follow_camera.h"
     "src/render/creature_outline.cpp"

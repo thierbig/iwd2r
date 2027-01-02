@@ -1,6 +1,7 @@
 # The launcher (docs/superpowers/specs/2026-12-26-iwd2r-launcher-design.md):
 # installs, starts and repairs the game. Built with -DIWD2R_LAUNCHER=ON. It
-# shares no code with the engine and starts it as a separate program.
+# shares no code with the engine and starts it as a separate program; only the
+# list of achievements is the same file for both (platform/achievement_list.h).
 
 # Where new versions come from and the public half of the key their lists are
 # signed with, 64 hexadecimal digits (core/release.h); the owner has the other
@@ -36,7 +37,8 @@ target_include_directories(iwd2r_monocypher SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}
 
 add_library(iwd2r_launcher_core STATIC
     core/copy.cpp core/download.cpp core/facts.cpp core/files.cpp core/game_check.cpp core/github.cpp core/gog_installer.cpp core/handover.cpp core/http.cpp core/ini.cpp core/iwd2ee.cpp core/job.cpp core/json.cpp core/launcher.cpp core/lock.cpp core/mod_info.cpp core/mod_install.cpp core/mod_share.cpp core/modded.cpp core/mods.cpp core/oggdec.cpp core/pack.cpp core/process.cpp core/release.cpp
-    core/result.cpp core/settings.cpp core/sha256.cpp core/signed.cpp core/system.cpp core/unattended.cpp core/uninstall.cpp core/unzip.cpp core/update.cpp core/version.cpp core/weidu.cpp)
+    core/result.cpp core/settings.cpp core/sha256.cpp core/signed.cpp core/system.cpp core/unattended.cpp core/uninstall.cpp core/unzip.cpp core/update.cpp core/version.cpp core/weidu.cpp
+    "${PROJECT_SOURCE_DIR}/platform/achievement_list.cpp")
 target_include_directories(iwd2r_launcher_core PUBLIC "${PROJECT_SOURCE_DIR}")
 find_package(Threads REQUIRED)
 target_link_libraries(iwd2r_launcher_core PUBLIC Threads::Threads PRIVATE iwd2r_monocypher ${ZLIB_LIBRARIES} ${CMAKE_DL_LIBS})

@@ -103,6 +103,15 @@ const std::array<PauseReason, 10> kPauseReasons { {
     { "trap-found", "A trap is found", 0 },
 } };
 
+bool Settings::Has(std::string_view extra) const
+{
+    for (size_t i = 0; i < std::size(kExtras); ++i) {
+        if (kExtras[i].id == extra)
+            return extras[i];
+    }
+    return false;
+}
+
 void Settings::FromJson(const Json& json)
 {
     const Json& resolution = json["resolution"];

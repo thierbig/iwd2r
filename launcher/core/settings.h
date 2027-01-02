@@ -11,6 +11,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace launcher {
@@ -38,6 +39,7 @@ inline constexpr Extra kExtras[] = {
     { "portrait_status", "Portrait Status", "Spells and effects at the portraits", "Rest the mouse on a portrait to see what is active on the character and how long it lasts." },
     { "number_details", "Number Details", "Tab shows what a number is made of", "Hold it with the mouse over armor class, hit points or the weapons in hand, in the inventory." },
     { "compare_items", "Compare Items", "Compare an item with the one you wear", "Its description begins with what differs: better in green, worse in red. Only for identified items." },
+    { "achievements", "Achievements", "Achievements", "24 things to do in your games. The game tells you when you have earned one, and this launcher shows them all." },
 };
 
 struct ScreenSize {
@@ -74,6 +76,7 @@ struct Settings {
     std::string outline = "off"; // or pointed (the creature at the pointer), all
     std::array<bool, std::size(kExtras)> extras {};
     int quickSaves = 0; // how many are kept; 0 is the original's way
+    bool Has(std::string_view extra) const; // by its id
     bool lighting = false; // torches, fires and spells light the world
     int lightStrength = 50; // 0 to 100
     std::string highlightKey = "Alt"; // shows doors and chests while it is held

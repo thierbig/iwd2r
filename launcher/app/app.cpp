@@ -15,6 +15,7 @@
 namespace launcher {
 
 using namespace theme;
+namespace achievements = platform::achievements;
 
 namespace {
 
@@ -25,6 +26,17 @@ namespace {
     // Where the game is sold, in the version iwd2r needs.
     constexpr const char* kShop = "https://www.gog.com/en/game/icewind_dale_2";
 
+    // 2027-01-05 as 5 Jan 2027.
+    std::string Day(const std::string& day)
+    {
+        static const char* const months[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+        int year = 0;
+        int month = 0;
+        int date = 0;
+        if (std::sscanf(day.c_str(), "%d-%d-%d", &year, &month, &date) != 3 || month < 1 || month > 12)
+            return day;
+        return std::to_string(date) + " " + months[month - 1] + " " + std::to_string(year);
+    }
 }
 
 void OpenLink(const std::string& address)
@@ -646,6 +658,7 @@ void App::GoHome()
     m_otherVersion = other ? other->version.Text() : std::string();
     m_otherOlder = version && other && other->version < version->version;
     m_savesMayNotLoad = m_launcher->SavesMayNotLoad();
+    m_achievements = m_launcher->Achievements();
     m_page = Page::Home;
 }
 
@@ -944,6 +957,9 @@ void App::Draw(float width, float height)
         break;
     case Page::Facts:
         DrawFacts();
+        break;
+    case Page::Achievements:
+        DrawAchievements();
         break;
     case Page::Repairing:
         DrawRepairing();
@@ -1619,6 +1635,14 @@ void App::DrawHome()
     const Game usual = m_pictures ? (m_ready[1] ? Game::Iwd2ee : Game::Vanilla) : WithoutMods(m_launcher->Played());
     const Game playing = m_playing && m_ready[At(*m_playing)] ? *m_playing : usual;
     const bool mods = m_ready[At(WithMods(playing))];
+    if (m_settings.Has("achievements")) {
+        const ImVec2 at = ImGui::GetCursorPos();
+        const std::string words = "Achievements: " + EarnedOfAll();
+        ImGui::SetCursorPos(ImVec2(at.x + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(words.c_str()).x - U(130), at.y + U(13)));
+        if (Link(words.c_str()))
+            m_page = Page::Achievements;
+        ImGui::SetCursorPos(at);
+    }
     BeginPage(kName, m_version.empty() ? nullptr : ("iwd2r " + m_version).c_str(), U(kFooter));
     if (m_crashed) {
         switch (DrawQuestion("crash", "The game stopped with an error.", kBad, "A report helps to find out why: a text file with what the game printed and its settings. It stays here until you send it to us.", "Save a report", "No, thanks", nullptr)) {
@@ -2660,6 +2684,69 @@ void App::DrawChanges()
     if (Link("The full list, for the curious"))
         OpenLink("https://github.com/thierbig/iwd2r/blob/main/docs/deviations.md");
     ImGui::SetCursorPos(back);
+    FocusIfNew();
+    if (Button("Back", WideButton(), Kind::Green))
+        GoHome();
+}
+
+std::string App::EarnedOfAll() const
+{
+    int earned = 0;
+    for (int i = 0; i < achievements::kCount; ++i)
+        earned += m_achievements.Has(static_cast<achievements::Id>(i)) ? 1 : 0;
+    return std::to_string(earned) + " of " + std::to_string(achievements::kCount);
+}
+
+void App::DrawAchievements()
+{
+    BeginPage("Achievements", EarnedOfAll().c_str(), U(kFooter));
+    Small("For all your games together. They stay on this computer. After a cheat nothing is earned until the game is closed.");
+    Gap(4);
+    const float gap = U(12);
+    const float width = std::floor((ImGui::GetContentRegionAvail().x - gap) / 2);
+    const float pad = U(12);
+    const float radius = U(17);
+    const float left = pad + 2 * radius + U(14);
+    const float title = ImGui::GetTextLineHeight();
+    // All rows are as high as the longest text needs.
+    float high = 0;
+    for (int i = 0; i < achievements::kCount; ++i)
+        high = std::max(high, SmallHeight(achievements::Of(static_cast<achievements::Id>(i)).how, width - left - pad));
+    high += title + 2 * pad;
+    const ImVec2 first = ImGui::GetCursorPos();
+    for (int i = 0; i < achievements::kCount; ++i) {
+        const achievements::About& about = achievements::Of(static_cast<achievements::Id>(i));
+        const achievements::Earned* const earned = m_achievements.Find(about.id);
+        const bool hidden = about.hidden && earned == nullptr;
+        ImGui::SetCursorPos(ImVec2(first.x + static_cast<float>(i % 2) * (width + gap), first.y + static_cast<float>(i / 2) * (high + U(8))));
+        const ImVec2 a = ImGui::GetCursorScreenPos();
+        Plate(a, ImVec2(a.x + width, a.y + high), false);
+        DrawMedalAt(ImVec2(a.x + pad + radius, a.y + high / 2), radius, earned != nullptr ? Medal::Earned : hidden ? Medal::Hidden
+                                                                                                                   : Medal::Open);
+        ImGui::BeginChild(about.id, ImVec2(width, high), 0, ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoBackground);
+        const std::string how = hidden ? "You will know it when you have earned it." : about.how;
+        const float top = (high - title - SmallHeight(how, width - left - pad)) / 2;
+        ImGui::SetCursorPos(ImVec2(left, top - U(2)));
+        ImGui::PushStyleColor(ImGuiCol_Text, earned != nullptr ? kGold : kText);
+        ImGui::TextUnformatted(hidden ? "Hidden" : about.name);
+        ImGui::PopStyleColor();
+        if (earned != nullptr && !earned->day.empty()) {
+            const std::string day = Day(earned->day);
+            ImGui::SameLine();
+            ImGui::SetCursorPosX(width - pad - ImGui::CalcTextSize(day.c_str()).x);
+            ImGui::PushStyleColor(ImGuiCol_Text, kGood);
+            ImGui::TextUnformatted(day.c_str());
+            ImGui::PopStyleColor();
+        }
+        ImGui::SetCursorPos(ImVec2(left, top + title));
+        ImGui::PushTextWrapPos(width - pad);
+        Small(how);
+        ImGui::PopTextWrapPos();
+        ImGui::EndChild();
+    }
+    if (m_pictures && m_achievements.earned.empty())
+        ImGui::SetScrollHereY(1);
+    StartFooter(U(170));
     FocusIfNew();
     if (Button("Back", WideButton(), Kind::Green))
         GoHome();

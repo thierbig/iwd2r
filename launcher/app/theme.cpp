@@ -989,6 +989,36 @@ void DrawMarkAt(const ImVec2& center, float radius, Mark mark)
     DrawMark(ImGui::GetWindowDrawList(), center, radius, mark, -1, 9);
 }
 
+void DrawMedalAt(const ImVec2& center, float radius, Medal medal)
+{
+    constexpr int kRound = 40; // corners; fewer show
+    ImDrawList* const draw = ImGui::GetWindowDrawList();
+    draw->AddCircleFilled(ImVec2(center.x, center.y + U(1.5f)), radius, IM_COL32(0, 0, 0, 120), kRound);
+    if (medal != Medal::Earned) {
+        draw->AddCircleFilled(center, radius, IM_COL32(28, 27, 23, 255), kRound);
+        draw->AddCircle(center, radius - U(0.5f), IM_COL32(92, 86, 68, 255), kRound, U(1.5f));
+        if (medal == Medal::Hidden) {
+            const float size = radius * 1.35f;
+            const ImVec2 word = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, "?");
+            draw->AddText(ImGui::GetFont(), size, ImVec2(center.x - word.x / 2, center.y - word.y / 2), IM_COL32(128, 120, 96, 255), "?");
+        }
+        return;
+    }
+    draw->AddCircleFilled(center, radius, IM_COL32(126, 92, 36, 255), kRound);
+    draw->AddCircleFilled(ImVec2(center.x, center.y - radius * 0.06f), radius * 0.86f, IM_COL32(206, 166, 84, 255), kRound);
+    draw->AddCircle(center, radius * 0.72f, IM_COL32(146, 108, 46, 255), kRound, U(1));
+    // Five points from the middle outwards; the fan keeps the star whole.
+    constexpr int kCorners = 10;
+    ImVec2 star[kCorners];
+    for (int i = 0; i < kCorners; ++i) {
+        const float angle = -1.5707963f + static_cast<float>(i) * 0.6283185f;
+        const float reach = radius * (i % 2 == 0 ? 0.64f : 0.27f);
+        star[i] = ImVec2(center.x + reach * std::cos(angle), center.y + reach * std::sin(angle));
+    }
+    for (int i = 0; i < kCorners; ++i)
+        draw->AddTriangleFilled(center, star[i], star[(i + 1) % kCorners], IM_COL32(78, 54, 18, 255));
+}
+
 void AlignRight(float width)
 {
     ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - width));

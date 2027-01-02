@@ -264,6 +264,13 @@ bool Any()
     return std::any_of(w.cards.begin(), w.cards.end(), [](const Shown& s) { return s.on; });
 }
 
+bool On(Place place)
+{
+    Wanted& w = W();
+    const std::lock_guard<std::mutex> lock(w.mutex);
+    return w.cards[static_cast<size_t>(place)].on;
+}
+
 void Expire()
 {
     Wanted& w = W();

@@ -24,7 +24,10 @@ TEST_CASE("cards: shown until it is hidden or empty", "[cards]")
     card.about = { 10, 10, 50, 60 };
     cards::Show(cards::Place::Hover, card);
     CHECK(cards::Any());
+    CHECK(cards::On(cards::Place::Hover));
+    CHECK_FALSE(cards::On(cards::Place::Journal));
     cards::Hide(cards::Place::Hover);
+    CHECK_FALSE(cards::On(cards::Place::Hover));
     CHECK_FALSE(cards::Any());
     cards::Show(cards::Place::Hover, cards::Card {});
     CHECK_FALSE(cards::Any());

@@ -16,6 +16,7 @@ namespace {
         { "Portrait Status", "Effects at portraits" },
         { "Number Details", "Number details (hold Tab)" },
         { "Compare Items", "Compare items" },
+        { "Achievements", "Achievements" },
     } };
     std::array<std::atomic<bool>, kOptions> g_on {};
 }

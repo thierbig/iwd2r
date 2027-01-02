@@ -18,6 +18,8 @@
 //   downloads/           IWD2EE and its installer, as fetched from their pages
 //   logs/, reports/      what the game printed, saved crash reports
 //   settings.json        the choices made
+//   achievements.txt     what the player earned, written by the game
+//                        (platform/achievement_list.h)
 //   facts.json           whether the player shares facts (facts.h)
 //   state.json           how far the installation is, the last run
 #pragma once
@@ -39,6 +41,7 @@
 #include "launcher/core/settings.h"
 #include "launcher/core/system.h"
 #include "launcher/core/version.h"
+#include "platform/achievement_list.h"
 
 #include <iterator>
 #include <optional>
@@ -46,6 +49,8 @@
 #include <vector>
 
 namespace launcher {
+
+constexpr const char* kAchievements = "achievements.txt";
 
 enum class CopyState { None,
     Unfinished,
@@ -218,6 +223,8 @@ public:
     // on top. Saving them writes them to every game.
     Settings CurrentSettings() const;
     Result SaveSettings(const Settings& settings);
+    // What the games wrote down; empty when there is no file.
+    platform::achievements::Record Achievements() const;
 
     // GOG's installer for Windows, where it can't run: unpacked into
     // UnpackedGame(), which Install then takes like the player's own install.

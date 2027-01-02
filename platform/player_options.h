@@ -15,6 +15,7 @@ enum class Option {
     PortraitStatus, // src/PortraitStatus.h
     NumberDetails, // src/NumberCards.h
     CompareItems, // src/CompareItems.h
+    Achievements, // src/render/achievements.h
     kCount,
 };
 

@@ -11,6 +11,12 @@ int main()
 {
     const char* data = std::getenv("IWD2_DATA");
     std::printf("data: %s\n", data != nullptr ? data : "none");
+    // As the game writes its achievements.
+    const char* earned = std::getenv("IWD2R_ACHIEVEMENTS");
+    if (std::FILE* const file = earned != nullptr ? std::fopen(earned, "wb") : nullptr) {
+        std::fputs("earned ghost 2027-01-01\n", file);
+        std::fclose(file);
+    }
     const char* end = std::getenv("FAKE_END");
     if (end == nullptr)
         return 0;

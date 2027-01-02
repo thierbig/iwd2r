@@ -3,6 +3,7 @@
 #include "CtrlAltDelete.h"
 #include "Iwd2eeSeam.h"
 #include "msvc_atol.h"
+#include "render/achievements.h"
 
 #include <cctype>
 
@@ -399,6 +400,7 @@ void CLUAConsole::Execute(CString sInput)
     CString sLine(sInput);
     if (sLine.GetLength() == 0)
         return;
+    render::achievements::Cheated(); // iwd2r
 
     sLine.MakeUpper();
     int nColon = sLine.Find(':');

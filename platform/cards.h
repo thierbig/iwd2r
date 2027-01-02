@@ -45,6 +45,7 @@ struct Card {
 enum class Place {
     Hover, // beside what the mouse is on
     Journal, // at the top of the world (platform/journal_note.h)
+    Achievement, // at the top of the world (src/render/achievements.h)
     kCount,
 };
 
@@ -53,6 +54,8 @@ enum class Place {
 void Show(Place place, const Card& card);
 void Hide(Place place);
 bool Any();
+// Whether somebody shows the card of that place. Any thread.
+bool On(Place place);
 // Takes the cards nobody shows any more off the picture. The presenter's.
 void Expire();
 // Where the card lies in the window's pixels; empty, when it isn't shown. For

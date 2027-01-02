@@ -41,6 +41,7 @@
 #include "Icewind586B70.h"
 #include "IcewindCGameEffects.h"
 #include "msvc_atol.h"
+#include "render/achievements.h"
 #include "render/world_zoom.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeUi.h"
@@ -7102,6 +7103,7 @@ SHORT CGameAIBase::IncrementChapter()
     if (pChapterVariable != NULL) {
         pChapterVariable->m_intValue = nChapter;
     }
+    render::achievements::ChapterBegins(nChapter); // iwd2r
 
     if (g_pChitin->cNetwork.m_bConnectionEstablished == TRUE
         && g_pChitin->cNetwork.m_bIsHost == TRUE) {

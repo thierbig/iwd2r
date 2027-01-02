@@ -32,11 +32,11 @@ namespace journal {
         }
 
         // A conversation or a scene has the screen otherwise, or a key's own
-        // note stands where ours would.
+        // note or an achievement stands where ours would.
         bool HasRoom()
         {
             CGameSave* pSave = g_pBaldurChitin->GetObjectGame()->GetGameSave();
-            return (pSave->m_mode & 0x1) != 0 && !pSave->m_cutScene && !platform::classic_look::Noting();
+            return (pSave->m_mode & 0x1) != 0 && !pSave->m_cutScene && !platform::classic_look::Noting() && !platform::cards::On(platform::cards::Place::Achievement);
         }
 
     }

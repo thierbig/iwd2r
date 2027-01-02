@@ -369,6 +369,12 @@ void SomeFacts(App& app, launcher::FactsAnswer answer)
     app.m_factsText.replace(app.m_factsText.find(none), none.size(), "\"newest_saves\": [\n    {\n      \"game\": \"enhanced-mods\",\n      \"chapter\": 2,\n      \"hours\": 412,\n      \"difficulty\": 3,\n      \"heroes\": [\n        { \"fighter\": 6 },\n        { \"cleric\": 5, \"rogue\": 1 },\n        { \"wizard\": 6 }\n      ]\n    }\n  ]");
 }
 
+void SomeAchievements(App& app)
+{
+    app.m_settings.extras.fill(true);
+    app.m_achievements = platform::achievements::Read("earned prologue 2026-12-28\nearned ghost 2026-12-29\nearned battle-squares 2027-01-02\nearned chapter-1 2027-01-03\nearned dead-cat 2027-01-03\nearned eight-chambers 2027-01-15\nearned xvim 2027-01-21\n");
+}
+
 // Without a window nobody answers a message box.
 int FailQuietly(const std::string& what)
 {
@@ -474,6 +480,9 @@ int DrawPictures(const std::string& where, float scale, const launcher::ScreenSi
         { "20-facts-view-yes", [](App& app) { app.m_page = App::Page::Facts; SomeFacts(app, launcher::FactsAnswer::Yes); } },
         { "20-facts-settings", [](App& app) { app.m_page = App::Page::Settings; SomeFacts(app, launcher::FactsAnswer::Yes); app.m_factsOn = true; } },
         { "20-facts-settings-no", [](App& app) { app.m_page = App::Page::Settings; SomeFacts(app, launcher::FactsAnswer::No); } },
+        { "21-achievements", [](App& app) { app.m_page = App::Page::Achievements; SomeAchievements(app); } },
+        { "21-achievements-none", [](App& app) { app.m_page = App::Page::Achievements; } },
+        { "21-achievements-home", [](App& app) { app.m_page = App::Page::Home; SomeAchievements(app); app.m_updates = App::Updates::Current; } },
         { "9-repairing", [](App& app) { app.m_page = App::Page::Repairing; app.m_progress = { "Checking every file", "Data/ANMchar.bif", 212000000, 1390000000 }; } },
         { "9-repaired", [](App& app) {
              app.m_page = App::Page::Repaired;
