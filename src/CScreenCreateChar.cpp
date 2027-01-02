@@ -1157,6 +1157,13 @@ void CScreenCreateChar::ResetPopupPanel(DWORD dwPanelId, CGameSprite* pSprite)
         } else {
             ResetMemorizeDivineSpellsPanel(pPanel, pSprite);
         }
+#ifdef IWD2R_IWD2EE
+        // DEVIATION: Spell Revisions gives clerics 18 first-level spells.
+        // The original has only 12 buttons, and IEex adds no more.
+        if (iwd2ee::g_iwd2eeActive) {
+            iwd2ee::ResetClericRow(pPanel, pSprite, m_bPickingDomainSpells != FALSE);
+        }
+#endif
         break;
     case 18:
         ResetCustomPortraitsPanel(pPanel, pSprite);

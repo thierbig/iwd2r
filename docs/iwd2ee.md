@@ -266,6 +266,12 @@ Two things differ from IEex. A number given out never makes a score lower than 1
 | `0x615B70` | `:757` | `CScreenCreateChar::IsDoneButtonClickable` | not while numbers are left |
 | `0x6194CA` | `:720` | `CUIControlButtonCharGenAbilitiesPlusMinus::AdjustValue` | plus and minus |
 
+### Cleric spells at character creation
+
+Spell Revisions gives a cleric 18 first-level spells. The original's two rows of six on the Memorize Divine Spells page leave out Summon Monster I, Reflect Attack, Shortening, Deathwatch, Guidance and Lesser Entropy Shield. When there are more than 12 choices, iwd2r adds a third row in spellbook order. The domain page keeps its own choices.
+
+This is an addition to iwd2r without an IEex patch or a separate setting. `ResetClericRow` in `ieex/ui_abilities.cpp` continues the numbering of GUICG panel 17 with buttons 14 to 19 so the same clicks select spells and show their descriptions.
+
 ### Reform Party
 
 `Reform Party Button` (default on). A button below Level Up on the character record makes the character shown leave the party, once the world goes on. As in IWD2EE there is no question first, the character stays where it stands, and whoever talks to it can ask it back while the party has a free place. The first character cannot leave: the button is grey then (in IWD2EE it can be pressed and does nothing).

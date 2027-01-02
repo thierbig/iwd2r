@@ -959,6 +959,17 @@ TEST_CASE("level-up: exchanged spells and skill points")
     CHECK(SkillPoints(9, -4, 3, 1, true) == 7);
 }
 
+TEST_CASE("cleric creation: only the overflow of the regular list uses row three")
+{
+    using iwd2ee::ui::ClericRow;
+    CHECK(ClericRow::Count(0, false) == 0);
+    CHECK(ClericRow::Count(12, false) == 0);
+    CHECK(ClericRow::Count(13, false) == 1);
+    CHECK(ClericRow::Count(18, false) == 6);
+    CHECK(ClericRow::Count(19, false) == 6);
+    CHECK(ClericRow::Count(18, true) == 0);
+}
+
 TEST_CASE("ability scores: a set of dice that is too low is rolled again")
 {
     using iwd2ee::ui::AbilityScores;

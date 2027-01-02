@@ -98,6 +98,9 @@ void SetReformButton(bool enabled, STRREF strText);
 void AddReformButton(CScreenCharacter* pCharacter);
 void UpdateReformButton(CUIPanel* pPanel, LONG id);
 
+// Panel 17 serves both the cleric and the smaller domain list.
+void ResetClericRow(CUIPanel* pPanel, CGameSprite* pSprite, bool bDomain);
+
 // The ability scores of a new character: rolled, stored, called back and
 // given out anew, or bought, as IWD2EE's installer was told.
 

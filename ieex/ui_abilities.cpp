@@ -296,6 +296,49 @@ void AddAbilityButtons(CScreenCreateChar* pCreateChar)
     }
 }
 
+// The original button looks up the spell by control ID minus two, including
+// for help and deselection. Continue that numbering and the SPLBUT grid.
+// Reset runs before the panel is shown, also on Back from the domain step.
+void ResetClericRow(CUIPanel* pPanel, CGameSprite* pSprite, bool bDomain)
+{
+    using ui::ClericRow;
+    using Button = CUIControlButtonCharGenMemorizedDivineSpellSelection;
+    const BYTE nClass = pSprite->m_startTypeAI.m_nClass;
+    CGameSpriteSpellList* pSpells = nClass == CAIOBJECTTYPE_C_CLERIC ? pSprite->GetSpellsAtLevel(nClass, 0) : nullptr;
+    const unsigned nCount = ClericRow::Count(pSpells ? static_cast<unsigned>(pSpells->m_List.size()) : 0, bDomain);
+    for (unsigned i = 0; i < ClericRow::kColumns; ++i) {
+        const unsigned nIndex = ClericRow::kFirst + i;
+        const DWORD nId = 2 + nIndex;
+        auto* pControl = pPanel->GetControl(nId);
+        auto* pButton = dynamic_cast<Button*>(pControl);
+        if (pControl != nullptr && pButton == nullptr) {
+            continue;
+        }
+        if (i >= nCount) {
+            if (pButton != nullptr) {
+                pPanel->RemoveControl(nId);
+            }
+            continue;
+        }
+        if (pButton == nullptr) {
+            UI_CONTROL_BUTTON info = {};
+            info.base.nID = nId;
+            info.base.x = static_cast<WORD>(21 + 43 * i);
+            info.base.y = 99 + 2 * 44;
+            info.base.nWidth = 40;
+            info.base.nHeight = 39;
+            CResRef("SPLBUT").GetResRef(info.refBam);
+            info.nNormalFrame = 1;
+            info.nPressedFrame = 2;
+            info.nDisabledFrame = 3;
+            pButton = new Button(pPanel, &info);
+            pPanel->m_lControls.AddTail(pButton);
+        }
+        pButton->SetSelected(FALSE);
+        pButton->SetSpell(g_pBaldurChitin->GetObjectGame()->m_spells.Get(pSpells->Get(nIndex)->m_nID));
+    }
+}
+
 void OnCreationPanel(DWORD nPanel)
 {
     if (Rolls() && (nPanel == kClassPanel || nPanel == kRacePanel)) {
