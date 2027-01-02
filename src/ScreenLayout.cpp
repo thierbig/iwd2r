@@ -242,7 +242,7 @@ namespace {
     // A UI scale in hundredths: the layout counts in whole numbers.
     int Hundredths(double scale)
     {
-        return static_cast<int>(std::lround(scale * 100));
+        return static_cast<int>(scale * 100 + 0.5);
     }
 
     bool IsWhole(double scale)

@@ -514,7 +514,9 @@ W = dict(tstop=0, tcast=0, maxPts=6, arrSize=300, grow=8, maxIdx=5,
 SETS = {
     'add-append': dict(W),                                   # fresh slot at maxIdx
     'add-reuse': dict(W, delHead=2),                         # pop deleted entry[2]
-    'add-grow': dict(W, maxIdx=300),                         # maxIdx==arrSize -> grow
+    # 500 and not 300: the new id is index 301 over nextId 0x1234 = 0x012D1234,
+    # which our image reaches, and the masks take such a value for a pointer.
+    'add-grow': dict(W, arrSize=500, maxIdx=500),            # maxIdx==arrSize -> grow
     'dedup': dict(W, pts=[(0, 0), (10, 0), (20, 0)]),        # collinear -> drop middle
     # 2026-12-29 reread: single-drop 'dedup' leaves the whole post-drop
     # regime untested -- a wrong main-write index (cnt instead of

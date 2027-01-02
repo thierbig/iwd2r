@@ -64,19 +64,29 @@ namespace journal {
 
     void UpdateNote(CScreenWorld& world)
     {
+        // Only this thread comes here.
+        static bool running = false;
         static Clock::time_point last;
+        if (!On()) {
+            if (running) {
+                running = false;
+                platform::journal_note::Taken();
+                const std::lock_guard<std::mutex> lock(g_mutex);
+                g_notes.Clear();
+                platform::cards::Hide(platform::cards::Place::Journal);
+            }
+            return;
+        }
         const Clock::time_point now = Clock::now();
-        const double seconds = std::chrono::duration<double>(now - last).count();
+        const double seconds = running ? std::chrono::duration<double>(now - last).count() : 0;
         last = now;
+        running = true;
 
         const platform::journal_note::Press press = platform::journal_note::Taken();
         platform::cards::Card card;
         STRREF strEntry;
         {
             const std::lock_guard<std::mutex> lock(g_mutex);
-            if (!On()) {
-                g_notes.Clear();
-            }
             if (!g_notes.Step(seconds, HasRoom())) {
                 platform::cards::Hide(platform::cards::Place::Journal);
                 return;
