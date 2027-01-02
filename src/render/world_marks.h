@@ -1,4 +1,5 @@
-// The marks iwd2r puts over the world: Health Bars (platform/health_bars.h).
+// The marks iwd2r puts over the world: Health Bars (platform/health_bars.h)
+// and Spell Area (render/spell_area.h).
 // While the engine draws the area, those it draws are noted; when it is done
 // they are handed to the presenter with the picture (platform/world_marks.h),
 // which needs the world on a surface of its own, as with the camera zoom

@@ -10,6 +10,7 @@
 #include "platform/creature_outline.h"
 #include "platform/health_bars.h"
 #include "render/creature_outline.h"
+#include "render/spell_area.h"
 
 #include <algorithm>
 #include <unordered_map>
@@ -104,7 +105,7 @@ namespace {
 
 bool Wanted()
 {
-    return (health::On() || platform::creature_outline::Get() != platform::creature_outline::Mode::Off) && !platform::classic_look::Drawn();
+    return (health::On() || platform::creature_outline::Get() != platform::creature_outline::Mode::Off || spell_area::Aims()) && !platform::classic_look::Drawn();
 }
 
 bool Plays(const CInfGame& game)
@@ -127,6 +128,7 @@ void Begin(CGameArea& area)
     }
     const CInfGame* const pGame = g_pBaldurChitin->GetObjectGame();
     creature_outline::Begin();
+    spell_area::AddArea(area, &g.scene);
     const ULONG now = pGame->m_worldTime.m_gameTime;
     if (now < g.fought || now - g.fought > kFightTime) {
         g.fights = false;
@@ -173,6 +175,7 @@ void Creature(CGameSprite& sprite, const POINT& pos, LONG posZ, const POINT& ref
     if (g.bars) {
         AddBar(sprite, pos, posZ, reference);
     }
+    spell_area::AddCreature(sprite, pos, &g.scene);
 }
 
 }

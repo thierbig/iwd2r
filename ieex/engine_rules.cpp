@@ -664,6 +664,30 @@ void ProjectileCaller(DWORD nReturn, CGameObject* pOwner, CGameObject* pParent)
     }
 }
 
+ProjectileProbe::ProjectileProbe(CGameSprite* pSprite, const char* sSpell, BYTE nClass, BYTE nDomain, BYTE nLevel)
+{
+    // The Lua has its strings out of its own memory.
+    Addr text = 0;
+    Call(kAsync, "iwd2r_ProbeBegin", [&](Runtime& r, std::vector<Addr>& a) {
+        const std::string spell = sSpell;
+        text = r.vas().alloc(static_cast<std::uint32_t>(spell.size()) + 1, RegionKind::Heap, "a spell's name");
+        for (std::size_t n = 0; n <= spell.size(); n++) {
+            r.vas().write8(text + static_cast<Addr>(n), static_cast<std::uint8_t>(spell.c_str()[n]));
+        }
+        a = { ViewOf(r, pSprite), text, nClass, nDomain, nLevel };
+    });
+    if (text != 0) {
+        EngineRuntime()->vas().free(text);
+    }
+    ProjectileCaller(*sSpell != '\0' ? 0x7443A4 : 0x747B12);
+}
+
+ProjectileProbe::~ProjectileProbe()
+{
+    ProjectileCaller(0);
+    Call(kAsync, "iwd2r_ProbeEnd", [](Runtime&, std::vector<Addr>&) {});
+}
+
 ProjectileDecode::~ProjectileDecode()
 {
     if (m_bBegun) {

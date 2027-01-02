@@ -2578,6 +2578,8 @@ void App::DrawSettings()
     Small("Not in the original, and off until you switch them on. In the game: Ctrl+Shift+O.");
     ImGui::Checkbox("Health bars in a fight", &m_settings.healthBars);
     Small("Over everyone you can see. Of your enemies they show what the words at the pointer do: uninjured, injured, near death.");
+    ImGui::Checkbox("Show the area of a spell while you aim", &m_settings.spellArea);
+    Small("Who stands in it has a ring at the feet. Orange: a friend it will hurt.");
     Row("Outline around", at);
     int outline = m_settings.outline == "all" ? 2 : m_settings.outline == "pointed" ? 1
                                                                                     : 0;

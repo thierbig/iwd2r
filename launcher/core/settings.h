@@ -72,6 +72,7 @@ struct Settings {
     bool zoom = true; // with the mouse wheel over the world
     bool followCamera = false; // the view stays over the group while it walks
     bool healthBars = false; // over the creatures in a fight
+    bool spellArea = false; // what an aimed spell will reach
     bool greyPause = false; // the world has no colours while the game is paused
     std::string outline = "off"; // or pointed (the creature at the pointer), all
     std::array<bool, std::size(kExtras)> extras {};

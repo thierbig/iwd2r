@@ -53,6 +53,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/creature_outline.h"
     "src/render/grey_pause.cpp"
     "src/render/grey_pause.h"
+    "src/render/spell_area.cpp"
+    "src/render/spell_area.h"
     "src/render/world_marks.cpp"
     "src/render/world_marks.h"
     "src/render/wasd_panning.cpp"

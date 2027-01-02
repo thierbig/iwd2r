@@ -76,6 +76,7 @@ TEST_CASE("settings go to the ini and back")
     settings.vsync = true;
     settings.followCamera = true;
     settings.healthBars = true;
+    settings.spellArea = true;
     settings.greyPause = true;
     settings.outline = "pointed";
     CHECK(settings.extras == decltype(settings.extras) {}); // off at first, all of them
@@ -98,6 +99,7 @@ TEST_CASE("settings go to the ini and back")
     CHECK(ini.Get("Program Options", "V-Sync") == std::string("on"));
     CHECK(ini.Get("Program Options", "Follow Camera") == std::string("on"));
     CHECK(ini.Get("Program Options", "Health Bars") == std::string("on"));
+    CHECK(ini.Get("Program Options", "Spell Area") == std::string("on"));
     CHECK(ini.Get("Program Options", "Grey Pause") == std::string("on"));
     CHECK(ini.Get("Program Options", "Creature Outline") == std::string("pointed"));
     for (const Extra& extra : kExtras)

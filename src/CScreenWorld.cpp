@@ -35,6 +35,7 @@
 #include "render/speaker_portrait.h"
 #include "render/achievements.h"
 #include "render/follow_camera.h"
+#include "render/spell_area.h"
 #include "render/highlight_key.h"
 #include "render/wasd_panning.h"
 #include "render/world_zoom.h"
@@ -352,6 +353,8 @@ void CScreenWorld::TimerAsynchronousUpdate()
     iwd2::journal::UpdateNote(*this);
     // iwd2r: Achievements.
     render::achievements::Update(*this);
+    // DEVIATION: Spell Area.
+    render::spell_area::Update(*this);
     AsynchronousUpdate(TRUE);
 }
 

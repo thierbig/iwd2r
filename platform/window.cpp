@@ -16,6 +16,7 @@
 #include "platform/follow_camera.h"
 #include "platform/grey_pause.h"
 #include "platform/health_bars.h"
+#include "platform/spell_area.h"
 #include "platform/gamepad.h"
 #include "platform/input_settings.h"
 #include "platform/journal_note.h"
@@ -417,6 +418,11 @@ bool Switch(SDL_Scancode key, bool pressed)
         // A bar over each creature in a fight (platform/health_bars.h).
         if (pressed)
             Switched("health bars", platform::health_bars::Toggle() ? "on" : "off");
+        return true;
+    case SDL_SCANCODE_K:
+        // What an aimed spell will reach (platform/spell_area.h).
+        if (pressed)
+            Switched("spell area", platform::spell_area::Toggle() ? "on" : "off");
         return true;
     case SDL_SCANCODE_U:
         // A line around the creatures (platform/creature_outline.h).

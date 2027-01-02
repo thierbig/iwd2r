@@ -179,6 +179,89 @@ function iwd2r_IsUsedItemGone(share)
 	return 1
 end
 
+-- Between these two DecodeProjectile makes a projectile only to be looked at
+-- (src/render/spell_area.cpp): the rules change it as for the creature's cast
+-- of this spell ("" for an item) and leave no other trace.
+local probe = nil
+local probed = {"ex_can_use_metamagic", "ex_metamagic_in_use", "ex_is_first_spell", "ex_quicken_spell",
+	"ex_empower_spell", "ex_extend_spell", "ex_mass_spell", "ex_maximize_spell", "ex_persistent_spell",
+	"ex_safe_spell", "ex_widen_spell", "ex_is_boulder_shot"}
+function iwd2r_ProbeBegin(share, spell, class, domain, level)
+	iwd2r_ProbeEnd()
+	spell = IEex_ReadString(spell)
+	local id = IEex_GetActorIDShare(share)
+	local first, last = 0, -1
+	local ignore = function() end
+	probe = {["id"] = id, ["kept"] = {}, ["old"] = {}, ["ptr"] = me_projectile_ptr, ["actor"] = me_projectile_actor}
+	for _, name in ipairs(probed) do
+		local entry = _G[name] and _G[name][id]
+		if type(entry) == "table" then
+			local copy = {}
+			for key, value in pairs(entry) do copy[key] = value end
+			entry = copy
+		end
+		probe.kept[name] = entry
+	end
+	local function replace(name, by)
+		local old = _G[name]
+		if old then
+			probe.old[name] = old
+			_G[name] = by(old)
+		end
+	end
+	replace("IEex_WriteByte", function(old)
+		return function(address, value) if address >= first and address <= last then old(address, value) end end
+	end)
+	for _, name in ipairs({"IEex_WriteLString", "IEex_ApplyEffectToActor", "IEex_ApplyResref", "IEex_SetToken", "IEex_Helper_SetBridge"}) do
+		replace(name, function() return ignore end)
+	end
+	replace("IEex_Helper_GetBridge", function(old)
+		return function(...)
+			local bridge, actor, key = ...
+			if bridge == "IEex_RecordSpell" and actor == id and key == "spellRES" then return spell end
+			return old(...)
+		end
+	end)
+	replace("IEex_Extern_OnProjectileDecode", function(old)
+		return function(esp)
+			first, last = esp, esp + 0xDF
+			old(esp)
+		end
+	end)
+	replace("IEex_Extern_OnPostProjectileCreation", function(old)
+		return function(projectile, esp)
+			first, last = projectile, projectile + 0xFFF
+			probe.projectile = projectile
+			old(projectile, esp)
+		end
+	end)
+	-- What the start of the cast decides: the metamagic.
+	if EXMETAMA and (not iwd2r_ready or iwd2r_ready["EXMETAMA"]) then
+		local bytes = {[share + 0x530] = class, [share + 0x531] = domain, [share + 0x534] = level}
+		local readByte, actionID, actorSpell = IEex_ReadByte, IEex_GetActionID, IEex_GetActorSpellRES
+		IEex_ReadByte = function(address, ...) return bytes[address] or readByte(address, ...) end
+		IEex_GetActionID = function() return spell ~= "" and 95 or 0 end
+		IEex_GetActorSpellRES = function() return spell end
+		local ok, message = pcall(EXMETAMA, 0, share)
+		IEex_ReadByte, IEex_GetActionID, IEex_GetActorSpellRES = readByte, actionID, actorSpell
+		if not ok then
+			iwd2r_ProbeEnd()
+			error(message, 0)
+		end
+	end
+end
+function iwd2r_ProbeEnd()
+	if not probe then return end
+	local was = probe
+	probe = nil
+	for name, old in pairs(was.old) do _G[name] = old end
+	for _, name in ipairs(probed) do
+		if _G[name] then _G[name][was.id] = was.kept[name] end
+	end
+	if was.projectile then ex_projectile_flags[was.projectile] = nil end
+	me_projectile_ptr, me_projectile_actor = was.ptr, was.actor
+end
+
 -- The rules the Lua runs by itself on every creature, new effect, action or
 -- projectile: those iwd2r has not switched on yet (kReadyFunctions in
 -- ieex/engine_host.cpp) are taken out.

@@ -45,6 +45,7 @@ inline const ChangeGroup kPlays {
         "There is no multiplayer.",
         "The view can follow the group while it walks. Settings or Ctrl+Shift+G turns that on.",
         "In a fight, a small bar over each creature can show how healthy it is. Settings or Ctrl+Shift+J turns that on.",
+        "While you aim a spell, the ground it will cover can be shown, with a warning for friends inside. Settings or Ctrl+Shift+K turns that on.",
         "Space can press Continue and End Dialogue in conversations. Settings or Ctrl+Shift+O turns that on.",
         "With the mouse on a portrait the game can list the active spells and how long they last. Settings or Ctrl+Shift+O turns that on.",
         "The game can keep your last quick saves, up to ten, instead of one and its copy. Settings or Ctrl+Shift+O turns that on.",

@@ -14,6 +14,7 @@
 #include "platform/quick_saves.h"
 #include "platform/replay.h"
 #include "platform/smooth_motion.h"
+#include "platform/spell_area.h"
 #include "platform/sprite_layer.h"
 #include "platform/text_atlas.h"
 #include "platform/text_fonts.h"
@@ -102,6 +103,7 @@ namespace {
         onOff(SDL_SCANCODE_J, "Health bars", health_bars::On(), "on", "off", classic);
         add(SDL_SCANCODE_U, "Creature outline", creature_outline::Name(creature_outline::Get()), creature_outline::Get() != creature_outline::Mode::Off ? kOn : kOff, classic);
         add(SDL_SCANCODE_Y, "Grey when paused", grey_pause::On() ? "on" : "off", grey_pause::On() ? kOn : kOff, classic);
+        onOff(SDL_SCANCODE_K, "Spell area", spell_area::On(), "on", "off", classic);
         // Without a key: only here, in the launcher and in the INI.
         const auto keyless = [&](const char* name, const std::string& state, bool on, void (*click)(int), int option) {
             add(SDL_SCANCODE_UNKNOWN, name, state, on ? kOn : kOff, false);

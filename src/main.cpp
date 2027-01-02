@@ -28,6 +28,7 @@
 #include "platform/follow_camera.h"
 #include "platform/grey_pause.h"
 #include "platform/health_bars.h"
+#include "platform/spell_area.h"
 #include "platform/gamepad.h"
 #include "platform/lighting.h"
 #include "platform/main_menu.h"
@@ -325,6 +326,15 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: Grey Pause=" << greyText << " is not on or off; using off" << std::endl;
     }
     platform::grey_pause::SetOn(greyPause);
+    // Program Options/Spell Area (off, the default, or on): what an aimed spell
+    // will reach (platform/spell_area.h). Ctrl+Shift+K switches it.
+    char areaText[16];
+    GetPrivateProfileStringA("Program Options", "Spell Area", "off", areaText, sizeof(areaText), ".\\Icewind2.ini");
+    bool spellArea = false;
+    if (!platform::spell_area::ParseOption(areaText, &spellArea)) {
+        std::cerr << "iwd2r: Spell Area=" << areaText << " is not on or off; using off" << std::endl;
+    }
+    platform::spell_area::SetOn(spellArea);
     // Program Options/Highlight Key (Alt, the default, or another key's name):
     // shows doors and containers while it is held (platform/highlight_key.h).
     char highlightText[32];

@@ -119,6 +119,16 @@ bool StripScriptLine(CString* pLine);
 // DecodeProjectile's own argument is not it, pParent the projectile that
 // makes this one.
 void ProjectileCaller(DWORD nReturn, CGameObject* pOwner = nullptr, CGameObject* pParent = nullptr);
+// While one lives, the next DecodeProjectile call makes what this creature's
+// cast at a point would (sSpell "": its item's use), and the Lua changes
+// nothing but that projectile.
+class ProjectileProbe {
+public:
+    ProjectileProbe(CGameSprite* pSprite, const char* sSpell, BYTE nClass, BYTE nDomain, BYTE nLevel);
+    ~ProjectileProbe();
+    ProjectileProbe(const ProjectileProbe&) = delete;
+    ProjectileProbe& operator=(const ProjectileProbe&) = delete;
+};
 // One DecodeProjectile call; they nest (a barrage decodes its missiles).
 class ProjectileDecode {
 public:

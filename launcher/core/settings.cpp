@@ -148,6 +148,7 @@ void Settings::FromJson(const Json& json)
     vsync = json["v_sync"].AsBool(vsync);
     followCamera = json["follow_camera"].AsBool(followCamera);
     healthBars = json["health_bars"].AsBool(healthBars);
+    spellArea = json["spell_area"].AsBool(spellArea);
     greyPause = json["grey_pause"].AsBool(greyPause);
     outline = Outline(json["creature_outline"].AsText());
     for (size_t i = 0; i < std::size(kExtras); ++i)
@@ -192,6 +193,7 @@ void Settings::ToJson(Json& json) const
     json.Set("smooth_motion", smoothMotion);
     json.Set("follow_camera", followCamera);
     json.Set("health_bars", healthBars);
+    json.Set("spell_area", spellArea);
     json.Set("grey_pause", greyPause);
     json.Set("creature_outline", outline);
     for (size_t i = 0; i < std::size(kExtras); ++i)
@@ -243,6 +245,8 @@ void Settings::FromIni(const IniFile& ini)
         followCamera = EqualsNoCase(*follow, "on") || *follow == "1";
     if (const std::optional<std::string> bars = ini.Get(kProgram, "Health Bars"))
         healthBars = EqualsNoCase(*bars, "on") || *bars == "1";
+    if (const std::optional<std::string> spell = ini.Get(kProgram, "Spell Area"))
+        spellArea = EqualsNoCase(*spell, "on") || *spell == "1";
     if (const std::optional<std::string> grey = ini.Get(kProgram, "Grey Pause"))
         greyPause = EqualsNoCase(*grey, "on") || *grey == "1";
     outline = Outline(ini.Get(kProgram, "Creature Outline").value_or(outline));
@@ -374,6 +378,7 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     ini.Set(kProgram, "Smooth Motion", smoothMotion ? "on" : "off");
     ini.Set(kProgram, "Follow Camera", followCamera ? "on" : "off");
     ini.Set(kProgram, "Health Bars", healthBars ? "on" : "off");
+    ini.Set(kProgram, "Spell Area", spellArea ? "on" : "off");
     ini.Set(kProgram, "Grey Pause", greyPause ? "on" : "off");
     ini.Set(kProgram, "Creature Outline", outline);
     for (size_t i = 0; i < std::size(kExtras); ++i)
