@@ -311,12 +311,12 @@ namespace {
             }
             return false;
         }
-        // Where a way from own to to may end: not beyond a side that is cut
-        // off straight, as the next tile goes on there.
+        // Where a way from own to to may end: on the same side of one that is
+        // cut off straight, as the next tile goes on there.
         struct Fence {
             float low = -1e9f;
             float high = 1e9f;
-            float operator()(float own, float to) const { return std::clamp(to, std::min(own, low), std::max(own, high)); }
+            float operator()(float own, float to) const { return own < low || own > high ? own : std::clamp(to, low, high); }
         };
         Fence Sides(bool across) const
         {

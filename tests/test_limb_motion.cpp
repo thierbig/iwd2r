@@ -267,6 +267,14 @@ TEST_CASE("limb motion: tiles of an effect stay together", "[limb_motion]")
             least = std::min(least, most);
         }
         CHECK(least > 240);
+        // Nor does one reach over the border, where its faint last row would
+        // darken a bright neighbour. Soft sides differ a little when enlarged.
+        const std::vector<glow::Picture> still = glow::Pictures(cells, { 0, 0, 40, 40, false, false }, factor, {});
+        const auto cover = [factor](const glow::Picture& one, int y) {
+            return y >= one.top && y < one.top + one.height ? static_cast<int>(one.At(20 * factor, y) >> 24) : 0;
+        };
+        for (int y = 14 * factor; y < 18 * factor; y++)
+            CHECK(cover(p[1], y) <= cover(still[1], y) + 16);
     }
 }
 
