@@ -131,12 +131,15 @@ Result Launcher::Open()
         return { Code::WriteFailed, "Can't write in the folder " + ToUtf8(m_root) + "." };
     }
     std::string text;
+    bool saved = false;
     if (ReadWholeFile(m_root / "settings.json", text)) {
         const std::optional<Json> json = Json::Parse(text);
-        if (json && json->IsObject())
+        saved = json && json->IsObject();
+        if (saved)
             m_settings = *json;
     }
     ReadState();
+    TurnOnVSync(saved);
     // Only its name was missing. When that fails again, Install says why.
     if (m_stage == Stage::Finished)
         (void)PutInPlace();
@@ -375,6 +378,34 @@ namespace {
         return { Code::NoIwd2ee, "This iwd2r was built without the Enhanced Edition, so it can't play it. The original game works." };
     }
 
+}
+
+void Launcher::TurnOnVSync(bool saved)
+{
+    // Off was the default until 0.1.5, and was written down for everybody, so
+    // nothing says who chose it. Whoever turns it off from now on keeps that.
+    constexpr char kDone[] = "v_sync_was_turned_on";
+    if (m_settings[kDone].AsBool())
+        return;
+    FileLock locks[std::size(kGames)];
+    for (size_t i = 0; i < std::size(kGames); ++i) {
+        // The game runs: the next start of the launcher does it.
+        if (Ready(kGames[i]) && !TakeGameLock(locks[i], kGames[i]).Good())
+            return;
+    }
+    for (const Game game : kGames) {
+        IniFile ini;
+        if (!Ready(game) || !ini.Load(IniPath(GameFolder(game))))
+            continue;
+        ini.Set("Program Options", "V-Sync", "on");
+        if (!ini.Save(IniPath(GameFolder(game))))
+            return;
+    }
+    m_settings.Set("v_sync", true);
+    m_settings.Set(kDone, true);
+    // Without saved settings the first save writes this.
+    if (saved)
+        (void)WriteFileSafely(m_root / "settings.json", m_settings.Write());
 }
 
 Settings Launcher::CurrentSettings() const

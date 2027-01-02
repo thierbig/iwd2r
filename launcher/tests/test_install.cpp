@@ -301,6 +301,38 @@ TEST_CASE("broken settings and state files start afresh")
     REQUIRE(world.Install(world.Request()).Good());
 }
 
+TEST_CASE("V-Sync is turned on once, and whoever turns it off keeps that")
+{
+    World world;
+    REQUIRE(world.Install(world.Request()).Good());
+    const stdfs::path ini = world.root / "games" / "vanilla" / "icewind2.ini";
+    const auto inGame = [&] {
+        IniFile file;
+        REQUIRE(file.Load(ini));
+        return file.Get("Program Options", "V-Sync").value_or("");
+    };
+    // As 0.1.5 left it.
+    Write(world.root / "settings.json", "{ \"later\": 1, \"v_sync\": false }");
+    IniFile old;
+    REQUIRE(old.Load(ini));
+    old.Set("Program Options", "V-Sync", "off");
+    REQUIRE(old.Save(ini));
+    {
+        Launcher launcher(world.root, world.system);
+        REQUIRE(launcher.Open().Good());
+        CHECK(launcher.CurrentSettings().vsync);
+        CHECK(inGame() == "on");
+        CHECK(Read(world.root / "settings.json").find("\"later\"") != std::string::npos);
+        Settings settings = launcher.CurrentSettings();
+        settings.vsync = false;
+        REQUIRE(launcher.SaveSettings(settings).Good());
+    }
+    Launcher again(world.root, world.system);
+    REQUIRE(again.Open().Good());
+    CHECK(!again.CurrentSettings().vsync);
+    CHECK(inGame() == "off");
+}
+
 TEST_CASE("settings the launcher doesn't know stay in settings.json")
 {
     World world;

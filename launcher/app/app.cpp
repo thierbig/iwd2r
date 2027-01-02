@@ -2437,7 +2437,7 @@ void App::DrawSettings()
         ImGui::SameLine(column * 0.5f);
     ImGui::Checkbox("Smooth motion", &m_settings.smoothMotion);
     ImGui::Checkbox("V-Sync", &m_settings.vsync);
-    Small("Turn it on if the picture looks cut in two when the view moves.");
+    Small("Keeps the picture in one piece when the view moves. Turn it off if the mouse feels slow.");
     ImGui::Checkbox("Zoom with the mouse wheel", &m_settings.zoom);
     const bool fetched = std::any_of(m_packRows.begin(), m_packRows.end(), [](const PackRow& row) { return row.here; });
     std::vector<std::string> packs { "Off", "On" };

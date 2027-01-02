@@ -21,7 +21,7 @@ inline const ChangeGroup kLooks {
         "Any screen size, with menus as large as fit. The original had four sizes.",
         "The mouse wheel over the world zooms. In the original it scrolled the message window; it still does over the panels.",
         "Walking, projectiles and the camera glide instead of moving 30 times a second. The game itself is not faster.",
-        "Settings has V-Sync, for a picture that looks cut in two when the view moves.",
+        "V-Sync keeps the picture in one piece when the view moves. Settings can turn it off.",
         "The mouse pointer follows your hand at once. Before, it moved 30 times a second.",
         "Ctrl+Shift+O opens a small panel in the game with a switch for each of these.",
         "The letters are sharp at every size, and the tips on the loading screen are no longer cut off.",

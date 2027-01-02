@@ -45,12 +45,7 @@ struct Settings {
     bool newChapters = true; // the pack's chapter films, or the original's pictures
     bool smoothCreatures = true;
     bool smoothMotion = true; // more pictures than the game's 30 a second
-    // No picture that changes halfway down the screen; the game's own default.
-#ifdef __APPLE__
-    bool vsync = true;
-#else
-    bool vsync = false;
-#endif
+    bool vsync = true; // no picture that changes halfway down the screen
     bool zoom = true; // with the mouse wheel over the world
     // A new game starts in Heart of Fury mode; a saved one keeps its own.
     bool heartOfFury = false;

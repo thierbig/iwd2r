@@ -314,6 +314,9 @@ private:
     Result NotePack();
     // The settings from an INI; the launcher's own pack in it isn't taken for
     // a folder of the player's.
+    // Once, for copies made while it was off by default. saved: settings.json
+    // is there and whole.
+    void TurnOnVSync(bool saved);
     void TakeIni(Settings& settings, const IniFile& ini) const;
     // What to write: with the folders of the fetched pack.
     Settings WithPack(Settings settings) const;
