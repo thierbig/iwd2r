@@ -2,7 +2,7 @@
 address: 0x5FBEF0
 name: CScreenConnection::TimerSynchronousUpdate
 kind: trace
-trace_source: emu c5fbef0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:ca5281aed849f4ef03fcd432a28ef911ee91e96b427f932dbe17e8af84839440 at:3c9bba27394c sets=7 equal=7
+trace_source: emu c5fbef0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:b38df347991a6e07d6040c455b31b61737ba1c0a2694d07a63d80adf258db145 at:a61baa25e900 sets=7 equal=7
 ghidra_version: 12.1.4
 ---
 

@@ -2,7 +2,7 @@
 address: 0x4CCAB0
 name: CGameTrigger::CGameTrigger
 kind: trace
-trace_source: emu c4ccab0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:14ffda47cd75e05b7f02fe41172ad873a7b52643cc5882483f2e075f146d8e55 at:d5084eaf606c sets=9 equal=9
+trace_source: emu c4ccab0 orig:ba56349a30240058fa9b110dca5b92c32715492356c80017df9648c838a9db8e ours:b38df347991a6e07d6040c455b31b61737ba1c0a2694d07a63d80adf258db145 at:a61baa25e900 sets=9 equal=9
 ghidra_version: 12.1.4
 ---
 
