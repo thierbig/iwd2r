@@ -50,6 +50,9 @@ struct Settings {
     bool vsync = true; // no picture that changes halfway down the screen
     bool zoom = true; // with the mouse wheel over the world
     bool followCamera = false; // the view stays over the group while it walks
+    bool healthBars = false; // over the creatures in a fight
+    bool greyPause = false; // the world has no colours while the game is paused
+    std::string outline = "off"; // or pointed (the creature at the pointer), all
     bool lighting = false; // torches, fires and spells light the world
     int lightStrength = 50; // 0 to 100
     std::string highlightKey = "Alt"; // shows doors and chests while it is held

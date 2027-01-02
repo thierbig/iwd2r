@@ -45,8 +45,10 @@
 #include "marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/effect_runs.h"
+#include "render/creature_outline.h"
 #include "render/lighting.h"
 #include "render/smooth_motion.h"
+#include "render/world_marks.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #include "Iwd2eeUi.h"
@@ -5520,6 +5522,9 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
             newPos.x = m_pos.x;
             newPos.y = m_pArea->GetHeightOffset(m_pos, m_listType) + m_pos.y;
 
+            // DEVIATION: Health Bars.
+            render::world_marks::Creature(*this, newPos, m_posZ, ptReference);
+
             if (m_id == m_pArea->m_iPicked
                 || g_pBaldurChitin->GetObjectGame()->GetOptions()->m_bAlwaysDither
                 || g_pBaldurChitin->GetObjectGame()->m_bForceDither) {
@@ -5724,6 +5729,8 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                         rFX.Width(),
                         rFX.Height());
 
+                    // DEVIATION: Creature Outline.
+                    const render::creature_outline::Body body(*this, cnt == 0 && !bFadeOut);
                     if (!IsRectEmpty(rViewRect & rGCBounds)) {
                         m_animation.Render(m_pArea->GetInfinity(),
                             pVidMode,
@@ -5751,6 +5758,7 @@ void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                     rFX.Width(),
                     rFX.Height());
 
+                const render::creature_outline::Body body(*this, !bFadeOut); // DEVIATION
                 if (!IsRectEmpty(rViewRect & rGCBounds)) {
                     m_animation.Render(m_pArea->GetInfinity(),
                         pVidMode,

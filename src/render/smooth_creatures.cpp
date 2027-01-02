@@ -16,6 +16,7 @@
 #include "platform/frame_times.h"
 #include "platform/pixel_rows.h"
 #include "platform/sprite_layer.h"
+#include "render/creature_outline.h"
 #include "render/lighting.h"
 
 namespace render::smooth_creatures {
@@ -59,8 +60,9 @@ namespace {
         return out;
     }
 
-    // The cells are also looked at for the light they give (render/lighting.h).
-    bool Noting() { return platform::sprites::Drawing() || render::lighting::Drawing(); }
+    // The cells are also looked at for the light they give (render/lighting.h)
+    // and for their shape (render/creature_outline.h).
+    bool Noting() { return platform::sprites::Drawing() || render::lighting::Drawing() || render::creature_outline::Wanted(); }
 
     bool Note(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const DWORD* rgbPalette)
     {
@@ -159,7 +161,7 @@ void NoteCell(CVidCell& cell, int x, int y, DWORD dwFlags, int nTransVal, const 
     if (!Noting() || !g_open) {
         return;
     }
-    if (!platform::sprites::Drawing() && (dwFlags & (0x200 | CVIDCELL_BRIGHTEST)) == 0) {
+    if (!platform::sprites::Drawing() && !render::creature_outline::Wanted() && (dwFlags & (0x200 | CVIDCELL_BRIGHTEST)) == 0) {
         // Only what shines is wanted.
         return;
     }
@@ -184,13 +186,19 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
     if (pSurfaces == NULL || pSurfaces[CVIDINF_SURFACE_BACK] == NULL) {
         return;
     }
-    if (!platform::sprites::Drawing()) {
+    if (render::creature_outline::Wanted() && g_open && g_noted && !platform::glow::Needed(g_cells)) {
+        m_shape = g_cells;
+    }
+    const bool drawing = platform::sprites::Drawing();
+    if (!drawing) {
         if (render::lighting::Drawing() && g_open && platform::glow::Needed(g_cells)) {
             render::lighting::Effect(g_cells, size, x, y, nRefPointX, nRefPointY, dwFlags);
         }
         g_cells.clear();
         g_open = false;
-        return;
+        if (m_shape.empty()) {
+            return;
+        }
     }
     IDirectDrawSurface* const pBack = pSurfaces[CVIDINF_SURFACE_BACK];
 
@@ -267,6 +275,12 @@ void Capture::Finish()
         return;
     }
     const std::vector<uint32_t>& before32 = m_before;
+    if (!m_shape.empty()) {
+        creature_outline::Take(m_shape, Seen(), m_rect, m_width, m_height, before32, after32);
+        if (!platform::sprites::Drawing()) {
+            return;
+        }
+    }
     if (m_glow || m_soft) {
         const times::Scope timed(times::Part::Layer);
         if (!m_glow || !PaintGlow(before32, after32)) {
@@ -294,6 +308,13 @@ void Capture::Finish()
     platform::sprites::WorldLayer().Add(m_width, m_height, m_rect, before32, after32);
 }
 
+// The rectangle in the FX surface, where a mirrored creature is unmirrored.
+pack::Place Capture::Seen() const
+{
+    return { static_cast<int>(m_mirrorX ? m_size.cx - (m_rect.right - m_left) : m_rect.left - m_left), static_cast<int>(m_mirrorY ? m_size.cy - (m_rect.bottom - m_top) : m_rect.top - m_top),
+        static_cast<int>(m_rect.right - m_rect.left), static_cast<int>(m_rect.bottom - m_rect.top), m_mirrorX, m_mirrorY };
+}
+
 // The creature from the pack; false to have it smoothed instead.
 bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* after)
 {
@@ -303,10 +324,7 @@ bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* 
     platform::sprites::Layer& layer = platform::sprites::WorldLayer();
     const int w = m_rect.right - m_rect.left;
     const int h = m_rect.bottom - m_rect.top;
-    // The rectangle in the FX surface, where a mirrored creature is unmirrored.
-    const int left = m_mirrorX ? m_size.cx - (m_rect.right - m_left) : m_rect.left - m_left;
-    const int top = m_mirrorY ? m_size.cy - (m_rect.bottom - m_top) : m_rect.top - m_top;
-    pack::Painted& painted = pack::KeepPainted(m_cells, { left, top, w, h, m_mirrorX, m_mirrorY });
+    pack::Painted& painted = pack::KeepPainted(m_cells, Seen());
     const pack::Paints* coarse = nullptr;
     {
         const times::Scope timed(times::Part::Coarse);

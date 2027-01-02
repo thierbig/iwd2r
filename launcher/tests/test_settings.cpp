@@ -74,6 +74,9 @@ TEST_CASE("settings go to the ini and back")
     settings.smoothMotion = false;
     settings.vsync = true;
     settings.followCamera = true;
+    settings.healthBars = true;
+    settings.greyPause = true;
+    settings.outline = "pointed";
     settings.lighting = true;
     settings.lightStrength = 70;
     settings.questXp = true;
@@ -88,6 +91,9 @@ TEST_CASE("settings go to the ini and back")
     CHECK(ini.Get("Program Options", "Smooth Motion") == std::string("off"));
     CHECK(ini.Get("Program Options", "V-Sync") == std::string("on"));
     CHECK(ini.Get("Program Options", "Follow Camera") == std::string("on"));
+    CHECK(ini.Get("Program Options", "Health Bars") == std::string("on"));
+    CHECK(ini.Get("Program Options", "Grey Pause") == std::string("on"));
+    CHECK(ini.Get("Program Options", "Creature Outline") == std::string("pointed"));
     CHECK(ini.Get("Program Options", "Lighting") == std::string("hd"));
     CHECK(ini.Get("Program Options", "Lighting Strength") == std::string("70"));
     CHECK(ini.Get("Program Options", "Short Music Pauses") == std::string("0"));

@@ -131,6 +131,8 @@ private:
     CVidMode* m_pVidMode;
     IDirectDrawSurface* m_pBack = nullptr;
     bool m_bLit = false; // with Lighting=hd
+    bool m_bGrey = false;
+    bool m_bMarked = false; // with render/world_marks.h
     render::world_lines::Scope m_lines;
 };
 

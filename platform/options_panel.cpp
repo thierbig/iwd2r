@@ -2,7 +2,10 @@
 #include "platform/options_panel.h"
 
 #include "platform/classic_look.h"
+#include "platform/creature_outline.h"
 #include "platform/follow_camera.h"
+#include "platform/grey_pause.h"
+#include "platform/health_bars.h"
 #include "platform/lighting.h"
 #include "platform/map_layer.h"
 #include "platform/os_pointer.h"
@@ -92,6 +95,9 @@ namespace {
         onOff(SDL_SCANCODE_V, "V-Sync", gpu && present::VSync(), "on", gpu ? "off" : "gpu only", !gpu);
         onOff(SDL_SCANCODE_W, "WASD panning", wasd::On(), "on", "off", false);
         onOff(SDL_SCANCODE_G, "Follow the group", follow_camera::On(), "on", "off", false);
+        onOff(SDL_SCANCODE_J, "Health bars", health_bars::On(), "on", "off", classic);
+        add(SDL_SCANCODE_U, "Creature outline", creature_outline::Name(creature_outline::Get()), creature_outline::Get() != creature_outline::Mode::Off ? kOn : kOff, classic);
+        add(SDL_SCANCODE_Y, "Grey when paused", grey_pause::On() ? "on" : "off", grey_pause::On() ? kOn : kOff, classic);
         add(SDL_SCANCODE_O, "Close", "", kPlain, false);
         return rows;
     }
