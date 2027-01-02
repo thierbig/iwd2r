@@ -53,6 +53,9 @@ public:
     int GetMemoryAmount();
     UINT GetResFileID(const CString& sName);
     CResFile* GetResFilePtr(UINT a2);
+    // An archive's name in the KEY has the colon Mac WeiDU writes. Not set,
+    // the cache uses the names as they are, like the exe.
+    static bool m_bColonNames;
     CString GetCacheFileName(UINT index, const CString* source = NULL);
     BOOL GetResFileName(UINT nIndex, CString& sResFileName, WORD& nDrive, BOOLEAN a5);
     INT GetResNumber(RESID nResID, CResRef resRef, USHORT nResType);

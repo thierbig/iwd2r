@@ -411,6 +411,8 @@ WORD CDimm::CDSwitch(WORD drive, CString& sDrive, BOOLEAN a3)
     return 0;
 }
 
+bool CDimm::m_bColonNames = false;
+
 // DEVIATION: bound the exe's ASCIIZ reads to the file table. Like the
 // exe, use the actual terminator, not the sometimes inaccurate size word.
 static BOOL RebaseArchiveNames(KEYFILE_RESFILENAME* files, const KEYFILE_HEADER& header, size_t size)
@@ -497,6 +499,16 @@ BOOL CDimm::CreateKeyTable()
     }
 
     m_nResFiles = m_cKeyTable.m_nResFiles;
+    bool bColonNames = false;
+    for (UINT k = 0; k < m_cKeyTable.m_nResFiles; k++) {
+        const char* pName = reinterpret_cast<const char*>(m_cKeyTable.m_pResFileNameEntries) + m_cKeyTable.m_pResFileNameEntries[k].nFileNameOffset;
+        for (; *pName != '\0'; pName++) {
+            bColonNames |= *pName == ':';
+        }
+    }
+    if (m_bColonNames != bColonNames) {
+        m_bColonNames = bColonNames;
+    }
     m_ppResFiles = reinterpret_cast<CResFile**>(malloc(sizeof(m_ppResFiles) * m_cKeyTable.m_nResFiles));
     if (m_ppResFiles == NULL) {
         free(m_cKeyTable.m_pResFileNameEntries);

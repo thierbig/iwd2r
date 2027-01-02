@@ -86,7 +86,10 @@ void CResCache::AccessFileInCache(UINT nIndex)
 
         if (g_pChitin->cDimm.m_cKeyTable.m_bInitialized) {
             if (nIndex < g_pChitin->cDimm.m_cKeyTable.m_nResFiles) {
-                v2 = g_pChitin->cDimm.GetCacheFileName(nIndex);
+                v2 = reinterpret_cast<char*>(g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries) + g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries[nIndex].nFileNameOffset;
+                if (CDimm::m_bColonNames) {
+                    v2 = g_pChitin->cDimm.GetCacheFileName(nIndex);
+                }
 
                 if (!g_pChitin->lAliases.ResolveFileName(v1 + v2, v3)) {
                     v3 = v1 + v2;
@@ -405,7 +408,10 @@ BOOL CResCache::DeleteFileFromCache(UINT nIndex)
         return FALSE;
     }
 
-    sFileName = g_pChitin->cDimm.GetCacheFileName(nIndex);
+    sFileName = reinterpret_cast<char*>(g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries) + g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries[nIndex].nFileNameOffset;
+    if (CDimm::m_bColonNames) {
+        sFileName = g_pChitin->cDimm.GetCacheFileName(nIndex);
+    }
 
     CString sBaseName = sFileName.Mid(sFileName.ReverseFind('\\') + 1);
     sBaseName.SetAt(sBaseName.Find('.'), '\0');
@@ -636,7 +642,10 @@ BOOL CResCache::RefreshStatus(const CString& sDirName)
             return FALSE;
         }
 
-        v2 = g_pChitin->cDimm.GetCacheFileName(k);
+        v2 = reinterpret_cast<char*>(g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries) + g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries[k].nFileNameOffset;
+        if (CDimm::m_bColonNames) {
+            v2 = g_pChitin->cDimm.GetCacheFileName(k);
+        }
 
         if (g_pChitin->lAliases.ResolveFileName(v1 + v2, v3) == FALSE) {
             v3 = v1 + v2;
@@ -685,7 +694,10 @@ BOOL CResCache::ValidateFile(UINT nResFileID, LONG a3)
 
     if (g_pChitin->cDimm.FindDirectoryInDirectoryList(sDirName) != DIMM_NOT_IN_DIRECTORY_LIST) {
         if (g_pChitin->cDimm.m_cKeyTable.m_bInitialized && nIndex < g_pChitin->cDimm.m_cKeyTable.m_nResFiles) {
-            sFileName = g_pChitin->cDimm.GetCacheFileName(nIndex);
+            sFileName = reinterpret_cast<char*>(g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries) + g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries[nIndex].nFileNameOffset;
+            if (CDimm::m_bColonNames) {
+                sFileName = g_pChitin->cDimm.GetCacheFileName(nIndex);
+            }
 
             if (g_pChitin->lAliases.ResolveFileName(sDirName + sFileName, sResolvedFileName) == FALSE) {
                 sResolvedFileName = sDirName + sFileName;
