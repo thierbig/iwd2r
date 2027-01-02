@@ -110,7 +110,7 @@ Body::~Body() { g.open = false; }
 bool Wanted() { return outline::Get() != outline::Mode::Off && t_drawing && g.open; }
 
 void Take(std::vector<pack::Cell>& cells, const pack::Place& place, const RECT& rect, int width, int height,
-    const std::vector<uint32_t>& before, const std::vector<uint32_t>& after)
+    const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, const Between& between)
 {
     const int w = rect.right - rect.left;
     const int h = rect.bottom - rect.top;
@@ -152,7 +152,9 @@ void Take(std::vector<pack::Cell>& cells, const pack::Place& place, const RECT& 
     halo.colour = g.pointed ? g.colour : 0x000000;
     halo.alpha = g.pointed ? 255 : 170;
     halo.thickness = g.pointed ? 1.2 : 0.6;
-    const pack::Paints& fine = redrawn ? painted.FineOnes(halo.factor) : coarse;
+    const pack::Paints* const moved = redrawn && between ? between(halo.factor) : nullptr;
+    const pack::Paints& still = redrawn && moved == nullptr ? painted.FineOnes(halo.factor) : coarse;
+    const pack::Paints& fine = moved != nullptr ? *moved : still;
     const int f = halo.factor;
     static std::vector<uint8_t> whole; // all of rect, the main thread's
     whole.assign(static_cast<size_t>(w * f) * static_cast<size_t>(h * f), 0);

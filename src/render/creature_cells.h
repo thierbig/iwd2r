@@ -16,6 +16,14 @@ namespace render::smooth_creatures {
 // (x, y), rgbPalette the realized palette), and the Capture ends it. Nothing
 // happens without a pack.
 void StartCreature();
+// Whose cells are noted while one lives, for smooth limbs.
+class Subject {
+public:
+    explicit Subject(int id);
+    ~Subject();
+    Subject(const Subject&) = delete;
+    Subject& operator=(const Subject&) = delete;
+};
 // What is put together is not a creature but a see-through fill of this colour
 // (0xRRGGBB, CVidPoly's 0x10).
 void NoteTint(uint32_t rgb);

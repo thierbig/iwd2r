@@ -20,6 +20,7 @@
 #include "platform/input_settings.h"
 #include "platform/journal_note.h"
 #include "platform/lighting.h"
+#include "platform/limb_motion.h"
 #include "platform/mac_screen.h"
 #include "platform/movie.h"
 #include "platform/options_panel.h"
@@ -398,6 +399,13 @@ bool Switch(SDL_Scancode key, bool pressed)
         // Smooth Motion (platform/smooth_motion.h).
         if (pressed)
             Switched("smooth motion", platform::smooth_motion::Toggle() ? "on" : "off");
+        return true;
+    case SDL_SCANCODE_I:
+        // The poses between two poses (platform/limb_motion.h).
+        if (pressed && !platform::limb_motion::HasFolder())
+            Switched("smooth limbs", "only with the limb maps");
+        else if (pressed)
+            Switched("smooth limbs", platform::limb_motion::Toggle() ? "on" : "off");
         return true;
     case SDL_SCANCODE_P:
         // The system's pointer or the one in the frame (platform/os_pointer.h).

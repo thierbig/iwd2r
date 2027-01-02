@@ -31,6 +31,7 @@
 #include "platform/spell_area.h"
 #include "platform/gamepad.h"
 #include "platform/lighting.h"
+#include "platform/limb_motion.h"
 #include "platform/main_menu.h"
 #include "platform/main_menu_option.h"
 #include "platform/map_layer.h"
@@ -218,6 +219,26 @@ int iwd2r_main(int argc, char** argv)
     } else if (creaturePack[0] != '\0') {
         std::cerr << "iwd2r: Creature Pack: " << creaturePack << (smoothCreatures ? "" : " (not used until Smooth Creatures=1)") << std::endl;
     }
+
+    // Program Options/Limb Maps=<folder> (the HD pack's limbs folder, when it
+    // has one, without the key) and Smooth Limbs (on, the default, or off):
+    // with Smooth Motion and the pack, creatures glide from pose to pose
+    // (platform/limb_motion.h). Ctrl+Shift+I switches it while playing.
+    char limbMaps[MAX_PATH] = "";
+    char smoothLimbsText[16];
+    GetPrivateProfileStringA("Program Options", "Limb Maps", "", limbMaps, sizeof(limbMaps), ".\\Icewind2.ini");
+    const std::string packLimbs = std::string(hdPack) + "/limbs";
+    GetPrivateProfileStringA("Program Options", "Smooth Limbs", "on", smoothLimbsText, sizeof(smoothLimbsText), ".\\Icewind2.ini");
+    if (limbMaps[0] == '\0' && hdPack[0] != '\0') {
+        platform::limb_motion::SetFolder(packLimbs);
+    } else if (!platform::limb_motion::SetFolder(limbMaps)) {
+        std::cerr << "iwd2r: Limb Maps: no .I2M files in " << limbMaps << "; poses change as in the original" << std::endl;
+    }
+    bool smoothLimbs = true;
+    if (!platform::limb_motion::ParseOption(smoothLimbsText, &smoothLimbs)) {
+        std::cerr << "iwd2r: Smooth Limbs=" << smoothLimbsText << " is not on or off; using off" << std::endl;
+    }
+    platform::limb_motion::SetOn(smoothLimbs);
 
     // Program Options/Zoom (on, the default, or off): the mouse wheel over the
     // world moves the camera (render/world_zoom.h), between Zoom Min (0.5 to

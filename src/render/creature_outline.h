@@ -11,6 +11,7 @@
 #include "platform/world_marks.h"
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 class CGameSprite;
@@ -38,8 +39,11 @@ bool Wanted();
 // They were copied to the surface (width x height): cells, which may be taken,
 // as seen from place; rect is the part of the surface place stands for, before
 // and after its pixels around the copy.
+// between, if not empty, gives its finer pixels at a factor where it is shown
+// between two poses (platform/limb_motion.h), or null.
+using Between = std::function<const platform::creature_pack::Paints*(int factor)>;
 void Take(std::vector<platform::creature_pack::Cell>& cells, const platform::creature_pack::Place& place, const RECT& rect, int width, int height,
-    const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
+    const std::vector<uint32_t>& before, const std::vector<uint32_t>& after, const Between& between = {});
 
 }
 

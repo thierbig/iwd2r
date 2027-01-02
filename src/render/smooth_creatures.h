@@ -9,6 +9,7 @@
 #include "compat/win_types.h"
 #include "platform/creature_pack.h"
 #include "platform/ddraw_shim.h"
+#include "platform/limb_motion.h"
 #include "render/creature_cells.h"
 
 namespace render::smooth_creatures {
@@ -37,6 +38,8 @@ private:
     int m_height = 0;
     void Finish(); // the destructor's work
     platform::creature_pack::Place Seen() const;
+    // The creature between two poses, at a factor; null when it stands.
+    const platform::creature_pack::Paints* Between(int factor) const;
     bool Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* after);
     bool PaintGlow(const std::vector<uint32_t>& before, const std::vector<uint32_t>& after);
     void Write(const std::vector<uint32_t>& pixels);
@@ -48,6 +51,9 @@ private:
     // The same cells for render/creature_outline.h; empty when it wants none.
     std::vector<platform::creature_pack::Cell> m_shape;
     bool m_noted = false;
+    // With smooth limbs, when one of them is on its way: as many as cells.
+    std::vector<platform::limb_motion::Moving> m_moving;
+    double m_progress = 1;
     // An effect: blended with the ground by brightness, or not in the pack and
     // see-through; or no cell at all but dots.
     bool m_glow = false;

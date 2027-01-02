@@ -47,6 +47,7 @@
 #include "marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/effect_runs.h"
+#include "render/creature_cells.h"
 #include "render/creature_outline.h"
 #include "render/lighting.h"
 #include "render/smooth_motion.h"
@@ -5450,6 +5451,8 @@ BYTE CGameSprite::GetSound(BYTE soundID)
 // 0x703700
 void CGameSprite::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
 {
+    // DEVIATION: Smooth Limbs (an iwd2r option) knows by this whose cells these are.
+    const render::smooth_creatures::Subject subject(m_id);
     // DEVIATION: Smooth Motion, drawn where it glides.
     const auto [m_pos, m_posZ] = render::smooth_motion::Drawn(*this);
     BOOLEAN bDithered = FALSE;

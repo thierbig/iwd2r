@@ -7,6 +7,7 @@
 #include "platform/grey_pause.h"
 #include "platform/health_bars.h"
 #include "platform/lighting.h"
+#include "platform/limb_motion.h"
 #include "platform/map_layer.h"
 #include "platform/os_pointer.h"
 #include "platform/player_options.h"
@@ -94,6 +95,7 @@ namespace {
         onOff(SDL_SCANCODE_L, "Lighting", gpu && lighting::On(), "HD", gpu ? "original" : "gpu only", classic || !gpu);
         onOff(SDL_SCANCODE_T, "Lettering", text::Enabled(), "smooth", "original", classic);
         onOff(SDL_SCANCODE_S, "Smooth motion", smooth_motion::Chosen(), "on", "off", classic);
+        onOff(SDL_SCANCODE_I, "Smooth limbs", limb_motion::Chosen(), "on", limb_motion::HasFolder() ? "off" : "no maps", classic || !limb_motion::HasFolder() || !smooth_motion::Chosen() || !sprites::Enabled());
         onOff(SDL_SCANCODE_P, "Smooth pointer", os_pointer::On(), "on", "off", classic);
         onOff(SDL_SCANCODE_R, "Presenter", gpu, "gpu", "classic", false);
         add(SDL_SCANCODE_F, "Scaling filter", gpu ? present::FilterName(present::CurrentFilter()) : "gpu only", kPlain, classic || !gpu);
