@@ -156,7 +156,7 @@ std::shared_ptr<const marks::Scene> End(int left, int top, int atX, int atY)
 
 void Creature(CGameSprite& sprite, const POINT& pos, LONG posZ, const POINT& reference)
 {
-    if (!t_drawing) {
+    if (!Wanted() || !t_drawing) {
         return;
     }
     CVisibilityMap& visibility = sprite.GetArea()->m_visibility;

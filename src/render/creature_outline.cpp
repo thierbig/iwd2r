@@ -95,7 +95,7 @@ void End(marks::Scene* scene)
 
 Body::Body(CGameSprite& sprite, bool own)
 {
-    if (!t_drawing || !own || g.order == 0xFFFF) {
+    if (outline::Get() == outline::Mode::Off || !t_drawing || !own || g.order == 0xFFFF) {
         return;
     }
     g.open = true;
@@ -107,7 +107,7 @@ Body::Body(CGameSprite& sprite, bool own)
 
 Body::~Body() { g.open = false; }
 
-bool Wanted() { return t_drawing && g.open; }
+bool Wanted() { return outline::Get() != outline::Mode::Off && t_drawing && g.open; }
 
 void Take(std::vector<pack::Cell>& cells, const pack::Place& place, const RECT& rect, int width, int height,
     const std::vector<uint32_t>& before, const std::vector<uint32_t>& after)

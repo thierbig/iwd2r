@@ -110,7 +110,7 @@ Circle::Circle(CVidMode& vidMode, const RECT& rect)
     : m_vidMode(vidMode)
     , m_rect(rect)
 {
-    if (t_drawing && !Read(vidMode, &m_rect, &m_before)) {
+    if (grey::On() && t_drawing && !Read(vidMode, &m_rect, &m_before)) {
         m_before.clear();
     }
 }
