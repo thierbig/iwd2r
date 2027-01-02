@@ -37,7 +37,7 @@ inline const ChangeGroup kPlays {
         "Closing the window closes the game. The original asked if you were sure.",
         "A new game pauses by itself only when an enemy is sighted or a trap is found. More reasons are in Settings.",
         "Alt shows doors, chests and loot while you hold it. Settings can give that to Tab instead.",
-        "Settings has the game's speed and the cheat console. Before, both needed a change in a file.",
+        "Settings has the game's speed, the cheat console and the experience for quests. Before, they needed a change in a file.",
         "There is no multiplayer.",
         "The view can follow the group while it walks. Settings or Ctrl+Shift+G turns that on.",
         "The keys W, A, S and D can move the view of the world. Ctrl+Shift+W turns that on.",

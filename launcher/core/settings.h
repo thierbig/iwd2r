@@ -7,6 +7,7 @@
 #include "launcher/core/json.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,8 @@ struct Settings {
     bool lighting = false; // torches, fires and spells light the world
     int lightStrength = 50; // 0 to 100
     std::string highlightKey = "Alt"; // shows doors and chests while it is held
+    // The log names the experience each quest gives. Not set: as the game has it.
+    std::optional<bool> questXp;
     // A new game starts in Heart of Fury mode; a saved one keeps its own.
     bool heartOfFury = false;
     // Ctrl+Tab opens the console for cheats.

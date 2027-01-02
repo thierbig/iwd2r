@@ -76,6 +76,7 @@ TEST_CASE("settings go to the ini and back")
     settings.followCamera = true;
     settings.lighting = true;
     settings.lightStrength = 70;
+    settings.questXp = true;
     settings.heartOfFury = true;
     settings.cheats = true;
     settings.gameSpeed = 40;
@@ -93,6 +94,7 @@ TEST_CASE("settings go to the ini and back")
     CHECK(ini.Get("Program Options", "HD Chapters") == std::string("0"));
     CHECK(ini.Get("Program Options", "Mute In Background") == std::string("1"));
     CHECK(ini.Get("Program Options", "Highlight Key") == std::string("Tab"));
+    CHECK(ini.Get("Game Options", "Show Quest XP") == std::string("1"));
     CHECK(ini.Get("Game Options", "Nightmare Mode") == std::string("1"));
     CHECK(ini.Get("Game Options", "Cheats") == std::string("1"));
     CHECK(ini.Get("Program Options", "Maximum Frame Rate") == std::string("40"));
@@ -110,6 +112,20 @@ TEST_CASE("settings go to the ini and back")
     Json c;
     json.ToJson(c);
     CHECK(a.Write() == c.Write());
+}
+
+TEST_CASE("the experience for quests stays as the game has it until the player chooses")
+{
+    IniFile ini;
+    ini.Parse("[Game Options]\nShow Quest XP=1\n");
+    Settings fresh;
+    fresh.ToIni(ini, {});
+    CHECK(ini.Get("Game Options", "Show Quest XP") == std::string("1"));
+    fresh.FromIni(ini);
+    CHECK(fresh.questXp == true);
+    fresh.questXp = false;
+    fresh.ToIni(ini, {});
+    CHECK(ini.Get("Game Options", "Show Quest XP") == std::string("0"));
 }
 
 TEST_CASE("a game speed the engine refuses is the usual one")

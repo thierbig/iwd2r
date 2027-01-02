@@ -113,6 +113,8 @@ void Settings::FromJson(const Json& json)
     lighting = json["lighting"].AsBool(lighting);
     lightStrength = InRange(json["lighting_strength"].AsInt(lightStrength), 0, 100);
     zoom = json["zoom"].AsBool(zoom);
+    if (json.Find("quest_xp"))
+        questXp = json["quest_xp"].AsBool(false);
     heartOfFury = json["heart_of_fury"].AsBool(heartOfFury);
     cheats = json["cheats"].AsBool(cheats);
     gameSpeed = InRange(json["game_speed"].AsInt(gameSpeed), 10, 60);
@@ -149,6 +151,8 @@ void Settings::ToJson(Json& json) const
     json.Set("lighting_strength", lightStrength);
     json.Set("v_sync", vsync);
     json.Set("zoom", zoom);
+    if (questXp)
+        json.Set("quest_xp", *questXp);
     json.Set("heart_of_fury", heartOfFury);
     json.Set("cheats", cheats);
     json.Set("game_speed", gameSpeed);
@@ -207,6 +211,8 @@ void Settings::FromIni(const IniFile& ini)
     if (sound)
         volumes = loud;
 
+    if (ini.Get(kGame, "Show Quest XP"))
+        questXp = ini.GetInt(kGame, "Show Quest XP", 0) != 0;
     heartOfFury = ini.GetInt(kGame, "Nightmare Mode", heartOfFury ? 1 : 0) == 1;
     cheats = ini.GetInt(kGame, "Cheats", cheats ? 1 : 0) != 0;
     // The engine takes 30 for a value it refuses.
@@ -300,6 +306,8 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     for (size_t i = 0; i < volumes.size(); ++i)
         ini.Set(kProgram, kVolumeKeys[i], std::to_string(sound ? volumes[i] : 0));
 
+    if (questXp)
+        SetFlag(ini, kGame, "Show Quest XP", *questXp);
     SetFlag(ini, kGame, "Nightmare Mode", heartOfFury);
     SetFlag(ini, kGame, "Cheats", cheats);
     ini.Set(kProgram, "Maximum Frame Rate", std::to_string(gameSpeed));

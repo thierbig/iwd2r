@@ -2521,6 +2521,10 @@ void App::DrawSettings()
     Small("Hold this key to see doors, chests and loot. For any other key, change Highlight Key in icewind2.ini.");
     ImGui::Checkbox("The view follows the group", &m_settings.followCamera);
     Small("While they walk: over the selected characters, or all of them when nobody is selected. Move the view yourself and it waits for their next walk.");
+    bool questXp = m_settings.questXp.value_or(false);
+    if (ImGui::Checkbox("Show the experience for quests", &questXp))
+        m_settings.questXp = questXp;
+    Small("The text box in the game then says how much your party gained. The same for gold.");
     ImGui::Checkbox("Cheat console", &m_settings.cheats);
     Small("Ctrl+Tab opens it in the game.");
     ImGui::Checkbox("Heart of Fury for new games", &m_settings.heartOfFury);
