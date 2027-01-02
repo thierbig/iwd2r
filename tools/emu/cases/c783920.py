@@ -188,7 +188,9 @@ def build(side, inp, pe, addrs, ctx):
     if fa != 'open':
         reads.append((0x18, [(0, hdr)]))
     if fa in ('pp', None):
-        reads.append((0x30, [(0, [0, 0x40, 0, 0, 0x50, 0, 0, 0, 0, 0, 0, 0])]))
+        # Two 12-byte entries, then two bounded, NUL-terminated names.
+        names = struct.unpack('<6I', b'data\\a.bif\0\0data\\b.bif\0\0')
+        reads.append((0x30, [(0, [0, 0x44, 11, 0, 0x50, 11, *names])]))
         if fa is None:
             reads += [(0xE, [(0, RR_DW + [(t, 2), i])]) for t, i in keys]
     kw_read = {'rets': [r for r, _ in reads],

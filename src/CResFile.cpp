@@ -156,8 +156,7 @@ BOOL CResFile::LoadCache()
     // uninitialized or the index is out of range.
     if (g_pChitin->cDimm.m_cKeyTable.m_bInitialized != FALSE
         && m_nIndex < g_pChitin->cDimm.m_cKeyTable.m_nResFiles) {
-        sKeyName = reinterpret_cast<char*>(g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries)
-            + g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries[m_nIndex].nFileNameOffset;
+        sKeyName = g_pChitin->cDimm.GetCacheFileName(m_nIndex, &sResFileName);
     }
 
     // File already on the local hard disk (hd0) — nothing to cache.
@@ -384,7 +383,7 @@ BOOL CResFile::OpenFile()
             return FALSE;
         }
 
-        v34 = reinterpret_cast<char*>(g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries) + g_pChitin->cDimm.m_cKeyTable.m_pResFileNameEntries[m_nIndex].nFileNameOffset;
+        v34 = g_pChitin->cDimm.GetCacheFileName(m_nIndex, &sResFileName);
         if (!g_pChitin->cDimm.WriteSetUp(v35 + v34, v36)) {
             // NOTE: Leaking `m_pHeader`.
             return FALSE;

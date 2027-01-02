@@ -6,6 +6,8 @@
 #include "CResFile.h"
 #include "CUtil.h"
 
+#include <string>
+
 // The order of the resource locks (g_pChitin's), outermost first:
 //   field_314  the key table, and every free of a resource's data
 //   field_2FC  the lists, dwFlags and the request counts
@@ -409,6 +411,29 @@ WORD CDimm::CDSwitch(WORD drive, CString& sDrive, BOOLEAN a3)
     return 0;
 }
 
+// DEVIATION: bound the exe's ASCIIZ reads to the file table. Like the
+// exe, use the actual terminator, not the sometimes inaccurate size word.
+static BOOL RebaseArchiveNames(KEYFILE_RESFILENAME* files, const KEYFILE_HEADER& header, size_t size)
+{
+    if (header.nResFiles > size / sizeof(*files)) {
+        return FALSE;
+    }
+
+    const char* bytes = reinterpret_cast<const char*>(files);
+    size_t names = header.nResFiles * sizeof(*files);
+    while (size > names && bytes[size - 1] != '\0') {
+        size--;
+    }
+    for (DWORD k = 0; k < header.nResFiles; k++) {
+        files[k].nFileNameOffset -= header.nOffsetToFileTable;
+        size_t offset = files[k].nFileNameOffset;
+        if (offset < names || offset >= size || bytes[offset] == '\0') {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
 // 0x783920
 BOOL CDimm::CreateKeyTable()
 {
@@ -421,7 +446,12 @@ BOOL CDimm::CreateKeyTable()
     }
 
     KEYFILE_HEADER keyFileHeader;
-    keyFile.Read(&keyFileHeader, sizeof(keyFileHeader));
+    if (keyFile.Read(&keyFileHeader, sizeof(keyFileHeader)) != sizeof(keyFileHeader)
+        || keyFileHeader.nOffsetToFileTable < sizeof(keyFileHeader)
+        || keyFileHeader.nOffsetToKeyTable < keyFileHeader.nOffsetToFileTable) {
+        m_cKeyTable.m_bInitialized = FALSE;
+        return FALSE;
+    }
 
     if (memcmp(&(keyFileHeader.nFileType), "KEY ", 4) != 0) {
         m_cKeyTable.m_bInitialized = FALSE;
@@ -458,10 +488,12 @@ BOOL CDimm::CreateKeyTable()
     m_cKeyTable.m_nResFiles = keyFileHeader.nResFiles;
 
     keyFile.Seek(keyFileHeader.nOffsetToFileTable, CFile::SeekPosition::begin);
-    keyFile.Read(m_cKeyTable.m_pResFileNameEntries, fileTableSize);
-
-    for (UINT k = 0; k < m_cKeyTable.m_nResFiles; k++) {
-        m_cKeyTable.m_pResFileNameEntries[k].nFileNameOffset -= keyFileHeader.nOffsetToFileTable;
+    if (keyFile.Read(m_cKeyTable.m_pResFileNameEntries, fileTableSize) != fileTableSize
+        || !RebaseArchiveNames(m_cKeyTable.m_pResFileNameEntries, keyFileHeader, fileTableSize)) {
+        m_cKeyTable.m_bInitialized = FALSE;
+        m_cKeyTable.m_nResFiles = 0;
+        m_cKeyTable.DestroyTable(this);
+        return FALSE;
     }
 
     m_nResFiles = m_cKeyTable.m_nResFiles;
@@ -1517,6 +1549,94 @@ CResFile* CDimm::GetResFilePtr(UINT a2)
     return NULL;
 }
 
+// Compare only the suffix appended to the cache directory. Do not
+// resolve a drive, change a KEY entry or let ".." leave the cache.
+static std::string BiffCachePath(const char* path)
+{
+    if (strchr(path, ':') != NULL) {
+        return {};
+    }
+    std::string result;
+    while (*path != '\0') {
+        path += strspn(path, "/\\");
+        size_t length = strcspn(path, "/\\");
+        if (length == 2 && path[0] == '.' && path[1] == '.') {
+            if (result.empty()) {
+                return {};
+            }
+            result.erase(result.rfind('/'));
+        } else if (length != 0 && !(length == 1 && path[0] == '.')) {
+            result += '/';
+            for (size_t i = 0; i < length; i++) {
+                result += compat::CodePageLower(path[i]);
+            }
+        }
+        path += length;
+    }
+    return result;
+}
+
+// Mac WeiDU's relative data:name.bif, never a drive or a nested path.
+static bool TranslateMacBiff(const CDimmKeyTable& table, UINT index, CString& name)
+{
+    const char* text = name;
+    int length = name.GetLength();
+    const auto* files = table.m_pResFileNameEntries;
+    if (length <= 9 || text[4] != ':' || _strnicmp(text, "data", 4) != 0
+        || length + 1 != files[index].nFileNameSize
+        || _stricmp(text + length - 4, ".bif") != 0 || strpbrk(text + 5, ":/\\*?\"<>|")) {
+        return false;
+    }
+
+    // Never claim another KEY entry's cache file. Byte folding cannot
+    // detect Unicode aliases on a normalizing filesystem, even for some
+    // ASCII targets. Only retry when all archive names are ASCII.
+    CString translated = name;
+    translated.SetAt(4, '\\');
+    const auto target = BiffCachePath(translated);
+    for (UINT i = 0; i < table.m_nResFiles; i++) {
+        const char* other = reinterpret_cast<const char*>(files) + files[i].nFileNameOffset;
+        for (const char* p = other; *p != '\0'; p++) {
+            if (static_cast<unsigned char>(*p) >= 0x80) {
+                return false;
+            }
+        }
+        if (i != index && (_stricmp(other, text) == 0 || BiffCachePath(other) == target)) {
+            return false;
+        }
+    }
+    name = translated;
+    return true;
+}
+
+// DEVIATION: cache a translated BIFF under data\ rather than opening an
+// NTFS stream. A literal POSIX archive keeps its own, separate cache name.
+CString CDimm::GetCacheFileName(UINT index, const CString* source)
+{
+    const auto* files = m_cKeyTable.m_pResFileNameEntries;
+    CString name = reinterpret_cast<const char*>(files) + files[index].nFileNameOffset;
+    CString translated = name;
+    if (!TranslateMacBiff(m_cKeyTable, index, translated)) {
+        return name;
+    }
+
+    if (source != NULL) {
+        // GetResFileName prepends the drive and may change .bif to .cbf.
+        int separator = source->GetLength() - name.GetLength() + 4;
+        return separator >= 0 && source->GetAt(separator) == '\\' ? translated : name;
+    }
+
+    // During cache discovery, access and eviction the source may be gone.
+    // Use the same literal-first rule as GetResFileName.
+    CString path = cResCache.m_sDirName + name;
+    CString resolved;
+    if (!g_pChitin->lAliases.ResolveFileName(path, resolved)) {
+        resolved = path;
+    }
+    CFileFind find;
+    return find.FindFile(resolved) ? name : translated;
+}
+
 // 0x786520
 BOOL CDimm::GetResFileName(UINT nIndex, CString& sResFileName, WORD& nDrive, BOOLEAN a5)
 {
@@ -1535,6 +1655,7 @@ BOOL CDimm::GetResFileName(UINT nIndex, CString& sResFileName, WORD& nDrive, BOO
     sFileName = reinterpret_cast<char*>(m_cKeyTable.m_pResFileNameEntries) + m_cKeyTable.m_pResFileNameEntries[nIndex].nFileNameOffset;
 
     WORD drives = m_cKeyTable.m_pResFileNameEntries[nIndex].bDrives;
+search:
     if ((drives & 1) != 0) {
         CString sTemp;
 
@@ -1616,6 +1737,12 @@ BOOL CDimm::GetResFileName(UINT nIndex, CString& sResFileName, WORD& nDrive, BOO
         }
 
         if (!bFound) {
+            // DEVIATION: Mac WeiDU writes data:name.bif. A colon may also
+            // be literal, so retry only after the entire original search.
+            // Change the local copy only. It cannot match a second time.
+            if (TranslateMacBiff(m_cKeyTable, nIndex, sFileName)) {
+                goto search;
+            }
             switch (CDSwitch(drives, sFileName, a5)) {
             case 0:
                 exit(EXIT_SUCCESS);

@@ -19,4 +19,6 @@ target_compile_definitions(iwd2r_tests PRIVATE IWD2R_EXE="$<TARGET_FILE:iwd2r>"
     IWD2R_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
     IWD2R_TEST_PE="${CMAKE_CURRENT_BINARY_DIR}/test_pe.bin"
     "IWD2R_VERSION_STRING=\"${IWD2R_VERSION_STRING}\"")
-catch_discover_tests(iwd2r_tests PROPERTIES SKIP_REGULAR_EXPRESSION "\\[iwd2r-skip\\]" TIMEOUT 180)
+# A missing BIFF ends the process with exit(0) before Catch can report.
+catch_discover_tests(iwd2r_tests PROPERTIES SKIP_REGULAR_EXPRESSION "\\[iwd2r-skip\\]"
+    FAIL_REGULAR_EXPRESSION "iwd2r: no drive holds " TIMEOUT 180)
