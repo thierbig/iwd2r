@@ -310,10 +310,10 @@ namespace {
         for (int y = 0; y <= h; y++) {
             load(y, &rows[1]);
             for (int lower = 0; lower < 2; lower++) {
-                const uint32_t* const far = rows[lower == 0 ? 1 : 0].data();
-                const uint32_t* const near = rows[lower].data();
+                const uint32_t* const other = rows[lower == 0 ? 1 : 0].data();
+                const uint32_t* const own = rows[lower].data();
                 for (size_t x = 0; x < line.size(); x++)
-                    line[x] = mix(far[x], near[x]);
+                    line[x] = mix(other[x], own[x]);
                 uint32_t* const o = out.data() + (static_cast<size_t>(y) * 2 + 1 + static_cast<size_t>(lower)) * across * 2;
                 for (size_t x = 0; x + 1 < across; x++) {
                     o[x * 2 + 1] = mix(line[x + 1], line[x]);

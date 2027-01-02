@@ -660,16 +660,16 @@ namespace {
                 from = std::min(from, x);
                 for (; x < end; x++) {
                     Four v {};
-                    Four to = place;
+                    Four at = place;
                     if (fences != nullptr) {
                         const Four own { { g.X(x) + static_cast<float>(first.cx), py + static_cast<float>(first.cy), g.X(x) + static_cast<float>(second.cx), py + static_cast<float>(second.cy) } };
                         for (int i = 0; i < 4; i++)
-                            to.v[i] = (*fences)[static_cast<size_t>(i)](own[i], to[i]);
+                            at.v[i] = (*fences)[static_cast<size_t>(i)](own[i], at[i]);
                     }
                     if ((need & 1) != 0)
-                        v += first.Tap(to[0], to[1], share);
+                        v += first.Tap(at[0], at[1], share);
                     if ((need & 2) != 0)
-                        v += second.Tap(to[2], to[3], 1 - share);
+                        v += second.Tap(at[2], at[3], 1 - share);
                     Over(row + x, v);
                     place += wide;
                     share += more;
