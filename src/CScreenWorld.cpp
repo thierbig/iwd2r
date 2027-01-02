@@ -31,6 +31,7 @@
 #include "render/panel_cover.h"
 #include "render/smooth_motion.h"
 #include "render/speaker_portrait.h"
+#include "render/achievements.h"
 #include "render/follow_camera.h"
 #include "render/highlight_key.h"
 #include "render/wasd_panning.h"
@@ -345,6 +346,8 @@ void CScreenWorld::TimerAsynchronousUpdate()
     render::follow_camera::Update(*this);
     // DEVIATION: Highlight Key.
     render::highlight_key::Update(*this);
+    // iwd2r: Achievements.
+    render::achievements::Update(*this);
     AsynchronousUpdate(TRUE);
 }
 
@@ -811,6 +814,8 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                 g_pBaldurChitin->cDimm.DebugDumpResourceLists(0);
                 return;
             }
+
+            render::achievements::CheatKey(nKey); // iwd2r
 
             // 0x68956A-0x68988E: the cheat-key scaffold. The original
             // builds the party-leader and area object types, three
@@ -3321,6 +3326,7 @@ BOOLEAN CScreenWorld::ReadyEndCredits(BOOLEAN bForcedFromServer)
         || g_pChitin->cNetwork.GetSessionHosting() == TRUE) {
         g_pBaldurChitin->GetBaldurMessage()->RequestClientSignal(CBaldurMessage::SIGNAL_END_GAME);
         m_bPlayEndCredits = TRUE;
+        render::achievements::GameFinished(); // iwd2r
         return TRUE;
     } else {
         return FALSE;

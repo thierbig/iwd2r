@@ -14,6 +14,7 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "CVidInf.h"
+#include "render/achievements.h"
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
 #include "Iwd2eeUi.h"
@@ -614,6 +615,10 @@ void CScreenConnection::OnRButtonUp(CPoint pt)
 // 0x5FB3E0
 void CScreenConnection::TimerAsynchronousUpdate()
 {
+    if (!m_bPlayEndCredits) {
+        render::achievements::UpdateStart(); // iwd2r
+    }
+
     if (m_bPlayEndCredits) {
         g_pBaldurChitin->m_pEngineProjector->PlayMovie(CResRef("END"));
         g_pBaldurChitin->m_pEngineProjector->PlayMovieNext(CResRef("CREDITS"));

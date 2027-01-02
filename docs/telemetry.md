@@ -43,7 +43,7 @@ One short text, at most once a day: right after you say yes, and then when the l
 
 "See what is sent" in the launcher shows the exact text for your computer, before you decide and at any time after.
 
-Never sent: the names of your characters and saves, your saves themselves, your name or your computer's name, folders and file names, the language of your system.
+Never sent: the names of your characters and saves, your saves themselves, your achievements, your name or your computer's name, folders and file names, the language of your system.
 
 As with every website, your internet address is visible to the company that runs the server (Cloudflare) while the text arrives. We don't store it, don't log it and don't look at it.
 

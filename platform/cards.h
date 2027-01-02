@@ -44,6 +44,7 @@ struct Card {
 // The places for a card, each with one at most.
 enum class Place {
     Hover, // beside what the mouse is on
+    Achievement, // at the top of the world (src/render/achievements.h)
     kCount,
 };
 

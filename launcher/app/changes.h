@@ -41,6 +41,7 @@ inline const ChangeGroup kPlays {
         "There is no multiplayer.",
         "The view can follow the group while it walks. Settings or Ctrl+Shift+G turns that on.",
         "Space can press Continue and End Dialogue in conversations. Settings or Ctrl+Shift+O turns that on.",
+        "There are 24 achievements to earn, for all your games together. Settings or Ctrl+Shift+O turns them on, and then this launcher shows them.",
         "The keys W, A, S and D can move the view of the world. Ctrl+Shift+W turns that on.",
         "The music of an area starts when you arrive and comes back after a minute or so. In the original, Targos was silent for four minutes first. Settings has a switch.",
         "You can switch to other programs with Alt+Tab; the game waits.",

@@ -10,6 +10,7 @@ namespace platform::player_options {
 
 enum class Option {
     SpaceContinues, // src/CScreenWorld.cpp
+    Achievements, // src/render/achievements.h
     kCount,
 };
 

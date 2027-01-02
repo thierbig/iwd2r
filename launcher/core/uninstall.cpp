@@ -166,6 +166,10 @@ Result Launcher::Uninstall(bool keepSaves, Job& job, UninstallReport& report)
         if (!Remove(m_root / name))
             return { Code::WriteFailed, "Can't remove " + ToUtf8(m_root / name) + "." };
     }
+    // They belong to the saves: who keeps those may come back.
+    Remove(m_root / (std::string(kAchievements) + ".new"));
+    if (!keepSaves)
+        Remove(m_root / kAchievements);
     m_lock.Release();
     Remove(m_root / "launcher.lock");
     // Only empty folders: stdfs::remove refuses the others.

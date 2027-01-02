@@ -35,6 +35,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/world_lines.h"
     "src/render/highlight_key.cpp"
     "src/render/highlight_key.h"
+    "src/render/achievements.cpp"
+    "src/render/achievements.h"
     "src/render/follow_camera.cpp"
     "src/render/follow_camera.h"
     "src/render/wasd_panning.cpp"

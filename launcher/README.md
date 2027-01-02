@@ -47,6 +47,7 @@ A download shows only the launcher; the game program and everything else lie in 
 | `launcher-try.json` | there while a newer launcher takes over, see Updates |
 | `state.json`, `settings.json` | what is installed and how the last run ended; the player's settings |
 | `facts.json` | the answer to "May iwd2r tell us what you play with?", the random number and the last day something was sent, see Facts |
+| `achievements.txt` | the achievements the player earned, for all games together. The game writes it, when its option is on, where `IWD2R_ACHIEVEMENTS` says; the launcher only reads it. It is never sent. Uninstall leaves it there when the saves are kept |
 | `logs/`, `reports/` | what the game and IWD2EE's installer printed; saved crash reports |
 
 The settings are written into the copy's `icewind2.ini` before each start. Options the launcher doesn't know are left alone.
@@ -128,7 +129,7 @@ The answers file is a JSON object. `do` lists the steps in order; the other answ
 | `parts` | IWD2EE's parts by number; the recommended ones without it |
 | `again` | `true` makes a finished IWD2EE copy anew, with these parts |
 | `bring_saves`, `allow_mods` | `true` for yes |
-| `settings` | `resolution` (`desktop` or `1920x1080`), `full_screen`, `ui_size`, `world_size`, `use_pack`, `hd_pack`, `creature_pack` (folders of your own instead of the fetched ones), `short_music_pauses`, `mute_in_background`, `highlight_key`, `new_chapters` (the pack's chapter films), `smooth_creatures`, `smooth_motion`, `v_sync`, `follow_camera`, `space_continues`, `lighting`, `lighting_strength` (0 to 100), `zoom`, `heart_of_fury` (new games only), `cheats` (Ctrl+Tab opens the console), `game_speed` (the game's steps a second, 10 to 60, usually 30), `sound`, `volumes`, `auto_pause`, `look_for_updates`; the same names as in `settings.json` |
+| `settings` | `resolution` (`desktop` or `1920x1080`), `full_screen`, `ui_size`, `world_size`, `use_pack`, `hd_pack`, `creature_pack` (folders of your own instead of the fetched ones), `short_music_pauses`, `mute_in_background`, `highlight_key`, `new_chapters` (the pack's chapter films), `smooth_creatures`, `smooth_motion`, `v_sync`, `follow_camera`, `space_continues`, `achievements`, `lighting`, `lighting_strength` (0 to 100), `zoom`, `heart_of_fury` (new games only), `cheats` (Ctrl+Tab opens the console), `game_speed` (the game's steps a second, 10 to 60, usually 30), `sound`, `volumes`, `auto_pause`, `look_for_updates`; the same names as in `settings.json` |
 | `program` | the game program, when it isn't beside the launcher |
 | `screen` | the desktop's size, `1920x1080`, when nothing can be asked |
 | `save_report` | saves a report when `play` ends in a crash |

@@ -64,7 +64,7 @@ TEST_CASE("uninstall keeps the saves, also beside ones kept earlier")
         Write(world.launcher->GameFolder() / "characters" / "hero.chr", folder);
         REQUIRE(world.Uninstall(true).Good());
         CHECK(world.report.saves == world.root / "Saved games");
-        CHECK(ListNames(world.root) == std::vector<std::string> { "Saved games" });
+        CHECK(ListNames(world.root) == std::vector<std::string> { "Saved games", "achievements.txt" });
         const stdfs::path kept = world.report.saves / folder;
         CHECK(Read(kept / "mpsave" / "000000001-Mine" / "icewind2.gam") == folder);
         CHECK(Read(FindChild(kept, "characters").value() / "hero.chr") == folder);

@@ -59,6 +59,17 @@ TEST_CASE("play starts the program on the copy")
     CHECK(FromGamePath(Trim(Read(FromUtf8(run.log)).substr(6))) == world.root / "games" / "vanilla");
 }
 
+TEST_CASE("the achievements the game writes are read")
+{
+    Installed world;
+    CHECK(world.launcher.Achievements().earned.empty());
+    REQUIRE(world.launcher.Play(world.job).Good());
+    CHECK(stdfs::exists(world.root / "achievements.txt"));
+    CHECK(world.launcher.Achievements().Has(platform::achievements::Id::Ghost));
+    Write(world.root / "achievements.txt", "\xFF\xFE not ours");
+    CHECK(world.launcher.Achievements().earned.empty());
+}
+
 TEST_CASE("an ini that leads to the original is put right before the start")
 {
     Installed world;

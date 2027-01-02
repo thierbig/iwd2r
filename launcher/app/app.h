@@ -39,6 +39,7 @@ public:
         Settings,
         Changes, // what is different from the original
         Facts, // what is sent to us, when the player agrees
+        Achievements, // earned and open ones, while they are switched on
         Repairing,
         Repaired,
         Updating,
@@ -166,6 +167,7 @@ public:
     FactsAnswer m_factsAnswer = FactsAnswer::Open;
     bool m_factsOn = false; // in Settings
     std::string m_factsNumber;
+    platform::achievements::Record m_achievements;
     std::string m_factsText; // the page about them; empty while it is read
     RepairReport m_repair;
     Result m_repairResult;
@@ -232,6 +234,8 @@ private:
     bool WaitsForPack() const;
     void DrawSettings();
     void DrawChanges();
+    void DrawAchievements();
+    std::string EarnedOfAll() const; // "7 of 24"
     void DrawFacts();
     void DrawFactsQuestion();
     // A panel with a question: words at the left, two buttons and a link at the

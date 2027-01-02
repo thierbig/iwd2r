@@ -9,6 +9,7 @@
 #include <array>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace launcher {
@@ -31,6 +32,7 @@ struct Extra {
 };
 inline constexpr Extra kExtras[] = {
     { "space_continues", "Space Continues", "Space goes on in conversations", "It presses Continue and End Dialogue, as Enter does. It still pauses outside conversations." },
+    { "achievements", "Achievements", "Achievements", "24 things to do in your games. The game tells you when you have earned one, and this launcher shows them all." },
 };
 
 struct ScreenSize {
@@ -62,6 +64,7 @@ struct Settings {
     bool zoom = true; // with the mouse wheel over the world
     bool followCamera = false; // the view stays over the group while it walks
     std::array<bool, std::size(kExtras)> extras {};
+    bool Has(std::string_view extra) const; // by its id
     bool lighting = false; // torches, fires and spells light the world
     int lightStrength = 50; // 0 to 100
     std::string highlightKey = "Alt"; // shows doors and chests while it is held

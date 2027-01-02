@@ -118,6 +118,11 @@ struct Tile {
 float TileHeight(const Tile& tile, float width);
 // Such a mark by itself, for a line of a list.
 void DrawMarkAt(const ImVec2& center, float radius, Mark mark);
+// A medal: a star on gold, an empty rim while it is open, or a question mark.
+enum class Medal { Earned,
+    Open,
+    Hidden };
+void DrawMedalAt(const ImVec2& center, float radius, Medal medal);
 enum class Pressed { Nothing,
     Button,
     Link };
