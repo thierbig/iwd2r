@@ -8,6 +8,7 @@
 #include "platform/os_pointer.h"
 #include "platform/player_options.h"
 #include "platform/present.h"
+#include "platform/quick_saves.h"
 #include "platform/replay.h"
 #include "platform/smooth_motion.h"
 #include "platform/sprite_layer.h"
@@ -106,6 +107,8 @@ namespace {
             const auto option = static_cast<player_options::Option>(i);
             keyless(player_options::About(option).row, player_options::On(option) ? "on" : "off", player_options::On(option), [](int which) { player_options::Toggle(static_cast<player_options::Option>(which)); }, i);
         }
+        const int keep = quick_saves::Keep();
+        keyless("Quick saves kept", keep > 0 ? std::to_string(keep) : "off", keep > 0, [](int) { quick_saves::Toggle(); }, 0);
         add(SDL_SCANCODE_O, "Close", "", kPlain, false);
         return rows;
     }

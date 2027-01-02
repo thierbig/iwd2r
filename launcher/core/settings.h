@@ -62,6 +62,7 @@ struct Settings {
     bool zoom = true; // with the mouse wheel over the world
     bool followCamera = false; // the view stays over the group while it walks
     std::array<bool, std::size(kExtras)> extras {};
+    int quickSaves = 0; // how many are kept; 0 is the original's way
     bool lighting = false; // torches, fires and spells light the world
     int lightStrength = 50; // 0 to 100
     std::string highlightKey = "Alt"; // shows doors and chests while it is held

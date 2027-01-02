@@ -39,6 +39,7 @@
 #include "platform/voices.h"
 #include "platform/highlight_key.h"
 #include "platform/player_options.h"
+#include "platform/quick_saves.h"
 #include "platform/wasd.h"
 #include "platform/window.h"
 #include "render/smooth_motion.h"
@@ -307,6 +308,15 @@ int iwd2r_main(int argc, char** argv)
             return std::string(text);
         },
         [](const std::string& line) { std::cerr << "iwd2r: " << line << std::endl; });
+    // Program Options/Quick Saves (off, the default, on, or 1 to 10): how many
+    // quick saves are kept (platform/quick_saves.h).
+    char quickSavesText[16];
+    GetPrivateProfileStringA("Program Options", "Quick Saves", "off", quickSavesText, sizeof(quickSavesText), ".\\Icewind2.ini");
+    int quickSaves = 0;
+    if (!platform::quick_saves::ParseOption(quickSavesText, &quickSaves)) {
+        std::cerr << "iwd2r: Quick Saves=" << quickSavesText << " is not off or a number from 1 to 10; using off" << std::endl;
+    }
+    platform::quick_saves::SetKeep(quickSaves);
 
     // Program Options/Bug Report Key (Ctrl+Shift+B, or off): opens the panel
     // that saves a report of a bug (platform/bug_report.h).

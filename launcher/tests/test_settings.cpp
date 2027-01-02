@@ -76,6 +76,8 @@ TEST_CASE("settings go to the ini and back")
     settings.followCamera = true;
     CHECK(settings.extras == decltype(settings.extras) {}); // off at first, all of them
     settings.extras.fill(true);
+    CHECK(settings.quickSaves == 0);
+    settings.quickSaves = 7;
     settings.lighting = true;
     settings.lightStrength = 70;
     settings.heartOfFury = true;
@@ -91,6 +93,7 @@ TEST_CASE("settings go to the ini and back")
     CHECK(ini.Get("Program Options", "Follow Camera") == std::string("on"));
     for (const Extra& extra : kExtras)
         CHECK(ini.Get("Program Options", extra.key) == std::string("on"));
+    CHECK(ini.Get("Program Options", "Quick Saves") == std::string("7"));
     CHECK(ini.Get("Program Options", "Lighting") == std::string("hd"));
     CHECK(ini.Get("Program Options", "Lighting Strength") == std::string("70"));
     CHECK(ini.Get("Program Options", "Short Music Pauses") == std::string("0"));

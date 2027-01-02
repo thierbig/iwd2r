@@ -32,6 +32,7 @@ Everything iwd2r does differently from `iwd2.exe` v2.01 on purpose. The [README]
 - `WASD Panning` (an iwd2r key, off by default; Ctrl+Shift+W switches it): W, A, S and D move the view of the world while they are held, and are no hotkeys there except with Shift (`src/render/wasd_panning.h`).
 - `Follow Camera` (an iwd2r key, off by default; Ctrl+Shift+G switches it): the view stays over the selected characters, or the party, while they walk (`src/render/follow_camera.h`).
 - `Space Continues` (an iwd2r key, off by default): in a conversation Space presses the Continue or End Dialogue button, as Enter does (`CScreenWorld::OnKeyDown`). Where there are replies to choose from it does what it always did.
+- `Quick Saves` (an iwd2r key, off by default): the last 1 to 10 quick saves are kept (`src/QuickSaves.h`). The exe keeps one and a copy of the one before, and deletes that copy before the new save is written.
 - `Highlight Key` (an iwd2r key, `Alt` by default): another key shows doors and containers in Alt's place (`src/render/highlight_key.h`).
 - Ctrl+C, Ctrl+V and Ctrl+X also work in the name and biography fields while a character is made or changed. There the exe doesn't know Ctrl is down and types the letter.
 - Pasted text (Ctrl+V, Shift+Insert) goes no further than the field's limit, and the cursor goes behind it. A field of one line takes only what its keys can type; accents go from their letters. The exe puts in all of it, as it is, and leaves the cursor before it (0x4D7130, 0x4DB160).

@@ -26,6 +26,7 @@
 #include "CUtil.h"
 #include "CVidInf.h"
 #include "Iwd2eeUi.h"
+#include "QuickSaves.h"
 #include "ScreenLayout.h"
 #include "platform/player_options.h"
 #include "render/panel_cover.h"
@@ -1845,9 +1846,12 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                 STR_RES strRes;
                 STRREF strError;
                 if (pGame->CanSaveGame(strError, FALSE, FALSE)) {
-                    pGame->BackupQuickSave();
-                    pGame->m_sSaveGame = CInfGame::QUICK_SAVE_NAME;
-                    CScreenCharacter::SAVE_NAME = CInfGame::QUICK_SAVE_NAME;
+                    // DEVIATION: Quick Saves.
+                    if (!quick_saves::Begin()) {
+                        pGame->BackupQuickSave();
+                        pGame->m_sSaveGame = CInfGame::QUICK_SAVE_NAME;
+                        CScreenCharacter::SAVE_NAME = CInfGame::QUICK_SAVE_NAME;
+                    }
 
                     if (g_pChitin->cNetwork.GetServiceProvider() == CNetwork::SERV_PROV_NULL) {
                         pGame->field_366E = 1;
@@ -1861,7 +1865,9 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
                         }
                     }
 
-                    if (pGame->SaveGame(TRUE, FALSE, TRUE)) {
+                    const BOOL bSaved = pGame->SaveGame(TRUE, FALSE, TRUE);
+                    quick_saves::End();
+                    if (bSaved) {
                         strError = 10237;
                         g_pBaldurChitin->GetTlkTable().Fetch(strError, strRes);
                         DisplayText(CString(""),

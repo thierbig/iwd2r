@@ -2533,6 +2533,14 @@ void App::DrawSettings()
         ImGui::Checkbox(kExtras[i].label, &m_settings.extras[i]);
         Small(kExtras[i].hint);
     }
+    bool more = m_settings.quickSaves > 0;
+    if (ImGui::Checkbox("Keep older quick saves", &more))
+        m_settings.quickSaves = more ? 4 : 0;
+    if (more) {
+        Row("How many", at);
+        ImGui::SliderInt("##quicksaves", &m_settings.quickSaves, 1, 10, "%d", ImGuiSliderFlags_AlwaysClamp);
+    }
+    Small("The last ones stay in the list of saves. Quick Load takes the newest.");
     EndPanel();
     BeginPanel("pause", column);
     Heading("Pause by itself when");
