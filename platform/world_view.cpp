@@ -12,6 +12,7 @@
 #include "platform/map_layer.h"
 #include "platform/pixel_rows.h"
 #include "platform/present.h"
+#include "platform/parallel.h"
 #include "platform/present_backend.h"
 #include "platform/sprite_layer.h"
 #include "platform/ui_layer.h"
@@ -106,6 +107,48 @@ namespace {
         return detail;
     }
 
+    // The same without its colours, but for the pixels that keep them.
+    void Grey(const View& view, int f, bool layers, uint32_t* out, int pitch)
+    {
+        const int w = (view.part.right - view.part.left) * f;
+        const int h = (view.part.bottom - view.part.top) * f;
+        // Out of memory that is only good for writing.
+        static std::vector<uint32_t> finer; // the presenting thread's
+        const auto at = [&](int y) { return view.world + static_cast<ptrdiff_t>(view.part.top + y) * view.pitch + view.part.left; };
+        if (layers) {
+            finer.resize(static_cast<size_t>(w) * static_cast<size_t>(h));
+            sprites::WorldLayer().Picture(view.world, view.width, view.height, view.pitch, view.part, f, finer.data(), w);
+        } else {
+            finer.resize(static_cast<size_t>(w));
+        }
+        const int bands = std::clamp(parallel::Width(), 1, 8);
+        if (layers || f == 1) {
+            parallel::For(bands, [&](int band) {
+                for (int y = h * band / bands; y < h * (band + 1) / bands; y++)
+                    grey_pause::Fill(layers ? finer.data() + static_cast<ptrdiff_t>(y) * w : at(y), static_cast<size_t>(w), view.grey->grey, out + static_cast<ptrdiff_t>(y) * pitch);
+            });
+        } else {
+            for (int y = 0; y < h; y++) {
+                if (y % f == 0) {
+                    for (int x = 0; x < w / f; x++)
+                        std::fill_n(finer.data() + static_cast<ptrdiff_t>(x) * f, f, at(y / f)[x]);
+                }
+                grey_pause::Fill(finer.data(), static_cast<size_t>(w), view.grey->grey, out + static_cast<ptrdiff_t>(y) * pitch);
+            }
+        }
+        for (const uint32_t kept : view.grey->kept) {
+            const int x = static_cast<int>(kept) % view.grey->width - view.part.left;
+            const int y = static_cast<int>(kept) / view.grey->width - view.part.top;
+            if (x < 0 || y < 0 || x >= w / f || y >= h / f)
+                continue;
+            for (int row = y * f; row < (y + 1) * f; row++) {
+                const uint32_t* const from = layers ? finer.data() + static_cast<ptrdiff_t>(row) * w + static_cast<ptrdiff_t>(x) * f : nullptr;
+                for (int i = 0; i < f; i++)
+                    out[static_cast<ptrdiff_t>(row) * pitch + static_cast<ptrdiff_t>(x) * f + i] = from != nullptr ? from[i] : at(y)[x];
+            }
+        }
+    }
+
     // The world f times as large, with the finer pixels of the map and the
     // creatures where they show, for the presenter.
     void Upload(present::Backend& b, const View& view, int f, bool layers)
@@ -117,6 +160,11 @@ namespace {
         uint32_t* const out = b.OpenWorld(w * f, h * f, &pitch);
         if (out == nullptr)
             return;
+        if (view.grey != nullptr && !classic_look::Shown()) {
+            Grey(view, f, layers, out, pitch);
+            b.CloseWorld();
+            return;
+        }
         if (layers) {
             sprites::WorldLayer().Picture(view.world, view.width, view.height, view.pitch, view.part, f, out, pitch);
             b.CloseWorld();
@@ -339,6 +387,8 @@ void Draw(present::Backend& b, const View& view, const uint32_t* frame, int widt
         const frame_times::Scope timed(frame_times::Part::Light);
         static lighting::Map map; // the presenting thread's
         lighting::Draw(*view.light, view.part, &map);
+        if (view.grey != nullptr)
+            grey_pause::Fill(view.grey->grey, &map);
         b.LightWorld(map, f);
     }
 

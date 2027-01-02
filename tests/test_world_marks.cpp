@@ -1,7 +1,9 @@
 // The marks over the world (platform/world_marks.h): where they land, and what
-// a health bar tells (platform/health_bars.h).
+// a health bar tells (platform/health_bars.h). Its colours in a pause
+// (platform/grey_pause.h).
 #include <catch2/catch_test_macros.hpp>
 
+#include "platform/grey_pause.h"
 #include "platform/health_bars.h"
 #include "platform/world_marks.h"
 
@@ -121,4 +123,26 @@ TEST_CASE("Creature Outline: the line is around the shape, not in it, and behind
     CHECK(at(34, 26) == 0); // where the other one stands
     CHECK(drawn.top >= 12);
     CHECK(drawn.bottom <= 36);
+}
+
+TEST_CASE("Grey Pause: comes and goes softly, and takes only the colour", "[marks]")
+{
+    namespace grey = platform::grey_pause;
+    grey::Fade fade;
+    CHECK(fade.Next(false, 1000) == 0);
+    CHECK(std::abs(fade.Next(true, 1100) - 0.5) < 1e-9);
+    CHECK(fade.Next(true, 1500) == 1);
+    CHECK(std::abs(fade.Next(false, 1550) - 0.75) < 1e-9);
+
+    const uint32_t from[] = { 0xFF000000, 0xFFFFFFFF, 0xFF808080, 0xFFFF0000, 0xFF00FF00 };
+    uint32_t to[5] = {};
+    grey::Fill(from, 5, 0, to);
+    for (int i = 0; i < 5; i++)
+        CHECK(to[i] == from[i]);
+    grey::Fill(from, 5, 1, to);
+    CHECK(to[0] == from[0]);
+    CHECK(to[1] == from[1]);
+    CHECK(to[2] == from[2]);
+    CHECK(to[3] == 0xFF4D4D4D);
+    CHECK(to[4] == 0xFF959595);
 }

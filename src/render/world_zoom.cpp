@@ -31,6 +31,7 @@
 #include "platform/present.h"
 #include "platform/sprite_layer.h"
 #include "platform/world_view.h"
+#include "render/grey_pause.h"
 #include "render/lighting.h"
 #include "render/text_capture.h"
 #include "render/world_marks.h"
@@ -699,7 +700,8 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     // Dynamic light needs the world apart from the panels at zoom 1 too.
     m_bLit = platform::lighting::Drawn() && platform::present::ActiveBackend() == platform::present::BackendKind::Gpu;
     m_bMarked = world_marks::Wanted();
-    const bool apart = m_bLit || m_bMarked;
+    m_bGrey = grey_pause::Wanted();
+    const bool apart = m_bLit || m_bMarked || m_bGrey;
     if (!g_on && !apart) {
         return;
     }
@@ -727,6 +729,10 @@ Frame::Frame(CGameArea* pArea, CVidMode* pVidMode)
     }
     if (m_bMarked) {
         world_marks::Begin(*pArea);
+    }
+    if (m_bGrey) {
+        CInfGame& game = *g_pBaldurChitin->GetObjectGame();
+        grey_pause::Begin(!game.GetWorldTimer()->m_active && world_marks::Plays(game));
     }
 }
 
@@ -787,6 +793,9 @@ Frame::~Frame()
     view.width = static_cast<int>(world.dwWidth);
     view.height = static_cast<int>(world.dwHeight);
     view.pitch = static_cast<int>(world.lPitch / 4);
+    if (m_bGrey) {
+        view.grey = grey_pause::End(view.world, view.width, view.height, view.pitch);
+    }
     if (LockSurface(m_pBack, &back)) {
         platform::world_view::Put(view, static_cast<uint32_t*>(back.lpSurface), static_cast<int>(back.lPitch / 4));
         m_pBack->Unlock(NULL);

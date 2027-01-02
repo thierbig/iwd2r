@@ -14,6 +14,7 @@
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/follow_camera.h"
+#include "platform/grey_pause.h"
 #include "platform/health_bars.h"
 #include "platform/gamepad.h"
 #include "platform/input_settings.h"
@@ -420,6 +421,11 @@ bool Switch(SDL_Scancode key, bool pressed)
         // A line around the creatures (platform/creature_outline.h).
         if (pressed)
             Switched("creature outline", platform::creature_outline::Name(platform::creature_outline::Next()));
+        return true;
+    case SDL_SCANCODE_Y:
+        // The world without colours while paused (platform/grey_pause.h).
+        if (pressed)
+            Switched("grey when paused", platform::grey_pause::Toggle() ? "on" : "off");
         return true;
     case SDL_SCANCODE_O:
         if (pressed)

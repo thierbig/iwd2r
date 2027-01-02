@@ -24,6 +24,7 @@ inline const ChangeGroup kLooks {
         "V-Sync keeps the picture in one piece when the view moves. Settings can turn it off.",
         "Torches, fires and spells can light the ground and the people near them. Settings or Ctrl+Shift+L turns that on.",
         "A line can mark the creature you point at, or everyone. Settings or Ctrl+Shift+U turns that on.",
+        "The world can turn grey while the game is paused. Settings or Ctrl+Shift+Y turns that on.",
         "The mouse pointer follows your hand at once. Before, it moved 30 times a second.",
         "Ctrl+Shift+O opens a small panel in the game with a switch for each of these.",
         "The human wizard holds his staff. The original gave him the women's weapons, which hang below his hand.",

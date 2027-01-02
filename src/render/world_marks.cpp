@@ -42,15 +42,6 @@ namespace {
         std::unordered_map<LONG, Kept> kept;
     } g;
 
-    // The player plays: no conversation, no scene.
-    bool Plays(const CInfGame& game)
-    {
-        const CBaldurEngine* const pEngine = g_pBaldurChitin->GetActiveEngine();
-        const CScreenWorld* const pWorld = g_pBaldurChitin->GetScreenWorld();
-        return pEngine == pWorld && (game.m_gameSave.m_mode & 0x1) != 0 && !game.m_gameSave.m_cutScene
-            && pWorld->m_scrollLockId == CGameObjectArray::INVALID_INDEX;
-    }
-
     // How long a fight goes on after the last blow: as the battle music, 150
     // ticks, which are 10 seconds.
     constexpr ULONG kFightTime = 150;
@@ -114,6 +105,14 @@ namespace {
 bool Wanted()
 {
     return (health::On() || platform::creature_outline::Get() != platform::creature_outline::Mode::Off) && !platform::classic_look::Drawn();
+}
+
+bool Plays(const CInfGame& game)
+{
+    const CBaldurEngine* const pEngine = g_pBaldurChitin->GetActiveEngine();
+    const CScreenWorld* const pWorld = g_pBaldurChitin->GetScreenWorld();
+    return pEngine == pWorld && (game.m_gameSave.m_mode & 0x1) != 0 && !game.m_gameSave.m_cutScene
+        && pWorld->m_scrollLockId == CGameObjectArray::INVALID_INDEX;
 }
 
 void Begin(CGameArea& area)

@@ -5,6 +5,7 @@
 #include "CGameSprite.h"
 #include "CInfGame.h"
 #include "CUtil.h"
+#include "render/grey_pause.h"
 #include "render/smooth_motion.h"
 
 // 0x85C17A
@@ -277,6 +278,9 @@ void CMarker::Render(CVidMode* pVidMode, INT nSurface, CInfinity* pInfinity, con
 
     size.cx = nXSize;
     size.cy = nYSize;
+
+    // DEVIATION: Grey Pause. The circle and its arms, which move by up to 4.
+    const render::grey_pause::Circle circle(*pVidMode, CRect(ptObjCenter.x - nXSize - 12, ptObjCenter.y - nYSize - 12, ptObjCenter.x + nXSize + 12, ptObjCenter.y + nYSize + 12));
 
     switch (m_type) {
     case RECTICLE:

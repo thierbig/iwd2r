@@ -2534,6 +2534,7 @@ void App::DrawSettings()
     int outline = m_settings.outline == "all" ? 2 : m_settings.outline == "pointed" ? 1 : 0;
     if (Combo("##outline", { "Nobody", "The creature you point at", "Everyone" }, outline))
         m_settings.outline = outline == 2 ? "all" : outline == 1 ? "pointed" : "off";
+    ImGui::Checkbox("Grey world when paused", &m_settings.greyPause);
     EndPanel();
     BeginPanel("pause", column);
     Heading("Pause by itself when");

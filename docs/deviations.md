@@ -33,6 +33,7 @@ Everything iwd2r does differently from `iwd2.exe` v2.01 on purpose. The [README]
 - `Follow Camera` (an iwd2r key, off by default; Ctrl+Shift+G switches it): the view stays over the selected characters, or the party, while they walk (`src/render/follow_camera.h`).
 - `Health Bars` (an iwd2r key, off by default; Ctrl+Shift+J switches it): in a fight a bar over each creature the party sees, for all but the party in the five steps of the tip at the pointer (`src/render/world_marks.h`, `platform/health_bars.h`). Only the presented picture changes.
 - `Creature Outline` (an iwd2r key, `off` by default; Ctrl+Shift+U goes on to the next): a line around the creature under the pointer, or around everyone (`src/render/creature_outline.h`). Only the presented picture changes.
+- `Grey Pause` (an iwd2r key, `off` by default; Ctrl+Shift+Y switches it): the world is shown without its colours while the player has paused (`src/render/grey_pause.h`). Only the presented picture changes.
 - `Highlight Key` (an iwd2r key, `Alt` by default): another key shows doors and containers in Alt's place (`src/render/highlight_key.h`).
 - Ctrl+C, Ctrl+V and Ctrl+X also work in the name and biography fields while a character is made or changed. There the exe doesn't know Ctrl is down and types the letter.
 - Pasted text (Ctrl+V, Shift+Insert) goes no further than the field's limit, and the cursor goes behind it. A field of one line takes only what its keys can type; accents go from their letters. The exe puts in all of it, as it is, and leaves the cursor before it (0x4D7130, 0x4DB160).

@@ -12,6 +12,7 @@
 
 #include "compat/win_types.h"
 
+#include "platform/grey_pause.h"
 #include "platform/lighting.h"
 #include "platform/text_overlay.h"
 #include "platform/world_marks.h"
@@ -53,6 +54,8 @@ struct View {
     // What lies over it in the output's own pixels (platform/world_marks.h), in
     // the surface's pixels too; null for none.
     std::shared_ptr<const world_marks::Scene> marks;
+    // How grey it is, its light too (platform/grey_pause.h); null for not at all.
+    std::shared_ptr<const grey_pause::Scene> grey;
 };
 
 // The view as it falls on the output's pixels: at s output pixels per frame

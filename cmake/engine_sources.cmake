@@ -39,6 +39,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/render/follow_camera.h"
     "src/render/creature_outline.cpp"
     "src/render/creature_outline.h"
+    "src/render/grey_pause.cpp"
+    "src/render/grey_pause.h"
     "src/render/world_marks.cpp"
     "src/render/world_marks.h"
     "src/render/wasd_panning.cpp"

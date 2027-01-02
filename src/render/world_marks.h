@@ -14,12 +14,16 @@
 
 class CGameArea;
 class CGameSprite;
+class CInfGame;
 
 namespace render::world_marks {
 
 // Whether one of the options that need this is on, and not hidden by the
 // classic look.
 bool Wanted();
+
+// Whether the player plays: no conversation, no scene, no other screen.
+bool Plays(const CInfGame& game);
 
 // The area's drawing on this thread begins.
 void Begin(CGameArea& area);
