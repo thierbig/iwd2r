@@ -331,6 +331,7 @@ bool File::ReadTable(const std::vector<uint8_t>& bytes, uint64_t size)
             return false;
     }
     m_frames = std::move(frames);
+    m_print = static_cast<uint32_t>(crc32(0, bytes.data(), static_cast<uInt>(kHeader + count * kRecord)));
     return true;
 }
 

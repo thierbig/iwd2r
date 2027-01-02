@@ -21,6 +21,8 @@ The change from one animation to another; the pulse of the target markers; a cre
 The largest monsters are drawn in tiles, each with maps of its own. Where a tail or wing enters the next tile, that piece shows about half a pose early or late.
 
 ## File (`<RESREF>.I2M`)
-`I2M1`, the size of the rest unpacked (u32), then zlib: the number of steps (u32), and for each the two frame numbers (u16), the grid's corner from the frames' centre in pack pixels (i16 x, y), its columns and rows (u8), whether it is stiff (u8), a zero; for a stiff one the grip's x and y, the angle and the length in the first frame and in the second (8 floats); then five signed bytes for each grid cell: the way to the first frame (x, y) and to the second, in half pixels, and the first one's share of 15, or 16 for a part without a way.
+`I2M1`, the size of the rest unpacked (u32), the print of the art it was made from (u32), then zlib: the number of steps (u32), and for each the two frame numbers (u16), the grid's corner from the frames' centre in pack pixels (i16 x, y), its columns and rows (u8), whether it is stiff (u8), a zero; for a stiff one the grip's x and y, the angle and the length in the first frame and in the second (8 floats); then five signed bytes for each grid cell: the way to the first frame (x, y) and to the second, in half pixels, and the first one's share of 15, or 16 for a part without a way.
+
+The print is a CRC-32: of the header and the frame records of the pack's `.I2C`, or, for an effect made from the game's own frames, of the BAM's frame entries. A file whose print is not that of the art on the screen is left out, so maps of another pack version or for a BAM that a mod replaced never move anything wrongly.
 
 The step back uses the same map.

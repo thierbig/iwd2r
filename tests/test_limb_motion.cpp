@@ -1,6 +1,7 @@
 #define NOMINMAX
 // Smooth limbs (platform/limb_motion): when a pose is on its way, and that a
 // cell painted between two poses starts as the one and ends as the other.
+#include "creature_pack_files.h"
 #include "platform/glow.h"
 #include "platform/limb_motion.h"
 
@@ -319,16 +320,17 @@ TEST_CASE("limb motion: a damaged file has no steps", "[limb_motion]")
 {
     std::vector<uint8_t> raw { 1, 0, 0, 0, 3, 0, 4, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 2, 3, 4, 5 };
     const auto file = [](const std::vector<uint8_t>& body) {
-        std::vector<uint8_t> out { 'I', '2', 'M', '1', static_cast<uint8_t>(body.size()), 0, 0, 0 };
+        std::vector<uint8_t> out { 'I', '2', 'M', '1', static_cast<uint8_t>(body.size()), 0, 0, 0, 4, 3, 2, 1 };
         uLongf size = compressBound(static_cast<uLong>(body.size()));
-        out.resize(8 + size);
-        compress(out.data() + 8, &size, body.data(), static_cast<uLong>(body.size()));
-        out.resize(8 + size);
+        out.resize(12 + size);
+        compress(out.data() + 12, &size, body.data(), static_cast<uLong>(body.size()));
+        out.resize(12 + size);
         return out;
     };
     limbs::File f;
     bool reversed = false;
     REQUIRE(f.Parse(file(raw)));
+    CHECK(f.Art() == 0x01020304);
     REQUIRE(f.Find(3, 4, &reversed) != nullptr);
     CHECK(!reversed);
     REQUIRE(f.Find(4, 3, &reversed) != nullptr);
@@ -355,6 +357,43 @@ TEST_CASE("limb motion: a damaged file has no steps", "[limb_motion]")
     CHECK(!f.Parse(file(raw)));
     CHECK(f.Size() == 0);
     CHECK(!f.Parse({}));
+}
+
+TEST_CASE("limb motion: maps are only for the art they were made from", "[limb_motion]")
+{
+    namespace files = creature_pack_files;
+    const auto print = [](uint8_t colour, int centre) {
+        std::vector<uint8_t> image(48);
+        for (size_t i = 0; i < image.size(); i++)
+            image[i] = static_cast<uint8_t>(i < 16 ? colour * (i + 1) : 0);
+        pack::File f;
+        REQUIRE(f.Parse(files::File(0, { { 2, 2, 1, 1, 4, 4, centre, 2, image } }, '2', 2)));
+        return f.Print();
+    };
+    // The same file has one print, other places another.
+    CHECK(print(3, 2) == print(3, 2));
+    CHECK(print(3, 2) != print(3, 3));
+    // One that is read from the disk has the print of one in memory.
+    files::Folder folder;
+    const std::vector<uint8_t> art = files::File(0, { { 2, 2, 1, 1, 4, 4, 2, 2, std::vector<uint8_t>(48, 7) } }, '2', 2);
+    folder.Write("A.I2C", art);
+    pack::File parsed, loaded;
+    REQUIRE(parsed.Parse(art));
+    REQUIRE(loaded.Load(folder.Name() + "/A.I2C"));
+    CHECK(parsed.Print() == loaded.Print());
+    CHECK(parsed.Print() == limbs::OwnPrint(art.data(), 12 + 28));
+
+    const std::vector<uint8_t> none(4, 0);
+    std::vector<uint8_t> map { 'I', '2', 'M', '1', 4, 0, 0, 0, 4, 3, 2, 1 };
+    uLongf size = compressBound(4);
+    map.resize(12 + size);
+    compress(map.data() + 12, &size, none.data(), 4);
+    map.resize(12 + size);
+    limbs::File maps;
+    REQUIRE(maps.Parse(map));
+    CHECK(limbs::Fits(maps, "A", 0x01020304));
+    CHECK(!limbs::Fits(maps, "A", 0x01020305));
+    CHECK(!limbs::Fits(maps, "A", 0));
 }
 
 TEST_CASE("limb motion: a part without a way stands, then is where the other pose has it", "[limb_motion]")

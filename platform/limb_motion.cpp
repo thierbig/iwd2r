@@ -40,15 +40,16 @@ namespace {
 bool File::Parse(const std::vector<uint8_t>& bytes)
 {
     m_steps.clear();
-    if (bytes.size() < 8 || std::memcmp(bytes.data(), "I2M1", 4) != 0)
+    if (bytes.size() < 12 || std::memcmp(bytes.data(), "I2M1", 4) != 0)
         return false;
     uint32_t size = 0;
     std::memcpy(&size, bytes.data() + 4, 4);
+    std::memcpy(&m_art, bytes.data() + 8, 4);
     if (size < 4 || size > 64u << 20)
         return false;
     std::vector<uint8_t> raw(size);
     uLongf got = size;
-    if (uncompress(raw.data(), &got, bytes.data() + 8, static_cast<uLong>(bytes.size() - 8)) != Z_OK || got != size)
+    if (uncompress(raw.data(), &got, bytes.data() + 12, static_cast<uLong>(bytes.size() - 12)) != Z_OK || got != size)
         return false;
     m_bytes = size;
     size_t at = 0;
@@ -82,6 +83,11 @@ bool File::Parse(const std::vector<uint8_t>& bytes)
     if (!whole)
         m_steps.clear();
     return whole;
+}
+
+uint32_t OwnPrint(const void* entries, size_t bytes)
+{
+    return static_cast<uint32_t>(crc32(0, static_cast<const Bytef*>(entries), static_cast<uInt>(bytes)));
 }
 
 const Step* File::Find(int from, int to, bool* reversed) const
@@ -132,6 +138,7 @@ namespace {
         std::future<std::shared_ptr<const File>> coming;
         std::shared_ptr<const File> file;
         uint64_t used = 0; // the frame
+        bool told = false; // that they are for other art
     };
     std::unordered_map<std::string, Entry> g_files;
     uint64_t g_frame = 0;
@@ -230,6 +237,15 @@ const File* Open(const std::string& name)
         g_bytes += e.file != nullptr ? e.file->Bytes() : 0;
     }
     return e.file.get();
+}
+
+bool Fits(const File& maps, const std::string& name, uint32_t art)
+{
+    if (maps.Art() == art)
+        return true;
+    if (const auto it = g_files.find(name); it != g_files.end() && !std::exchange(it->second.told, true))
+        std::cerr << "limbs: " << name << ".I2M is for other art; its poses are not joined" << std::endl;
+    return false;
 }
 
 namespace {

@@ -61,12 +61,16 @@ public:
     }
     // Different for every file parsed in this run.
     uint64_t Id() const { return m_id; }
+    // The CRC-32 of its header and its frames' records, which say where each
+    // image lies: the same for the same art, in every run.
+    uint32_t Print() const { return m_print; }
 
 private:
     // Frames and header from table, which begins a file of size bytes.
     bool ReadTable(const std::vector<uint8_t>& table, uint64_t size);
 
     uint64_t m_id = 0;
+    uint32_t m_print = 0;
     std::vector<uint8_t> m_bytes; // empty after Load
     struct Disk; // the open file after Load
     std::shared_ptr<Disk> m_disk;
