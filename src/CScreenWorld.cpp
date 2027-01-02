@@ -27,6 +27,7 @@
 #include "CVidInf.h"
 #include "Iwd2eeUi.h"
 #include "ScreenLayout.h"
+#include "platform/player_options.h"
 #include "render/panel_cover.h"
 #include "render/smooth_motion.h"
 #include "render/speaker_portrait.h"
@@ -678,6 +679,13 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
             }
             IWD2EE_SEAM(0x687434, "IEex_Gui_Patch.lua:567", if (iwd2ee::ContinuesDialog(this, nKey)) nKey = VK_RETURN);
 #endif
+            // DEVIATION: Space Continues.
+            if (nKey == VK_SPACE
+                && platform::player_options::On(platform::player_options::Option::SpaceContinues)
+                && m_cUIManager.GetPanel(9)->m_bActive
+                && m_cUIManager.GetPanel(9)->GetControl(0)->m_bActive) {
+                nKey = VK_RETURN;
+            }
             if (nKey == VK_RETURN) {
                 CUIControlButton* pButton = static_cast<CUIControlButton*>(m_cUIManager.GetPanel(9)->GetControl(0));
                 if (pButton->m_bActive) {

@@ -110,6 +110,8 @@ void Settings::FromJson(const Json& json)
     smoothMotion = json["smooth_motion"].AsBool(smoothMotion);
     vsync = json["v_sync"].AsBool(vsync);
     followCamera = json["follow_camera"].AsBool(followCamera);
+    for (size_t i = 0; i < std::size(kExtras); ++i)
+        extras[i] = json[kExtras[i].id].AsBool(extras[i]);
     lighting = json["lighting"].AsBool(lighting);
     lightStrength = InRange(json["lighting_strength"].AsInt(lightStrength), 0, 100);
     zoom = json["zoom"].AsBool(zoom);
@@ -145,6 +147,8 @@ void Settings::ToJson(Json& json) const
     json.Set("smooth_creatures", smoothCreatures);
     json.Set("smooth_motion", smoothMotion);
     json.Set("follow_camera", followCamera);
+    for (size_t i = 0; i < std::size(kExtras); ++i)
+        json.Set(kExtras[i].id, extras[i]);
     json.Set("lighting", lighting);
     json.Set("lighting_strength", lightStrength);
     json.Set("v_sync", vsync);
@@ -187,6 +191,10 @@ void Settings::FromIni(const IniFile& ini)
         vsync = EqualsNoCase(*sync, "on") || *sync == "1";
     if (const std::optional<std::string> follow = ini.Get(kProgram, "Follow Camera"))
         followCamera = EqualsNoCase(*follow, "on") || *follow == "1";
+    for (size_t i = 0; i < std::size(kExtras); ++i) {
+        if (const std::optional<std::string> extra = ini.Get(kProgram, kExtras[i].key))
+            extras[i] = EqualsNoCase(*extra, "on") || *extra == "1";
+    }
     if (const std::optional<std::string> light = ini.Get(kProgram, "Lighting"))
         lighting = EqualsNoCase(*light, "hd");
     lightStrength = InRange(ini.GetInt(kProgram, "Lighting Strength", lightStrength), 0, 100);
@@ -283,6 +291,8 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     SetFlag(ini, kProgram, "Smooth Creatures", smoothCreatures);
     ini.Set(kProgram, "Smooth Motion", smoothMotion ? "on" : "off");
     ini.Set(kProgram, "Follow Camera", followCamera ? "on" : "off");
+    for (size_t i = 0; i < std::size(kExtras); ++i)
+        ini.Set(kProgram, kExtras[i].key, extras[i] ? "on" : "off");
     ini.Set(kProgram, "Lighting", lighting ? "hd" : "classic");
     ini.Set(kProgram, "Lighting Strength", std::to_string(lightStrength));
     ini.Set(kProgram, "V-Sync", vsync ? "on" : "off");

@@ -7,6 +7,7 @@
 #include "launcher/core/json.h"
 
 #include <array>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,17 @@ struct PauseReason {
     unsigned bit;
 };
 extern const std::array<PauseReason, 10> kPauseReasons;
+
+// What the player can have on top, all off at first.
+struct Extra {
+    const char* id; // in settings.json and the answers files
+    const char* key; // in [Program Options]
+    const char* label;
+    const char* hint;
+};
+inline constexpr Extra kExtras[] = {
+    { "space_continues", "Space Continues", "Space goes on in conversations", "It presses Continue and End Dialogue, as Enter does. It still pauses outside conversations." },
+};
 
 struct ScreenSize {
     int width = 0; // 0 when it is not known
@@ -49,6 +61,7 @@ struct Settings {
     bool vsync = true; // no picture that changes halfway down the screen
     bool zoom = true; // with the mouse wheel over the world
     bool followCamera = false; // the view stays over the group while it walks
+    std::array<bool, std::size(kExtras)> extras {};
     bool lighting = false; // torches, fires and spells light the world
     int lightStrength = 50; // 0 to 100
     std::string highlightKey = "Alt"; // shows doors and chests while it is held

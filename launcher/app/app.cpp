@@ -2526,6 +2526,14 @@ void App::DrawSettings()
     ImGui::Checkbox("Heart of Fury for new games", &m_settings.heartOfFury);
     Small("Much stronger enemies, meant for a party that has finished the game. A saved game keeps the mode it was started in.");
     EndPanel();
+    BeginPanel("extras", column);
+    Heading("Extras");
+    Small("Not in the original, and off until you switch them on. In the game: Ctrl+Shift+O.");
+    for (size_t i = 0; i < std::size(kExtras); ++i) {
+        ImGui::Checkbox(kExtras[i].label, &m_settings.extras[i]);
+        Small(kExtras[i].hint);
+    }
+    EndPanel();
     BeginPanel("pause", column);
     Heading("Pause by itself when");
     for (size_t i = 0; i < kPauseReasons.size(); ++i)

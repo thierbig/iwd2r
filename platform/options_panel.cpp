@@ -6,6 +6,7 @@
 #include "platform/lighting.h"
 #include "platform/map_layer.h"
 #include "platform/os_pointer.h"
+#include "platform/player_options.h"
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/smooth_motion.h"
@@ -38,10 +39,12 @@ namespace {
         std::string keyName;
         uint32_t color = kPlain; // the state's
         bool idle = false; // it changes nothing at the moment
+        void (*click)(int) = nullptr; // for a row without a key
+        int option = 0; // what click gets
 
         bool operator==(const Row& other) const
         {
-            return key == other.key && name == other.name && state == other.state && keyName == other.keyName && color == other.color && idle == other.idle;
+            return key == other.key && name == other.name && state == other.state && keyName == other.keyName && color == other.color && idle == other.idle && click == other.click && option == other.option;
         }
     };
 
@@ -92,6 +95,17 @@ namespace {
         onOff(SDL_SCANCODE_V, "V-Sync", gpu && present::VSync(), "on", gpu ? "off" : "gpu only", !gpu);
         onOff(SDL_SCANCODE_W, "WASD panning", wasd::On(), "on", "off", false);
         onOff(SDL_SCANCODE_G, "Follow the group", follow_camera::On(), "on", "off", false);
+        // Without a key: only here, in the launcher and in the INI.
+        const auto keyless = [&](const char* name, const std::string& state, bool on, void (*click)(int), int option) {
+            add(SDL_SCANCODE_UNKNOWN, name, state, on ? kOn : kOff, false);
+            rows.back().keyName.clear();
+            rows.back().click = click;
+            rows.back().option = option;
+        };
+        for (int i = 0; i < static_cast<int>(player_options::Option::kCount); i++) {
+            const auto option = static_cast<player_options::Option>(i);
+            keyless(player_options::About(option).row, player_options::On(option) ? "on" : "off", player_options::On(option), [](int which) { player_options::Toggle(static_cast<player_options::Option>(which)); }, i);
+        }
         add(SDL_SCANCODE_O, "Close", "", kPlain, false);
         return rows;
     }
@@ -234,12 +248,17 @@ bool HandleEvent(const SDL_Event& event, SDL_Window* window, const std::function
     }
     if (event.type != SDL_EVENT_MOUSE_BUTTON_DOWN)
         return false;
-    const SDL_Scancode key = At(event.button.x * density, event.button.y * density);
-    if (key == SDL_SCANCODE_UNKNOWN)
+    const int at = RowAt(s, event.button.x * density, event.button.y * density);
+    if (at < 0)
         return false;
     g_held = true;
     if (event.button.button == SDL_BUTTON_LEFT) {
-        press(key);
+        // A copy: press can close the panel.
+        const Row row = s.drawn[static_cast<size_t>(at)];
+        if (row.click)
+            row.click(row.option);
+        else
+            press(row.key);
         present::MarkPrimaryDirty();
     }
     return true;
