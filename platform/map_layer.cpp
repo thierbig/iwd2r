@@ -300,7 +300,7 @@ void Layer::Lay(int x, int y, const RECT& clip, const uint32_t* drawn, std::shar
     }
 }
 
-void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels, const Fog* fog)
+void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, uint32_t* frame, int pitchPixels, const Fog* fog)
 {
     const int side = area_pack::kTile;
     const RECT whole = { 0, 0, m_w, m_h };
@@ -328,13 +328,16 @@ void Layer::Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shar
     const int first = static_cast<int>(rect.left) - x;
     const uint64_t all = Span(first, static_cast<int>(rect.right) - x);
     for (LONG fy = rect.top; fy < rect.bottom; fy++) {
-        const uint32_t* const have = frame + static_cast<ptrdiff_t>(fy) * pitchPixels + rect.left;
+        uint32_t* const have = frame + static_cast<ptrdiff_t>(fy) * pitchPixels + rect.left;
         const uint32_t* const want = lit->drawn.data() + static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(first);
         uint64_t left = all;
         if (fog != nullptr) {
             uint32_t* const held = m_held[static_cast<size_t>(cell.held)].data() + static_cast<size_t>(fy - y) * static_cast<size_t>(side) + static_cast<size_t>(first);
-            for (size_t i = 0; i < count; i++)
+            for (size_t i = 0; i < count; i++) {
+                if ((have[i] & kRgb) == 0 && cell.fog[static_cast<size_t>((fy - y) / kFogSquare * 2) + (static_cast<size_t>(first) + i) / static_cast<size_t>(kFogSquare)] != nullptr)
+                    have[i] |= kDot;
                 held[i] = have[i] & kRgb;
+            }
             for (int column = 0; column < 2; column++) {
                 if (fog->black[static_cast<size_t>((fy - y) / kFogSquare * 2 + column)])
                     left &= ~Span(column * kFogSquare, (column + 1) * kFogSquare);

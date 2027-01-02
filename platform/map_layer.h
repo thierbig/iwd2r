@@ -49,6 +49,8 @@ inline uint32_t Blacker(uint32_t rgb, uint32_t amount)
 // 32x32 pixels at a time. This is the shade it stands for: black where the
 // party never was, half the light where it does not see, both with a soft edge.
 constexpr int kFogSquare = area_pack::kTile / 2;
+// The black of the dots once the layer knows them: nothing else has it.
+constexpr uint32_t kDot = 0x010001;
 // The four squares of a tile as they are read.
 struct Fog {
     // A bit for each corner that is dark, of the square's own four and the
@@ -82,8 +84,10 @@ public:
     // while the light and the view stay: null where Knows says so. frame is
     // the frame with the tiles down. In fog (may be null) what the frame does
     // not hold of the tile is a dot of the engine's fog: the tile shows there
-    // too, all of it under the fog's shade.
-    void Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, const uint32_t* frame, int pitchPixels, const Fog* fog = nullptr);
+    // too, all of it under the fog's shade. What is black of it in the frame
+    // becomes kDot, so that black drawn over it later (a spell's icon on the
+    // bar) is not taken for a dot.
+    void Add(int x, int y, const RECT& clip, const uint32_t* drawn, std::shared_ptr<const area_pack::Tile> tile, uint32_t* frame, int pitchPixels, const Fog* fog = nullptr);
     // Add for a frame that shows no more than one pixel a frame pixel
     // (sprites::Direct): the averages of the tile's finer pixels go into the
     // frame itself, where it holds the engine's colours. BeginFrame(0, 0, light)

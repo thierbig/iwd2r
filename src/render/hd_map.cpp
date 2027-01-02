@@ -250,7 +250,7 @@ void EndTiles(CInfinity& view, CVidMode* pVidMode, CVisibilityMap& map)
     const bool direct = platform::sprites::Direct();
     DDSURFACEDESC ddsd = {};
     ddsd.dwSize = sizeof(ddsd);
-    if (g_noted.empty() || pBack == NULL || pBack->Lock(NULL, &ddsd, direct ? DDLOCK_WAIT : DDLOCK_WAIT | DDLOCK_READONLY, NULL) != DD_OK) {
+    if (g_noted.empty() || pBack == NULL || pBack->Lock(NULL, &ddsd, DDLOCK_WAIT, NULL) != DD_OK) {
         return;
     }
     const int width = static_cast<int>(ddsd.dwWidth);

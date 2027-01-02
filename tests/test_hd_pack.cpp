@@ -1063,6 +1063,9 @@ TEST_CASE("the dots of the engine's fog show as a smooth shade over the HD map",
     layer.Add(0, 0, { 0, 0, w, h }, drawn.data(), tile, frame.data(), w, &fog);
     const std::vector<uint32_t> tiles = frame;
     frame[10 * w + 50] = 0x00FF00; // drawn over it later
+    // So is black, on a dot and beside one: a spell's icon.
+    REQUIRE(((frame[12 * w + 50] & 0xFEFEFE) == 0 && frame[12 * w + 51] == 0x606060));
+    frame[12 * w + 50] = frame[12 * w + 51] = 0;
 
     std::vector<uint32_t> picture(static_cast<size_t>(w) * h * 4);
     layer.Picture(frame.data(), w, h, w, { 0, 0, w, h }, 2, picture.data(), w * 2);
@@ -1080,7 +1083,7 @@ TEST_CASE("the dots of the engine's fog show as a smooth shade over the HD map",
         const size_t x = i % (w * 2) / 2;
         const size_t y = i / (w * 2) / 2;
         const uint32_t clear = light.On(tile->pixels[i]);
-        const bool own = (y < 32 && x < 32) || frame[y * w + x] == 0x00FF00 || frame[y * w + x] == 0x123456;
+        const bool own = (y < 32 && x < 32) || frame[y * w + x] == 0 || frame[y * w + x] == 0x00FF00 || frame[y * w + x] == 0x123456;
         const uint32_t want = own ? frame[y * w + x] : y < 32 ? map::Darker(clear, 128)
                                                               : clear;
         wrong += (picture[i] & 0xFFFFFF) != want;
@@ -1089,9 +1092,9 @@ TEST_CASE("the dots of the engine's fog show as a smooth shade over the HD map",
     CHECK(wrong == 0);
     // What stands there has the shaded ground behind it, on a dot too.
     std::array<uint32_t, 4> fine {};
-    REQUIRE(tiles[3 * w + 41] == 0);
-    CHECK(layer.Under(41, 3, 0, fine.data()));
+    CHECK(layer.Under(41, 3, tiles[3 * w + 41], fine.data()));
     CHECK(fine[0] == map::Darker(light.On(tile->pixels[6 * 128 + 82]), 128));
+    CHECK_FALSE(layer.Under(41, 3, 0, fine.data()));
     CHECK_FALSE(layer.Under(3, 3, 0, fine.data()));
 
     // The widest views: the same in the frame itself.
