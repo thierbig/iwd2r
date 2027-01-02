@@ -25,14 +25,16 @@ float Bright(vec2 at)
     return dot(Picture(at), vec3(0.3, 0.55, 0.15));
 }
 
+// Exact: the usual short cuts turn what is nearly black into black.
 vec3 Linear(vec3 c)
 {
-    return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
+    return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
 }
 
 vec3 Shown(vec3 c)
 {
-    return max(1.055 * pow(max(c, vec3(0.0)), vec3(0.416666667)) - 0.055, vec3(0.0));
+    c = max(c, vec3(0.0));
+    return mix(1.055 * pow(c, vec3(0.416666667)) - 0.055, c * 12.92, lessThan(c, vec3(0.0031308)));
 }
 
 // From the knee on everything up to most is brought under 1, without a bend.

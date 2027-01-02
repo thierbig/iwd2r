@@ -530,7 +530,7 @@ TEST_CASE("the gpu presenter lights the world and nothing over it", "[lighting][
     present::SetFilter(present::Filter::Nearest);
 
     // A world of one colour and a panel under it, the pointer on the world.
-    const std::vector<uint32_t> world(320 * 240, 0x00806040u);
+    std::vector<uint32_t> world(320 * 240, 0x00806040u);
     const auto shown = [&](std::shared_ptr<const lighting::Scene> light) {
         world_view::View view;
         view.world = world.data();
@@ -563,14 +563,24 @@ TEST_CASE("the gpu presenter lights the world and nothing over it", "[lighting][
     CHECK(at(plain, 20, 20) == 0x00806040u);
     CHECK(at(plain, 320, 200) == 0x00806040u);
 
-    // The painting's own light alone changes nothing one can see.
-    const std::vector<uint32_t> same = shown(std::make_shared<lighting::Scene>());
-    int most = 0;
-    for (size_t i = 0; i < same.size(); i++) {
-        for (const int shift : { 0, 8, 16 })
-            most = std::max(most, std::abs(static_cast<int>(same[i] >> shift & 0xFF) - static_cast<int>(plain[i] >> shift & 0xFF)));
-    }
-    CHECK(most <= 1);
+    // The painting's own light alone changes nothing one can see, in what is
+    // nearly black neither.
+    const auto changed = [&] {
+        const std::vector<uint32_t> before = shown(nullptr);
+        const std::vector<uint32_t> after = shown(std::make_shared<lighting::Scene>());
+        int most = 0;
+        for (size_t i = 0; i < after.size(); i++) {
+            for (const int shift : { 0, 8, 16 })
+                most = std::max(most, std::abs(static_cast<int>(after[i] >> shift & 0xFF) - static_cast<int>(before[i] >> shift & 0xFF)));
+        }
+        return most;
+    };
+    CHECK(changed() <= 1);
+    const std::vector<uint32_t> brown = world;
+    for (size_t i = 0; i < world.size(); i++)
+        world[i] = static_cast<uint32_t>(i % 320 / 2) * 0x010101u;
+    CHECK(changed() <= 1);
+    world = brown;
 
     lighting::Scene scene;
     scene.ambient = { 0.5f, 0.5f, 0.6f };
