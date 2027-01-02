@@ -5,6 +5,7 @@
 #include "platform/replay.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <chrono>
@@ -18,6 +19,7 @@
 #include <iterator>
 #include <list>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <zlib.h>
 
@@ -275,6 +277,7 @@ namespace {
         int blocksX = 0;
         int blocksY = 0;
         std::vector<uint8_t> any; // whether a block of kBlock squared has any
+        RECT inside {}; // the game's own frame in it, less its soft sides
 
         bool Any(int x0, int y0, int x1, int y1) const // in its pixels, inclusive
         {
@@ -291,6 +294,36 @@ namespace {
                 }
             }
             return false;
+        }
+        // Where a way from own to to may end: not beyond a side that is cut
+        // off straight, as the next tile goes on there.
+        struct Fence {
+            float low = -1e9f;
+            float high = 1e9f;
+            float operator()(float own, float to) const { return std::clamp(to, std::min(own, low), std::max(own, high)); }
+        };
+        Fence Sides(bool across) const
+        {
+            const int length = across ? w : h;
+            const int width = across ? h : w;
+            const int low = across ? inside.left : inside.top;
+            const int high = (across ? inside.right : inside.bottom) - 1;
+            const int from = across ? inside.top : inside.left;
+            const int to = across ? inside.bottom : inside.right;
+            Fence f;
+            if (low < 0 || high >= length || low >= high || from < 0 || to > width || from >= to)
+                return f;
+            const auto cut = [&](int line) {
+                int has = 0;
+                for (int i = from; i < to; i++)
+                    has += at[static_cast<size_t>(across ? i : line) * static_cast<size_t>(w) + static_cast<size_t>(across ? line : i)].keep >= 128 ? 1 : 0;
+                return has * 2 >= to - from;
+            };
+            if (cut(low))
+                f.low = static_cast<float>(low);
+            if (cut(high))
+                f.high = static_cast<float>(high);
+            return f;
         }
         // Between four pixels, times by.
         Four Tap(float x, float y, float by) const
@@ -311,6 +344,7 @@ namespace {
 
     struct Kept {
         pack::Image pixels;
+        std::shared_ptr<const std::vector<uint32_t>> colours;
         std::vector<uint32_t> palette;
         pack::Blend blend = pack::Blend::Plain;
         int trans = 0;
@@ -340,7 +374,7 @@ namespace {
     const Layer& LayerOf(const pack::Cell& c)
     {
         for (auto it = g_kept.begin(); it != g_kept.end(); ++it) {
-            if (it->pixels == c.pixels && it->blend == c.blend && it->trans == c.trans && it->palette == c.palette) {
+            if (it->pixels == c.pixels && it->colours == c.colours && it->blend == c.blend && it->trans == c.trans && it->palette == c.palette) {
                 g_kept.splice(g_kept.begin(), g_kept, it);
                 return it->layer;
             }
@@ -349,13 +383,30 @@ namespace {
             g_keptBytes -= g_kept.back().layer.at.size() * sizeof(pack::Paint);
             g_kept.pop_back();
         }
-        g_kept.push_front({ c.pixels, c.palette, c.blend, c.trans, {} });
+        g_kept.push_front({ c.pixels, c.colours, c.palette, c.blend, c.trans, {} });
         Layer& l = g_kept.front().layer;
         l.w = c.frame.width;
         l.h = c.frame.height;
         l.cx = c.frame.centerX;
         l.cy = c.frame.centerY;
         l.at.resize(static_cast<size_t>(l.w) * static_cast<size_t>(l.h));
+        // The pictures have a margin around the game's own frame; where they
+        // are made from it (glow.cpp) its outermost pixels are soft as well.
+        const int soft = c.colours != nullptr ? c.scale : 0;
+        const int left = c.frame.centerX - c.frame.centerX1 * c.scale;
+        const int top = c.frame.centerY - c.frame.centerY1 * c.scale;
+        l.inside = { left + soft, top + soft, left + c.frame.width1 * c.scale - soft, top + c.frame.height1 * c.scale - soft };
+        if (c.colours != nullptr) {
+            for (size_t i = 0; i < l.at.size(); i++) {
+                const uint32_t v = (*c.colours)[i];
+                const auto of256 = [v](int shift) { return static_cast<uint16_t>((v >> shift & 0xFF) << 8); };
+                const uint32_t cover = v >> 24;
+                l.at[i] = { static_cast<uint16_t>(cover + (cover >> 7)), of256(16), of256(8), of256(0) };
+            }
+            Mark(&l);
+            g_keptBytes += l.at.size() * sizeof(pack::Paint);
+            return l;
+        }
         std::vector<pack::Cell> one { c };
         one[0].x = 0;
         one[0].y = 0;
@@ -513,7 +564,10 @@ namespace {
         return nodes;
     }
 
-    void PaintMoved(const Layer& first, const Layer& second, const Step& s, const std::vector<Node>& nodes, const Grid& g, int yFirst, int yEnd, pack::Paints* out)
+    // The sides of the first and of the second, across and down.
+    using Fences = std::array<Layer::Fence, 4>;
+
+    void PaintMoved(const Layer& first, const Layer& second, const Step& s, const std::vector<Node>& nodes, const Fences* fences, const Grid& g, int yFirst, int yEnd, pack::Paints* out)
     {
         const float right = static_cast<float>(s.left + s.columns * kBlock);
         const float bottom = static_cast<float>(s.top + s.rows * kBlock);
@@ -550,6 +604,11 @@ namespace {
                                 high[j] = std::max(high[j], f[k + j]);
                             }
                         }
+                        // A way that is stopped ends between its start and its end.
+                        for (int j = 0; fences != nullptr && j < 2; j++) {
+                            low[j] = std::min(low[j], 0.0f);
+                            high[j] = std::max(high[j], 0.0f);
+                        }
                         const auto whole = [](float v) { return static_cast<int>(std::floor(v)); };
                         return l.Any(whole(x0 + low[0]) + l.cx, whole(y0 + low[1]) + l.cy, whole(x0 + high[0]) + kBlock + 2 + l.cx, whole(y0 + high[1]) + kBlock + 2 + l.cy);
                     };
@@ -585,10 +644,16 @@ namespace {
                 from = std::min(from, x);
                 for (; x < end; x++) {
                     Four v {};
+                    Four to = place;
+                    if (fences != nullptr) {
+                        const Four own { { g.X(x) + static_cast<float>(first.cx), py + static_cast<float>(first.cy), g.X(x) + static_cast<float>(second.cx), py + static_cast<float>(second.cy) } };
+                        for (int i = 0; i < 4; i++)
+                            to.v[i] = (*fences)[static_cast<size_t>(i)](own[i], to[i]);
+                    }
                     if ((need & 1) != 0)
-                        v += first.Tap(place[0], place[1], share);
+                        v += first.Tap(to[0], to[1], share);
                     if ((need & 2) != 0)
-                        v += second.Tap(place[2], place[3], 1 - share);
+                        v += second.Tap(to[2], to[3], 1 - share);
                     Over(row + x, v);
                     place += wide;
                     share += more;
@@ -619,6 +684,7 @@ const pack::Paints& Paint(const std::vector<pack::Cell>& cells, const std::vecto
         const Layer* second = nullptr;
         const Step* step = nullptr;
         std::vector<Node> nodes;
+        std::optional<Fences> fences;
         Turned pieces[2];
         int count = 0;
     };
@@ -626,7 +692,7 @@ const pack::Paints& Paint(const std::vector<pack::Cell>& cells, const std::vecto
     Hold(cells.size() * 2);
     for (size_t i = 0; i < cells.size(); i++) {
         const pack::Cell& c = cells[i];
-        if (c.pixels == nullptr)
+        if (c.pixels == nullptr && c.colours == nullptr)
             continue;
         g.unit = static_cast<float>(c.scale) / static_cast<float>(factor);
         g.x0 = static_cast<float>((place.left - c.x) * c.scale);
@@ -635,8 +701,8 @@ const pack::Paints& Paint(const std::vector<pack::Cell>& cells, const std::vecto
         w.grid = g;
         w.second = &LayerOf(c);
         const Moving& m = moving[i];
-        if (m.first.pixels == nullptr || m.step == nullptr) {
-            w.pieces[0] = Still(m.first.pixels != nullptr && t < 0.5f ? LayerOf(m.first) : *w.second, 1);
+        if (!m.Moves() || m.step == nullptr) {
+            w.pieces[0] = Still(m.Moves() && t < 0.5f ? LayerOf(m.first) : *w.second, 1);
             w.count = 1;
         } else if (m.step->stiff) {
             w.first = &LayerOf(m.first);
@@ -651,6 +717,8 @@ const pack::Paints& Paint(const std::vector<pack::Cell>& cells, const std::vecto
             w.first = &LayerOf(m.first);
             w.step = m.step;
             w.nodes = NodesAt(*m.step, m.reversed, t);
+            if (m.tile)
+                w.fences = Fences { w.first->Sides(true), w.first->Sides(false), w.second->Sides(true), w.second->Sides(false) };
         }
         works.push_back(std::move(w));
     }
@@ -664,7 +732,7 @@ const pack::Paints& Paint(const std::vector<pack::Cell>& cells, const std::vecto
             if (w.count != 0)
                 PaintTurned(w.pieces, w.count, w.grid, from, to, &out);
             else
-                PaintMoved(*w.first, *w.second, *w.step, w.nodes, w.grid, from, to, &out);
+                PaintMoved(*w.first, *w.second, *w.step, w.nodes, w.fences ? &*w.fences : nullptr, w.grid, from, to, &out);
         }
     });
     if (place.mirrorY) {

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -52,8 +53,11 @@ namespace {
     // action's file, and when the others set off: together they change at once.
     int64_t g_came = -1;
     std::vector<int64_t> g_setOff;
+    // The cells of this thing so far: an effect can draw one file many times.
+    std::vector<std::string> g_drawn;
 
-    void NoteMoving(const pack::Cell& c, const std::string& name, const pack::File* file, int frame)
+    // own gives the cell one of the game's own frames.
+    void NoteMoving(const pack::Cell& c, const std::string& name, const pack::File* file, int frame, const std::function<bool(pack::Cell*, int)>& own)
     {
         namespace limbs = platform::limb_motion;
         limbs::Moving moving;
@@ -61,27 +65,39 @@ namespace {
             int64_t tick = 0;
             double tau = 0;
             smooth_motion::Moment(&tick, &tau);
-            const limbs::Poses::Pose& pose = g_poses.At(g_subject, name, frame, tick);
+            const auto times = std::count(g_drawn.begin(), g_drawn.end(), name);
+            g_drawn.push_back(name);
+            const limbs::Poses::Pose& pose = g_poses.At(g_subject, times == 0 ? name : name + '#' + std::to_string(times), frame, tick);
             const double progress = limbs::Progress(pose, tau);
             if (pose.last < 0) {
                 g_came = std::max(g_came, pose.since);
             }
             if (progress < 1) {
-                const limbs::File* const maps = file != nullptr && c.pixels != nullptr ? limbs::Open(name) : nullptr;
+                const bool packed = file != nullptr && c.pixels != nullptr;
+                const bool effect = !packed && c.blend != pack::Blend::Plain && c.blend != pack::Blend::ClearShadow;
+                const limbs::File* const maps = packed || effect ? limbs::Open(name) : nullptr;
                 moving.step = maps != nullptr ? maps->Find(pose.last, frame, &moving.reversed) : nullptr;
-                const pack::Frame* const last = maps != nullptr ? file->Find(static_cast<size_t>(pose.last)) : nullptr;
+                const pack::Frame* const last = maps != nullptr && packed ? file->Find(static_cast<size_t>(pose.last)) : nullptr;
                 if (last != nullptr) {
                     moving.first = c;
                     moving.first.original.clear();
                     moving.first.frame = *last;
                     moving.first.pixels = pack::Decoded(*file, *last);
+                    moving.first.image = file->Id() << 32 | last->offset;
                 }
-                if (moving.first.pixels == nullptr) {
+                if (maps != nullptr && effect) {
+                    moving.first = c;
+                    if (!own(&moving.first, pose.last)) {
+                        moving.first = {};
+                    }
+                }
+                if (!moving.Moves()) {
                     g_leaps = true;
                 } else {
                     g_cuts = g_cuts || moving.step == nullptr;
                     g_setOff.push_back(pose.since);
                     g_progress = std::min(g_progress, progress);
+                    moving.at = progress;
                     smooth_motion::GoesOn(static_cast<double>(pose.since + pose.span));
                 }
             }
@@ -188,7 +204,19 @@ namespace {
         if (c.palette.empty()) {
             c.palette.assign(rgbPalette, rgbPalette + 256);
         }
-        NoteMoving(c, std::string(cell.GetResRef().GetResRefStr()), file.get(), static_cast<int>(cell.m_pFrame - pRes->m_pFrames));
+        NoteMoving(c, std::string(cell.GetResRef().GetResRefStr()), file.get(), static_cast<int>(cell.m_pFrame - pRes->m_pFrames), [&](pack::Cell* to, int which) {
+            FRAMEENTRY* const last = pRes->m_pFrames + which;
+            const BYTE* const data = last->nWidth != 0 && last->nHeight != 0 ? pRes->GetFrameData(last, FALSE) : NULL;
+            if (data == NULL) {
+                return false;
+            }
+            to->frame.width1 = last->nWidth;
+            to->frame.height1 = last->nHeight;
+            to->frame.centerX1 = last->nCenterX;
+            to->frame.centerY1 = last->nCenterY;
+            to->original = Indices(data, pRes->GetCompressed(last, FALSE) != FALSE, static_cast<size_t>(last->nWidth) * static_cast<size_t>(last->nHeight), c.transparent);
+            return true;
+        });
         g_cells.push_back(std::move(c));
         return true;
     }
@@ -213,7 +241,13 @@ void StartCreature()
     g_tint.reset();
 }
 
-Subject::Subject(int id) { g_subject = id; }
+Subject::Subject(int id)
+{
+    if (platform::limb_motion::On()) {
+        g_subject = id;
+        g_drawn.clear();
+    }
+}
 Subject::~Subject() { g_subject = -1; }
 
 void NoteTint(uint32_t rgb) { g_tint = rgb; }
@@ -277,10 +311,11 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
         m_cells.clear();
     }
     g_leaps = g_leaps || std::find(g_setOff.begin(), g_setOff.end(), g_came) != g_setOff.end();
-    if (m_noted && !g_leaps && g_progress < 1 && g_moving.size() == m_cells.size()) {
+    // The cells of an effect are on their way each for itself.
+    if (m_noted && (m_glow || !g_leaps) && g_progress < 1 && g_moving.size() == m_cells.size()) {
         m_moving.swap(g_moving);
         m_progress = g_progress;
-        if (g_cuts) {
+        if (g_cuts && !m_glow) {
             for (platform::limb_motion::Moving& moving : m_moving) {
                 moving.step = nullptr;
             }
@@ -307,7 +342,7 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
         // A redrawn creature can be larger than the original.
         RECT reach = pack::Reach(m_cells);
         for (const platform::limb_motion::Moving& moving : m_moving) {
-            if (moving.first.pixels == nullptr) {
+            if (!moving.Moves()) {
                 continue;
             }
             // Between two poses a limb can be outside both; a blade far more.
@@ -489,7 +524,7 @@ bool Capture::PaintGlow(const std::vector<uint32_t>& before, const std::vector<u
     if (!pack::Visible(coarse, before, after, w, h, &g_visible)) {
         return false;
     }
-    layer.AddGlow(m_width, m_height, m_rect, before, after, g_visible, platform::glow::Pictures(m_cells, view, layer.Factor()));
+    layer.AddGlow(m_width, m_height, m_rect, before, after, g_visible, platform::glow::Pictures(m_cells, view, layer.Factor(), m_moving));
     return true;
 }
 

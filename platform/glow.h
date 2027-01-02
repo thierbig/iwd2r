@@ -13,6 +13,7 @@
 #pragma once
 
 #include "platform/creature_pack.h"
+#include "platform/limb_motion.h"
 #include "platform/pixel_rows.h"
 
 #include <cstddef>
@@ -69,7 +70,9 @@ struct Picture {
 
 // The cells' pictures, factor (1, 2 or 4) times the game's size. Those of the
 // last frames are kept, up to a limit.
-std::vector<Picture> Pictures(const std::vector<creature_pack::Cell>& cells, const View& view, int factor);
+// With moving (as many as cells, or none) a cell on its way is painted between
+// its last picture and its own.
+std::vector<Picture> Pictures(const std::vector<creature_pack::Cell>& cells, const View& view, int factor, const std::vector<limb_motion::Moving>& moving = {});
 
 // What the engine makes of the ground (width x height of the view): the game's
 // own frames drawn over it.

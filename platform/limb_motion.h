@@ -54,9 +54,12 @@ private:
 
 // A cell of a creature on its way: between first and the cell itself.
 struct Moving {
-    creature_pack::Cell first; // the cell with the last pose's image; no pixels for a cell that stands
+    creature_pack::Cell first; // the cell with the last pose's image; empty for a cell that stands
     const Step* step = nullptr; // none: the last pose until half way, then the new one
     bool reversed = false;
+    bool Moves() const { return first.pixels != nullptr || first.colours != nullptr || !first.original.empty(); }
+    double at = 1; // how far this one is, for an effect, whose cells go each their own way
+    bool tile = false; // an effect's: a side that is cut off straight goes on in another cell
 };
 
 // When a cell of a thing got its pose.
