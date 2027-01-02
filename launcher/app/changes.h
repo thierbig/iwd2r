@@ -41,6 +41,7 @@ inline const ChangeGroup kPlays {
         "There is no multiplayer.",
         "The view can follow the group while it walks. Settings or Ctrl+Shift+G turns that on.",
         "Space can press Continue and End Dialogue in conversations. Settings or Ctrl+Shift+O turns that on.",
+        "With the mouse on a portrait the game can list the active spells and how long they last. Settings or Ctrl+Shift+O turns that on.",
         "The game can keep your last quick saves, up to ten, instead of one and its copy. Settings or Ctrl+Shift+O turns that on.",
         "The keys W, A, S and D can move the view of the world. Ctrl+Shift+W turns that on.",
         "The music of an area starts when you arrive and comes back after a minute or so. In the original, Targos was silent for four minutes first. Settings has a switch.",

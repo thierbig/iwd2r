@@ -492,6 +492,8 @@ set(IWD2R_ENGINE_SOURCES
     "src/OpeningMusic.cpp"
     "src/ScreenLayout.cpp"
     "src/OpeningMusic.h"
+    "src/PortraitStatus.cpp"
+    "src/PortraitStatus.h"
     "src/QuickSaves.cpp"
     "src/QuickSaves.h"
     "src/ScreenLayout.h"

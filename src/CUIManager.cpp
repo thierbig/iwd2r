@@ -8,6 +8,7 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "CWarp.h"
+#include "PortraitStatus.h"
 
 #ifdef IWD2R_IWD2EE
 #include "Iwd2eeSeam.h"
@@ -164,6 +165,8 @@ void CUIManager::TimerAsynchronousUpdate()
 {
     DWORD nID = -1;
     if (m_bInitialized) {
+        portrait_status::Update(this); // DEVIATION: Portrait Status.
+
         // 0x4D3F28: a hidden interface neither updates its panels nor counts
         // toward the tooltip.
         if (field_18 && !m_bHidden) {

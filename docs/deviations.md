@@ -32,6 +32,7 @@ Everything iwd2r does differently from `iwd2.exe` v2.01 on purpose. The [README]
 - `WASD Panning` (an iwd2r key, off by default; Ctrl+Shift+W switches it): W, A, S and D move the view of the world while they are held, and are no hotkeys there except with Shift (`src/render/wasd_panning.h`).
 - `Follow Camera` (an iwd2r key, off by default; Ctrl+Shift+G switches it): the view stays over the selected characters, or the party, while they walk (`src/render/follow_camera.h`).
 - `Space Continues` (an iwd2r key, off by default): in a conversation Space presses the Continue or End Dialogue button, as Enter does (`CScreenWorld::OnKeyDown`). Where there are replies to choose from it does what it always did.
+- `Portrait Status` (an iwd2r key, off by default): with the mouse on a portrait a card beside it lists what is active on the character, each spell with the time it has left, and a number behind the icons counts the spells without one (`src/PortraitStatus.h`). The exe has icons there, and their names on the character record.
 - `Quick Saves` (an iwd2r key, off by default): the last 1 to 10 quick saves are kept (`src/QuickSaves.h`). The exe keeps one and a copy of the one before, and deletes that copy before the new save is written.
 - `Highlight Key` (an iwd2r key, `Alt` by default): another key shows doors and containers in Alt's place (`src/render/highlight_key.h`).
 - Ctrl+C, Ctrl+V and Ctrl+X also work in the name and biography fields while a character is made or changed. There the exe doesn't know Ctrl is down and types the letter.

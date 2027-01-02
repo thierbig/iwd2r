@@ -31,6 +31,7 @@ struct Extra {
 };
 inline constexpr Extra kExtras[] = {
     { "space_continues", "Space Continues", "Space goes on in conversations", "It presses Continue and End Dialogue, as Enter does. It still pauses outside conversations." },
+    { "portrait_status", "Portrait Status", "Spells and effects at the portraits", "Rest the mouse on a portrait to see what is active on the character and how long it lasts." },
 };
 
 struct ScreenSize {
