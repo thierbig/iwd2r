@@ -37,13 +37,14 @@ struct Line {
 struct Card {
     std::vector<Line> lines;
     RECT about = {}; // what it stands beside, in pixels of the engine's frame
-    bool inside = false; // at the top of about, in its middle, and not beside it
+    bool inside = false; // at the top of about, in its middle, and not beside it; in the interface's size over the world too
     int widest = 260; // in pixels of the original's interface; longer lines are broken
 };
 
 // The places for a card, each with one at most.
 enum class Place {
     Hover, // beside what the mouse is on
+    Journal, // at the top of the world (platform/journal_note.h)
     kCount,
 };
 

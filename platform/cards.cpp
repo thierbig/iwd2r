@@ -308,6 +308,9 @@ const text::Overlay* Compose(const std::vector<text::Placement>& placements, int
         const RECT& r = cards[i].card.about;
         change[i] = cards[i].change;
         unit[i] = p.sx;
+        const auto ui = std::find_if(placements.begin(), placements.end(), [](const text::Placement& q) { return q.ui; });
+        if (cards[i].card.inside && ui != placements.end())
+            unit[i] = ui->sx;
         const auto px = [&](LONG x) { return static_cast<LONG>(std::lround(p.x + static_cast<float>(x - p.frame.left) * p.sx)); };
         const auto py = [&](LONG y) { return static_cast<LONG>(std::lround(p.y + static_cast<float>(y - p.frame.top) * p.sy)); };
         about[i] = { px(r.left), py(r.top), px(r.right), py(r.bottom) };

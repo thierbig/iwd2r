@@ -7,6 +7,7 @@
 #include "CUIControlTextDisplay.h"
 #include "CUIPanel.h"
 #include "CUtil.h"
+#include "journal/added_note.h"
 
 // 0x84C4E4
 const INT CGameJournal::NUM_CHAPTERS = 7;
@@ -155,6 +156,8 @@ BOOL CGameJournal::AddEntry(STRREF strText, INT nChapter, LONG nTime, WORD nType
 
     if (!bFound) {
         m_aChapters[nChapter]->AddTail(pEntry);
+        // DEVIATION: Journal Popup.
+        iwd2::journal::NoteAdded(strText);
         if (!g_pChitin->cNetwork.GetSessionOpen()
             || g_pChitin->cNetwork.GetSessionHosting()) {
             g_pBaldurChitin->GetObjectGame()->FeedBack(CInfGame::FEEDBACK_JOURNAL_UPDATE,
@@ -321,6 +324,7 @@ void CGameJournal::UpdateTextDisplay(INT nChapter, CUIControlTextDisplay* pText)
 // 0x4C6B40
 void CGameJournal::ClearAllEntries()
 {
+    iwd2::journal::ForgetNotes(); // iwd2r's "Journal Popup"
     for (INT i = 0; i < NUM_CHAPTERS; i++) {
         // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameJournal.cpp
         // __LINE__: 623

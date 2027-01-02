@@ -47,6 +47,7 @@ inline const ChangeGroup kPlays {
         "Space can press Continue and End Dialogue in conversations. Settings or Ctrl+Shift+O turns that on.",
         "The game can keep your last quick saves, up to ten, instead of one and its copy. Settings or Ctrl+Shift+O turns that on.",
         "The journal can sort its entries into open quests, finished quests and the rest. Settings or Ctrl+Shift+O turns that on.",
+        "A small note can tell you when something is added to the journal. Settings or Ctrl+Shift+O turns that on.",
         "The keys W, A, S and D can move the view of the world. Ctrl+Shift+W turns that on.",
         "The music of an area starts when you arrive and comes back after a minute or so. In the original, Targos was silent for four minutes first. Settings has a switch.",
         "You can switch to other programs with Alt+Tab; the game waits.",
