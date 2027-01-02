@@ -794,6 +794,25 @@ TEST_CASE("a part of the HD pack for a newer iwd2r waits for it")
     CHECK(world.Get({ "movies" }).Good());
 }
 
+TEST_CASE("a part that this launcher was never told about goes where the pack says")
+{
+    World world;
+    REQUIRE(world.Get(kAll).Good());
+    FakePack::Part& limbs = world.pack.parts["limbs"];
+    limbs.folder = "hd/limbs";
+    limbs.files["CHMB1.I2M"] = Art("way", 2000);
+    world.pack.Publish();
+    // Nobody gets it unasked, and what is there stays as it is.
+    for (const auto& part : world.Look().bytes)
+        CHECK(part.second == (part.first == "limbs" ? 2000 : 0));
+    REQUIRE(world.Get({ "limbs" }).Good());
+    CHECK(world.There("limbs"));
+    for (const std::string& part : kAll)
+        CHECK(world.There(part));
+    CHECK(world.Ini("HD Pack") == ToGamePath(world.root / "packs" / "hd"));
+    CHECK(IsFile(world.root / "packs" / "hd" / "limbs" / "CHMB1.I2M"));
+}
+
 TEST_CASE("an unfinished download can be thrown away")
 {
     World world;

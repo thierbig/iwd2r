@@ -10,7 +10,8 @@
 // step between two frames a coarse grid of where each part comes from in the
 // one and in the other, or that the cell turns as one stiff piece (a blade).
 // Both frames are painted with the palette of the moment and then moved, so
-// every colour effect is kept.
+// every colour effect is kept. It also says which art it was made from: with
+// other art (another pack, a mod) it is not used.
 #pragma once
 
 #include "platform/creature_pack.h"
@@ -46,11 +47,17 @@ public:
     const Step* Find(int from, int to, bool* reversed) const;
     size_t Size() const { return m_steps.size(); }
     size_t Bytes() const { return m_bytes; }
+    // The art it is for: creature_pack::File::Print, or OwnPrint without one.
+    uint32_t Art() const { return m_art; }
 
 private:
     std::unordered_map<uint32_t, Step> m_steps;
     size_t m_bytes = 0;
+    uint32_t m_art = 0;
 };
+
+// The print of a BAM's own frames: of its frame entries as the file has them.
+uint32_t OwnPrint(const void* entries, size_t bytes);
 
 // A cell of a creature on its way: between first and the cell itself.
 struct Moving {
@@ -101,6 +108,8 @@ void BeginFrame();
 // The maps of a BAM, or null: there are none, or they are still being read.
 // Good until the next BeginFrame.
 const File* Open(const std::string& name);
+// Whether they are for this art; says it once on the console when not.
+bool Fits(const File& maps, const std::string& name, uint32_t art);
 // Creatures painted between two poses since the last call.
 int TakeCount();
 

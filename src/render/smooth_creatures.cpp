@@ -56,8 +56,8 @@ namespace {
     // The cells of this thing so far: an effect can draw one file many times.
     std::vector<std::string> g_drawn;
 
-    // own gives the cell one of the game's own frames.
-    void NoteMoving(const pack::Cell& c, const std::string& name, const pack::File* file, int frame, const std::function<bool(pack::Cell*, int)>& own)
+    // own gives the cell one of the game's own frames, ownPrint what they are.
+    void NoteMoving(const pack::Cell& c, const std::string& name, const pack::File* file, int frame, const std::function<bool(pack::Cell*, int)>& own, const std::function<uint32_t()>& ownPrint)
     {
         namespace limbs = platform::limb_motion;
         limbs::Moving moving;
@@ -75,7 +75,10 @@ namespace {
             if (progress < 1) {
                 const bool packed = file != nullptr && c.pixels != nullptr;
                 const bool effect = !packed && c.blend != pack::Blend::Plain && c.blend != pack::Blend::ClearShadow;
-                const limbs::File* const maps = packed || effect ? limbs::Open(name) : nullptr;
+                const limbs::File* maps = packed || effect ? limbs::Open(name) : nullptr;
+                if (maps != nullptr && !limbs::Fits(*maps, name, packed ? file->Print() : ownPrint())) {
+                    maps = nullptr;
+                }
                 moving.step = maps != nullptr ? maps->Find(pose.last, frame, &moving.reversed) : nullptr;
                 const pack::Frame* const last = maps != nullptr && packed ? file->Find(static_cast<size_t>(pose.last)) : nullptr;
                 if (last != nullptr) {
@@ -216,7 +219,8 @@ namespace {
             to->frame.centerY1 = last->nCenterY;
             to->original = Indices(data, pRes->GetCompressed(last, FALSE) != FALSE, static_cast<size_t>(last->nWidth) * static_cast<size_t>(last->nHeight), c.transparent);
             return true;
-        });
+        },
+            [&] { return platform::limb_motion::OwnPrint(pRes->m_pFrames, pHeader->nFrames * sizeof(FRAMEENTRY)); });
         g_cells.push_back(std::move(c));
         return true;
     }
