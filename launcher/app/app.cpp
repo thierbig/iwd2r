@@ -2544,19 +2544,18 @@ void App::DrawSettings()
     ImGui::Checkbox("Heart of Fury for new games", &m_settings.heartOfFury);
     Small("Much stronger enemies, meant for a party that has finished the game. A saved game keeps the mode it was started in.");
     EndPanel();
-    BeginPanel("marks", column);
-    Heading("Extras in the world");
-    ImGui::Checkbox("Health bars in a fight", &m_settings.healthBars);
-    Small("Over everyone you can see. Of your enemies they show what the words at the pointer do: uninjured, injured, near death.");
-    Row("Outline around", at);
-    int outline = m_settings.outline == "all" ? 2 : m_settings.outline == "pointed" ? 1 : 0;
-    if (Combo("##outline", { "Nobody", "The creature you point at", "Everyone" }, outline))
-        m_settings.outline = outline == 2 ? "all" : outline == 1 ? "pointed" : "off";
-    ImGui::Checkbox("Grey world when paused", &m_settings.greyPause);
-    EndPanel();
     BeginPanel("extras", column);
     Heading("Extras");
     Small("Not in the original, and off until you switch them on. In the game: Ctrl+Shift+O.");
+    ImGui::Checkbox("Health bars in a fight", &m_settings.healthBars);
+    Small("Over everyone you can see. Of your enemies they show what the words at the pointer do: uninjured, injured, near death.");
+    Row("Outline around", at);
+    int outline = m_settings.outline == "all" ? 2 : m_settings.outline == "pointed" ? 1
+                                                                                    : 0;
+    if (Combo("##outline", { "Nobody", "The creature you point at", "Everyone" }, outline))
+        m_settings.outline = outline == 2 ? "all" : outline == 1 ? "pointed"
+                                                                 : "off";
+    ImGui::Checkbox("Grey world when paused", &m_settings.greyPause);
     for (size_t i = 0; i < std::size(kExtras); ++i) {
         ImGui::Checkbox(kExtras[i].label, &m_settings.extras[i]);
         Small(kExtras[i].hint);
