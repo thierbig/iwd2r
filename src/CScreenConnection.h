@@ -47,6 +47,7 @@ public:
     /* 0018 */ void EngineDeactivated() override;
     /* 001C */ void EngineDestroyed() override;
     /* 0020 */ void EngineInitialized() override;
+    /* 0038 */ BOOL GetCtrlKey() override;
     /* 0030 */ BOOL CheckSystemKeyCtrl() override;
     /* 0034 */ void SetSystemKeyCtrl(BOOLEAN bValue) override;
     /* 003C */ BOOL CheckSystemKeyShift() override;

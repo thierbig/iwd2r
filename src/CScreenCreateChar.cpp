@@ -352,6 +352,14 @@ void CScreenCreateChar::SetSystemKeyCtrl(BOOLEAN bValue)
     m_bCtrlKeyDown = bValue;
 }
 
+// NOTE: Not a function of the original: this screen has CWarp's, which is FALSE.
+// DEVIATION: Its text fields know Ctrl, for copy and paste. The original types a
+// v for Ctrl+V here.
+BOOL CScreenCreateChar::GetCtrlKey()
+{
+    return m_bCtrlKeyDown;
+}
+
 // 0x49FC40
 BOOL CScreenCreateChar::CheckSystemKeyShift()
 {

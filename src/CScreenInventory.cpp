@@ -229,6 +229,14 @@ void CScreenInventory::SetSystemKeyCtrl(BOOLEAN bValue)
     m_bCtrlKeyDown = bValue;
 }
 
+// NOTE: Not a function of the original: this screen has CWarp's, which is FALSE.
+// DEVIATION: Its text fields know Ctrl, for copy and paste. The original types a
+// v for Ctrl+V here.
+BOOL CScreenInventory::GetCtrlKey()
+{
+    return m_bCtrlKeyDown;
+}
+
 // 0x699600
 SHORT CScreenInventory::GetNumVirtualKeys()
 {

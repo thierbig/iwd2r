@@ -35,6 +35,7 @@ inline const ChangeGroup kPlays {
         "Escape or a click skips the intro, also the first time.",
         "Closing the window closes the game. The original asked if you were sure.",
         "A new game pauses by itself only when an enemy is sighted or a trap is found. More reasons are in Settings.",
+        "Alt shows doors, chests and loot while you hold it. Settings can give that to Tab instead.",
         "Settings has the game's speed and the cheat console. Before, both needed a change in a file.",
         "There is no multiplayer.",
         "The keys W, A, S and D can move the view of the world. Ctrl+Shift+W turns that on.",

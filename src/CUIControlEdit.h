@@ -24,6 +24,7 @@ public:
     /* 0070 */ virtual void SetText(CString sText);
 
     void AdjustVisibleIndex();
+    void Paste(LPCSTR pText);
 
     /* 0052 */ CVidMosaic m_mosBackground;
     /* 0106 */ CVidMosaic m_mosTextFocusedBackground;

@@ -21,6 +21,7 @@
 #include "CVidPoly.h"
 #include "Iwd2eeUi.h"
 #include "marshal_ptr.h"
+#include "render/highlight_key.h"
 
 // 0x8D3988
 const CResRef CGameContainer::RESREF_AR6051("AR6051");
@@ -896,7 +897,7 @@ void CGameContainer::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
                         }
 
                         if (g_pBaldurChitin->pActiveEngine == g_pBaldurChitin->m_pEngineWorld
-                            && g_pBaldurChitin->m_pEngineWorld->GetMenuKey() == TRUE) {
+                            && render::highlight_key::Shows(*g_pBaldurChitin->m_pEngineWorld)) {
                             pCell->m_bShadowOn = TRUE;
                             bHighlightAll = TRUE;
                         }
@@ -978,7 +979,7 @@ void CGameContainer::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
         }
     } else if (m_pArea->m_visibility.IsTileExplored(m_pArea->m_visibility.PointToTile(m_pos))
         && g_pBaldurChitin->pActiveEngine == g_pBaldurChitin->m_pEngineWorld
-        && g_pBaldurChitin->m_pEngineWorld->GetMenuKey() == TRUE) {
+        && render::highlight_key::Shows(*g_pBaldurChitin->m_pEngineWorld)) {
         if (CInfinity::TRANSLUCENT_BLTS_ON && !g_pChitin->cVideo.m_bIs3dAccelerated) {
             FillPoly(pArea, pVidMode, nSurface, g_pChitin->GetCurrentVideoMode()->PackColor(rgbAction));
             bFilled = TRUE;

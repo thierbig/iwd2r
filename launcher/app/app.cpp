@@ -2506,6 +2506,14 @@ void App::DrawSettings()
     if (Combo("##speed", speeds, speed))
         m_settings.gameSpeed = steps[static_cast<size_t>(speed)];
     Small("A higher speed is for everything in the game, fights too.");
+    std::vector<std::string> keys { "Alt", "Tab" };
+    if (std::find(keys.begin(), keys.end(), m_settings.highlightKey) == keys.end())
+        keys.push_back(m_settings.highlightKey); // set by hand
+    int key = static_cast<int>(std::find(keys.begin(), keys.end(), m_settings.highlightKey) - keys.begin());
+    Row("Show chests", at);
+    if (Combo("##highlight", keys, key))
+        m_settings.highlightKey = keys[static_cast<size_t>(key)];
+    Small("Hold this key to see doors, chests and loot. For any other key, change Highlight Key in icewind2.ini.");
     ImGui::Checkbox("Cheat console", &m_settings.cheats);
     Small("Ctrl+Tab opens it in the game.");
     ImGui::Checkbox("Heart of Fury for new games", &m_settings.heartOfFury);

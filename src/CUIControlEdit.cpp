@@ -7,6 +7,7 @@
 #include "CUIPanel.h"
 #include "CUtil.h"
 #include "CVidInf.h"
+#include "platform/clipboard.h"
 
 // 0x4D6770
 CUIControlEdit::CUIControlEdit(CUIPanel* panel, UI_CONTROL_EDIT* controlInfo, int a3)
@@ -216,6 +217,28 @@ BOOL CUIControlEdit::OnRButtonDown(CPoint pt)
     return TRUE;
 }
 
+// NOTE: Not a function of the original: OnKeyDown (0x4D7130) repeats this for
+// Ctrl+V and Shift+Insert, with the clipboard's text.
+void CUIControlEdit::Paste(LPCSTR pText)
+{
+    // DEVIATION: The original puts in the whole text, past the field's limit and
+    // with characters no key types, and leaves the cursor before it. Ours takes
+    // what the keys could have typed, and the cursor goes behind it.
+    const INT nRoom = m_nMaxLength - m_sText.GetLength();
+    if (nRoom <= 0) {
+        return;
+    }
+    CString sPaste(platform::clipboard::Typed(pText, nRoom, field_85C == 2).c_str());
+    if (m_nTextCapitalization == 1) {
+        sPaste.MakeUpper();
+    } else if (m_nTextCapitalization == 2) {
+        sPaste.MakeLower();
+    }
+    m_sText = m_sText.Left(m_nCursorIndex) + sPaste + m_sText.Right(m_sText.GetLength() - m_nCursorIndex);
+    m_nCursorIndex += static_cast<SHORT>(sPaste.GetLength());
+    AdjustVisibleIndex();
+}
+
 // 0x4D7130
 void CUIControlEdit::OnKeyDown(SHORT nKey)
 {
@@ -335,9 +358,7 @@ void CUIControlEdit::OnKeyDown(SHORT nKey)
                 if (hMem != NULL) {
                     LPVOID pMem = GlobalLock(hMem);
                     if (pMem != NULL) {
-                        m_sText = m_sText.Left(m_nCursorIndex)
-                            + CString(reinterpret_cast<LPCSTR>(pMem))
-                            + m_sText.Right(m_sText.GetLength() - m_nCursorIndex);
+                        Paste(reinterpret_cast<LPCSTR>(pMem));
                         GlobalUnlock(hMem);
                     }
                 }
@@ -501,9 +522,7 @@ void CUIControlEdit::OnKeyDown(SHORT nKey)
                 if (hMem != NULL) {
                     LPVOID pMem = GlobalLock(hMem);
                     if (pMem != NULL) {
-                        m_sText = m_sText.Left(m_nCursorIndex)
-                            + CString(reinterpret_cast<LPCSTR>(pMem))
-                            + m_sText.Right(m_sText.GetLength() - m_nCursorIndex);
+                        Paste(reinterpret_cast<LPCSTR>(pMem));
 
                         GlobalUnlock(hMem);
                     }

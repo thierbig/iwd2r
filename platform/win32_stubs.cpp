@@ -456,18 +456,6 @@ HGLOBAL GlobalFree(HGLOBAL memory)
     return NULL;
 }
 
-BOOL OpenClipboard(HWND) { return FALSE; }
-
-BOOL CloseClipboard() { return FALSE; }
-
-BOOL EmptyClipboard() { return FALSE; }
-
-HANDLE GetClipboardData(UINT) { return NULL; }
-
-HANDLE SetClipboardData(UINT, HANDLE) { return NULL; }
-
-BOOL IsClipboardFormatAvailable(UINT) { return FALSE; }
-
 LANGID GetSystemDefaultLangID() { return MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US); }
 
 HANDLE OpenProcess(DWORD, BOOL, DWORD)

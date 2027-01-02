@@ -840,6 +840,20 @@ TEST_CASE("rules: lay on hands follows the object type's class", "[rules][data]"
     CHECK(rules.GetLayOnHandsAmount(typeAI, *pStats) == 0);
 }
 
+namespace {
+
+void SetClipboardText(const char* text)
+{
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, strlen(text) + 1);
+    memcpy(GlobalLock(hMem), text, strlen(text) + 1);
+    GlobalUnlock(hMem);
+    OpenClipboard(NULL);
+    SetClipboardData(CF_TEXT, hMem);
+    CloseClipboard();
+}
+
+}
+
 // CUIControlEdit::OnKeyDown (0x4D7130): Enter puts a changed text at the head
 // of the history and moves the rest down, the oldest dropped; up shows the
 // entry at the history index and moves it on, down the one two back. The
@@ -980,6 +994,56 @@ TEST_CASE("edit: the OEM punctuation keys", "[edit][data]")
     pWorld->SetSystemKeyShift(FALSE);
     CHECK(pEdit->m_sText == "CTRLALTDELETE:");
     CHECK(pEdit->m_nCursorIndex == 14);
+    pEdit->m_sText = "";
+    pEdit->m_nCursorIndex = 0;
+}
+
+// Ctrl+C and Ctrl+V (CUIControlEdit::OnKeyDown 0x4D7130): a paste is what the
+// keys could have typed, no longer than the field, and the cursor goes behind.
+TEST_CASE("edit: copy and paste", "[edit][clipboard][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    FramePump pump;
+    if (SelectedPartyMember() == NULL) {
+        SKIP("[iwd2r-skip] no CHR V2.2 file in the Characters folder");
+    }
+    CScreenWorld* pWorld = g_pBaldurChitin->m_pEngineWorld;
+    CUIControlEditLua* pEdit = static_cast<CUIControlEditLua*>(pWorld->GetManager()->GetPanel(6)->GetControl(0));
+    REQUIRE(pEdit != NULL);
+    const USHORT nMaxLength = pEdit->m_nMaxLength;
+    const auto press = [&](SHORT nKey) {
+        pWorld->SetSystemKeyCtrl(TRUE);
+        pEdit->OnKeyDown(nKey);
+        pWorld->SetSystemKeyCtrl(FALSE);
+    };
+
+    SetClipboardText("Drizzt\xE9\n");
+    pEdit->m_nMaxLength = 12;
+    pEdit->m_sText = "AB";
+    pEdit->m_nCursorIndex = 1;
+    press('V');
+    CHECK(pEdit->m_sText == "ADrizzteB");
+    CHECK(pEdit->m_nCursorIndex == 8);
+    press('V');
+    CHECK(pEdit->m_sText == "ADrizzteDriB");
+    CHECK(pEdit->m_nCursorIndex == 11);
+    press('V');
+    CHECK(pEdit->m_sText == "ADrizzteDriB");
+
+    press('C');
+    pEdit->m_sText = "";
+    pEdit->m_nCursorIndex = 0;
+    pWorld->SetSystemKeyShift(TRUE);
+    pEdit->OnKeyDown(VK_INSERT);
+    pWorld->SetSystemKeyShift(FALSE);
+    CHECK(pEdit->m_sText == "ADrizzteDriB");
+
+    pEdit->m_nMaxLength = nMaxLength;
     pEdit->m_sText = "";
     pEdit->m_nCursorIndex = 0;
 }
@@ -1150,6 +1214,52 @@ TEST_CASE("multi-line edit: typing and moving the cursor", "[editml][data]")
     pEdit->field_866 = "kept";
     pEdit->OnKeyDown(VK_ESCAPE);
     CHECK(pEdit->GetText() == "kept");
+}
+
+// Ctrl+V, Ctrl+X and Ctrl+C in the biography: lines and accents stay, the
+// cursor goes behind what was pasted.
+TEST_CASE("multi-line edit: copy, cut and paste", "[editml][clipboard][data]")
+{
+    if (DataDir() == nullptr) {
+        SKIP("[iwd2r-skip] IWD2_DATA unset");
+    }
+    std::string error;
+    REQUIRE(StartEngine(error));
+    INFO(error);
+    CUIControlEditMultiLine* pEdit = BiographyEdit();
+    REQUIRE(pEdit != NULL);
+    CWarp* pWarp = pEdit->m_pPanel->m_pManager->m_pWarp;
+    const auto press = [&](SHORT nKey) {
+        pWarp->SetSystemKeyCtrl(TRUE);
+        pEdit->OnKeyDown(nKey);
+        pWarp->SetSystemKeyCtrl(FALSE);
+    };
+
+    TypeText(pEdit, "ab");
+    pEdit->OnKeyDown(VK_LEFT);
+    SetClipboardText("caf\xE9\ntwo ");
+    press('V');
+    CHECK(pEdit->GetText() == "acaf\xE9\ntwo b");
+    TypeText(pEdit, "x");
+    CHECK(pEdit->GetText() == "acaf\xE9\ntwo xb");
+
+    // A long one wraps, and typing goes on at its end.
+    std::string sLong;
+    for (int n = 0; n < 60; n++) {
+        sLong += "word" + std::to_string(n) + " ";
+    }
+    pEdit = BiographyEdit();
+    SetClipboardText(sLong.c_str());
+    press('V');
+    CHECK(pEdit->field_87A > 2);
+    TypeText(pEdit, "end");
+    CHECK(pEdit->GetText() == (sLong + "end").c_str());
+
+    // Cut all of it; pasted again it is the same.
+    press('X');
+    CHECK(pEdit->GetText() == "");
+    press('V');
+    CHECK(pEdit->GetText() == (sLong + "end").c_str());
 }
 
 // Typing past the line's end breaks it (CalculateNewLines mode 1), and

@@ -58,8 +58,10 @@
 #include "engine_world.h"
 #include "object_ids.h"
 #include "platform/data_dir.h"
+#include "platform/highlight_key.h"
 #include "platform/wasd.h"
 #include "platform/window.h"
+#include "render/highlight_key.h"
 #include "render/wasd_panning.h"
 
 #include <algorithm>
@@ -1171,6 +1173,24 @@ TEST_CASE("WASD Panning: the keys move the view and rest as hotkeys", "[uimisc][
     CHECK(pArea->m_nKeyScrollState == 0);
 
     platform::wasd::SetOn(false);
+
+    // Highlight Key (render/highlight_key.h): the key in Alt's place is no
+    // hotkey, and Alt shows nothing then.
+    pGame->GetGameSave()->m_mode = nMode;
+    pWorld = WorldWithInput(pSprite);
+    pWorld->SetSystemKeyMenu(TRUE);
+    CHECK(render::highlight_key::Shows(*pWorld));
+    platform::highlight_key::Set('A');
+    press();
+    CHECK(pButtonArray->m_nState != 115);
+    render::highlight_key::Update(*pWorld);
+    CHECK_FALSE(render::highlight_key::Shows(*pWorld)); // nothing is held
+    pWorld->SetSystemKeyMenu(FALSE);
+    platform::highlight_key::Set(VK_MENU);
+    CHECK_FALSE(render::highlight_key::Shows(*pWorld));
+    press();
+    CHECK(pButtonArray->m_nState == 115);
+
     memcpy(pGame->m_pKeymap, savedKeys, sizeof(savedKeys));
     memcpy(pGame->m_pKeymapFlags, savedFlags, sizeof(savedFlags));
     memcpy(pButtonArray->m_buttonTypes, savedTypes, sizeof(savedTypes));

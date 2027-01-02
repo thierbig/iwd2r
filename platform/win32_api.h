@@ -640,7 +640,8 @@ BOOL GlobalUnlock(HGLOBAL memory);
 // Frees the block and returns NULL.
 HGLOBAL GlobalFree(HGLOBAL memory);
 
-// No clipboard: OpenClipboard fails, so the engine skips copy and paste.
+// CF_TEXT only, the system's clipboard (platform/clipboard.h). OpenClipboard
+// fails in the replay mode.
 BOOL OpenClipboard(HWND owner);
 BOOL CloseClipboard();
 BOOL EmptyClipboard();

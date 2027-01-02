@@ -35,6 +35,7 @@
 #include "platform/text_layer.h"
 #include "platform/ui_pack.h"
 #include "platform/voices.h"
+#include "platform/highlight_key.h"
 #include "platform/wasd.h"
 #include "platform/window.h"
 #include "render/smooth_motion.h"
@@ -263,6 +264,15 @@ int iwd2r_main(int argc, char** argv)
         std::cerr << "iwd2r: WASD Panning=" << wasdText << " is not on or off; using off" << std::endl;
     }
     platform::wasd::SetOn(wasdPanning);
+    // Program Options/Highlight Key (Alt, the default, or another key's name):
+    // shows doors and containers while it is held (platform/highlight_key.h).
+    char highlightText[32];
+    GetPrivateProfileStringA("Program Options", "Highlight Key", "Alt", highlightText, sizeof(highlightText), ".\\Icewind2.ini");
+    int highlightKey = VK_MENU;
+    if (!platform::highlight_key::ParseOption(highlightText, &highlightKey)) {
+        std::cerr << "iwd2r: Highlight Key=" << highlightText << " is no key for it; using Alt" << std::endl;
+    }
+    platform::highlight_key::Set(highlightKey);
 
     // Program Options/Bug Report Key (Ctrl+Shift+B, or off): opens the panel
     // that saves a report of a bug (platform/bug_report.h).

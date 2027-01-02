@@ -9,6 +9,7 @@
 #include "platform/crash.h"
 
 #include "platform/classic_look.h"
+#include "platform/clipboard.h"
 #include "platform/creature_pack.h"
 #include "platform/data_dir.h"
 #include "platform/gamepad.h"
@@ -520,6 +521,7 @@ void Translate(const SDL_Event& e, bool& displayChanged)
     if (e.type == SDL_EVENT_KEY_DOWN) {
         if (LookKey(e.key))
             return;
+        platform::clipboard::KeyPressed(e.key);
         // Auto-repeat is not a new press: the engine times its own repeat.
         if (!e.key.repeat)
             MarkKeyPressed(e.key.scancode);
@@ -557,6 +559,7 @@ void PumpEvents()
         SDL_Event e;
         while (SDL_PollEvent(&e))
             Translate(e, displayChanged);
+        platform::clipboard::Serve();
         if (displayChanged) {
             RefreshDesktopSize();
             RefreshRegions();

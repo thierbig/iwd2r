@@ -68,6 +68,7 @@ TEST_CASE("settings go to the ini and back")
     settings.hdPack = ToUtf8(pack);
     settings.shortPauses = false;
     settings.muteBehind = true;
+    settings.highlightKey = "Tab";
     settings.newChapters = false;
     settings.smoothCreatures = false;
     settings.smoothMotion = false;
@@ -85,6 +86,7 @@ TEST_CASE("settings go to the ini and back")
     CHECK(ini.Get("Program Options", "Short Music Pauses") == std::string("0"));
     CHECK(ini.Get("Program Options", "HD Chapters") == std::string("0"));
     CHECK(ini.Get("Program Options", "Mute In Background") == std::string("1"));
+    CHECK(ini.Get("Program Options", "Highlight Key") == std::string("Tab"));
     CHECK(ini.Get("Game Options", "Nightmare Mode") == std::string("1"));
     CHECK(ini.Get("Game Options", "Cheats") == std::string("1"));
     CHECK(ini.Get("Program Options", "Maximum Frame Rate") == std::string("40"));

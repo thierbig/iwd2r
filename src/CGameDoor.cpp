@@ -19,6 +19,7 @@
 #include "CVidInf.h"
 #include "CVidPoly.h"
 #include "marshal_ptr.h"
+#include "render/highlight_key.h"
 
 // 0x8D41D8
 const LONG CGameDoor::RANGE_DOOR = 16
@@ -721,7 +722,7 @@ void CGameDoor::Render(CGameArea* pArea, CVidMode* pVidMode, INT nSurface)
             return;
         }
 
-        if (g_pBaldurChitin->m_pEngineWorld->GetMenuKey() != TRUE) {
+        if (!render::highlight_key::Shows(*g_pBaldurChitin->m_pEngineWorld)) {
             return;
         }
 

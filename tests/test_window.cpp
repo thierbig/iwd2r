@@ -2,7 +2,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "compat/mfc_wnd.h"
+#include "platform/clipboard.h"
 #include "platform/gl_compat.h"
+#include "platform/highlight_key.h"
 #include "platform/mac_screen.h"
 #include "platform/present.h"
 #include "platform/win32_api.h"
@@ -730,7 +732,7 @@ TEST_CASE("window inert process, GDI and locale stubs", "[window]")
     SetLastError(0);
 }
 
-TEST_CASE("window GlobalAlloc blocks round-trip and the clipboard is closed", "[window][stubs]")
+TEST_CASE("window GlobalAlloc blocks round-trip and the clipboard keeps a text", "[window][stubs]")
 {
     HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, 64);
     REQUIRE(memory != NULL);
@@ -751,13 +753,55 @@ TEST_CASE("window GlobalAlloc blocks round-trip and the clipboard is closed", "[
     REQUIRE(plain != NULL);
     CHECK(GlobalFree(plain) == NULL);
 
-    CHECK(OpenClipboard(NULL) == FALSE);
+    CHECK(OpenClipboard(NULL));
+    CHECK(EmptyClipboard());
     CHECK(GetClipboardData(CF_TEXT) == NULL);
-    CHECK(SetClipboardData(CF_TEXT, NULL) == NULL);
     CHECK(IsClipboardFormatAvailable(CF_TEXT) == FALSE);
-    CHECK(EmptyClipboard() == FALSE);
-    CHECK(CloseClipboard() == FALSE);
+    CHECK(SetClipboardData(CF_TEXT, NULL) == NULL);
+    HGLOBAL copied = GlobalAlloc(GMEM_MOVEABLE, 5);
+    std::memcpy(GlobalLock(copied), "Drow", 5);
+    CHECK(SetClipboardData(CF_TEXT, copied) == copied); // the clipboard's from here on
+    CHECK(CloseClipboard());
+    CHECK(OpenClipboard(NULL));
+    HGLOBAL pasted = GetClipboardData(CF_TEXT);
+    REQUIRE(pasted != NULL);
+    CHECK(std::string(static_cast<const char*>(GlobalLock(pasted))) == "Drow");
+    CHECK(EmptyClipboard());
+    CHECK(CloseClipboard());
     SetLastError(0);
+}
+
+TEST_CASE("the clipboard's text becomes the game's, and back", "[window][clipboard]")
+{
+    namespace clipboard = platform::clipboard;
+    CHECK(clipboard::ToGame("one\r\ntwo\rthree\nfour\tfive\x01") == "one\ntwo\nthree\nfour five");
+    CHECK(clipboard::ToGame("\xC3\x89lan \xE2\x80\x93 \xE2\x82\xAC \xF0\x9F\x90\x89!") == "\xC9lan \x96 \x80 !");
+    CHECK(clipboard::ToGame(std::string(50000, 'a')).size() == clipboard::kLongest);
+    CHECK(clipboard::ToGame("") == "");
+    CHECK(clipboard::FromGame("\xC9lan \x96\r two\nthree") == "\xC3\x89lan \xE2\x80\x93 two\nthree");
+
+    CHECK(clipboard::Typed("\xC9lan \x96 \x93hi\x94", 40, false) == "Elan - \"hi\"");
+    CHECK(clipboard::Typed("Drizzt\n", 40, false) == "Drizzt");
+    CHECK(clipboard::Typed("two\nlines", 40, false) == "two lines");
+    CHECK(clipboard::Typed("Drizzt Do'Urden", 6, false) == "Drizzt");
+    CHECK(clipboard::Typed("\xC6gis", 1, false) == "A");
+    CHECK(clipboard::Typed("1,250 gp", 40, true) == "1250");
+}
+
+TEST_CASE("Highlight Key: a key's name", "[window][keys]")
+{
+    namespace highlight = platform::highlight_key;
+    int vk = 0;
+    CHECK((highlight::ParseOption("Alt", &vk) && vk == VK_MENU));
+    CHECK((highlight::ParseOption(" tab ", &vk) && vk == VK_TAB));
+    CHECK((highlight::ParseOption("h", &vk) && vk == 'H'));
+    CHECK((highlight::ParseOption("F9", &vk) && vk == VK_F9));
+    CHECK((highlight::ParseOption("ctrl", &vk) && vk == VK_CONTROL));
+    vk = 7;
+    for (const char* word : { "", "Escape", "Return", "Ctrl+H", "no key" })
+        CHECK_FALSE(highlight::ParseOption(word, &vk));
+    CHECK(vk == 7);
+    CHECK(highlight::Get() == VK_MENU);
 }
 
 TEST_CASE("window work area is the whole desktop", "[window]")

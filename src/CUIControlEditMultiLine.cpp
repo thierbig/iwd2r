@@ -1289,8 +1289,7 @@ void CUIControlEditMultiLine::CopyToClipboard(BOOL bCut)
 
 // NOTE: Not a function of the original: OnKeyDown (0x4DB160) repeats this in
 // Ctrl+V and Shift+Insert, with the clipboard open. Puts the clipboard's text
-// at the cursor, or over the selection; the cursor stays where it is (at the
-// selection's start for a selection made backwards).
+// at the cursor, or over the selection.
 void CUIControlEditMultiLine::PasteFromClipboard()
 {
     HGLOBAL hMem = GetClipboardData(CF_TEXT);
@@ -1303,16 +1302,20 @@ void CUIControlEditMultiLine::PasteFromClipboard()
         return;
     }
 
+    // DEVIATION: The original leaves the cursor before the text it puts in.
     LPCSTR pText = reinterpret_cast<LPCSTR>(pMem);
+    const int nLength = static_cast<int>(strlen(pText));
     if (field_88E == -1 || field_88A == -1) {
         m_sText = m_sText.Left(field_86A) + pText + m_sText.Right(m_sText.GetLength() - field_86A);
+        field_86A += nLength;
     } else if (field_88E < field_88A) {
         m_sText = m_sText.Left(field_88E) + pText + m_sText.Right(m_sText.GetLength() - field_88A);
+        field_86A = field_88E + nLength;
         field_88A = -1;
         field_88E = -1;
     } else {
         m_sText = m_sText.Left(field_88A) + pText + m_sText.Right(m_sText.GetLength() - field_88E);
-        field_86A = field_88A;
+        field_86A = field_88A + nLength;
         field_88A = -1;
         field_88E = -1;
     }

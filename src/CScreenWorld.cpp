@@ -30,6 +30,7 @@
 #include "render/panel_cover.h"
 #include "render/smooth_motion.h"
 #include "render/speaker_portrait.h"
+#include "render/highlight_key.h"
 #include "render/wasd_panning.h"
 #include "render/world_zoom.h"
 
@@ -338,6 +339,8 @@ void CScreenWorld::TimerAsynchronousUpdate()
 {
     // DEVIATION: WASD Panning.
     render::wasd_panning::Update(*this);
+    // DEVIATION: Highlight Key.
+    render::highlight_key::Update(*this);
     AsynchronousUpdate(TRUE);
 }
 
@@ -782,6 +785,11 @@ void CScreenWorld::OnKeyDown(SHORT nKeysFlags)
 
         // DEVIATION: WASD Panning, the key moves the view instead.
         if (render::wasd_panning::TakesKey(*this, nKey)) {
+            continue;
+        }
+
+        // DEVIATION: Highlight Key, the key shows doors and containers instead.
+        if (render::highlight_key::TakesKey(*this, nKey)) {
             continue;
         }
 

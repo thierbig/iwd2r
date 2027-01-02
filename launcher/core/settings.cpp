@@ -103,6 +103,8 @@ void Settings::FromJson(const Json& json)
     creaturePack = json["creature_pack"].AsText(creaturePack);
     shortPauses = json["short_music_pauses"].AsBool(shortPauses);
     muteBehind = json["mute_in_background"].AsBool(muteBehind);
+    if (!json["highlight_key"].AsText().empty())
+        highlightKey = json["highlight_key"].AsText();
     newChapters = json["new_chapters"].AsBool(newChapters);
     smoothCreatures = json["smooth_creatures"].AsBool(smoothCreatures);
     smoothMotion = json["smooth_motion"].AsBool(smoothMotion);
@@ -135,6 +137,7 @@ void Settings::ToJson(Json& json) const
     json.Set("creature_pack", creaturePack);
     json.Set("short_music_pauses", shortPauses);
     json.Set("mute_in_background", muteBehind);
+    json.Set("highlight_key", highlightKey);
     json.Set("new_chapters", newChapters);
     json.Set("smooth_creatures", smoothCreatures);
     json.Set("smooth_motion", smoothMotion);
@@ -182,6 +185,8 @@ void Settings::FromIni(const IniFile& ini)
     creaturePack = ToUtf8(FromGamePath(ini.Get(kProgram, "Creature Pack").value_or(std::string())));
     shortPauses = ini.GetInt(kProgram, "Short Music Pauses", shortPauses ? 1 : 0) != 0;
     muteBehind = ini.GetInt(kProgram, "Mute In Background", muteBehind ? 1 : 0) != 0;
+    if (const auto key = ini.Get(kProgram, "Highlight Key"); key && !key->empty())
+        highlightKey = *key;
     newChapters = ini.GetInt(kProgram, "HD Chapters", newChapters ? 1 : 0) != 0;
 
     std::array<int, 5> loud = volumes;
@@ -272,6 +277,7 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     SetFolder(ini, "Creature Pack", creaturePack);
     SetFlag(ini, kProgram, "Short Music Pauses", shortPauses);
     SetFlag(ini, kProgram, "Mute In Background", muteBehind);
+    ini.Set(kProgram, "Highlight Key", highlightKey);
     SetFlag(ini, kProgram, "HD Chapters", newChapters);
     // The game lets a film be skipped once it has been seen; this one counts as
     // seen, so that nobody has to sit through three minutes to get in.
