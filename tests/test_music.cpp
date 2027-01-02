@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include <catch2/catch_test_macros.hpp>
 
+#include "OpeningMusic.h"
 #include "music/audio.h"
 #include "music/music.h"
 #include "music/sound.h"
@@ -53,6 +54,43 @@ public:
 };
 
 } // namespace
+
+TEST_CASE("a new game's first song waits for the talk it begins with")
+{
+    using iwd2r::opening_music::Wait;
+    int here = 0;
+    int there = 0;
+    const auto steps = [&](Wait& wait, bool talking, int most) {
+        int n = 0;
+        while (n < most && wait.Step(&here, talking, false)) {
+            n++;
+        }
+        return n;
+    };
+
+    SECTION("until it is over, however long it takes")
+    {
+        Wait wait;
+        CHECK(steps(wait, false, 100) == 100);
+        CHECK(steps(wait, true, 5000) == 5000);
+        // Two conversations with a moment between them are one.
+        CHECK(steps(wait, false, 30) == 30);
+        CHECK(steps(wait, true, 200) == 200);
+        CHECK(steps(wait, false, 1000) == 44);
+    }
+    SECTION("20 seconds when nobody talks")
+    {
+        Wait wait;
+        CHECK(steps(wait, false, 5000) == 599);
+    }
+    SECTION("not in a fight, nor in another area")
+    {
+        Wait wait;
+        CHECK(wait.Step(&here, true, false));
+        CHECK(!wait.Step(&here, true, true));
+        CHECK(!wait.Step(&there, true, false));
+    }
+}
 
 TEST_CASE("sound: a streaming read past the end clears the buffer instead of overrunning it", "[sound]")
 {

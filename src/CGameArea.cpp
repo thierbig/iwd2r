@@ -28,6 +28,7 @@
 #include "CTiledObject.h"
 #include "CUtil.h"
 #include "CVidPoly.h"
+#include "OpeningMusic.h"
 #include "compat/marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/replay.h"
@@ -2704,7 +2705,15 @@ void CGameArea::AIUpdate()
         }
 
         if (!m_startedMusic) {
-            if (m_startedMusicCounter == 0) {
+            // DEVIATION: the exe starts the song at once, which is silence in
+            // Targos; ours isn't, so it waits for a new game's first talk.
+            const BOOL bWaits = iwd2r::opening_music::Waits()
+                && iwd2r::opening_music::Step(this, g_pBaldurChitin->GetActiveEngine() == g_pBaldurChitin->m_pEngineWorld, m_pGame->m_gameSave.m_mode, m_nBattleSongCounter > 0);
+            if (bWaits && iwd2r::opening_music::StopsOld()) {
+                // The chapter screen's, which the exe stops here too.
+                g_pBaldurChitin->cSoundMixer.StartSong(-1, 0x4 | 0x1);
+            }
+            if (m_startedMusicCounter == 0 && !bWaits) {
                 m_startedMusic = TRUE;
                 if (m_nCurrentSong != -1) {
                     INT nBattleSongCounter = m_nBattleSongCounter;
@@ -5219,7 +5228,8 @@ void CGameArea::OnActivation()
         }
 
         if (m_nCurrentSong != -1) {
-            if (!g_pBaldurChitin->cSoundMixer.sub_7ACA30()) {
+            // DEVIATION: a new game's first song waits (AIUpdate).
+            if (!iwd2r::opening_music::Waits() && !g_pBaldurChitin->cSoundMixer.sub_7ACA30()) {
                 PlaySong(m_nCurrentSong, 5);
             }
         }

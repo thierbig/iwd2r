@@ -15,6 +15,7 @@
 #include "CBaldurChitin.h"
 #include "CScreenWorld.h"
 #include "CUIPanel.h"
+#include "OpeningMusic.h"
 #include "ScreenLayout.h"
 #include "music/music.h"
 #include "platform/area_pack.h"
@@ -135,8 +136,11 @@ int iwd2r_main(int argc, char** argv)
 
     // Program Options/Short Music Pauses (1, the default, or 0): an area's song
     // starts at once and comes back after 80 seconds (musicSetLongestPause);
-    // with 0 the original's minutes of silence stay.
-    musicSetLongestPause(GetPrivateProfileIntA("Program Options", "Short Music Pauses", 1, ".\\Icewind2.ini") != 0 ? 2 : -1);
+    // with 0 the original's minutes of silence stay. A new game's first song
+    // waits for the talk it begins with (OpeningMusic.h).
+    const bool shortPauses = GetPrivateProfileIntA("Program Options", "Short Music Pauses", 1, ".\\Icewind2.ini") != 0;
+    musicSetLongestPause(shortPauses ? 2 : -1);
+    iwd2r::opening_music::SetOn(shortPauses);
 
     // Program Options/Text Renderer (classic, the default, or scalable) and
     // Text Font Scale (0.5 to 2, default 1): scalable draws the text with

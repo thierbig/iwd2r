@@ -51,6 +51,7 @@
 #include "CVariableHash.h"
 #include "Icewind586B70.h"
 #include "IcewindMisc.h"
+#include "OpeningMusic.h"
 #include "compat/marshal_ptr.h"
 #include "compat/path_hook.h"
 #include "platform/frame_gate.h"
@@ -4884,6 +4885,7 @@ void CInfGame::NewGame(BOOLEAN bProgressBarRequired, BOOLEAN bProgressBarInPlace
     m_variables.AddKey(chapter);
 
     m_bFromNewGame = TRUE;
+    iwd2r::opening_music::NewGame(); // iwd2r: see OpeningMusic.h
 
     g_pChitin->cDimm.AddToDirectoryList(m_sScriptsDir, TRUE);
     g_pChitin->cDimm.AddToDirectoryList(m_sSoundsDir, TRUE);
