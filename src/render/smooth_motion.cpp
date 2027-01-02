@@ -22,6 +22,7 @@
 #include "CVidMode.h"
 #include "compat/msvc_rand.h"
 #include "platform/frame_gate.h"
+#include "platform/limb_motion.h"
 #include "platform/present.h"
 #include "platform/replay.h"
 #include "platform/smooth_motion.h"
@@ -265,11 +266,19 @@ Frame::~Frame()
         g.pArea = g.viewed ? g_pBaldurChitin->GetObjectGame()->GetVisibleArea() : nullptr;
     }
     if (std::FILE* const out = Trace()) {
-        std::fprintf(out, "  done %.2f\n", now - g.began);
+        std::fprintf(out, "  done %.2f limbs %d\n", now - g.began, platform::limb_motion::TakeCount());
     }
 }
 
 bool Extra() { return Drawing() && g.extra; }
+
+void Moment(int64_t* tick, double* tau)
+{
+    *tick = g.tick;
+    *tau = g.tau;
+}
+
+void GoesOn(double until) { g.until = std::max(g.until, until); }
 
 void View(const CInfinity& infinity, INT& x, INT& y)
 {

@@ -18,6 +18,7 @@
 #include "platform/sprite_layer.h"
 #include "render/creature_outline.h"
 #include "render/lighting.h"
+#include "render/smooth_motion.h"
 
 namespace render::smooth_creatures {
 
@@ -36,6 +37,57 @@ namespace {
     bool g_noted = false;
     // Whether one of them is not in the pack.
     bool g_missing = false;
+
+    // Smooth limbs: the thing that is drawn, its cells' way from their last
+    // poses, and how far along it is.
+    int g_subject = -1;
+    platform::limb_motion::Poses g_poses;
+    std::vector<platform::limb_motion::Moving> g_moving;
+    double g_progress = 1;
+    // A cell has a new pose and no way to it: the creature stays as it is.
+    bool g_leaps = false;
+    // A cell has no step to its pose: the whole creature changes half way.
+    bool g_cuts = false;
+    // When a cell came without a pose before it, as a body does with another
+    // action's file, and when the others set off: together they change at once.
+    int64_t g_came = -1;
+    std::vector<int64_t> g_setOff;
+
+    void NoteMoving(const pack::Cell& c, const std::string& name, const pack::File* file, int frame)
+    {
+        namespace limbs = platform::limb_motion;
+        limbs::Moving moving;
+        if (g_subject >= 0 && limbs::On() && smooth_motion::Drawing()) {
+            int64_t tick = 0;
+            double tau = 0;
+            smooth_motion::Moment(&tick, &tau);
+            const limbs::Poses::Pose& pose = g_poses.At(g_subject, name, frame, tick);
+            const double progress = limbs::Progress(pose, tau);
+            if (pose.last < 0) {
+                g_came = std::max(g_came, pose.since);
+            }
+            if (progress < 1) {
+                const limbs::File* const maps = file != nullptr && c.pixels != nullptr ? limbs::Open(name) : nullptr;
+                moving.step = maps != nullptr ? maps->Find(pose.last, frame, &moving.reversed) : nullptr;
+                const pack::Frame* const last = maps != nullptr ? file->Find(static_cast<size_t>(pose.last)) : nullptr;
+                if (last != nullptr) {
+                    moving.first = c;
+                    moving.first.original.clear();
+                    moving.first.frame = *last;
+                    moving.first.pixels = pack::Decoded(*file, *last);
+                }
+                if (moving.first.pixels == nullptr) {
+                    g_leaps = true;
+                } else {
+                    g_cuts = g_cuts || moving.step == nullptr;
+                    g_setOff.push_back(pose.since);
+                    g_progress = std::min(g_progress, progress);
+                    smooth_motion::GoesOn(static_cast<double>(pose.since + pose.span));
+                }
+            }
+        }
+        g_moving.push_back(std::move(moving));
+    }
 
     // Buffers of the last Capture, for the next.
     std::vector<uint32_t> g_before;
@@ -136,6 +188,7 @@ namespace {
         if (c.palette.empty()) {
             c.palette.assign(rgbPalette, rgbPalette + 256);
         }
+        NoteMoving(c, std::string(cell.GetResRef().GetResRefStr()), file.get(), static_cast<int>(cell.m_pFrame - pRes->m_pFrames));
         g_cells.push_back(std::move(c));
         return true;
     }
@@ -148,11 +201,20 @@ void StartCreature()
         return;
     }
     g_cells.clear();
+    g_moving.clear();
+    g_progress = 1;
+    g_leaps = false;
+    g_cuts = false;
+    g_came = -1;
+    g_setOff.clear();
     g_noted = false;
     g_missing = false;
     g_open = true;
     g_tint.reset();
 }
+
+Subject::Subject(int id) { g_subject = id; }
+Subject::~Subject() { g_subject = -1; }
 
 void NoteTint(uint32_t rgb) { g_tint = rgb; }
 
@@ -178,6 +240,7 @@ void BeginFrame()
     if (platform::sprites::Drawing()) {
         platform::sprites::WorldLayer().BeginFrame();
         pack::BeginFrame();
+        platform::limb_motion::BeginFrame();
     }
 }
 
@@ -213,6 +276,16 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
     if (!m_noted) {
         m_cells.clear();
     }
+    g_leaps = g_leaps || std::find(g_setOff.begin(), g_setOff.end(), g_came) != g_setOff.end();
+    if (m_noted && !g_leaps && g_progress < 1 && g_moving.size() == m_cells.size()) {
+        m_moving.swap(g_moving);
+        m_progress = g_progress;
+        if (g_cuts) {
+            for (platform::limb_motion::Moving& moving : m_moving) {
+                moving.step = nullptr;
+            }
+        }
+    }
     g_cells.clear();
     g_noted = false;
     g_open = false;
@@ -232,7 +305,16 @@ Capture::Capture(IDirectDrawSurface** pSurfaces, SIZE size, int x, int y, int nR
     int bottom = top + size.cy;
     if (!m_cells.empty()) {
         // A redrawn creature can be larger than the original.
-        const RECT reach = pack::Reach(m_cells);
+        RECT reach = pack::Reach(m_cells);
+        for (const platform::limb_motion::Moving& moving : m_moving) {
+            if (moving.first.pixels == nullptr) {
+                continue;
+            }
+            // Between two poses a limb can be outside both; a blade far more.
+            const RECT one = pack::Reach({ moving.first });
+            const int more = moving.step != nullptr && moving.step->stiff ? 16 : 4;
+            reach = { std::min(reach.left, one.left - more), std::min(reach.top, one.top - more), std::max(reach.right, one.right + more), std::max(reach.bottom, one.bottom + more) };
+        }
         left = std::min<int>(left, m_left + (m_mirrorX ? size.cx - reach.right : reach.left));
         right = std::max<int>(right, m_left + (m_mirrorX ? size.cx - reach.left : reach.right));
         top = std::min<int>(top, m_top + (m_mirrorY ? size.cy - reach.bottom : reach.top));
@@ -276,7 +358,7 @@ void Capture::Finish()
     }
     const std::vector<uint32_t>& before32 = m_before;
     if (!m_shape.empty()) {
-        creature_outline::Take(m_shape, Seen(), m_rect, m_width, m_height, before32, after32);
+        creature_outline::Take(m_shape, Seen(), m_rect, m_width, m_height, before32, after32, [this](int factor) { return Between(factor); });
         if (!platform::sprites::Drawing()) {
             return;
         }
@@ -315,6 +397,15 @@ pack::Place Capture::Seen() const
         static_cast<int>(m_rect.right - m_rect.left), static_cast<int>(m_rect.bottom - m_rect.top), m_mirrorX, m_mirrorY };
 }
 
+const pack::Paints* Capture::Between(int factor) const
+{
+    if (m_moving.empty()) {
+        return nullptr;
+    }
+    const times::Scope timed(times::Part::Fine);
+    return &platform::limb_motion::Paint(m_cells, m_moving, m_progress, factor, Seen());
+}
+
 // The creature from the pack; false to have it smoothed instead.
 bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* after)
 {
@@ -324,6 +415,8 @@ bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* 
     platform::sprites::Layer& layer = platform::sprites::WorldLayer();
     const int w = m_rect.right - m_rect.left;
     const int h = m_rect.bottom - m_rect.top;
+    // Before KeepPainted, which takes the cells.
+    const pack::Paints* const between = Between(platform::sprites::Direct() ? 1 : layer.Factor());
     pack::Painted& painted = pack::KeepPainted(m_cells, Seen());
     const pack::Paints* coarse = nullptr;
     {
@@ -345,7 +438,7 @@ bool Capture::Paint(const std::vector<uint32_t>& before, std::vector<uint32_t>* 
     const pack::Paints* fine = nullptr;
     {
         const times::Scope timed(times::Part::Fine);
-        fine = &painted.FineOnes(factor);
+        fine = between != nullptr ? between : &painted.FineOnes(factor);
     }
     {
         const times::Scope timed(times::Part::Visible);

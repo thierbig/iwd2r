@@ -14,6 +14,7 @@
 #include "compat/win_types.h"
 #include "mfc.h"
 
+#include <cstdint>
 #include <string>
 
 class CGameObject;
@@ -53,6 +54,11 @@ private:
     explicit Frame(double tau);
     bool m_mine = false;
 };
+
+// The moment that is drawn, and that something in it goes on until then (both
+// in ticks, platform/smooth_motion.h).
+void Moment(int64_t* tick, double* tau);
+void GoesOn(double until);
 
 // Whether the frame being drawn is an extra one: what is counted per frame
 // (scrolling, the shake, the zoom's ease) waits for the next own one.
