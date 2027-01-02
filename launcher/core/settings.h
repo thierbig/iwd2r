@@ -8,6 +8,7 @@
 
 #include <array>
 #include <optional>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,17 @@ struct PauseReason {
     unsigned bit;
 };
 extern const std::array<PauseReason, 10> kPauseReasons;
+
+// What the player can have on top, all off at first.
+struct Extra {
+    const char* id; // in settings.json and the answers files
+    const char* key; // in [Program Options]
+    const char* label;
+    const char* hint;
+};
+inline constexpr Extra kExtras[] = {
+    { "space_continues", "Space Continues", "Space goes on in conversations", "It presses Continue and End Dialogue, as Enter does. It still pauses outside conversations." },
+};
 
 struct ScreenSize {
     int width = 0; // 0 when it is not known
@@ -53,6 +65,8 @@ struct Settings {
     bool healthBars = false; // over the creatures in a fight
     bool greyPause = false; // the world has no colours while the game is paused
     std::string outline = "off"; // or pointed (the creature at the pointer), all
+    std::array<bool, std::size(kExtras)> extras {};
+    int quickSaves = 0; // how many are kept; 0 is the original's way
     bool lighting = false; // torches, fires and spells light the world
     int lightStrength = 50; // 0 to 100
     std::string highlightKey = "Alt"; // shows doors and chests while it is held

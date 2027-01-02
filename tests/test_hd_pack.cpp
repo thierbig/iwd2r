@@ -336,6 +336,50 @@ TEST_CASE("a portrait file that is not a 24-bit BMP of its size is refused", "[h
     CHECK_FALSE(portraits::ReadBmp((pack.root / "none.bmp").string(), portraits::kLarge, &pixels));
 }
 
+TEST_CASE("a portrait stays where the panel over it has a hole", "[hd_pack][portraits]")
+{
+    namespace portraits = platform::portraits;
+    Pack pack;
+    Save(pack.root / "portraits" / "HMF_S.BMP", Bmp(portraits::kSmall.width, portraits::kSmall.height, 0x204060u));
+    REQUIRE(portraits::SetFolder(pack.root.string()));
+    const int w = 100;
+    const int h = 60;
+    const RECT image = { 10, 10, 52, 52 };
+    std::vector<uint32_t> frame(static_cast<size_t>(w) * h, 0xFF111111u);
+    const auto fill = [&](const RECT& r, uint32_t colour) {
+        for (LONG y = r.top; y < r.bottom; y++)
+            std::fill_n(frame.begin() + y * w + r.left, r.right - r.left, colour);
+    };
+    platform::text::Placement p;
+    p.frame = { 0, 0, w, h };
+    p.clip = { 0, 0, 2 * w, 2 * h };
+    p.sx = p.sy = 2.0f;
+    const RECT noText = {};
+    const auto shown = [&](int x, int y) {
+        const platform::text::Overlay* const o = portraits::Compose(frame.data(), w, h, w, { p }, 2 * w, 2 * h, nullptr, noText);
+        return o != nullptr && o->pixels[static_cast<size_t>(2 * y) * 2 * w + static_cast<size_t>(2 * x)] != 0;
+    };
+    portraits::Put("HMF_S", image, image, frame.data(), w, h, w, portraits::Light {}, nullptr);
+    REQUIRE(shown(30, 30));
+
+    // All of the frame was drawn again, but not here.
+    portraits::Covered({ 0, 0, w, h }, frame.data(), w, h, w);
+    CHECK(shown(30, 30));
+    // A corner of it was, and then no longer.
+    fill({ 10, 10, 20, 20 }, 0xFF222222u);
+    portraits::Covered({ 0, 0, w, h }, frame.data(), w, h, w);
+    CHECK_FALSE(shown(15, 15));
+    fill({ 10, 10, 20, 20 }, 0xFF111111u);
+    CHECK(shown(15, 15));
+    CHECK(shown(30, 30));
+    // Something else lies there, with a spot of the portrait's colour.
+    fill(image, 0xFF333333u);
+    fill({ 30, 30, 34, 34 }, 0xFF111111u);
+    portraits::Covered({ 0, 0, w, h }, frame.data(), w, h, w);
+    CHECK_FALSE(shown(31, 31));
+    portraits::SetFolder("");
+}
+
 TEST_CASE("the pack's voice for a line goes by who says it and its text", "[hd_pack][voices]")
 {
     namespace voices = platform::voices;

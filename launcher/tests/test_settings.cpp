@@ -77,6 +77,10 @@ TEST_CASE("settings go to the ini and back")
     settings.healthBars = true;
     settings.greyPause = true;
     settings.outline = "pointed";
+    CHECK(settings.extras == decltype(settings.extras) {}); // off at first, all of them
+    settings.extras.fill(true);
+    CHECK(settings.quickSaves == 0);
+    settings.quickSaves = 7;
     settings.lighting = true;
     settings.lightStrength = 70;
     settings.questXp = true;
@@ -94,6 +98,9 @@ TEST_CASE("settings go to the ini and back")
     CHECK(ini.Get("Program Options", "Health Bars") == std::string("on"));
     CHECK(ini.Get("Program Options", "Grey Pause") == std::string("on"));
     CHECK(ini.Get("Program Options", "Creature Outline") == std::string("pointed"));
+    for (const Extra& extra : kExtras)
+        CHECK(ini.Get("Program Options", extra.key) == std::string("on"));
+    CHECK(ini.Get("Program Options", "Quick Saves") == std::string("7"));
     CHECK(ini.Get("Program Options", "Lighting") == std::string("hd"));
     CHECK(ini.Get("Program Options", "Lighting Strength") == std::string("70"));
     CHECK(ini.Get("Program Options", "Short Music Pauses") == std::string("0"));

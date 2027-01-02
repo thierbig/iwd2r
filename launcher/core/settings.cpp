@@ -118,6 +118,9 @@ void Settings::FromJson(const Json& json)
     healthBars = json["health_bars"].AsBool(healthBars);
     greyPause = json["grey_pause"].AsBool(greyPause);
     outline = Outline(json["creature_outline"].AsText());
+    for (size_t i = 0; i < std::size(kExtras); ++i)
+        extras[i] = json[kExtras[i].id].AsBool(extras[i]);
+    quickSaves = InRange(json["quick_saves"].AsInt(quickSaves), 0, 10);
     lighting = json["lighting"].AsBool(lighting);
     lightStrength = InRange(json["lighting_strength"].AsInt(lightStrength), 0, 100);
     zoom = json["zoom"].AsBool(zoom);
@@ -158,6 +161,9 @@ void Settings::ToJson(Json& json) const
     json.Set("health_bars", healthBars);
     json.Set("grey_pause", greyPause);
     json.Set("creature_outline", outline);
+    for (size_t i = 0; i < std::size(kExtras); ++i)
+        json.Set(kExtras[i].id, extras[i]);
+    json.Set("quick_saves", quickSaves);
     json.Set("lighting", lighting);
     json.Set("lighting_strength", lightStrength);
     json.Set("v_sync", vsync);
@@ -207,6 +213,12 @@ void Settings::FromIni(const IniFile& ini)
     if (const std::optional<std::string> grey = ini.Get(kProgram, "Grey Pause"))
         greyPause = EqualsNoCase(*grey, "on") || *grey == "1";
     outline = Outline(ini.Get(kProgram, "Creature Outline").value_or(outline));
+    for (size_t i = 0; i < std::size(kExtras); ++i) {
+        if (const std::optional<std::string> extra = ini.Get(kProgram, kExtras[i].key))
+            extras[i] = EqualsNoCase(*extra, "on") || *extra == "1";
+    }
+    if (const std::optional<std::string> saves = ini.Get(kProgram, "Quick Saves"))
+        quickSaves = EqualsNoCase(*saves, "on") ? 4 : InRange(ini.GetInt(kProgram, "Quick Saves", 0), 0, 10);
     if (const std::optional<std::string> light = ini.Get(kProgram, "Lighting"))
         lighting = EqualsNoCase(*light, "hd");
     lightStrength = InRange(ini.GetInt(kProgram, "Lighting Strength", lightStrength), 0, 100);
@@ -308,6 +320,9 @@ void Settings::ToIni(IniFile& ini, const ScreenSize& desktop) const
     ini.Set(kProgram, "Health Bars", healthBars ? "on" : "off");
     ini.Set(kProgram, "Grey Pause", greyPause ? "on" : "off");
     ini.Set(kProgram, "Creature Outline", outline);
+    for (size_t i = 0; i < std::size(kExtras); ++i)
+        ini.Set(kProgram, kExtras[i].key, extras[i] ? "on" : "off");
+    ini.Set(kProgram, "Quick Saves", quickSaves > 0 ? std::to_string(quickSaves) : "off");
     ini.Set(kProgram, "Lighting", lighting ? "hd" : "classic");
     ini.Set(kProgram, "Lighting Strength", std::to_string(lightStrength));
     ini.Set(kProgram, "V-Sync", vsync ? "on" : "off");

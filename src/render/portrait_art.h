@@ -13,7 +13,9 @@ namespace render::portrait_art {
 // at (x, y) of nSurface. Does nothing without a pack.
 void Drawn(CVidBitmap& bitmap, INT nSurface, INT x, INT y, const RECT& rDrawn, DWORD dwFlags);
 
-// A panel drew its mosaic over rDirty: no portrait is left there.
+// A panel drew its mosaic over rDirty: no portrait is left where it did. Where
+// the mosaic lets through what was there, another panel's portraits stay (#434:
+// the inventory's is as large as the screen, with a hole over the party's).
 void Covered(const RECT& rDirty);
 
 }

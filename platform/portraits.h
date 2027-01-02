@@ -77,6 +77,9 @@ bool ReadAnyBmp(const std::string& path, int largest, Size* size, std::vector<ui
 
 // Something was drawn over rect of the frame: no portrait is there any more.
 void Forget(const RECT& rect);
+// The engine drew something over rect of frame that may have holes: a portrait
+// of which more than half is as before is still there.
+void Covered(const RECT& rect, const uint32_t* frame, int frameW, int frameH, int pitchPixels);
 // The engine is about to darken rect of frame by half: the portraits there are
 // as dark.
 void Shade(const RECT& rect, const uint32_t* frame, int pitchPixels);

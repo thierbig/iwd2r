@@ -2540,6 +2540,22 @@ void App::DrawSettings()
         m_settings.outline = outline == 2 ? "all" : outline == 1 ? "pointed" : "off";
     ImGui::Checkbox("Grey world when paused", &m_settings.greyPause);
     EndPanel();
+    BeginPanel("extras", column);
+    Heading("Extras");
+    Small("Not in the original, and off until you switch them on. In the game: Ctrl+Shift+O.");
+    for (size_t i = 0; i < std::size(kExtras); ++i) {
+        ImGui::Checkbox(kExtras[i].label, &m_settings.extras[i]);
+        Small(kExtras[i].hint);
+    }
+    bool more = m_settings.quickSaves > 0;
+    if (ImGui::Checkbox("Keep older quick saves", &more))
+        m_settings.quickSaves = more ? 4 : 0;
+    if (more) {
+        Row("How many", at);
+        ImGui::SliderInt("##quicksaves", &m_settings.quickSaves, 1, 10, "%d", ImGuiSliderFlags_AlwaysClamp);
+    }
+    Small("The last ones stay in the list of saves. Quick Load takes the newest.");
+    EndPanel();
     BeginPanel("pause", column);
     Heading("Pause by itself when");
     for (size_t i = 0; i < kPauseReasons.size(); ++i)
