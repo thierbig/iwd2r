@@ -142,6 +142,51 @@ Two games built by the launcher were played further, headless and driven by a sc
 
 Two things showed up. Sir Nord of the NPC mod says the names of items: the mod uses fixed text numbers that belong to its author's own `dialog.tlk`. And the Enhanced Edition printed one line, `[ASSERT FAILED] Not in Async THREAD`, once per session, with and without mods and without a visible effect. The two games with overlapping orders were only built, not played.
 
+## Seven more WeiDU mods
+
+Tested 50 configurations on fresh copies of English GOG 2.01 (48 single-mod setups and two installation orders for the same pair). WeiDU 251 on macOS recorded 48 installs, including one with no file changes. Of these, 47 reached gameplay and reloaded at least once without editing the installed data. That count includes basic save checks and the missing character below.
+
+| Mod | Status | Result |
+| --- | --- | --- |
+| [Undead Targos v6](https://weidu.org/iwd2.html) | New reply worked | With `#0` and Diplomacy 0, choosing the third reply to Reig earned a mace at INT 11 and a mace plus leather armour at INT 12. At INT 12, talking again after reload didn't repeat the gift or journal entry. Skeletons replaced warehouse goblins. A forced Torak encounter with `#1` had five more creatures than usual. |
+| [Almateria's IWD2 Fixpack v7](https://github.com/Spellhold-Studios/Almateria-IWD2-Fixpack/releases/tag/v7) | Missing character | In these tests, Phaen's random loot with `#0` included `11STAFPI` instead of the usual `00STAF01`. The staff stayed in the pack after reload and a return visit. With `#1` alone, Ubchug Babblemug was in the area file but missing from `AR6600` in both games at normal difficulty, even after reload and a return visit. |
+| [Better IWD Pregen v9.3](https://github.com/D2-mods/Better-IWD-Pregen/releases/tag/v9.3) | Weapon Sack worked | With `#81`, a bow taken from the sack stayed in the pack after reload. The sack allows withdrawals only, as described. With `#50`, one Animate Dead summon blocked saving in a prepared game (see below). |
+| [KC IWD2 ModPack v1](https://www.krcgames.com/mods/kciwd2-modpack) (readme 1.03) | Equipment checked | `#1` added five items. The 9 GP Fur Cloak stayed equipped after reload. With `#4`, the Tower Shield gave AC 15 instead of 13. Also equipped items from `#0`, `#2`, `#3` and `#5`. Cold protection and the exact regeneration rate remain unverified. |
+| [Infinity Collection Portrait Pack v2](https://github.com/Gibberlings3/Infinity_Collection_Portrait_Pack/releases/tag/v2) | Portraits persisted | A small and large portrait pair survived reload with each of `#100`, `#200`, `#300` and `#400`. Extra `#400` portraits were only counted. |
+| [1pp v4.2.1](https://github.com/SpellholdStudios/1pp/releases/tag/v4.2.1) | Two initial installs stopped | `#112` alone rolled back 437 files after failing to find `cdff4a1.bam`. The 3D support check stopped `#114` with exit code 0, no files changed and no component installed. `#101` with `#102` changed palette files, but individual colours weren't checked. `#113` changed how leather armour looked in the inventory. |
+| [Icewind Dale Graphical Overhaul v1.1](https://github.com/Spellhold-Studios/Icewind-Dale-Graphical-Overhaul/releases/tag/v1%2C1) (installer reports v1.0) | First area failed to load | Native Mac WeiDU installed `#0` with colon-separated paths. iwd2r couldn't open `data:goAR1000.bif`. Replacing colons with backslashes in 43 new `CHITIN.KEY` paths let a diagnostic copy reach the docks and reload. At night, Windows and Linux both reloaded that copy at 9 HP. Later combat outcomes differed. |
+
+**Both shop orders worked.** With Pregen `#81` and KC `#1` in either order, Deirdre at Gallaway Trading Depot sold both the Fur Cloak (9 GP) and Worn Garment (3 GP). Both purchases survived reload. Reopening the shop showed three of four cloaks left and unlimited garments.
+
+<details>
+<summary>More checks from the 29 single-mod Pregen configurations</summary>
+
+- **Scripts and shops.** `#10` installed three scripts. Adding `#9999`, `#10000` or `#10001` assigned the chosen script to a new character. AI behaviour wasn't tested. GOG already included the bonus pack, so `#40` changed no files. With the bonus flag forced on for both checks, Nym sold the Avarine Decanter with `#40` as in the unmodded game. `#41` removed it.
+- **Inventory.** `#80` gave a fighter a sword and bow. Bags opened and persisted with `#90–92`. Sample pairs stacked manually and stayed merged with `#110–113`. Bag and stack limits weren't tested.
+- **Animate Dead.** In a prepared Mac save, a level 17 wizard already had −7/17 HP before casting. With `#50`, the game refused a save after a Festering Drowned Dead appeared. Two delayed casts each summoned a 184 HP Apocalyptic Boneguard instead and allowed a save and reload. The first Mac casts with `#51` and with no mod each summoned an 88 HP Greater Boneguard. These samples don't establish summon probabilities.
+- **Burning Hands.** The spell left Hedron at 37/37 HP with `#140`, `#141`, `#144` and `#145`, versus 36/37 with `#142`, `#143`, `#146` or no mod. Stun effects weren't measured.
+- **Character creation.** `#170–173` allowed lawful good for a bard. `#174` and the unmodded game disabled it. Only the selection screen was checked for bards. Reloads used a fighter.
+
+</details>
+
+**Initial batch.** Tested iwd2r `4d1b2353f` with IWD2EE and HD off on macOS arm64, Windows x64 and Ubuntu x86-64 under WSL 2. Windows and Linux used the Mac-prepared data. The 99 selected scripted runs per system included unmodded controls and the diagnostic copy. Each system had 87 verified reloads, 10 observations without a save request, one refused save and one failed area load.
+
+In the initial 15 comparison runs, the original GOG x86 game in Parallels on Windows 11 Arm matched selected checks for Reig, the warehouse, Phaen, Ubchug, the Weapon Sack and the shop orders.
+
+**Separate original GOG follow-ups.** These checks are outside the initial totals.
+
+- **Almateria `#1`.** At normal difficulty, Ubchug appeared and stayed after reload only when a test copy changed both his difficulty mask and expiry. Neither change alone worked.
+- **Graphical Overhaul `#0`.** The original game asked for a CD with the Mac-generated `CHITIN.KEY`. A diagnostic copy with only the 43 path separators changed reached the docks, saved and reloaded.
+- **Pregen `#50`.** The original game refused to save after one Animate Dead summon. The creature's identity and the reason for the refusal remain unconfirmed.
+
+**Separate Mac follow-ups.** Another 45 runs covered selected cases on `4d1b2353f`, `3ab53e5e4` and `7a65d7a6c`.
+
+- **1pp.** Installing `#101` → `#107` → `#112` worked on Mac without patching the executable. A fighter given a thief animation showed the new sprite after reload. Enabling 3D acceleration in a test copy let `#114` register, but it's an IWD2 placeholder and changed no game data.
+- **Pregen.** The Festering Drowned Dead's aura (`SPIN992`) blocked saving even when the creature was spawned in unmodded iwd2r. With `#50` and a wizard at 83/83 HP, saving stayed blocked while the summon lived. Removing just the summon allowed saving and reloading.
+- **Graphical Overhaul.** Mac WeiDU also wrote a colon in a test archive path without this mod. Changing just one original archive path to use a colon reproduced the load failure in iwd2r.
+
+Tests used assisted travel, spawned creatures, quest flags, gold and prepared saves. They didn't cover full campaigns, executable patches, Windows or Linux installers, audio or rendering on physical GPUs.
+
 ## Ogg sounds
 
 A mod's sounds may be Ogg Vorbis files that are named `.wav`, as the Enhanced Editions of the other games take them: for lines of dialogue (the sound of a text in `dialog.tlk`) and for every other sound, but not for music. One or two channels, any sample rate; they need about an eighth of the room of a plain WAV. This works from iwd2r 0.1.3 on. The original program is silent for them.
