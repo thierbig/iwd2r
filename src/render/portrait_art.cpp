@@ -79,7 +79,19 @@ namespace {
 void Covered(const RECT& rDirty)
 {
     FollowScreen();
-    platform::portraits::Forget(rDirty);
+    if (!platform::portraits::Any()) {
+        return;
+    }
+    IDirectDrawSurface* pBack = g_pChitin->GetCurrentVideoMode()->pSurfaces[CVIDINF_SURFACE_BACK];
+    DDSURFACEDESC ddsd = {};
+    ddsd.dwSize = sizeof(ddsd);
+    if (g_pChitin->cVideo.m_nBpp != 32 || pBack == NULL || pBack->Lock(NULL, &ddsd, DDLOCK_WAIT | DDLOCK_READONLY, NULL) != DD_OK) {
+        platform::portraits::Forget(rDirty);
+        return;
+    }
+    platform::portraits::Covered(rDirty, static_cast<const uint32_t*>(ddsd.lpSurface), static_cast<int>(ddsd.dwWidth),
+        static_cast<int>(ddsd.dwHeight), static_cast<int>(ddsd.lPitch / 4));
+    pBack->Unlock(ddsd.lpSurface);
 }
 
 void Drawn(CVidBitmap& bitmap, INT nSurface, INT x, INT y, const RECT& rDrawn, DWORD dwFlags)

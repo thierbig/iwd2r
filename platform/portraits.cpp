@@ -350,6 +350,33 @@ void Forget(const RECT& rect)
     ForgetIn(s, rect);
 }
 
+void Covered(const RECT& rect, const uint32_t* frame, int frameW, int frameH, int pitchPixels)
+{
+    State& s = S();
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    for (Portrait& p : s.portraits) {
+        const RECT r = Meet(Meet(rect, p.image), { 0, 0, frameW, frameH });
+        if (Empty(r))
+            continue;
+        const LONG w = p.image.right - p.image.left;
+        int held = 0;
+        int changed = 0;
+        for (LONG y = r.top; y < r.bottom; y++) {
+            for (LONG x = r.left; x < r.right; x++) {
+                const uint32_t was = p.held[static_cast<size_t>(y - p.image.top) * static_cast<size_t>(w) + static_cast<size_t>(x - p.image.left)];
+                if (was == kNotHeld)
+                    continue;
+                held++;
+                const uint32_t now = frame[static_cast<ptrdiff_t>(y) * pitchPixels + x] & kRgb;
+                changed += was != now && was != (kShaded | now) ? 1 : 0;
+            }
+        }
+        // Something else is there, if with a few pixels of the same colour.
+        if (changed * 2 > held)
+            ForgetIn(s, r);
+    }
+}
+
 void Shade(const RECT& rect, const uint32_t* frame, int pitchPixels)
 {
     State& s = S();
