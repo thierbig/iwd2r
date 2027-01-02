@@ -53,6 +53,7 @@ public:
     int GetMemoryAmount();
     UINT GetResFileID(const CString& sName);
     CResFile* GetResFilePtr(UINT a2);
+    CString GetCacheFileName(UINT index, const CString* source = NULL);
     BOOL GetResFileName(UINT nIndex, CString& sResFileName, WORD& nDrive, BOOLEAN a5);
     INT GetResNumber(RESID nResID, CResRef resRef, USHORT nResType);
     CRes* GetResObject(const CResRef& cResRef, USHORT nResType, BOOL bWarningIfMissing);

@@ -1,18 +1,22 @@
 #define NOMINMAX
 #include <catch2/catch_test_macros.hpp>
 
+#include "CAlias.h"
 #include "CBaldurChitin.h"
 #include "CDimm.h"
 #include "CInfButtonArray.h"
 #include "CMessage.h"
 #include "CNetwork.h"
+#include "CResFile.h"
 #include "CVariableHash.h"
 #include "CWorldMap.h"
 #include "Icewind586B70.h"
 #include "ScreenLayout.h"
+#include "compat/path_hook.h"
 #include "data_view.h"
 #include "engine_world.h"
 #include "platform/data_dir.h"
+#include "platform/fs.h"
 #include "platform/window.h"
 
 #include <cstdint>
@@ -231,6 +235,317 @@ TEST_CASE("CInfButtonArray keeps the customizable buttons and the weapon set", "
     CHECK(pButtons->m_nSelectedWeaponSet == 3);
     delete pButtons;
 }
+
+namespace {
+
+struct KeyResolver {
+    std::string previous = platform::fs::DataRoot();
+    bool install = compat::ResolvePath("a\\b") == "a\\b";
+    explicit KeyResolver(const std::filesystem::path& root)
+    {
+        platform::fs::SetDataRoot(root.string());
+        if (install) {
+            platform::fs::InstallResolver();
+        }
+    }
+    ~KeyResolver()
+    {
+        if (install) {
+            compat::SetPathResolver(nullptr);
+        }
+        platform::fs::SetDataRoot(previous);
+    }
+};
+
+struct KeyChitin : CChitin {
+    TempDir dir { "key" };
+    std::string path = (dir.path() / "test.key").string();
+    CChitin* previous = g_pChitin;
+
+    KeyChitin() { g_pChitin = this; }
+    ~KeyChitin()
+    {
+        cDimm.cResCache.RemoveAllEntries();
+        g_pChitin = previous;
+    }
+    void MessageThreadMain(void*) override { }
+    void RSThreadMain(void*) override { }
+    void MainAIThread(void*) override { }
+    void MusicThreadMain(void*) override { }
+    const char* GetKeyFileName() override { return path.c_str(); }
+
+    BOOL Load(const std::string& name, WORD size, DWORD count = 1, DWORD offset = 36)
+    {
+        KEYFILE_HEADER header = {};
+        std::memcpy(&header, "KEY V1  ", 8);
+        header.nResFiles = count;
+        header.nOffsetToFileTable = sizeof(header);
+        header.nOffsetToKeyTable = sizeof(header) + sizeof(KEYFILE_RESFILENAME) + static_cast<DWORD>(name.size());
+        KEYFILE_RESFILENAME file = { 0, offset, size, 1 };
+        std::ofstream out(path, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(&header), sizeof(header));
+        out.write(reinterpret_cast<const char*>(&file), sizeof(file));
+        out.write(name.data(), static_cast<std::streamsize>(name.size()));
+        out.close();
+        REQUIRE(out.good());
+        return cDimm.CreateKeyTable();
+    }
+};
+
+}
+
+TEST_CASE("KEY filenames end at a bounded NUL even with an inaccurate size", "[dimm][key]")
+{
+    const std::string name("data\\AR1000.bif\0", 16);
+    for (WORD size : { WORD(15), WORD(16), WORD(17) }) {
+        KeyChitin chitin;
+        REQUIRE(chitin.Load(name, size));
+        const auto* entry = chitin.cDimm.m_cKeyTable.m_pResFileNameEntries;
+        CHECK(entry->nFileNameSize == size);
+        CHECK(std::string(reinterpret_cast<const char*>(entry) + entry->nFileNameOffset) == name.c_str());
+    }
+}
+
+TEST_CASE("KEY records and terminated names must fit the file table", "[dimm][key]")
+{
+    const std::string name("data\\AR1000.bif\0", 16);
+    CHECK_FALSE(KeyChitin().Load(name, 16, 1, 24)); // inside the records
+    CHECK_FALSE(KeyChitin().Load(name, 16, 1, 52)); // past the name
+    CHECK_FALSE(KeyChitin().Load(name, 16, 3));
+    CHECK_FALSE(KeyChitin().Load(name.substr(0, 15), 16));
+}
+
+TEST_CASE("A Mac WeiDU name retries the drive search only after a literal miss", "[dimm][key]")
+{
+    KeyChitin chitin;
+    const auto& root = chitin.dir.path();
+    const std::string name("Data:AR1000.BIF\0", 16);
+    REQUIRE(chitin.Load(name, 16));
+    CString hd(("hd0:=" + root.string()).c_str());
+    REQUIRE(chitin.lAliases.AddAlias(new CAlias(hd)));
+    chitin.cDimm.m_cKeyTable.m_pResFileNameEntries[0].bDrives |= 0x200;
+    chitin.cDimm.m_lDirectories.AddTail(((root / "extra").string() + "\\").c_str());
+    auto read = [&](WORD expectedDrive, char expected) {
+        WORD drive = 0;
+        CString file;
+        REQUIRE(chitin.cDimm.GetResFileName(0, file, drive, FALSE));
+        REQUIRE(drive == expectedDrive);
+        CString resolved;
+        if (chitin.lAliases.ResolveFileName(file, resolved)) {
+            file = resolved;
+        }
+        CHECK(ReadAll(platform::fs::Resolve(file)) == std::vector<char> { expected });
+    };
+
+    std::filesystem::create_directory(root / "Data");
+    const auto translated = root / "Data" / "AR1000.BIF";
+    WriteAll(translated, { 'T' });
+#ifndef _WIN32
+    // A literal in a later search directory beats a translated HD0 name.
+    std::filesystem::create_directory(root / "extra");
+    const auto literal = root / "extra" / name.c_str();
+    WriteAll(literal, { 'L' });
+    read(0x200, 'L');
+    std::filesystem::remove(translated);
+    read(0x200, 'L');
+    std::filesystem::remove(literal);
+    WriteAll(translated, { 'T' });
+#endif
+    read(1, 'T');
+    const auto* entry = chitin.cDimm.m_cKeyTable.m_pResFileNameEntries;
+    CHECK(std::string(reinterpret_cast<const char*>(entry) + entry->nFileNameOffset) == name.c_str());
+}
+
+TEST_CASE("Mac BIFFs use an ordinary cache file through reopen and eviction", "[dimm][key]")
+{
+    KeyChitin chitin;
+    KeyResolver resolver(chitin.dir.path());
+    const auto& root = chitin.dir.path();
+    std::filesystem::create_directory(root / "cache");
+    std::filesystem::create_directory(root / "Data");
+    CString hd(("hd0:=" + root.string()).c_str());
+    CString cd(("cd2:=" + root.string()).c_str());
+    REQUIRE(chitin.lAliases.AddAlias(new CAlias(hd)));
+    REQUIRE(chitin.lAliases.AddAlias(new CAlias(cd)));
+    REQUIRE(chitin.Load(std::string("Data:AR1000.BIF\0", 16), 16));
+    auto& cache = chitin.cDimm.cResCache;
+    auto& entry = chitin.cDimm.m_cKeyTable.m_pResFileNameEntries[0];
+    entry.bDrives = 8;
+
+    // One zlib block containing an empty 20-byte BIFF.
+    const char packed[] = "BIFCV1.0\x14\0\0\0\x14\0\0\0\x15\0\0\0"
+                          "\x78\x9c\x73\xf2\x74\x73\x0b\x33\x54\x50\x60\x80\x02\x11\x20\x06\0\x20\x28\x01\xf3";
+    const auto source = root / "Data" / "AR1000.BIF";
+    const auto cached = root / "cache" / "Data" / "AR1000.BIF";
+    WriteAll(source, std::vector<char>(packed, packed + sizeof(packed) - 1));
+    CResFile file;
+    SECTION("open compressed archive")
+    {
+        REQUIRE(file.OpenFile());
+        REQUIRE(file.CloseFile());
+    }
+    SECTION("explicit cache request")
+    {
+        REQUIRE(file.LoadCache());
+    }
+#ifndef _WIN32
+    SECTION("a literal cache file stays separate")
+    {
+        const auto literal = root / "cache" / "Data:AR1000.BIF";
+        std::filesystem::create_directory(cached.parent_path());
+        WriteAll(cached, { 'T' });
+        WriteAll(root / "Data:AR1000.BIF", std::vector<char>(packed, packed + sizeof(packed) - 1));
+        REQUIRE(file.OpenFile());
+        REQUIRE(file.CloseFile());
+        REQUIRE(std::filesystem::file_size(literal) == 20);
+        REQUIRE(cache.RefreshStatus(""));
+        REQUIRE(cache.DeleteFileFromCache(0));
+        CHECK_FALSE(std::filesystem::exists(literal));
+        CHECK(ReadAll(cached) == std::vector<char> { 'T' });
+        return;
+    }
+#endif
+    REQUIRE(std::filesystem::is_regular_file(cached));
+    REQUIRE(std::filesystem::file_size(cached) == 20);
+    REQUIRE(std::filesystem::remove(source));
+    REQUIRE(cache.RefreshStatus(""));
+    REQUIRE((entry.bDrives & 0x200) != 0);
+    REQUIRE(file.OpenFile());
+    REQUIRE(file.CloseFile());
+    REQUIRE(cache.DeleteFileFromCache(0));
+    CHECK_FALSE(std::filesystem::exists(cached));
+}
+
+TEST_CASE("Mac BIFF fallback does not claim a second KEY entry's cache path", "[dimm][key]")
+{
+    auto check = [](const char* other, bool shared) {
+        INFO(other);
+        KeyChitin chitin;
+        const auto& root = chitin.dir.path();
+        KeyResolver resolver(root);
+        CString hd(("hd0:=" + root.string()).c_str());
+        REQUIRE(chitin.lAliases.AddAlias(new CAlias(hd)));
+        const auto file = root / "cache" / "data" / "AR1000.bif";
+        std::filesystem::create_directories(file.parent_path());
+        WriteAll(file, { 'A' });
+        const auto owner = shared ? file : root / "cache" / "other" / "AR1000.bif";
+        if (!shared) {
+            std::filesystem::create_directory(owner.parent_path());
+            WriteAll(owner, { 'B' });
+        }
+
+        // Two 12-byte records after the header, then both ASCIIZ names.
+        const WORD size = static_cast<WORD>(std::strlen(other) + 1);
+        const KEYFILE_RESFILENAME second = { 0, 64, size, 8 };
+        std::string tail(reinterpret_cast<const char*>(&second), sizeof(second));
+        tail.append("Data:AR1000.BIF\0", 16);
+        tail.append(other, size);
+        REQUIRE(chitin.Load(tail, 16, 2, 48));
+
+        auto& dimm = chitin.cDimm;
+        auto& cache = dimm.cResCache;
+        auto* entries = dimm.m_cKeyTable.m_pResFileNameEntries;
+        CHECK(cache.m_nEntries == (shared ? 1 : 2));
+        CHECK((entries[0].bDrives & 0x200) == (shared ? 0 : 0x200));
+        CHECK(dimm.GetCacheFileName(0).Compare(shared ? "Data:AR1000.BIF" : "Data\\AR1000.BIF") == 0);
+        CHECK(dimm.GetCacheFileName(1).Compare(other) == 0);
+        auto read = [&](UINT index, char expected) {
+            CString path;
+            WORD drive = 0;
+            REQUIRE(dimm.GetResFileName(index, path, drive, FALSE));
+            REQUIRE(drive == 0x200);
+            CHECK(ReadAll(platform::fs::Resolve(path)) == std::vector<char> { expected });
+        };
+        read(1, shared ? 'A' : 'B');
+        if ((entries[0].bDrives & 0x200) != 0) {
+            read(0, 'A');
+            CHECK_FALSE(shared);
+        }
+        CHECK((cache.DeleteFileFromCache(0) != FALSE) == !shared);
+        CHECK(std::filesystem::exists(file) == shared);
+        CHECK(std::filesystem::exists(owner));
+    };
+    for (const char* name : { "data\\ar1000.bif", "\\data\\AR1000.bif", ".\\data\\AR1000.bif",
+             "data//ar1000.bif", "data/./ar1000.bif", "data/../data/AR1000.bif" }) {
+        check(name, true);
+    }
+    check("other\\AR1000.bif", false);
+}
+
+TEST_CASE("Duplicate Mac archive names do not share a translated path", "[dimm][key]")
+{
+    KeyChitin chitin;
+    const KEYFILE_RESFILENAME second = { 1, 64, 16, 8 };
+    std::string tail(reinterpret_cast<const char*>(&second), sizeof(second));
+    tail.append("Data:AR1000.BIF\0data:ar1000.bif\0", 32);
+    REQUIRE(chitin.Load(tail, 16, 2, 48));
+    CHECK(chitin.cDimm.GetCacheFileName(0).Compare("Data:AR1000.BIF") == 0);
+    CHECK(chitin.cDimm.GetCacheFileName(1).Compare("data:ar1000.bif") == 0);
+}
+
+#ifndef _WIN32
+TEST_CASE("An accented KEY name never takes another archive's cache entry", "[dimm][key]")
+{
+    auto check = [](const char* first, const char* second) {
+        TempDir root("accent");
+        KeyResolver resolver(root.path());
+        const auto dir = root.path() / "cache";
+        std::filesystem::create_directories(dir / "data");
+        const auto owner = dir / "data" / second;
+        const std::string mac = std::string("data:") + first;
+        const std::string ordinary = std::string("data\\") + second;
+        const auto literal = dir / mac;
+        WriteAll(owner, { 'O' });
+        for (int launch = 0; launch < 3; ++launch) {
+            INFO(launch);
+            const bool withLiteral = launch == 1;
+            if (withLiteral) {
+                WriteAll(literal, { 'L' });
+            }
+            KeyChitin chitin;
+            CString hd(("hd0:=" + root.path().string()).c_str());
+            REQUIRE(chitin.lAliases.AddAlias(new CAlias(hd)));
+            const auto size = static_cast<WORD>(mac.size() + 1);
+            const KEYFILE_RESFILENAME record = { 1, 48u + size, static_cast<WORD>(ordinary.size() + 1), 8 };
+            std::string tail(reinterpret_cast<const char*>(&record), sizeof(record));
+            tail.append(mac.c_str(), size);
+            tail.append(ordinary.c_str(), ordinary.size() + 1);
+            REQUIRE(chitin.Load(tail, size, 2, 48));
+
+            auto& dimm = chitin.cDimm;
+            auto& cache = dimm.cResCache;
+            CHECK(cache.m_nEntries == (withLiteral ? 2 : 1));
+            CHECK(((dimm.m_cKeyTable.m_pResFileNameEntries[0].bDrives & 0x200) != 0) == withLiteral);
+            auto read = [&](UINT index, char expected) {
+                CString path;
+                WORD drive = 0;
+                REQUIRE(dimm.GetResFileName(index, path, drive, FALSE));
+                REQUIRE(drive == 0x200);
+                CHECK(ReadAll(platform::fs::Resolve(path)) == std::vector<char> { expected });
+            };
+            read(1, 'O');
+            if (withLiteral) {
+                read(0, 'L');
+            }
+            CHECK((cache.DeleteFileFromCache(0) != FALSE) == withLiteral);
+            CHECK_FALSE(std::filesystem::exists(literal));
+            REQUIRE(ReadAll(owner) == std::vector<char> { 'O' });
+        }
+    };
+    SECTION("composed first")
+    {
+        check("caf\xc3\xa9.bif", "cafe\xcc\x81.bif");
+    }
+    SECTION("decomposed first")
+    {
+        check("cafe\xcc\x81.bif", "caf\xc3\xa9.bif");
+    }
+    SECTION("ASCII K and the Kelvin sign")
+    {
+        check("K.bif", "\xe2\x84\xaa.bif");
+    }
+}
+#endif
 
 TEST_CASE("CompressDirectory packs a directory that UncompressDirectory restores", "[dimm][data]")
 {
