@@ -2,6 +2,7 @@
 #include "platform/present.h"
 #include "platform/backdrop.h"
 #include "platform/bug_report.h"
+#include "platform/cards.h"
 #include "platform/classic_look.h"
 #include "platform/frame_times.h"
 #include "platform/gamepad_overlay.h"
@@ -272,13 +273,12 @@ namespace {
         // The open panel says what a note would.
         const text::Overlay* const panel = options_panel::Compose(ow, oh);
         const text::Overlay* const note = panel ? panel : classic_look::Note(ow, oh);
-        if (!texts && !sprites && !chapter && !faces && !world && !ui && !gamepad_overlay::Active() && !note)
+        if (!texts && !sprites && !chapter && !faces && !world && !ui && !gamepad_overlay::Active() && !note && !cards::Any())
             return;
         auto drawControllerOverlay = [&]() {
-            if (const text::Overlay* const pad = gamepad_overlay::Compose(b.placed, ow, oh))
-                b.DrawOverlay(*pad);
-            else if (note)
-                b.DrawOverlay(*note);
+            const text::Overlay* const pad = gamepad_overlay::Compose(b.placed, ow, oh);
+            if (const text::Overlay* const top = cards::Compose(b.placed, ow, oh, pad ? pad : note))
+                b.DrawOverlay(*top);
         };
         std::optional<frame_times::Scope> timed;
         timed.emplace(frame_times::Part::Compose);
@@ -759,6 +759,7 @@ void MarkPrimaryDirty() { S().dirty = true; }
 void PresentIfDirty()
 {
     State& s = S();
+    cards::Expire();
     if (!s.dirty)
         return;
     const uint32_t* pixels = nullptr;
