@@ -42,6 +42,7 @@
 #include "IcewindCGameEffects.h"
 #include "IcewindCVisualEffect.h"
 #include "IcewindMisc.h"
+#include "PortraitStatus.h"
 #include "marshal_ptr.h"
 #include "msvc_atol.h"
 #include "platform/effect_runs.h"
@@ -6410,6 +6411,7 @@ void CGameSprite::RenderPortrait(const CPoint& cpRenderPosition, const CSize& sz
             }
         }
     }
+    portrait_status::DrawMore(this, ptIcon, r3 & rClip, bDoubleSize); // DEVIATION: Portrait Status.
 
     CVidFont font;
     if (!bDead) {

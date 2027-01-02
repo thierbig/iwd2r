@@ -13,6 +13,7 @@ namespace {
         { "Space Continues", "Space in conversations" },
         { "Quest Journal", "Quests in the journal" },
         { "Journal Popup", "New journal entries" },
+        { "Portrait Status", "Effects at portraits" },
     } };
     std::array<std::atomic<bool>, kOptions> g_on {};
 }
